@@ -173,6 +173,8 @@
           current?.kind === 'in-progress' ||
           current?.kind === 'completed' ||
           current?.kind === 'own-in-progress' ||
+          current?.kind === 'starter-due' ||
+          current?.kind === 'starter-done' ||
           startCard()
         "
         [attr.aria-labelledby]="
@@ -396,14 +398,183 @@
             }
             @case ('rest-day') {
               <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>Rest day</h2>
-              <p i18n>Nothing left to do today.</p>
+              @if (current.stillHere; as missed) {
+                <!-- A session of this week not started (CX14b, L88): its name opens Training, whose "Do it now"
+                     asks once and starts it late; the plate keeps the rest day's look. -->
+                @if (weekEndsOn(); as end) {
+                  @if (endsToday(end)) {
+                    <p data-still-here i18n>
+                      <a class="text-link" routerLink="/training/program" dir="auto">{{
+                        missed.name
+                      }}</a>
+                      is still here. Do it today; the week ends today.
+                    </p>
+                  } @else {
+                    <p data-still-here i18n>
+                      <a class="text-link" routerLink="/training/program" dir="auto">{{
+                        missed.name
+                      }}</a>
+                      is still here. Do it today; the week ends {{ dayWords(end) }}.
+                    </p>
+                  }
+                } @else {
+                  <p data-still-here i18n>
+                    <a class="text-link" routerLink="/training/program" dir="auto">{{
+                      missed.name
+                    }}</a>
+                    is still here. Do it today.
+                  </p>
+                }
+              } @else {
+                <p i18n>Nothing left to do today.</p>
+              }
               @if (current.next; as next) {
                 <p class="summary">
                   <ng-container i18n>Next:</ng-container> {{ next.date | date: 'EEE d MMM' }} ·
                   <bdi dir="auto">{{ next.name }}</bdi>
                 </p>
               }
-              <a class="text-link" routerLink="/training/program" i18n>View training</a>
+              @if (!current.stillHere) {
+                <a class="text-link" routerLink="/training/program" i18n>View training</a>
+              }
+            }
+            @case ('starter-due') {
+              <!-- TB Gym's starter, a session due (CX14b): the name is the card's link to its page before it starts,
+                   which never starts it; the plate's START opens the same page. No count and no red for one
+                   still here (R11). -->
+              @if (current.due.stillHere) {
+                <p class="today-state" data-starter-still-here i18n>
+                  {{ dayWords(current.due.day) }}’s session is still here.
+                </p>
+                <h2 id="today-training-heading" #trainingHeading tabindex="-1">
+                  <a
+                    class="today-open"
+                    dir="auto"
+                    [routerLink]="sessionPage(current.due.sessionId)"
+                    >{{ current.due.name }}</a
+                  >
+                </h2>
+              } @else {
+                <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
+                  Today ·
+                  <a
+                    class="today-open"
+                    dir="auto"
+                    [routerLink]="sessionPage(current.due.sessionId)"
+                    >{{ current.due.name }}</a
+                  >
+                </h2>
+                @if (minutesWords(current); as minutes) {
+                  <p class="summary">{{ minutes }}</p>
+                }
+                @if (dueMoves().length > 0) {
+                  <ul class="starter-moves" aria-label="This session’s moves" i18n-aria-label>
+                    @for (move of dueMoves(); track move.key) {
+                      <li>
+                        <span class="starter-move"
+                          ><bdi dir="auto">{{ move.name }}</bdi
+                          >{{ move.guide === null ? '' : ' · ' + move.guide }}</span
+                        >
+                        <span class="starter-last">{{ move.last }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+                <p class="hint" i18n>Nothing is recorded until you start the workout.</p>
+              }
+            }
+            @case ('starter-done') {
+              @if (current.weekDone) {
+                <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
+                  Week {{ current.starter.programWeek }} <em class="starter-win">done.</em>
+                </h2>
+                <p class="summary" i18n>
+                  {{ current.starter.weekDoneCount }} of {{ current.starter.weekSessionCount }}.
+                  That’s the whole week.
+                </p>
+              } @else {
+                <!-- The space sits inside the em: one alone between two elements is dropped. -->
+                <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
+                  <bdi dir="auto">{{ current.done.name }}</bdi
+                  ><em class="starter-win"> done.</em>
+                </h2>
+                @if (current.next; as next) {
+                  <p class="summary starter-next" i18n>
+                    Next:
+                    <strong
+                      >{{ dayWords(next.day) }} ·
+                      <a class="text-link" dir="auto" [routerLink]="sessionPage(next.sessionId)">{{
+                        next.name
+                      }}</a></strong
+                    >
+                  </p>
+                }
+              }
+            }
+            @case ('starter-rest') {
+              @if (current.next; as next) {
+                @if (beforeStart()) {
+                  <!-- Before the start day: the first session's day, its size and its page. -->
+                  <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
+                    {{ dayWords(next.day, true) }} ·
+                    <a class="text-link" dir="auto" [routerLink]="sessionPage(next.sessionId)">{{
+                      next.name
+                    }}</a>
+                  </h2>
+                  <p class="summary">{{ sizeLine(current, next.exerciseCount) }}</p>
+                } @else if (current.starter.paused) {
+                  <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
+                    This week is paused.
+                  </h2>
+                  <p class="summary" i18n>
+                    <a class="text-link" dir="auto" [routerLink]="sessionPage(next.sessionId)">{{
+                      next.name
+                    }}</a>
+                    is next, on {{ dayWords(next.day) }}.
+                  </p>
+                } @else if (current.starter.newWeek) {
+                  <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>New week.</h2>
+                  <p class="summary" i18n>
+                    <a class="text-link" dir="auto" [routerLink]="sessionPage(next.sessionId)">{{
+                      next.name
+                    }}</a>
+                    is {{ dayWords(next.day) }}.
+                  </p>
+                } @else {
+                  <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>Rest day.</h2>
+                  @if (minutesWords(current); as minutes) {
+                    <p class="summary starter-next" i18n>
+                      <strong
+                        >Next: {{ dayWords(next.day) }} ·
+                        <a
+                          class="text-link"
+                          dir="auto"
+                          [routerLink]="sessionPage(next.sessionId)"
+                          >{{ next.name }}</a
+                        ></strong
+                      >, {{ minutes }}.
+                    </p>
+                  } @else {
+                    <p class="summary starter-next" i18n>
+                      <strong
+                        >Next: {{ dayWords(next.day) }} ·
+                        <a
+                          class="text-link"
+                          dir="auto"
+                          [routerLink]="sessionPage(next.sessionId)"
+                          >{{ next.name }}</a
+                        ></strong
+                      >.
+                    </p>
+                  }
+                }
+              } @else if (current.starter.paused) {
+                <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
+                  This week is paused.
+                </h2>
+              } @else {
+                <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>Rest day.</h2>
+              }
             }
             @case ('week-not-shared') {
               <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
@@ -536,6 +707,73 @@
               }
             }
           }
+          <!-- {Coach}'s line on the starter's day (CX14b, L87): said to everyone, so labelled lightly with the first
+               name from the coach card's settings, and unlabelled while they are empty. -->
+          @if (coachLine(); as line) {
+            <figure class="coach-line" data-coach-line>
+              <blockquote>
+                @switch (line) {
+                  @case ('starting') {
+                    <p class="coach-quote" i18n>Twice a week is enough to start.</p>
+                  }
+                  @case ('sore') {
+                    <p class="coach-quote" i18n>
+                      Sore today? That’s normal after a first session. It eases in two or three
+                      days. Sharp pain, joint pain or swelling isn’t soreness: rest it, and see a
+                      doctor if it stays.
+                    </p>
+                  }
+                  @case ('week-one') {
+                    <p class="coach-quote" i18n>Week 2 is the same moves, a little heavier.</p>
+                  }
+                }
+              </blockquote>
+              @if (coachFirstName(); as coach) {
+                <figcaption>
+                  @switch (line) {
+                    @case ('starting') {
+                      <ng-container i18n
+                        >— <bdi dir="auto">{{ coach }}</bdi
+                        >, to everyone starting out</ng-container
+                      >
+                    }
+                    @case ('sore') {
+                      <ng-container i18n
+                        >— <bdi dir="auto">{{ coach }}</bdi
+                        >, to everyone after session one</ng-container
+                      >
+                    }
+                    @case ('week-one') {
+                      <ng-container i18n
+                        >— <bdi dir="auto">{{ coach }}</bdi
+                        >, to everyone in week one</ng-container
+                      >
+                    }
+                  }
+                </figcaption>
+              }
+            </figure>
+          }
+          <!-- A starter's day with nothing due or begun (CX14b): a workout of one's own, through the start card's
+               own start and refusals; a text button, since the plate is the day's one button. -->
+          @if (ownOffered()) {
+            <p class="starter-own" data-starter-own>
+              <span i18n>At the gym today anyway?</span>&ngsp;<button
+                appButton
+                type="button"
+                variant="link"
+                size="touch"
+                [loading]="startingOwn()"
+                (click)="startOwn()"
+                i18n
+              >
+                Start a workout of your own
+              </button>
+            </p>
+            @if (startProblem(); as problem) {
+              <p class="today-problem" role="alert">{{ problem }}</p>
+            }
+          }
         }
       </section>
     }
@@ -572,6 +810,7 @@
       @defer (on immediate) {
         <app-today-plan-line
           [proCandidate]="proCandidate()"
+          [outlined]="proOutlined()"
           (settled)="planLineSettled.set(true)"
           (proCard)="proCardShown.set($event)"
         />

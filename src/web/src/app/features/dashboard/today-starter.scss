@@ -1,0 +1,122 @@
+// TB Gym's starter on Today's card (the trainee fix plan's CX14b): the session due's moves with their guide and last
+// time, the serif win, {Coach}'s labelled line and "At the gym today anyway?". Mode tokens only.
+
+.starter-moves {
+  display: grid;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.starter-moves li {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.starter-move {
+  font-weight: var(--font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.starter-last {
+  color: var(--color-text-secondary);
+  font-size: var(--text-compact-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--text-compact-line-height);
+}
+
+.today-card--hero .starter-last {
+  color: var(--tb-on-brand);
+  opacity: 0.85;
+}
+
+// A win, as the finish says it (CX04): its serif word, in the accent on the hero.
+.starter-win {
+  font-family: var(--tb-font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.today-card--hero .starter-win {
+  color: var(--tb-accent-bright, var(--tb-accent));
+}
+
+.starter-next strong {
+  font-weight: var(--font-weight-strong);
+}
+
+// The next session's name in a heading (the day before the start) keeps the heading's size, not the card's compact
+// text link's.
+.today-card h2 .text-link {
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+// {Coach}'s line (L87): serif italic at the body's size, the label under it in the body face, muted.
+.coach-line {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.coach-line blockquote,
+.coach-line .coach-quote {
+  margin: 0;
+}
+
+// Its class keeps it out of the card's plain-paragraph rule (secondary and compact), so it reads in the card's own ink:
+// the text colour, and on the hero `--tb-on-brand`.
+.coach-line .coach-quote {
+  font-family: var(--tb-font-serif);
+  font-size: 1rem;
+  font-style: italic;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.coach-line figcaption {
+  color: var(--color-text-secondary);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  overflow-wrap: anywhere;
+}
+
+.today-card--hero .coach-line figcaption {
+  color: var(--tb-on-brand);
+  opacity: 0.85;
+}
+
+.starter-own {
+  align-items: baseline;
+  color: var(--color-text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--text-compact-size);
+  gap: 0 var(--space-4);
+  line-height: var(--text-compact-line-height);
+  position: relative;
+  z-index: 2;
+}
+
+// A text button in a sentence: its edge on the text's, as the first run's "Start today instead" (CX13c2).
+.starter-own .tb-button--link {
+  padding-inline: 0;
+}
+
+// The link look's ink is the accent, which the hero's gradient would hide.
+.today-card--hero .starter-own {
+  color: var(--tb-on-brand);
+}
+
+.today-card--hero .starter-own .tb-button--link,
+.today-card--hero
+  .starter-own
+  .tb-button--link:is(:hover, :active):not(:disabled, [aria-disabled='true']) {
+  color: var(--tb-on-brand);
+}
+
+.today-card--hero .starter-own .tb-button:focus-visible {
+  outline-color: var(--tb-on-brand);
+}

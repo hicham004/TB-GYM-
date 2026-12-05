@@ -38,8 +38,11 @@ export interface PlateView {
   readonly arc: { readonly logged: number; readonly sets: number } | null;
   /** The link's whole name (its `aria-label`); the picture and the flat label are hidden. */
   readonly name: string;
-  /** Today (`/`), or the workout's address on Today for START and CONTINUE. */
-  readonly link: '/' | '/training/today';
+  /**
+   * Today (`/`), or the workout's address on Today for START and CONTINUE; for TB Gym's starter's session due, START
+   * opens its page before it starts (the trainee fix plan's CX14b), which never starts it.
+   */
+  readonly link: '/' | '/training/today' | `/training/house-sessions/${string}`;
   readonly sessionId: string | null;
   /** The exercise the player opens on: during a rest, the one it was left on (R7.3). */
   readonly exercise: string | null;
@@ -139,6 +142,8 @@ const MARKED_DONE_KINDS: readonly string[] = [
   'week-not-shared',
   'between-programs',
   'nothing-assigned',
+  // A day of TB Gym's starter with nothing due (CX14b): a workout of one's own finished on it ticks the plate.
+  'starter-rest',
 ];
 
 /**
@@ -203,6 +208,26 @@ export function plateOf(
             $localize`:The client dock's plate on another page, a session due:Today: ${name}:name: is due`,
             null,
           );
+    case 'starter-due':
+      // TB Gym's starter (CX14b, the owner's Q4 (a)): START on Today, for a session due or still here, opens the
+      // session's page, whose own button starts it; elsewhere TODAY leads to Today, as for a program's session.
+      return todayIsThePage && day.sessionId !== null
+        ? {
+            look: 'start',
+            word: 'start',
+            arc: null,
+            name: $localize`:The client dock's plate opening today's workout:Start workout: ${name}:name:`,
+            link: `/training/house-sessions/${encodeURIComponent(day.sessionId)}`,
+            sessionId: null,
+            exercise: null,
+            current: false,
+          }
+        : toToday(
+            'today',
+            'today',
+            $localize`:The client dock's plate on another page, a session due:Today: ${name}:name: is due`,
+            null,
+          );
     case 'in-progress':
     case 'own-in-progress': {
       const own = day.kind === 'own-in-progress';
@@ -231,6 +256,7 @@ export function plateOf(
       };
     }
     case 'completed':
+    case 'starter-done':
       return toToday('done', null, doneName(), null);
     default: {
       if (day.markedDone && MARKED_DONE_KINDS.includes(day.kind)) {

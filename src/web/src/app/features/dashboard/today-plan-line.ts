@@ -42,8 +42,16 @@ export class TodayPlanLine {
   private readonly tenants = inject(TenantStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
 
-  /** A trainee on Pro by their own profile, whose day's card is the start card (not Max, not unknown). */
+  /**
+   * A trainee on Pro by their own profile, whose day's card is the start card or TB Gym's starter's (CX14b), not Max,
+   * not unknown.
+   */
   readonly proCandidate = input(false);
+  /**
+   * The plate reads START on Today (the starter's session due, CX14b): it is the page's one primary action (§2 rule
+   * 5), so "Choose a program" is outlined; filled on the other days, as CX02b built it.
+   */
+  readonly outlined = input(false);
   /** Both reads have answered, or failed: Today draws what is below the day's card with this. */
   readonly settled = output<void>();
   /** Whether the Pro card shows, so Today's Start a workout steps back to an outline. */

@@ -2,10 +2,17 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import { contrast } from '../src/app/core/theme/color';
 import { finishedProfile, newTraineeProfile } from '../src/testing/intake-fixtures';
-import { housePrograms, starterView } from '../src/testing/house-program-fixtures';
+import {
+  housePrograms,
+  houseSessionView,
+  starterSessionId,
+  starterView,
+} from '../src/testing/house-program-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import { personFacing } from './axe-target-size';
-import { STATES, TODAY, trainingWeek } from './client-day-fixtures';
+import { starterDay, starterDue, STATES, TODAY, trainingWeek } from './client-day-fixtures';
+import { demoHandlers, pictureGrant } from './demo-clip-support';
+import { houseWorkspace } from './health-check';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -58,6 +65,18 @@ const DAYS = {
   done: STATES.completed,
   /** A rest day: the quiet plate. */
   rest: STATES['rest day'],
+  /**
+   * TB Gym's starter, Day A due on the first day (the trainee fix plan's CX14b): START on Today opening the session's
+   * page, TODAY elsewhere.
+   */
+  starter: {
+    day: starterDay({
+      startsOn: TODAY,
+      due: starterDue({ sessionId: starterSessionId(1, 'Day A') }),
+    }),
+    upcoming: STATES['nothing assigned'].upcoming,
+    heading: 'Today · Day A',
+  },
 } as const;
 type DayName = keyof typeof DAYS;
 
@@ -1323,7 +1342,8 @@ const ON_SALE = {
 
 /**
  * The pages the coachless review found a control under the dock on, each as a trainee on Free: Today with
- * the first-run card ("Save", "Not now"), Membership with Max's price row, and Training with a program (the
+ * the first-run card ("Save", "Not now"; a trainee whom Max coaches since CX13c1, the card being theirs
+ * alone), Membership with Max's price row, and Training with a program (the
  * testers' "TB Gym’s programs" went to the dock's Programs place in CX16b, so its last finished workout,
  * now the page's last control). `look` is the plate's on a session day; `ready` waits for the page;
  * `controls` are the testers' controls.
@@ -1342,7 +1362,8 @@ const COVERED: {
     look: 'start',
     extra: {
       ...ON_FREE,
-      'GET /api/client-profile/me': (route: Route) => json(route, 200, newTraineeProfile()),
+      'GET /api/client-profile/me': (route: Route) =>
+        json(route, 200, newTraineeProfile({ coachedByTheHouse: true, healthStepOpen: true })),
     },
     ready: (page) =>
       expect(page.getByRole('heading', { name: 'Three quick questions', level: 2 })).toBeVisible(),
@@ -1589,6 +1610,60 @@ test.describe('the plate on Training', () => {
     await page.waitForLoadState('networkidle');
     expect(calls.filter((path) => path === '/api/training/me/today')).toHaveLength(1);
     expect(calls.filter((path) => path === '/api/training/me/upcoming')).toHaveLength(1);
+  });
+});
+
+test.describe('the plate on TB Gym’s starter (the trainee fix plan’s CX14b)', () => {
+  const DAY_A = starterSessionId(1, 'Day A');
+  const PAGE = `/training/house-sessions/${DAY_A}`;
+  /** Day A's page before it starts (CX11b1), its goblet squat's demo a picture. */
+  const SESSION_PAGE = {
+    [`GET /api/training/me/house-sessions/${DAY_A}`]: (route: Route) =>
+      json(route, 200, houseSessionView()),
+    ...houseWorkspace(TODAY),
+    ...demoHandlers(Buffer.alloc(0), [pictureGrant('00000000-0000-4000-8000-00000000ad01')]),
+  };
+
+  test('START on a starter’s day opens the session’s page and starts nothing; TODAY off Today leads back', async ({
+    page,
+  }) => {
+    const writes: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() !== 'GET') writes.push(new URL(request.url()).pathname);
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', {
+      membership: HOUSE,
+      day: 'starter',
+      extra: { ...ON_FREE, ...SHELF, ...SESSION_PAGE },
+    });
+    await settled(page, '/', 'start');
+    expect(await plateNow(page)).toMatchObject({
+      href: PAGE,
+      name: 'Start workout: Day A',
+      word: 'Start',
+      current: null,
+    });
+    // The card's name opens the same page.
+    await expect(page.locator('#today-training-heading a.today-open')).toHaveAttribute(
+      'href',
+      PAGE,
+    );
+
+    await plate(page).click();
+    await expect(page).toHaveURL(PAGE);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(writes.filter((path) => path.startsWith('/api/training/'))).toEqual([]);
+    // On the session's page, as on every page but Today, the plate reads TODAY and leads back.
+    await expect(plate(page)).toHaveAttribute('data-look', 'today');
+    expect(await plateNow(page)).toMatchObject({ href: '/', name: 'Today: Day A is due' });
+
+    await dock(page).getByRole('link', { name: 'Programs', exact: true }).click();
+    await expect(page).toHaveURL('/training/house-programs');
+    await expect(plate(page)).toHaveAttribute('data-look', 'today');
+    await plate(page).click();
+    await expect(page).toHaveURL('/');
+    await settled(page, '/', 'start');
   });
 });
 

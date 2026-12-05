@@ -1,9 +1,13 @@
 import { dayInZone } from '../i18n/house-dates';
 import type {
+  ClientStarterDayView,
+  ClientStarterSessionView,
   ClientTrainingDayResult,
   ClientTrainingUpcomingView,
   ClientWorkoutView,
   OwnWorkoutView,
+  PreviousExercisePerformanceView,
+  SessionGuideExerciseView,
 } from '../api/generated';
 
 /**
@@ -28,10 +32,16 @@ export interface UpcomingTraining {
   hasAssignedProgram: boolean;
   hasVisibleSessions: boolean;
   searchThrough: string;
-  nextSession: { sessionId: string; date: string; name: string } | null;
+  /** A program's next session, or for a follower of TB Gym's starter its next placed one, with its letter (CX14a). */
+  nextSession: { sessionId: string; date: string; name: string; letter?: string | null } | null;
   unfinishedWorkouts: DatedWorkout[];
   nextSkip: number | null;
   todayCoverage: TodayCoverage | null;
+  /**
+   * For a trainee of TB Gym's own space with a program: the earliest session of this house week planned before today
+   * and not started, which Training's "Do it now" starts late (TRN-020 v2, CX14a); null otherwise.
+   */
+  stillHere: { sessionId: string; date: string; name: string } | null;
 }
 
 /** Which block covers the workspace's today (null when training is not allowed). */
@@ -49,7 +59,21 @@ export interface TodayCoverage {
 export function mapUpcomingTraining(value: ClientTrainingUpcomingView): UpcomingTraining {
   return {
     ...value,
-    nextSession: value.nextSession ? { ...value.nextSession } : null,
+    nextSession: value.nextSession
+      ? {
+          sessionId: value.nextSession.sessionId,
+          date: value.nextSession.date,
+          name: value.nextSession.name,
+          letter: value.nextSession.letter ?? null,
+        }
+      : null,
+    stillHere: value.stillHere
+      ? {
+          sessionId: value.stillHere.sessionId,
+          date: value.stillHere.date,
+          name: value.stillHere.name,
+        }
+      : null,
     unfinishedWorkouts: value.unfinishedWorkouts.map((item) => ({ ...item })),
     nextSkip: value.nextSkip == null ? null : Number(value.nextSkip),
     todayCoverage: value.todayCoverage
@@ -71,6 +95,118 @@ export interface WorkoutSummary {
   exercises: number;
   sets: number;
   setsLogged: number;
+}
+
+/** A session of TB Gym's starter on its follower's day (TRN-039, CX14a's `ClientStarterSessionView`). */
+export interface StarterSessionDay {
+  readonly sessionId: string;
+  /** A, B, … by its place in its program week. */
+  readonly letter: string;
+  /** As the page before a session names it: "Day A". */
+  readonly name: string;
+  readonly weekNumber: number;
+  /** The day it is placed on, or the day it was done once done. */
+  readonly day: string;
+  /** The moves a start would take now. */
+  readonly exerciseCount: number;
+}
+
+/** A move of the session due: the library's name, its guide (`SessionGuide`) and last time (TRN-029). */
+export interface StarterMoveDay {
+  readonly exerciseId: string;
+  readonly name: string;
+  readonly guide: SessionGuideExerciseView;
+  /** The trainee's own last sets of it, in the unit they were logged in; null the first time. */
+  readonly lastTime: PreviousExercisePerformanceView | null;
+}
+
+/** The starter's session due today, or still here from an earlier day of this house week (L83). */
+export interface StarterDueDay extends StarterSessionDay {
+  readonly stillHere: boolean;
+  readonly moves: readonly StarterMoveDay[];
+  /** While still here, the day "Move it to" names (CX14b2 sends it); null when there is none. */
+  readonly moveTo: string | null;
+}
+
+/** TB Gym's starter as its follower's day holds it (`StarterWeek` 2.0, CX14a): nothing in it counts a miss. */
+export interface StarterDay {
+  readonly programName: string;
+  readonly followId: string;
+  readonly version: number;
+  /** This house week's first day, which a pause names. */
+  readonly weekOf: string;
+  readonly programWeek: number;
+  readonly weekCount: number;
+  readonly weekSessionCount: number;
+  readonly weekDoneCount: number;
+  readonly doneCount: number;
+  readonly sessionCount: number;
+  readonly startsOn: string;
+  readonly paused: boolean;
+  /** Today is the house week's first day and the week places a session after today. */
+  readonly newWeek: boolean;
+  readonly minutesPerSession: number | null;
+  readonly due: StarterDueDay | null;
+  readonly doneToday: StarterSessionDay | null;
+  readonly weekDoneToday: boolean;
+  readonly next: StarterSessionDay | null;
+  /** The day its first session ever was finished; null while none was. */
+  readonly firstDoneOn: string | null;
+  readonly finished: boolean;
+}
+
+const wholeNumber = (value: number | string): number => Number(value);
+
+function mapStarterSession(view: ClientStarterSessionView): StarterSessionDay {
+  return {
+    sessionId: view.sessionId,
+    letter: view.letter,
+    name: view.name,
+    weekNumber: wholeNumber(view.weekNumber),
+    day: view.day,
+    exerciseCount: wholeNumber(view.exerciseCount),
+  };
+}
+
+export function mapStarterDay(view: ClientStarterDayView): StarterDay {
+  const due = view.due;
+  return {
+    programName: view.programName,
+    followId: view.followId,
+    version: wholeNumber(view.version),
+    weekOf: view.weekOf,
+    programWeek: wholeNumber(view.programWeek),
+    weekCount: wholeNumber(view.weekCount),
+    weekSessionCount: wholeNumber(view.weekSessionCount),
+    weekDoneCount: wholeNumber(view.weekDoneCount),
+    doneCount: wholeNumber(view.doneCount),
+    sessionCount: wholeNumber(view.sessionCount),
+    startsOn: view.startsOn,
+    paused: view.paused,
+    newWeek: view.newWeek,
+    minutesPerSession:
+      view.minutesPerSession === null || view.minutesPerSession === undefined
+        ? null
+        : wholeNumber(view.minutesPerSession),
+    due: due
+      ? {
+          ...mapStarterSession(due),
+          stillHere: due.stillHere,
+          moves: due.exercises.map((move) => ({
+            exerciseId: move.exerciseId,
+            name: move.name,
+            guide: move.guide,
+            lastTime: move.lastTime ?? null,
+          })),
+          moveTo: due.moveTo ?? null,
+        }
+      : null,
+    doneToday: view.doneToday ? mapStarterSession(view.doneToday) : null,
+    weekDoneToday: view.weekDoneToday,
+    next: view.next ? mapStarterSession(view.next) : null,
+    firstDoneOn: view.firstDoneOn ?? null,
+    finished: view.finished,
+  };
 }
 
 /** "Week 4 of 6": the week of the program running today, the hero card's kicker (M1, audit UIQ-16). */
@@ -116,7 +252,24 @@ export type TrainingCard =
       /** The house's day it was started on. */
       startedOn: string;
     }
-  | { kind: 'rest-day'; next: { date: string; name: string } | null }
+  | {
+      kind: 'rest-day';
+      next: { date: string; name: string } | null;
+      /** A session of this house week not started, which Training's "Do it now" takes (CX14b, L88). */
+      stillHere: { sessionId: string; date: string; name: string } | null;
+    }
+  /** TB Gym's starter's session due today, or still here from an earlier day of this week (CX14b). */
+  | { kind: 'starter-due'; starter: StarterDay; due: StarterDueDay }
+  /** A starter session finished today, and whether it finished its program week. */
+  | {
+      kind: 'starter-done';
+      starter: StarterDay;
+      done: StarterSessionDay;
+      weekDone: boolean;
+      next: StarterSessionDay | null;
+    }
+  /** A day of the starter with nothing due: before its start day, a rest day, a new week or a paused one. */
+  | { kind: 'starter-rest'; starter: StarterDay; next: StarterSessionDay | null; everDone: boolean }
   | { kind: 'week-not-shared' }
   | { kind: 'between-programs'; startsOn: string }
   | { kind: 'nothing-assigned' };
@@ -209,18 +362,52 @@ export function trainingCard(
 
   // No workout today: the coverage says why, so a gap or an unshared week is never a rest day.
   const coverage = upcoming.todayCoverage;
-  if (!coverage?.activeBlock) {
-    return coverage?.nextBlockStartDate
-      ? { kind: 'between-programs', startsOn: coverage.nextBlockStartDate }
-      : { kind: 'nothing-assigned' };
+  if (coverage?.activeBlock) {
+    if (!coverage.activeBlock.isCurrentWeekPublished) {
+      return { kind: 'week-not-shared' };
+    }
+    return {
+      kind: 'rest-day',
+      next: upcoming.nextSession
+        ? { date: upcoming.nextSession.date, name: upcoming.nextSession.name }
+        : null,
+      stillHere: upcoming.stillHere,
+    };
   }
-  if (!coverage.activeBlock.isCurrentWeekPublished) {
-    return { kind: 'week-not-shared' };
+  // TB Gym's starter stands where a program's day would (CX14b): the server sends it only while no program block
+  // covers today (L85), so a running program always wins, and a program still to come waits behind it.
+  if (day.starter) return starterCard(mapStarterDay(day.starter));
+  return coverage?.nextBlockStartDate
+    ? { kind: 'between-programs', startsOn: coverage.nextBlockStartDate }
+    : { kind: 'nothing-assigned' };
+}
+
+/**
+ * The starter's card (CX14b): a session due or still here first (the plate's START opens it), then one finished today,
+ * then a day with nothing due. A session still here is said by its day, never counted (R11).
+ */
+function starterCard(starter: StarterDay): TrainingCard {
+  if (starter.due) return { kind: 'starter-due', starter, due: starter.due };
+  if (starter.doneToday) {
+    return {
+      kind: 'starter-done',
+      starter,
+      done: starter.doneToday,
+      weekDone: starter.weekDoneToday,
+      next: starter.next,
+    };
   }
   return {
-    kind: 'rest-day',
-    next: upcoming.nextSession
-      ? { date: upcoming.nextSession.date, name: upcoming.nextSession.name }
-      : null,
+    kind: 'starter-rest',
+    starter,
+    next: starter.next,
+    everDone: starter.firstDoneOn !== null,
   };
 }
+
+/** The starter's three kinds of Today's card. */
+export const STARTER_KINDS: readonly TrainingCard['kind'][] = [
+  'starter-due',
+  'starter-done',
+  'starter-rest',
+];

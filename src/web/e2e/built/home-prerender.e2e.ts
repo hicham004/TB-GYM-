@@ -764,7 +764,7 @@ test.describe('the way back, on a phone that kept a trainee signed in (trainee f
 
     const bar = page.getByRole('region', { name: 'Welcome back' });
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole('link', { name: 'Open Today' })).toHaveAttribute(
+    await expect(bar.getByRole('link', { name: 'Open my week' })).toHaveAttribute(
       'href',
       '/auth/sign-in',
     );

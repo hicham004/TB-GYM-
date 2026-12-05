@@ -47,7 +47,7 @@ describe('HomeWayBack (trainee fix plan CX08b, Q8)', () => {
     TestBed.resetTestingModule();
   });
 
-  it('is a region named Welcome back that says so, with Open Today to sign-in and Hide, and takes no focus', async () => {
+  it('is a region named Welcome back that says so, with Open my week to sign-in and Hide, and takes no focus', async () => {
     const before = document.activeElement;
     const { host } = await render();
 
@@ -56,7 +56,7 @@ describe('HomeWayBack (trainee fix plan CX08b, Q8)', () => {
     expect(query(region, 'p').textContent?.trim()).toBe('Welcome back.');
     const open = query<HTMLAnchorElement>(region, 'a');
     expect(open.getAttribute('href')).toBe('/auth/sign-in');
-    expect(open.textContent?.replace(/\s+/g, ' ').trim()).toBe('Open Today→');
+    expect(open.textContent?.replace(/\s+/g, ' ').trim()).toBe('Open my week→');
     expect(query(open, '.quiet__mark').getAttribute('aria-hidden')).toBe('true');
     expect(query<HTMLButtonElement>(region, 'button').textContent?.trim()).toBe('Hide');
     expect(query<HTMLButtonElement>(region, 'button').type).toBe('button');

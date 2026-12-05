@@ -872,7 +872,11 @@ window taller than 32rem, flat in the dock's row elsewhere. The dock tells the s
 page once a navigation has ended, so a cold start off Today adds the day's two reads and a move between
 places adds none. Today hands its day over only in the frame its card is drawn. Since R7.2c the plate is
 Today's one button: the card's filled link is gone (Open workout, Continue workout, Carry on) and the
-workout's name is the card's link, stretched over it. Today's reveal (`features/dashboard/open-moment.ts`)
+workout's name is the card's link, stretched over it. Since the trainee fix plan's CX14b1 the card's kinds include TB
+Gym's starter (`starter-due`, `starter-done`, `starter-rest`, from CX14a's `starter` on the day read), decided in
+`trainingCard` so the dock decides as Today does; on Today the starter's START opens the session's page before it starts
+(`/training/house-sessions/{id}`), which the reveal takes too, and Today reads `HouseCoachStore` (lazy) only on a day
+that shows one of {Coach}'s lines. Today's reveal (`features/dashboard/open-moment.ts`)
 listens on the document while Today is on screen, so START and CONTINUE grow the day's card (marked
 `data-day-card`), or the plate's own box when no part of the card is in the window, into the player; the
 dock holds no reveal code. The plate's moves (the press, a new look fading in, and after the player the

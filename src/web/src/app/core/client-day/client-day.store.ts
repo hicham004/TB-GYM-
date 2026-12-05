@@ -15,7 +15,10 @@ import { mapUpcomingTraining, trainingCard, type TrainingCard } from './client-d
 export interface KeptDay {
   readonly localDate: string;
   readonly kind: TrainingCard['kind'];
-  /** The player's address for the day's workout: a session's id, or the workout's own id for one's own. */
+  /**
+   * The player's address for the day's workout: a session's id, or the workout's own id for one's own; for TB Gym's
+   * starter (CX14b) the session's, whose page before it starts the plate opens.
+   */
   readonly sessionId: string | null;
   readonly name: string | null;
   readonly setsLogged: number;
@@ -94,6 +97,31 @@ export function keptDayOf(card: TrainingCard, localDate: string, markedDone: boo
         name: card.workout.name,
         setsLogged: card.summary.setsLogged,
         sets: card.summary.sets,
+      };
+    // TB Gym's starter (CX14b): the session due opens its page from the plate; the others keep theirs for the name.
+    case 'starter-due':
+      return {
+        ...base,
+        sessionId: card.due.sessionId,
+        name: card.due.name,
+        setsLogged: 0,
+        sets: 0,
+      };
+    case 'starter-done':
+      return {
+        ...base,
+        sessionId: card.done.sessionId,
+        name: card.done.name,
+        setsLogged: 0,
+        sets: 0,
+      };
+    case 'starter-rest':
+      return {
+        ...base,
+        sessionId: card.next?.sessionId ?? null,
+        name: card.next?.name ?? null,
+        setsLogged: 0,
+        sets: 0,
       };
     default:
       return { ...base, sessionId: null, name: null, setsLogged: 0, sets: 0 };

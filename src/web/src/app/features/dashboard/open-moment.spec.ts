@@ -5,6 +5,7 @@ import { fakeMotion } from '../../../testing/motion-fake';
 import type { Motion } from '../../core/motion/motion';
 import {
   OPEN_MOMENT,
+  PLATE_TO_PLAYER,
   preloadPlayer,
   REVEAL_CAP_MS,
   REVEAL_CLASS,
@@ -124,6 +125,19 @@ describe('revealTarget (W7, R7.2c)', () => {
       plate.link,
     );
     expect(motion.allowed).toHaveBeenCalledWith(OPEN_MOMENT);
+  });
+
+  it('takes the plate’s START for TB Gym’s starter, which opens the session’s page, and the card’s name to it (CX14b)', () => {
+    withViewTransitions(vi.fn());
+    const motion = fakeMotion({ allowed: true }) as unknown as Motion;
+    const plate = plateLink('/training/house-sessions/starter-a');
+    expect(plate.link.matches(PLATE_TO_PLAYER)).toBe(true);
+    expect(revealTarget(clicked(plate.picture), document, motion)).toBe(plate.link);
+    const { link } = cardWithLink();
+    link.setAttribute('href', '/training/house-sessions/starter-a');
+    expect(revealTarget(clicked(link), document, motion)).toBe(link);
+    // Grown from the day's card while it shows.
+    expect(revealFrom(plate.link, document)).not.toBeNull();
   });
 
   it('leaves every other click to RouterLink: a modifier, another button, another link, the plate to Today, a card without the day’s mark, no feature, no motion', () => {

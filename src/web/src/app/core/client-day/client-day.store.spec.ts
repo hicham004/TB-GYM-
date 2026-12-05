@@ -3,6 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scheduledDay, restDay, upcomingView } from '../../../testing/client-day-fixtures';
+import {
+  starterDayRead,
+  starterDue,
+  starterSession,
+  starterUpcoming,
+  TODAY,
+} from '../../../testing/today-fixtures';
 import { ApiClient } from '../api/api-client';
 import { TenantContext } from '../tenancy/tenant-context';
 import { TenantStore } from '../tenancy/tenant.store';
@@ -11,6 +18,7 @@ import {
   ClientDayStore,
   DAY_REREAD_AFTER_MS,
   DAY_REREAD_EVERY_MS,
+  keptDayOf,
   type PlayerWord,
 } from './client-day.store';
 
@@ -44,6 +52,44 @@ describe('ClientDayStore', () => {
   afterEach(() => {
     vi.useRealTimers();
     TestBed.resetTestingModule();
+  });
+
+  it('keeps TB Gym’s starter by the session the card names: the one due, the one done, else the next (CX14b)', () => {
+    const due = trainingCard(starterDayRead({ due: starterDue() }), starterUpcoming(), false);
+    expect(keptDayOf(due, TODAY, false)).toEqual({
+      localDate: TODAY,
+      kind: 'starter-due',
+      markedDone: false,
+      sessionId: 'starter-a',
+      name: 'Day A',
+      setsLogged: 0,
+      sets: 0,
+    });
+    const done = trainingCard(
+      starterDayRead({ doneToday: starterSession(), firstDoneOn: TODAY }),
+      starterUpcoming(),
+      false,
+    );
+    expect(keptDayOf(done, TODAY, false)).toMatchObject({
+      kind: 'starter-done',
+      sessionId: 'starter-a',
+      name: 'Day A',
+    });
+    const next = starterSession({
+      sessionId: 'starter-b',
+      letter: 'B',
+      name: 'Day B',
+      day: '2026-09-23',
+    });
+    const rest = trainingCard(starterDayRead({ next }), starterUpcoming(), false);
+    expect(keptDayOf(rest, TODAY, true)).toMatchObject({
+      kind: 'starter-rest',
+      sessionId: 'starter-b',
+      name: 'Day B',
+      markedDone: true,
+    });
+    const paused = trainingCard(starterDayRead({ paused: true }), starterUpcoming(), false);
+    expect(keptDayOf(paused, TODAY, false)).toMatchObject({ sessionId: null, name: null });
   });
 
   it('keeps what Today hands over, in the frame its card is drawn, and reads nothing on Today', async () => {

@@ -630,7 +630,7 @@ test.describe('the way back', () => {
     const bar = wayBack(page);
     await expect(bar).toBeVisible();
     await expect(bar.locator('p')).toHaveText('Welcome back.');
-    await expect(bar.getByRole('link', { name: 'Open Today' })).toHaveAttribute(
+    await expect(bar.getByRole('link', { name: 'Open my week' })).toHaveAttribute(
       'href',
       '/auth/sign-in',
     );
@@ -663,7 +663,7 @@ test.describe('the way back', () => {
     await expect(bar).toBeVisible();
     const parts = [
       bar.locator('p'),
-      bar.getByRole('link', { name: 'Open Today' }),
+      bar.getByRole('link', { name: 'Open my week' }),
       bar.getByRole('button', { name: 'Hide' }),
     ];
     const boxes = await Promise.all(parts.map(async (part) => (await part.boundingBox())!));
@@ -712,7 +712,7 @@ test.describe('the way back', () => {
     // From the skip link, the page's first stop, the bar comes next, before the header.
     await page.locator('.skip-link').focus();
     await page.keyboard.press('Tab');
-    await expect(wayBack(page).getByRole('link', { name: 'Open Today' })).toBeFocused();
+    await expect(wayBack(page).getByRole('link', { name: 'Open my week' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(wayBack(page).getByRole('button', { name: 'Hide' })).toBeFocused();
     await page.keyboard.press('Enter');
@@ -731,12 +731,12 @@ test.describe('the way back', () => {
     await expect(wayBack(page)).toHaveCount(0);
   });
 
-  test('Open Today opens sign-in, its box ticked from the same mark', async ({ page }) => {
+  test('Open my week opens sign-in, its box ticked from the same mark', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openMarkedHome(page);
 
-    await wayBack(page).getByRole('link', { name: 'Open Today' }).click();
+    await wayBack(page).getByRole('link', { name: 'Open my week' }).click();
 
     await expect(page).toHaveURL(/\/auth\/sign-in$/);
     await expect(page.getByRole('checkbox', { name: /Keep me signed in/ })).toBeChecked();

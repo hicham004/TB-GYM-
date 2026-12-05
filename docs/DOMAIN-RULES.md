@@ -313,7 +313,7 @@ display settings hold nothing about the person and keep their own keys. The mark
 no name, id or email: it is set after a sign-in kept on this phone by someone who trains with TB Gym (the password
 page's box ticked, or sign-in's box ticked by an account with a Client membership of the house) and removed by any
 other sign-in. At `/`, with nobody signed in and the mark there, once the app is live, a bar "Welcome back." floats
-over the window's foot with "Open Today →", which opens sign-in, and Hide, which removes the mark (what is kept moves
+over the window's foot with "Open my week →" (CX14b; "Open Today →" before), which opens sign-in, and Hide, which removes the mark (what is kept moves
 to session storage, as the rule asks); it is never drawn at `/about`, for someone signed in or in the build-time
 render, and the page's end gains its room. Sign-in's "Keep me signed in" starts ticked where the mark is, with "Not
 your phone? Untick this.". A
@@ -566,6 +566,8 @@ outside the house, 403 for staff, a former client and another space's member); n
 on Food, in the dock, in a tier's name, in a notice or in an email (NOT-006). The photo is a static file of the web
 build (`HOUSE_COACH_PHOTO`, none until the owner's word, CX10b), never a media asset, so MED-016 to MED-018 do not
 reach it; with no photo the card shows no face and never initials. Me's who-can-see sentence keeps its words.
+Since CX14b1 the card's first name also labels {Coach}'s lines on a starter's Today ("— {name}, to everyone starting
+out"), read only on a day that shows one; unlabelled while the card names nobody.
 While a trainee's Max plan grants (SUB-019's tier, SUB-021; notes plan N9c5, the owner's word of 11 Nov 2026: Max is
 TB Gym coaching them) the house coaches them as a coach's client is coached, read on the server each time from the
 house's day and never stored: Coach attention reads them as any client (without the plan lines, their money asks
@@ -2064,7 +2066,10 @@ is done and is null from the next, and for anyone else; a coach's client's read 
 reading also gives the held program week's sessions in order, each with its letter, its day (placed, else the day it was
 done this week, else none), done and moved, and the day the last of them was done once all are (never in a week that
 places nothing); and, for a finish, its session's letter and whether it came back: placed on an earlier day of this
-week or in an earlier house week, as things stood on the day it was done with that finish set aside.
+week or in an earlier house week, as things stood on the day it was done with that finish set aside. On screen (CX14b1)
+Today draws the starter's card from that read alone, a session due or still here as the hero whose name opens its page
+before it starts and whose plate reads START there (never starting it), and every next session's name a link to that
+page, so a session can be done early; a session still here is said by its day, never counted or called missed (R11).
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

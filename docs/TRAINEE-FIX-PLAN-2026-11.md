@@ -124,7 +124,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX13d | The first run · `/train` in phase B's words, with CX19c's card still first below the first screen | Q2 (a): CX19c's card stays first below the first screen. Left out: WhatsApp on /train (CX30); below the first screen, the program names, the three tiers with what each holds, and their prices (CX24's public read). | Done · 2026-12-05 · d1afb0e; one line added to Waiting for the owner |
 | CX14a1 | Today is the week · the server: the starter's week (StarterWeek 2.0), a move's two day checks, the starter's day on Today | Split from CX14a by its chat (2026-12-05): items 1 to 3. Q4 (a), 2 Dec, through the facts the plate reads. Defaults 9 and 10. Left out: items 4 to 7 (CX14a2); a screen to move a session to an earlier day, or more than six days ahead. | Done · 2026-12-05 · 6d0727f; four lines added to Waiting for the owner |
 | CX14a2 | Today is the week · the server: the day's facts, Upcoming's next and still here, the bar's standing, the finish's next session | Split from CX14a by its chat (2026-12-05): items 4 to 7, on CX14a1's `StarterWeek` 2.0. R11. Left out: as CX14a1's. | Done · 2026-12-05 · da256df; six lines added to Waiting for the owner |
-| CX14b | Today is the week · on Today: the M0 edit, the bar, the starter's card, still here, Pause this week, the Pro card beside the starter, the way back's "Open my week" | Q4 (a): START on a starter's day, a tap opening the day, never starting it; a program's session still here keeps the rest day's plate. The coachless plan's labelled lines, with Q2 (a)'s first name once CX19c's card settings hold it. Rule 5: the Pro card's "Choose a program" outlined beside START. Left out: a coach's client's missed session on Today; L21 (CX20). | Open |
+| CX14b1 | Today is the week · on Today: the M0 edit, the starter's card, still here, the Pro card beside the starter, the way back's "Open my week" | Split from CX14b by its chat (2026-12-05): items 1, 2, 4 (but "Move it to"), 5 and 8. Q4 (a): START on a starter's day, a tap opening the session's page, never starting it; a program's session still here keeps the rest day's plate. The coachless plan's labelled lines, with Q2 (a)'s first name once CX19c's card settings hold it. Rule 5: the Pro card's "Choose a program" outlined beside START. Left out: items 3, 6 and 7 and "Move it to" (CX14b2); a coach's client's missed session on Today; L21 (CX20). | Open |
+| CX14b2 | Today is the week · on Today: the bar, Pause this week and "Move it to", the bar's moves | Split from CX14b by its chat (2026-12-05): items 3, 6 and 7, and item 4's "Move it to", on CX14b1's cards. Left out: as CX14b1's. | Open |
 | CX14c | Today is the week · the plate: the next session's letters, the full ring, the tick after a reload | Q4 (a), 2 Dec: the next day's letters, a full ring when the week is done. Left out: nothing. | Open |
 | CX14d | Today is the week · the finish and the asks: what comes next, the starting line's count, a logger's days, Next up, one ask | No owner decision: the coachless plan's 3.4, 4.1 and 5.6 words. A Max trainee is not asked days a week. Left out: "best deadlift" on Next up; a memory line; the calendar line and the install moment (CX29). | Open |
 | CX14e | Today is the week · the staff's starter line | CLI-013 and the coachless plan's default 19: the coach reads the starter's progress, the Owner who coaches nobody a count. Left out: nothing. | Open |
@@ -5958,6 +5959,16 @@ ARCHITECTURE.md's upcoming and week reads. Every sentence under Builds and Small
 
 **Split, if the session runs short.** First items 1, 2, 4, 5 and 8 (the M0 edit, the kinds with their words and the plate, the Pro card beside the starter, a program's still here, the way back's words), with "Move it to" waiting; then items 3, 6 and 7 (the bar, Pause this week and the move, the bar's moves).
 
+**Split.** Its chat split it so (2026-12-05), as above. CX14b1 builds items 1, 2, 4 without "Move it to", 5 and 8: the
+UI plan's call (4) and M0 table; the three starter kinds and `rest-day`'s `stillHere` in `client-day.models.ts`
+(`mapStarterDay`, `STARTER_KINDS`), `keptDayOf`, `plateOf` and `PLATE_TO_PLAYER`; the starter's card in
+`client-today.html` with its words in the new pure `today-starter.models.ts` and its styles in the new
+`today-starter.scss`; {Coach}'s lines read through `HouseCoachStore` only on a day that shows one; the Pro card's
+`outlined` input on `today-plan-line`; the program's still-here line; "Open my week". CX14b2 builds items 3, 6 and 7
+and "Move it to" (the bar on Today, deferred, which `coreDrawn` waits for; Pause this week, Carry on and the move
+through `starter-api.ts`; the bar's moves behind `CX14`), on CX14b1's cards; its tests are this row's that name the
+bar, the menu, Pause, Carry on and Move.
+
 **Rules and docs.** The UI plan's call (4) and §5 M0 "Its looks" (item 1); §5 M1 Today (the bar for a trainee, its line, the starter's card, a program's still here, Pause this week, the Pro card beside the starter); §3 Motion (the switch `CX14`); §6 glossary ("still here", "Carry on this week", "Open my week"). TRN-039 (CX13a's, raised by CX14a) gains its on-screen sentence. CLI-026, one line: the first name in CX19c's card settings labels {Coach}'s lines on Today. Wherever CX08b2 wrote the way back's words (CLI-019's bar, the UI plan's §4 bullet "No service worker, on purpose"), they read "Open my week", and section 3's line "CX08b2 · "Open Today" until CX14." is marked done. ARCHITECTURE.md's client shell paragraph: the bar, deferred on Today.
 
 **Tests.** Vitest: the card's function in `today.models.spec.ts`, which tests `trainingCard` (each new kind from fixed reads, the order of precedence, a program block winning over the starter, `stillHere` on a rest day); `client-day.store.spec.ts` (`keptDayOf` for each kind; `starter-rest` taking the done mark); `today-plate.spec.ts` (the looks table gains the starter's kinds, on Today and off it, START linking to the session's page; `stillHere` keeps the rest day's look); `ui/week-bar.spec.ts`, extended (the pairs for each kind and state, today's pair, the collars from `doneOn`, the bare bar, the line in every state, the hidden days, seven pairs at most, the moves once and never on a first draw, reduced motion and the switch); `starter-api.spec.ts` (pause, carry on and move: their addresses and bodies with the version); `client-today.spec.ts` (every card above; no options menu before the house week holding the start day; Pause, Carry on and Move each sent only after `CsrfService.refresh()` has resolved, the order pinned, with the version, then the day and the week read again, their refusals said; no Move with `moveTo` null; the program's still-here link to Training; the Pro card on a starter's day, outlined beside START and filled on a rest day; a due trainee still handed to `/start` before the core draws; a coach's client unchanged; a trainee's Today waiting for the bar, and not for the whole patience); `open-moment.spec.ts` (`PLATE_TO_PLAYER` takes a starter session's page); `home-way-back.spec.ts` ("Welcome back." with "Open my week →", opening sign-in). Playwright mocked: `client-today.e2e.ts` gains a trainee's Today in each state at 390 px, 360 px at 200% text and dark, read by its text, axe and the keyboard order (the menu, the card's link, Move), with two new baselines looked at (a starter's training day and a rest day at 390 px); a coach's client's baselines unchanged; `client-dock.e2e.ts`: START on a starter's day opening the session's page, TODAY on Training; `home.e2e.ts` and `built/home-prerender.e2e.ts` where they read the way-back bar's link. Live, on a fresh demo in a throwaway database of the chat's own, the house filled as `artifacts/demo-day/house-setup/setup.mjs` does, then Full Body Starter given CX19a's facts and Start here through the listing's PUT: a trainee who picks today and a later day reads Today, the plate's START and Day A's page; a second whose chosen days are after today reads the rest card and starts a workout of their own from it; Pause and Carry on by keyboard, the first pause sent straight after signing in, with no reload. States today's date cannot reach (a missed day, a new week) are proven mocked, since the server's date does not move (the coachless review's section 7), and the report says which. Stills for its own check only.
@@ -8753,7 +8764,8 @@ Rows add their lines here: the row, the question, what was built, the other way,
   Recommendation: keep, as the row's rule says.
 - **CX08b2 · "Open Today" until CX14.** The plan's words for the bar are "Open my week", and Today is not the week
   yet. Built: the bar reads "Welcome back." and "Open Today →"; CX14 changes the link's words when Today becomes the
-  week. The other way: "Open my week" now. Recommendation: keep.
+  week. The other way: "Open my week" now. Recommendation: keep. **Done** in CX14b1 (2026-12-05): the bar reads "Open
+  my week →".
 - **CX08b2 · where "Open Today" lands.** The row says it opens sign-in. Built: sign-in with no return address, as the
   homepage's own Sign in, so the person lands on Today in the space they were last in (the chosen workspace outlives
   the ended sign-in, CLI-019); for a trainee that is the house. The other way: sign-in returning to `/train`, which
@@ -9124,6 +9136,24 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
 - **CX14b · the Pro card beside the starter.** Built: a Pro trainee following the free starter keeps "Choose a
   program", outlined on a day the plate reads START and filled on the other days. The other way: no Pro card while the
   starter runs. Recommendation: keep.
+- **CX14b1 · the week's end in a program's still-here line.** The row writes "the week ends {Sun}." while its item 4
+  names a day within six days by its whole weekday. Built: "the week ends Sunday." ("the week ends today." on its last
+  day). The other way: "Sun". Recommendation: keep, one way of naming a near day on the card.
+- **CX14b1 · no guide line before the start day.** The row asks for the session's guide line there "where CX11a2's
+  guide holds one". Today's read carries the moves and their guide only for the session due, not for `next`, so built:
+  "Tomorrow · Day A" and "about 35 minutes · 4 moves", the session's page one tap away showing the guide. The other way:
+  CX14a's read gains `next`'s guide (a server change). Recommendation: keep.
+- **CX14b1 · the next session's name a link in every line that names it.** The row links it in the "Next:" lines.
+  Built: also in the paused week's "Day B is next, on Tuesday.", the new week's "Day B is Tuesday." and the day before
+  the start's "Tomorrow · Day A", so it can be read or done early from any of them. The other way: "Next:" lines only.
+  Recommendation: keep.
+- **CX14b1 · "At the gym today anyway?" on the day a session was done.** The row offers it "on a starter's day with
+  nothing due or begun". Built: on a rest day, a paused or new week, before the start, and after today's session is
+  done ("Day A done."). The other way: rest days only. Recommendation: keep; a second workout that day is the trainee's
+  own.
+- **CX14b1 · a session due over one done today.** With a session done today and another still here, the card shows
+  the one still here (the plate's START opens it), not "Day A done.". The other way: the one done, the other named as
+  next. Recommendation: keep.
 - **CX14c · the plate's day letters name a day within the next six days; a session further away leaves the quiet
   plate, so "THU" never points at the wrong week.** The other way: letters for any next session. Recommendation: keep.
 - **CX14d · the finish's tiles become one line in TB Gym's own space ("34 min · 8 sets · 4 moves"), with no volume; a

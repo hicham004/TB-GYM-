@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile, UpdateClientIntakeRequest } from '../../core/api/api.models';
-import type { ClientTrainingDayResult, OwnWorkoutView } from '../../core/api/generated';
+import type {
+  ClientTrainingDayResult,
+  HouseCoachCardView,
+  OwnWorkoutView,
+} from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
@@ -31,7 +35,17 @@ import { fakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import { dayWithOwn, ownWorkout, trainingWeek } from '../../../testing/own-workout-day-fixtures';
 import { routinesView, routineView } from '../../../testing/own-workout-fixtures';
 import { HOUSE_NAME } from '../../../testing/platform-admin-fixtures';
-import { day, fakeClientAccess, TODAY, upcoming, workout } from '../../../testing/today-fixtures';
+import {
+  day,
+  fakeClientAccess,
+  starterDayRead,
+  starterDue,
+  starterSession,
+  starterUpcoming,
+  TODAY,
+  upcoming,
+  workout,
+} from '../../../testing/today-fixtures';
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans } from '../account/house-plans.models';
 import type { HousePlansView } from '../../core/api/generated';
@@ -91,9 +105,20 @@ async function render(
     housePlans?: ReturnType<typeof vi.fn>;
     /** The open space is TB Gym's own (its membership's `isHouse`); a coach's space unless said (CX03b2). */
     house?: boolean;
+    /** What `GET /api/house/coach` answers (CX14b's {Coach} lines): a card, none (a 204, the default) or a failure. */
+    houseCoach?: HouseCoachCardView | null | 'fail';
     providers?: unknown[];
   } = {},
 ) {
+  const coachRead = vi.fn(() => {
+    const answer = options.houseCoach ?? null;
+    if (answer === 'fail') return throwError(() => new HttpErrorResponse({ status: 500 }));
+    return of(
+      answer === null
+        ? new HttpResponse<HouseCoachCardView | null>({ status: 204, body: null })
+        : new HttpResponse<HouseCoachCardView | null>({ status: 200, body: answer }),
+    );
+  });
   const brand = {
     logoUrl: signal(options.logoUrl ?? null),
     name: signal<string | null>(options.spaceName ?? 'Atlas Performance'),
@@ -161,6 +186,8 @@ async function render(
       { provide: OwnWorkoutApi, useValue: ownApi },
       { provide: ClientAccessStore, useValue: options.access ?? fakeClientAccess() },
       { provide: CsrfService, useValue: { refresh: vi.fn().mockResolvedValue(undefined) } },
+      // HouseCoachStore's one read (CX14b): the real store, over this answer.
+      { provide: HttpClient, useValue: { get: coachRead } },
       {
         provide: AuthStore,
         useValue: {
@@ -195,6 +222,7 @@ async function render(
     tenant,
     house,
     brand,
+    coachRead,
     read: () => (host.textContent ?? '').replace(/\s+/g, ' '),
   };
 }
@@ -3522,7 +3550,7 @@ describe('ClientToday and the plate’s arrival (UI plan R7.2b)', () => {
     });
     const days = TestBed.inject(ClientDayStore);
     // As a move from another page leaves it: a day the store read itself, a rest day.
-    days.fromToday({ kind: 'rest-day', next: null }, TODAY, false);
+    days.fromToday({ kind: 'rest-day', next: null, stillHere: null }, TODAY, false);
     await settle(fixture);
     expect(host.querySelector('.today-card h2')).toBeNull();
     expect(days.day()).toMatchObject({ kind: 'rest-day' });
@@ -3739,5 +3767,294 @@ describe('ClientToday: the plan line and the Pro card (trainee fix plan CX02b)',
     const busy = await render({ ...onPro({ getOwnPlans: plans(ownPlan()) }) });
     expect(busy.host.querySelector('[data-pro-card]')).toBeNull();
     expect(textOf(line(busy.host))).toBe('Pro runs until Sun 11 Oct.');
+  });
+
+  it('offers TB Gym’s programs beside the free starter too, outlined while the plate’s START holds the page (CX14b, L89)', async () => {
+    const due = await render({
+      ...onPro({ getOwnPlans: plans(ownPlan()) }),
+      day: starterDayRead({ due: starterDue() }),
+      upcoming: starterUpcoming(),
+    });
+    const choose = (host: HTMLElement) =>
+      host.querySelector<HTMLAnchorElement>('[data-pro-card] a[data-choose-program]')!;
+    expect(choose(due.host).classList).toContain('tb-button--outlined');
+    expect(choose(due.host).classList).not.toContain('tb-button--filled');
+    TestBed.resetTestingModule();
+
+    const rest = await render({
+      ...onPro({ getOwnPlans: plans(ownPlan()) }),
+      day: starterDayRead({
+        next: starterSession({ day: '2026-09-23' }),
+        firstDoneOn: '2026-09-17',
+      }),
+      upcoming: starterUpcoming(),
+    });
+    expect(choose(rest.host).classList).toContain('tb-button--filled');
+    TestBed.resetTestingModule();
+
+    // Not on Free, beside the starter either.
+    const free = await render({
+      ...trainee({ getOwnPlans: plans() }),
+      day: starterDayRead({ due: starterDue() }),
+      upcoming: starterUpcoming(),
+    });
+    expect(free.host.querySelector('[data-pro-card]')).toBeNull();
+  });
+});
+
+// ---------- Today is the week (trainee fix plan CX14b1) ----------
+
+describe('ClientToday: TB Gym’s starter on Today, and a program’s session still here (trainee fix plan CX14b)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const RAMI: HouseCoachCardView = { firstName: 'Rami', lineOne: null, lineTwo: null };
+  const card = (host: HTMLElement) => host.querySelector<HTMLElement>('section.today-card')!;
+  const heading = (host: HTMLElement) => card(host).querySelector<HTMLElement>('h2')!;
+  const quote = (host: HTMLElement) => textOf(host.querySelector('[data-coach-line] blockquote'));
+  const label = (host: HTMLElement) => textOf(host.querySelector('[data-coach-line] figcaption'));
+  const dayB = starterSession({
+    sessionId: 'starter-b',
+    letter: 'B',
+    name: 'Day B',
+    day: '2026-09-23',
+  });
+  /** A trainee of the house who follows the starter, whom no program covers, on the house week of Mon 14 Sep. */
+  const starterOf = (
+    read: ClientTrainingDayResult,
+    extra: Omit<Parameters<typeof render>[0] & object, 'day' | 'upcoming'> = {},
+  ) =>
+    render({
+      ...trainee({ getMyTrainingWeek: vi.fn(() => of(trainingWeek())) }),
+      houseCoach: RAMI,
+      ...extra,
+      day: read,
+      upcoming: starterUpcoming(),
+    });
+
+  it('names the session due as a link to its page, with its minutes, its moves and their last time, under {Coach}’s first line', async () => {
+    const { host, coachRead } = await starterOf(starterDayRead({ due: starterDue() }));
+
+    expect(card(host).classList).toContain('today-card--hero');
+    expect(textOf(heading(host))).toBe('Today · Day A');
+    expect(heading(host).querySelector('a')!.getAttribute('href')).toBe(
+      '/training/house-sessions/starter-a',
+    );
+    expect(textOf(card(host).querySelector('.summary'))).toBe('about 35 minutes');
+    const moves = card(host).querySelector('ul.starter-moves')!;
+    expect(moves.getAttribute('aria-label')).toBe('This session’s moves');
+    expect(Array.from(moves.querySelectorAll('.starter-move')).map(textOf)).toEqual([
+      'Goblet squat · 2 × 10',
+      'Push-up · 2 × 6–12',
+    ]);
+    expect(Array.from(moves.querySelectorAll('.starter-last')).map(textOf)).toEqual([
+      'last time 8 kg × 10',
+      'first time',
+    ]);
+    expect(textOf(card(host).querySelector('.hint'))).toBe(
+      'Nothing is recorded until you start the workout.',
+    );
+    expect(quote(host)).toBe('Twice a week is enough to start.');
+    expect(label(host)).toBe('— Rami, to everyone starting out');
+    expect(coachRead).toHaveBeenCalledTimes(1);
+    expect(coachRead).toHaveBeenCalledWith('/api/house/coach', { observe: 'response' });
+    // The plate's START is the day's one button: no own workout offered beside a session due.
+    expect(host.querySelector('[data-starter-own]')).toBeNull();
+    expect(card(host).querySelector('button')).toBeNull();
+    // The store keeps the session the plate opens.
+    expect(TestBed.inject(ClientDayStore).day()).toMatchObject({
+      kind: 'starter-due',
+      sessionId: 'starter-a',
+      name: 'Day A',
+    });
+  });
+
+  it('says a session still here by its day, with no count, no moves and no word of a miss (R11)', async () => {
+    const { host, read } = await starterOf(
+      starterDayRead({ due: starterDue({ stillHere: true, day: '2026-09-17' }) }),
+    );
+
+    expect(textOf(card(host).querySelector('[data-starter-still-here]'))).toBe(
+      'Thursday’s session is still here.',
+    );
+    expect(textOf(heading(host))).toBe('Day A');
+    expect(heading(host).querySelector('a')!.getAttribute('href')).toBe(
+      '/training/house-sessions/starter-a',
+    );
+    expect(card(host).querySelector('.starter-moves')).toBeNull();
+    expect(read()).not.toMatch(/miss|late|behind|overdue/i);
+  });
+
+  it('says a session done today and the next one, then the whole week done with {Coach}’s week-one line', async () => {
+    const done = await starterOf(
+      starterDayRead({
+        doneToday: starterSession(),
+        next: dayB,
+        weekDoneCount: 1,
+        doneCount: 1,
+        firstDoneOn: TODAY,
+      }),
+    );
+    expect(textOf(heading(done.host))).toBe('Day A done.');
+    const next = card(done.host).querySelector('.starter-next')!;
+    expect(textOf(next)).toBe('Next: Wednesday · Day B');
+    expect(next.querySelector('a')!.getAttribute('href')).toBe(
+      '/training/house-sessions/starter-b',
+    );
+    // The first session ever, today: {Coach}'s soreness line waits for tomorrow, and their card is not read.
+    expect(done.host.querySelector('[data-coach-line]')).toBeNull();
+    expect(done.coachRead).not.toHaveBeenCalled();
+    expect(textOf(done.host.querySelector('[data-starter-own]'))).toBe(
+      'At the gym today anyway? Start a workout of your own',
+    );
+    TestBed.resetTestingModule();
+
+    const week = await starterOf(
+      starterDayRead({
+        doneToday: starterSession({ sessionId: 'starter-b', letter: 'B', name: 'Day B' }),
+        weekDoneToday: true,
+        weekDoneCount: 2,
+        doneCount: 2,
+        firstDoneOn: '2026-09-17',
+        next: starterSession({ weekNumber: 2, day: '2026-09-21' }),
+      }),
+    );
+    expect(textOf(heading(week.host))).toBe('Week 1 done.');
+    expect(textOf(card(week.host).querySelector('.summary'))).toBe(
+      '2 of 2. That’s the whole week.',
+    );
+    expect(card(week.host).querySelector('.starter-next')).toBeNull();
+    expect(quote(week.host)).toBe('Week 2 is the same moves, a little heavier.');
+    expect(label(week.host)).toBe('— Rami, to everyone in week one');
+  });
+
+  it('says a rest day with the next session, its day and its minutes, and {Coach}’s soreness line the day after the first', async () => {
+    const rest = await starterOf(starterDayRead({ next: dayB, firstDoneOn: '2026-09-17' }));
+    expect(card(rest.host).classList).not.toContain('today-card--hero');
+    expect(textOf(heading(rest.host))).toBe('Rest day.');
+    expect(textOf(card(rest.host).querySelector('.starter-next'))).toBe(
+      'Next: Wednesday · Day B, about 35 minutes.',
+    );
+    expect(rest.host.querySelector('[data-coach-line]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const sore = await starterOf(starterDayRead({ next: dayB, firstDoneOn: '2026-09-19' }));
+    expect(quote(sore.host)).toBe(
+      'Sore today? That’s normal after a first session. It eases in two or three days. Sharp pain, joint pain or swelling isn’t soreness: rest it, and see a doctor if it stays.',
+    );
+    expect(label(sore.host)).toBe('— Rami, to everyone after session one');
+    TestBed.resetTestingModule();
+
+    const noMinutes = await starterOf(
+      starterDayRead({ next: dayB, firstDoneOn: '2026-09-17', minutesPerSession: null }),
+    );
+    expect(textOf(card(noMinutes.host).querySelector('.starter-next'))).toBe(
+      'Next: Wednesday · Day B.',
+    );
+  });
+
+  it('says a paused week, a new week and the day before the start, each naming the next session’s page', async () => {
+    const paused = await starterOf(
+      starterDayRead({ next: dayB, paused: true, firstDoneOn: '2026-09-17' }),
+    );
+    expect(textOf(heading(paused.host))).toBe('This week is paused.');
+    expect(textOf(card(paused.host).querySelector('.summary'))).toBe(
+      'Day B is next, on Wednesday.',
+    );
+    TestBed.resetTestingModule();
+
+    const fresh = await starterOf(
+      starterDayRead({ next: dayB, newWeek: true, firstDoneOn: '2026-09-17' }),
+    );
+    expect(textOf(heading(fresh.host))).toBe('New week.');
+    expect(textOf(card(fresh.host).querySelector('.summary'))).toBe('Day B is Wednesday.');
+    TestBed.resetTestingModule();
+
+    const before = await starterOf(
+      starterDayRead({ startsOn: '2026-09-21', next: starterSession({ day: '2026-09-21' }) }),
+    );
+    expect(textOf(heading(before.host))).toBe('Tomorrow · Day A');
+    expect(heading(before.host).querySelector('a')!.getAttribute('href')).toBe(
+      '/training/house-sessions/starter-a',
+    );
+    expect(textOf(card(before.host).querySelector('.summary'))).toBe('about 35 minutes · 2 moves');
+    expect(quote(before.host)).toBe('Twice a week is enough to start.');
+  });
+
+  it('shows {Coach}’s line unlabelled while their card names nobody or cannot be read, and never asks on other days', async () => {
+    const none = await starterOf(starterDayRead({ due: starterDue() }), { houseCoach: null });
+    expect(quote(none.host)).toBe('Twice a week is enough to start.');
+    expect(none.host.querySelector('[data-coach-line] figcaption')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const failed = await starterOf(starterDayRead({ due: starterDue() }), { houseCoach: 'fail' });
+    expect(textOf(heading(failed.host))).toBe('Today · Day A');
+    expect(quote(failed.host)).toBe('Twice a week is enough to start.');
+    expect(failed.host.querySelector('[data-coach-line] figcaption')).toBeNull();
+    TestBed.resetTestingModule();
+
+    // A coach's client's day: no starter, no line, no read.
+    const client = await render();
+    expect(client.host.querySelector('[data-coach-line]')).toBeNull();
+    expect(client.host.querySelector('[data-starter-own]')).toBeNull();
+    expect(client.coachRead).not.toHaveBeenCalled();
+  });
+
+  it('starts a workout of one’s own from a starter’s rest day, the token refreshed first', async () => {
+    const { fixture, host, ownApi } = await starterOf(
+      starterDayRead({ next: dayB, firstDoneOn: '2026-09-17' }),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const refresh = vi.mocked(TestBed.inject(CsrfService).refresh);
+    refresh.mockClear();
+
+    press(host, 'Start a workout of your own');
+    await settle(fixture);
+
+    expect(ownApi.start).toHaveBeenCalledWith();
+    expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(
+      ownApi.start.mock.invocationCallOrder[0],
+    );
+    expect(navigate).toHaveBeenCalledWith('/training/today?sessionId=own-new');
+  });
+
+  it('says a program’s session still here on a rest day, linked to Training, by the week’s last day', async () => {
+    const stillHere = { sessionId: 'lower-b', date: '2026-09-17', name: 'Lower B' };
+    const midweek = await render({
+      ...trainee({ getMyTrainingWeek: vi.fn(() => of(trainingWeek())) }),
+      day: { ...day(), localDate: '2026-09-16' },
+      upcoming: upcoming({ localDate: '2026-09-16', stillHere }),
+    });
+    const line = (host: HTMLElement) => card(host).querySelector('[data-still-here]')!;
+    expect(textOf(heading(midweek.host))).toBe('Rest day');
+    expect(textOf(line(midweek.host))).toBe(
+      'Lower B is still here. Do it today; the week ends Sunday.',
+    );
+    expect(line(midweek.host).querySelector('a')!.getAttribute('href')).toBe('/training/program');
+    expect(midweek.read()).not.toContain('Nothing left to do today.');
+    expect(midweek.read()).not.toContain('View training');
+    TestBed.resetTestingModule();
+
+    const lastDay = await render({
+      ...trainee({ getMyTrainingWeek: vi.fn(() => of(trainingWeek())) }),
+      day: day(),
+      upcoming: upcoming({ stillHere }),
+    });
+    expect(textOf(line(lastDay.host))).toBe(
+      'Lower B is still here. Do it today; the week ends today.',
+    );
+    TestBed.resetTestingModule();
+
+    const noWeek = await render({
+      ...trainee({ getMyTrainingWeek: vi.fn(() => throwError(() => new Error('offline'))) }),
+      day: day(),
+      upcoming: upcoming({ stillHere }),
+    });
+    expect(textOf(line(noWeek.host))).toBe('Lower B is still here. Do it today.');
+    TestBed.resetTestingModule();
+
+    // Without one, the rest day reads as before.
+    const plain = await render({ day: day(), upcoming: upcoming() });
+    expect(plain.read()).toContain('Nothing left to do today.');
+    expect(plain.read()).toContain('View training');
   });
 });

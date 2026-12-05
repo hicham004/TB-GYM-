@@ -112,3 +112,89 @@ export const STATES = {
     heading: 'Training is not available',
   },
 } as const;
+
+/** A session of TB Gym's starter on a day (the trainee fix plan's CX14b, on CX14a's read): Day A today by default. */
+export const starterSession = (overrides: Record<string, unknown> = {}) => ({
+  sessionId: '00000000-0000-4000-8000-00000000c0a1',
+  letter: 'A',
+  name: 'Day A',
+  weekNumber: 1,
+  day: TODAY,
+  exerciseCount: 4,
+  ...overrides,
+});
+const starterGuide = (low: number, high: number) => ({
+  programExerciseId: `guide-${low}-${high}`,
+  note: null,
+  workingSetCount: 2,
+  warmUpSetCount: 0,
+  repetitionsLow: low,
+  repetitionsHigh: high,
+  restSeconds: 90,
+  weight: null,
+  weightUnit: null,
+  couldLiftAbout: 12,
+  sets: [],
+});
+const lastTime = (bestLoad: number | null, repetitions: number) => ({
+  date: '2026-09-17',
+  bestLoad,
+  unit: bestLoad === null ? null : 'Kilogram',
+  repetitions,
+  rpe: null,
+});
+/** Day A due: four moves, two done once before. */
+export const starterDue = (overrides: Record<string, unknown> = {}) => ({
+  ...starterSession(),
+  stillHere: false,
+  exercises: [
+    {
+      exerciseId: 'goblet',
+      name: 'Goblet squat',
+      guide: starterGuide(10, 10),
+      lastTime: lastTime(8, 10),
+    },
+    { exerciseId: 'push-up', name: 'Push-up', guide: starterGuide(6, 12), lastTime: null },
+    {
+      exerciseId: 'row',
+      name: 'One-arm dumbbell row',
+      guide: starterGuide(8, 10),
+      lastTime: lastTime(12, 10),
+    },
+    { exerciseId: 'bridge', name: 'Glute bridge', guide: starterGuide(12, 12), lastTime: null },
+  ],
+  moveTo: null,
+  ...overrides,
+});
+/**
+ * The day read of a follower of the starter whom no program covers today: Full Body Starter, two sessions a week for
+ * three weeks, about 35 minutes each, started Thursday 17 Sep; nothing due, done or next unless the test says so.
+ */
+export const starterDay = (starter: Record<string, unknown> = {}) => ({
+  ...day(),
+  starter: {
+    programName: 'Full Body Starter',
+    followId: '00000000-0000-4000-8000-00000000f011',
+    version: 3,
+    weekOf: '2026-09-14',
+    rule: 'StarterWeek',
+    ruleVersion: '2.0',
+    programWeek: 1,
+    weekCount: 3,
+    weekSessionCount: 2,
+    weekDoneCount: 0,
+    doneCount: 0,
+    sessionCount: 6,
+    startsOn: '2026-09-17',
+    paused: false,
+    newWeek: false,
+    minutesPerSession: 35,
+    due: null,
+    doneToday: null,
+    weekDoneToday: false,
+    next: null,
+    firstDoneOn: null,
+    finished: false,
+    ...starter,
+  },
+});

@@ -188,7 +188,13 @@ lists, the same way.
   every day until they start a workout from the card's Start a workout, then CONTINUE if they leave it
   open, then the tick (the other way, an estimate of half a session to a row of its own: on Today the
   plate reads START and presses the card's own start, a write with its busy state and its refusals on the
-  card, the card's filled button goes, and away from Today the plate reads TODAY in lime). (5) The unread
+  card, the card's filled button goes, and away from Today the plate reads TODAY in lime). Changed by the
+  owner's Q4 (a) of 2026-12-02 (the trainee fix plan's CX14b): a trainee of TB Gym's own space reads START on
+  a day their starter places a session, and on a day a starter session of theirs is still here; a tap on
+  Today opens the session's page (`/training/house-sessions/{id}`) and never starts it ("Start Day A" inside
+  it does, after CX15's check); away from Today the plate reads TODAY in lime. A program's session still
+  here leaves the rest day's look, since the player holds no missed session until Training's "Do it now"
+  starts it. The quiet plate beside the start card stays for a trainee with nothing planned. (5) The unread
   number becomes a dot. (6) The frame's small second rim line is not built. (7) The player keeps the
   whole screen, so the plate is not on it; the rest clock the frame put on the plate waits for his go as
   R7.3, and the lift's name on the rim is not built. (8) The chat's composer and the check-in's actions
@@ -1903,7 +1909,7 @@ Tokens are theme-ready from R1, so this costs little later.
   in, and wiped at sign-out. A trainee's password page offers "Keep me signed in on this phone", ticked, with "Not your
   phone? Untick this." under it; sign-in's "Keep me signed in" starts ticked, with the same line, on a phone that holds
   the mark, and its button reads "Getting ready…" until the app is live. At `/` such a phone, with nobody signed in, is
-  greeted once the app is live by a "Welcome back." bar floating over the window's foot ("Open Today →" to sign-in,
+  greeted once the app is live by a "Welcome back." bar floating over the window's foot ("Open my week →" to sign-in, since CX14b,
   Hide), and the reset page reads its link ("Checking your link…") before it asks a password. Not built: iPhone startup images (iOS shows its own
   launch screen until the page paints; not tested without a device), push and offline use.
 
@@ -2895,9 +2901,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   | The day | The plate | A tap on Today | A tap on another page |
   | --- | --- | --- | --- |
   | A session due (the card's `scheduled`) | START on Today, TODAY elsewhere | opens the workout | goes to Today |
+  | TB Gym's starter, a session placed today or still here from an earlier day of this week (`starter-due`, the trainee fix plan's CX14b, the owner's Q4 (a)) | START on Today, TODAY elsewhere; named "Start workout: {Day A}" and "Today: {Day A} is due" | opens the session's page, `/training/house-sessions/{id}`, which never starts it (its "Start Day A" does) | goes to Today |
   | A workout begun (`in-progress`, an earlier day's included, or one's own) | CONTINUE on Today, TODAY elsewhere; on both, the sets logged of its sets as an arc from the top, where the rim's hairline was; no arc for a workout of one's own or before the first set | opens the workout | goes to Today |
-  | Finished: every session of today done, or, with no session today, a workout of one's own finished today | a night disc with a ring and a tick in the accent | Today's own tab: it is the page, so the tap does nothing, as a tap on the current place does today | goes to Today |
-  | Anything else: a rest day, a week not shared, between programs, nothing assigned, a trainee's start card, Training closed or outside the plan, an ended plan, a kind a later row adds | the quiet plate: a night disc with a dashed rim; no word on Today, and on another page TODAY on its rim in `--tb-on-brand-muted` | Today's own tab | goes to Today |
+  | Finished: every session of today done, a starter session done today (`starter-done`), or, with no session today, a workout of one's own finished today | a night disc with a ring and a tick in the accent | Today's own tab: it is the page, so the tap does nothing, as a tap on the current place does today | goes to Today |
+  | Anything else: a rest day (a program's session still here included, CX14b), a starter's day with nothing due (`starter-rest`, which takes a workout of one's own finished as a rest day does), a week not shared, between programs, nothing assigned, a trainee's start card, Training closed or outside the plan, an ended plan, a kind a later row adds | the quiet plate: a night disc with a dashed rim; no word on Today, and on another page TODAY on its rim in `--tb-on-brand-muted` | Today's own tab | goes to Today |
   | Not known yet, or the day cannot be read | the bare plate: the night disc with a 1 px rim in `--tb-on-brand-muted` (7.6:1 at worst; the dock's 28 % hairline would be under 2.1:1 on the disc, and this look lasts while the day cannot be read), no dashes, no word, nothing in the accent | Today's own tab | goes to Today |
 
   Away from Today the plate always leads to Today. It is the only link to Today on those pages, and a
@@ -3065,6 +3072,16 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
 - Trainee fix plan CX13c1 (2026-12-05): while a trainee off Max has the first run due (CLI-032), Today hands them to
   `/start` in place of its own entry before its core draws, once a visit; T4b's "Three quick questions" card is a Max
   trainee's alone. A coach's client's Today is as before.
+- Trainee fix plan CX14b1 (2026-12-05): a trainee who follows TB Gym's starter and whom no program covers today reads
+  the starter's card (§6 "Today is the week"): a session due is the hero, its name the card's link to its page before
+  it starts, its minutes and each move with its guide's sets over its last time; one still here says its day; a session
+  done, the week done, a rest day, a new week, a paused week and the day before the start each say the next session,
+  its name linking to its page so it can be done early. On a day with nothing due, "At the gym today anyway?" offers a
+  workout of one's own as a text button. {Coach}'s three lines stand under the card in serif italic with a light label
+  from the coach card's first name. The Pro card stays beside the starter, its "Choose a program" outlined while the
+  plate reads START. A rest day of a program with a session of this week still here names it, linked to Training, in
+  place of "Nothing left to do today." and "View training". The bar on Today, Pause this week and the move wait for
+  CX14b2; a coach's client's Today is as before.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3572,6 +3589,18 @@ today instead", "Start on {day} instead"; "Written for a gym. No home program ye
 yet.", each with "I want one", then "Thanks. TB Gym has noted it." ("This couldn't be saved. Try again." when not
 sent); "Day A" over a paid pick's moves; "Start with {starter}, free"; "See it on Programs"; "Get Pro"; Your answers'
 "Answer the questions"; the shelf's "Start on {weekday}" and its toast "{program} starts on {weekday}.".
+
+**Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
+earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The
+starter's card: "Today · Day A", "about {35} minutes", "{Goblet squat} · {2 × 10}" over "last time {8 kg × 10}" or
+"first time"; "{Thursday}'s session is still here."; "Day A done." with "Next: {Tuesday} · Day B"; "Week {1} done."
+with "{2} of {2}. That's the whole week."; "Rest day." with "Next: {Tuesday} · Day B, about {35} minutes."; "New week."
+with "Day B is {Tuesday}."; "This week is paused." with "Day B is next, on {Tuesday}."; "Tomorrow · Day A" with "about
+{35} minutes · {4} moves"; "At the gym today anyway? Start a workout of your own". A day within six days is its
+weekday's whole name, a later one `houseDay`'s. {Coach}'s lines, labelled "— {Coach}, to everyone starting out",
+"… after session one", "… in week one" (unlabelled while the coach card names nobody). A program's rest day: "{Lower B}
+is still here. Do it today; the week ends {Sunday}." ("… the week ends today."; "Do it today." without the week). The
+way back's bar: "Open my week" (was "Open Today").
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

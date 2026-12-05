@@ -6,7 +6,14 @@ import type {
   FeatureAccessDecision,
   FeatureAccessReason,
 } from '../app/core/api/api.models';
-import type { ClientTrainingDayResult, ClientWorkoutView } from '../app/core/api/generated';
+import type {
+  ClientStarterDayView,
+  ClientStarterDueView,
+  ClientStarterSessionView,
+  ClientTrainingDayResult,
+  ClientWorkoutView,
+  SessionGuideExerciseView,
+} from '../app/core/api/generated';
 import type { UpcomingTraining } from '../app/features/training/training-read.models';
 
 /**
@@ -65,8 +72,124 @@ export function upcoming(overrides: Partial<UpcomingTraining> = {}): UpcomingTra
       },
       nextBlockStartDate: null,
     },
+    stillHere: null,
     ...overrides,
   };
+}
+
+/**
+ * TB Gym's starter on its follower's day (the trainee fix plan's CX14b, on CX14a's read): Full Body Starter, two
+ * sessions a week for three weeks, started on Thursday 17 Sep, about 35 minutes a session; nothing due, done or next
+ * unless the test says so.
+ */
+export function starterDay(overrides: Partial<ClientStarterDayView> = {}): ClientStarterDayView {
+  return {
+    programName: 'Full Body Starter',
+    followId: 'follow-1',
+    version: 3,
+    weekOf: '2026-09-14',
+    rule: 'StarterWeek',
+    ruleVersion: '2.0',
+    programWeek: 1,
+    weekCount: 3,
+    weekSessionCount: 2,
+    weekDoneCount: 0,
+    doneCount: 0,
+    sessionCount: 6,
+    startsOn: '2026-09-17',
+    paused: false,
+    newWeek: false,
+    minutesPerSession: 35,
+    due: null,
+    doneToday: null,
+    weekDoneToday: false,
+    next: null,
+    firstDoneOn: null,
+    finished: false,
+    ...overrides,
+  };
+}
+
+/** A starter session on a day: Day A today unless the test says otherwise. */
+export function starterSession(
+  overrides: Partial<ClientStarterSessionView> = {},
+): ClientStarterSessionView {
+  return {
+    sessionId: 'starter-a',
+    letter: 'A',
+    name: 'Day A',
+    weekNumber: 1,
+    day: TODAY,
+    exerciseCount: 2,
+    ...overrides,
+  };
+}
+
+/** A move's guide, "2 × 8–10" by default. */
+export function starterGuide(
+  overrides: Partial<SessionGuideExerciseView> = {},
+): SessionGuideExerciseView {
+  return {
+    programExerciseId: 'guide',
+    note: null,
+    workingSetCount: 2,
+    warmUpSetCount: 0,
+    repetitionsLow: 8,
+    repetitionsHigh: 10,
+    restSeconds: 90,
+    weight: null,
+    weightUnit: null,
+    couldLiftAbout: 12,
+    sets: [],
+    ...overrides,
+  };
+}
+
+/** The starter's session due today: a goblet squat done once before at 8 kg × 10, and push-ups never done. */
+export function starterDue(overrides: Partial<ClientStarterDueView> = {}): ClientStarterDueView {
+  return {
+    ...starterSession(),
+    stillHere: false,
+    exercises: [
+      {
+        exerciseId: 'goblet',
+        name: 'Goblet squat',
+        guide: starterGuide({ repetitionsLow: 10, repetitionsHigh: 10 }),
+        lastTime: {
+          date: '2026-09-17',
+          bestLoad: 8,
+          unit: 'Kilogram',
+          repetitions: 10,
+          rpe: null,
+        },
+      },
+      {
+        exerciseId: 'push-up',
+        name: 'Push-up',
+        guide: starterGuide({ repetitionsLow: 6, repetitionsHigh: 12 }),
+        lastTime: null,
+      },
+    ],
+    moveTo: null,
+    ...overrides,
+  };
+}
+
+/** The day read of a follower of the starter whom no program covers today. */
+export function starterDayRead(
+  starter: Partial<ClientStarterDayView> = {},
+): ClientTrainingDayResult {
+  return { ...day(), starter: starterDay(starter) };
+}
+
+/** The upcoming read of a follower of the starter: no block covers today, none comes later. */
+export function starterUpcoming(overrides: Partial<UpcomingTraining> = {}): UpcomingTraining {
+  return upcoming({
+    hasAssignedProgram: false,
+    hasVisibleSessions: false,
+    todayCoverage: { activeBlock: null, nextBlockStartDate: null },
+    ...overrides,
+  });
 }
 
 export function decision(

@@ -19,7 +19,9 @@ import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile } from '../../core/api/api.models';
+import { STARTER_KINDS, type TrainingCard } from '../../core/client-day/client-day.models';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
+import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import {
   ClientSelfStore,
@@ -75,6 +77,15 @@ import { riseTodaySteps, type TodayStep } from './today-moment';
 import { TodayPlanLine } from './today-plan-line';
 import { TodayRenewal } from './today-renewal';
 import {
+  beforeStart,
+  coachLineOf,
+  daysBetween,
+  starterDayWords,
+  starterMinutesWords,
+  starterMoveLines,
+  starterSizeLine,
+} from './today-starter.models';
+import {
   mapTrainingWeek,
   trainingCard,
   weekDayDone,
@@ -121,6 +132,7 @@ export const TODAY_ROUTINES = 3;
     './today-week.scss',
     './today-card.scss',
     './today-routines.scss',
+    './today-starter.scss',
   ],
 })
 export class ClientToday {
@@ -148,6 +160,8 @@ export class ClientToday {
   private readonly environment = inject(EnvironmentInjector);
   private readonly injector = inject(Injector);
   private readonly preload = inject(PLAYER_PRELOAD);
+  /** TB Gym's coach's card (CX19c), whose first name labels {Coach}'s lines on the starter's card (CX14b, L87). */
+  private readonly houseCoach = inject(HouseCoachStore);
   /** Whether Today still hands a due trainee to the first run in this visit (CX13c). */
   private readonly firstRunVisit = inject(FirstRunVisit);
   /** The steps of the first draw that have risen in this visit (W9). */
@@ -339,15 +353,61 @@ export class ClientToday {
       this.day()?.isAllowed === true &&
       this.upcoming()?.isAllowed === true,
   );
+  /**
+   * A day of TB Gym's starter with nothing due or begun (CX14b item 4): "At the gym today anyway?" offers a workout of
+   * one's own, through the start card's own start and refusals.
+   */
+  protected readonly ownOffered = computed(() => {
+    const kind = this.card()?.kind;
+    return this.houseTrainee() && (kind === 'starter-rest' || kind === 'starter-done');
+  });
+
+  /** The day's card is one of TB Gym's starter's (CX14b): a session due or still here, one done today, or a rest. */
+  protected readonly starterCard = computed(() => {
+    const kind = this.card()?.kind;
+    return kind !== undefined && STARTER_KINDS.includes(kind);
+  });
 
   /**
-   * A trainee on Pro by their own profile whose day's card is the start card (CX02b): the line below offers TB
-   * Gym's programs in a card while a Pro plan runs. Never on Max, for a coach's client or while unknown.
+   * A trainee on Pro by their own profile whose day's card is the start card (CX02b), or the free starter's (CX14b,
+   * L89): the line below offers TB Gym's programs in a card while a Pro plan runs. Never on Max, for a coach's client or
+   * while unknown.
    */
   protected readonly proCandidate = computed(
     () =>
-      this.voice() === 'trainee' && this.ownProfile()?.houseTier === 'ProPlus' && this.startCard(),
+      this.voice() === 'trainee' &&
+      this.ownProfile()?.houseTier === 'ProPlus' &&
+      (this.startCard() || this.starterCard()),
   );
+  /**
+   * The plate reads START on Today for the starter's session due (CX14b): it is then the page's one primary action
+   * (§2 rule 5), so the Pro card's "Choose a program" steps back to an outline.
+   */
+  protected readonly proOutlined = computed(() => this.card()?.kind === 'starter-due');
+
+  /** Which of {Coach}'s lines the starter's day shows (L87); null on other days and other cards. */
+  protected readonly coachLine = computed(() => {
+    const date = this.localDate();
+    return date === null ? null : coachLineOf(this.card(), date);
+  });
+  /** {Coach}'s first name from CX19c's card settings; null while they are empty or could not be read. */
+  protected readonly coachFirstName = computed(() => this.houseCoach.card()?.firstName ?? null);
+  /**
+   * {Coach}'s card has answered for a day that shows one of their lines, so the line and its label arrive together;
+   * a day without a line never waits for it.
+   */
+  private readonly coachLineReady = computed(() => {
+    if (this.coachLine() === null) return true;
+    const status = this.houseCoach.status();
+    return status === 'named' || status === 'none' || status === 'failed';
+  });
+
+  /** The house week's last day, which a program's session still here names (CX14b item 5); null without the week. */
+  protected readonly weekEndsOn = computed(() => {
+    const start = this.week()?.weekStart;
+    if (!start) return null;
+    return new Date(Date.parse(`${start}T12:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  });
   /** The plan line has read what it says, or could not (CX02b): what is below the day's card waits for it. */
   protected readonly planLineSettled = signal(false);
   /** The Pro card shows, holding the page's filled button: Start a workout steps back to an outline. */
@@ -364,6 +424,8 @@ export class ClientToday {
       this.profileAnswered() &&
       // A house trainee's routines too (T10b): their buttons sit in the card, which must not grow under them.
       (!this.houseTrainee() || this.routinesSettled()) &&
+      // {Coach}'s card on a day that shows one of their lines (CX14b), so its label never lands under the card.
+      this.coachLineReady() &&
       (this.week() !== null || this.weekFailed()),
   );
   /** Also today and the coach's message, drawn below once they and everything above have answered. */
@@ -506,6 +568,11 @@ export class ClientToday {
     });
     effect(() => {
       if (this.belowDrawn() && !this.preloadAsked) this.preloadSoon();
+    });
+    // {Coach}'s card is read once a day shows one of their lines (CX14b): the shared store keeps it per space and
+    // session, and a failure leaves the line unlabelled.
+    effect(() => {
+      if (this.coachLine() !== null) this.houseCoach.read().catch(() => undefined);
     });
     // The first draw (W9): the greeting rises at once, the week and the card once they are drawn,
     // the tiles once they are, each step once per visit and never on a re-read.
@@ -650,6 +717,49 @@ export class ClientToday {
   /** A workout of one's own that nobody named reads "Your workout"; the day's store keeps the raw name. */
   protected ownName(name: string): string {
     return shownWorkoutName(name, true);
+  }
+
+  /** The starter's session due: its moves in order, each with its guide's sets and last time (CX14b item 4). */
+  protected readonly dueMoves = computed(() => {
+    const card = this.card();
+    const date = this.localDate();
+    return card?.kind === 'starter-due' && date !== null
+      ? starterMoveLines(card.due.moves, this.locale, date)
+      : [];
+  });
+
+  /** The starter's day before its start day, while no session was ever finished (CX14b item 4). */
+  protected readonly beforeStart = computed(() => {
+    const card = this.card();
+    const date = this.localDate();
+    return card !== null && date !== null && beforeStart(card, date);
+  });
+
+  /** A session's day on the starter's card: "Tomorrow", "Saturday" within six days, else "Thu 10 Dec" (CX14b). */
+  protected dayWords(day: string, tomorrow = false): string {
+    const date = this.localDate();
+    return date === null ? day : starterDayWords(day, date, this.locale, tomorrow);
+  }
+
+  /** "about 35 minutes", or null when the listing has no minutes. */
+  protected minutesWords(card: TrainingCard): string | null {
+    return 'starter' in card ? starterMinutesWords(card.starter.minutesPerSession) : null;
+  }
+
+  /** "about 35 minutes · 4 moves" under a session before its start day. */
+  protected sizeLine(card: TrainingCard, moves: number): string {
+    return starterSizeLine('starter' in card ? card.starter.minutesPerSession : null, moves);
+  }
+
+  /** The address of a starter session's page before it starts (CX11b1), which its name links to. */
+  protected sessionPage(sessionId: string): string {
+    return `/training/house-sessions/${encodeURIComponent(sessionId)}`;
+  }
+
+  /** Whether the day's date is the week's last: a program's session still here then reads "the week ends today". */
+  protected endsToday(day: string): boolean {
+    const date = this.localDate();
+    return date !== null && daysBetween(date, day) === 0;
   }
 
   /** Why Training is closed, in the words of who reads Today (T3b). */

@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { KeptDay, PlateRest } from '../core/client-day/client-day.store';
+import { trainingCard } from '../core/client-day/client-day.models';
+import { keptDayOf, type KeptDay, type PlateRest } from '../core/client-day/client-day.store';
+import { day, upcoming } from '../../testing/today-fixtures';
 import { keptDay } from '../../testing/client-dock-fakes';
 import { settle } from '../../testing/dom';
 import {
@@ -127,6 +129,61 @@ const ROWS: readonly Row[] = [
     today: { look: 'done' },
     elsewhere: { look: 'done' },
   },
+  {
+    // The trainee fix plan's CX14b (the owner's Q4 (a)): START on Today opens the session's page, never starting it.
+    day: 'TB Gym’s starter, a session due or still here',
+    kept: keptDay({ kind: 'starter-due', sessionId: 'starter-a', name: 'Day A', sets: 0 }),
+    today: {
+      look: 'start',
+      word: 'start',
+      arc: null,
+      name: 'Start workout: Day A',
+      link: '/training/house-sessions/starter-a',
+      sessionId: null,
+      exercise: null,
+      current: false,
+    },
+    elsewhere: {
+      look: 'today',
+      word: 'today',
+      arc: null,
+      name: 'Today: Day A is due',
+      ...TO_TODAY,
+      current: false,
+    },
+  },
+  {
+    day: 'TB Gym’s starter, a session finished today',
+    kept: keptDay({ kind: 'starter-done', sessionId: 'starter-a', name: 'Day A', sets: 0 }),
+    today: { look: 'done', word: null, name: 'Today: workout done', ...TO_TODAY, current: true },
+    elsewhere: { look: 'done', word: null, name: 'Today: workout done', ...TO_TODAY },
+  },
+  {
+    day: 'a starter’s day with nothing due and a workout of one’s own finished',
+    kept: keptDay({
+      kind: 'starter-rest',
+      sessionId: 'starter-b',
+      name: 'Day B',
+      markedDone: true,
+    }),
+    today: { look: 'done', current: true },
+    elsewhere: { look: 'done', current: false },
+  },
+  {
+    // A program's session still here changes the rest day's words, never its plate (CX14b, L88).
+    day: 'a program’s rest day with a session of this week still here',
+    kept: keptDayOf(
+      trainingCard(
+        day(),
+        upcoming({ stillHere: { sessionId: 'lower-b', date: '2026-09-17', name: 'Lower B' } }),
+        false,
+      ),
+      '2026-09-20',
+      false,
+    ),
+    today: { look: 'quiet', word: null, name: 'Today', ...TO_TODAY, current: true },
+    elsewhere: { look: 'quiet', word: 'today', name: 'Today', ...TO_TODAY, current: false },
+  },
   ...(
     [
       'rest-day',
@@ -135,6 +192,7 @@ const ROWS: readonly Row[] = [
       'nothing-assigned',
       'hidden',
       'access-closed',
+      'starter-rest',
       'a kind a later row adds',
     ] as const
   ).map((kind): Row => ({
@@ -168,10 +226,10 @@ describe('plateOf: the plate’s look, word, name, address and current page (UI 
     }
   });
 
-  it('opens the workout only on Today, and then marks no place', () => {
+  it('opens the workout, or a starter session’s page, only on Today, and then marks no place', () => {
     for (const row of ROWS) {
       const view = plateOf(row.kept, true);
-      if (view.link === '/training/today') expect(view.current).toBe(false);
+      if (view.link !== '/') expect(view.current).toBe(false);
       else expect(view.current).toBe(true);
     }
   });

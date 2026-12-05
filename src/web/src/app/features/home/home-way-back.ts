@@ -22,7 +22,7 @@ const GAP = '12px + env(safe-area-inset-bottom, 0px)';
 
 /**
  * The way back (trainee fix plan CX08b, Q8): at `/`, on a phone where someone who trains with TB Gym stayed signed in
- * and nobody is signed in now, "Welcome back." with "Open Today →", which opens sign-in, where the box starts ticked
+ * and nobody is signed in now, "Welcome back." with "Open my week →" (CX14b), which opens sign-in, where the box starts ticked
  * from the same mark. Hide removes the mark. The homepage decides when it shows (once live, never at `/about`); the
  * bar floats over the foot of the window, so nothing on the pre-rendered page moves when it arrives, and takes no
  * focus by itself.

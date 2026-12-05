@@ -826,6 +826,12 @@ export type ClientCommercialOverview = {
   enrollments: Array<ClientEnrollmentView>;
 };
 
+export type ClientDayWeekView = {
+  trainedToday: number | string;
+  trainedBeforeToday: boolean;
+  weekDoneOn: null | string;
+};
+
 export type ClientDepartureKind = 'ReleasedByOwner' | 'LeftByClient';
 
 export type ClientEnrollmentView = {
@@ -1152,6 +1158,59 @@ export type ClientSetView = {
   clientNote: null | string;
 };
 
+export type ClientStarterDayView = {
+  programName: string;
+  followId: string;
+  version: number | string;
+  weekOf: string;
+  rule: string;
+  ruleVersion: string;
+  programWeek: number | string;
+  weekCount: number | string;
+  weekSessionCount: number | string;
+  weekDoneCount: number | string;
+  doneCount: number | string;
+  sessionCount: number | string;
+  startsOn: string;
+  paused: boolean;
+  newWeek: boolean;
+  minutesPerSession: null | number | string;
+  due: null | ClientStarterDueView;
+  doneToday: null | ClientStarterSessionView;
+  weekDoneToday: boolean;
+  next: null | ClientStarterSessionView;
+  firstDoneOn: null | string;
+  finished: boolean;
+};
+
+export type ClientStarterDueView = {
+  sessionId: string;
+  letter: string;
+  name: string;
+  weekNumber: number | string;
+  day: string;
+  exerciseCount: number | string;
+  stillHere: boolean;
+  exercises: Array<ClientStarterExerciseView>;
+  moveTo: null | string;
+};
+
+export type ClientStarterExerciseView = {
+  exerciseId: string;
+  name: string;
+  guide: SessionGuideExerciseView;
+  lastTime: null | PreviousExercisePerformanceView;
+};
+
+export type ClientStarterSessionView = {
+  sessionId: string;
+  letter: string;
+  name: string;
+  weekNumber: number | string;
+  day: string;
+  exerciseCount: number | string;
+};
+
 export type ClientSummary = {
   id: string;
   firstName: string;
@@ -1195,6 +1254,8 @@ export type ClientTrainingDayResult = {
   localDate: string;
   workouts: Array<ClientWorkoutView>;
   ownWorkout?: null | OwnWorkoutView;
+  starter?: null | ClientStarterDayView;
+  week?: null | ClientDayWeekView;
 };
 
 export type ClientTrainingProgramView = {
@@ -1220,6 +1281,7 @@ export type ClientTrainingUpcomingView = {
   unfinishedWorkouts: Array<DatedWorkoutView>;
   nextSkip: null | number | string;
   todayCoverage: null | TodayTrainingCoverageView;
+  stillHere?: null | UpcomingTrainingSessionView;
 };
 
 export type ClientTrainingWeekDayView = {
@@ -1236,6 +1298,28 @@ export type ClientTrainingWeekView = {
   localDate: string;
   weekStart: string;
   days: Array<ClientTrainingWeekDayView>;
+  standing?: null | ClientWeekStandingView;
+};
+
+export type ClientWeekPairView = {
+  letter: string;
+  day: null | string;
+  done: boolean;
+  moved: boolean;
+};
+
+export type ClientWeekStandingView = {
+  kind: WeekStandingKind;
+  target: null | number | string;
+  done: number | string;
+  doneOn: null | string;
+  paused: boolean;
+  programName: null | string;
+  week: null | number | string;
+  weeks: null | number | string;
+  pairs: Array<ClientWeekPairView>;
+  rule?: null | string;
+  ruleVersion?: null | string;
 };
 
 export type ClientWeightNoteView = {
@@ -5562,6 +5646,7 @@ export type UpcomingTrainingSessionView = {
   sessionId: string;
   date: string;
   name: string;
+  letter?: null | string;
 };
 
 export type UpdateClientIntakeRequest = {
@@ -5693,6 +5778,8 @@ export type WeekProgressionSteps = {
   loadStep: number | string;
 };
 
+export type WeekStandingKind = 'Starter' | 'Program' | 'Logger';
+
 export type WeightUnitRequest = {
   unit: string;
 };
@@ -5737,6 +5824,12 @@ export type WorkoutExecutionView = {
   finishSummary?: null | WorkoutFinishSummaryView;
 };
 
+export type WorkoutFinishNextView = {
+  date: string;
+  name: string;
+  letter: null | string;
+};
+
 export type WorkoutFinishSummaryView = {
   durationSeconds: number | string;
   completedSetCount: number | string;
@@ -5745,6 +5838,9 @@ export type WorkoutFinishSummaryView = {
   personalRecords: Array<WorkoutPersonalRecordView>;
   startingLines: Array<WorkoutStartingLineView>;
   finishedProgram?: null | ClientProgramSummaryView;
+  starterLetter?: null | string;
+  next?: null | WorkoutFinishNextView;
+  cameBack?: null | boolean;
 };
 
 export type WorkoutNoteAuthorRole = 'Coach' | 'Client';

@@ -7,7 +7,17 @@ import type {
 import type { Conversation } from '../messaging/messaging.models';
 import type { NutritionDay } from '../nutrition/nutrition.models';
 import { dayWithOwn, ownWorkout, trainingWeek } from '../../../testing/own-workout-day-fixtures';
-import { day, decision, TODAY, upcoming, workout } from '../../../testing/today-fixtures';
+import {
+  day,
+  decision,
+  starterDayRead,
+  starterDue,
+  starterSession,
+  starterUpcoming,
+  TODAY,
+  upcoming,
+  workout,
+} from '../../../testing/today-fixtures';
 import {
   checkInRow,
   coachMessage,
@@ -131,6 +141,7 @@ describe('Today training card', () => {
     expect(trainingCard(day(), upcoming({ nextSession: next }), false)).toEqual({
       kind: 'rest-day',
       next: { date: '2026-09-22', name: 'Lower B' },
+      stillHere: null,
     });
   });
 
@@ -140,6 +151,7 @@ describe('Today training card', () => {
     expect(trainingCard(day([]), upcoming({ nextSession: next }), false)).toEqual({
       kind: 'rest-day',
       next: { date: '2026-09-24', name: 'Upper B' },
+      stillHere: null,
     });
   });
 
@@ -191,6 +203,123 @@ describe('Today training card', () => {
     const outside = day([], false, 'NoEntitlement');
     expect(trainingCard(outside, upcoming(), true)).toEqual({ kind: 'hidden' });
     expect(trainingCard(outside, upcoming(), false)).toEqual({ kind: 'nothing-assigned' });
+  });
+});
+
+describe('Today is the week: TB Gym’s starter and a program’s session still here (CX14b)', () => {
+  it('names a program’s session of this week not started on a rest day, and keeps the rest day', () => {
+    const missed = { sessionId: 'lower-b', date: '2026-09-17', name: 'Lower B' };
+    const card = trainingCard(day(), upcoming({ stillHere: missed }), false);
+    expect(card).toEqual({ kind: 'rest-day', next: null, stillHere: missed });
+  });
+
+  it('gives the starter’s session due today its moves, guide and last time, in order', () => {
+    const card = trainingCard(starterDayRead({ due: starterDue() }), starterUpcoming(), false);
+    expect(card.kind).toBe('starter-due');
+    if (card.kind !== 'starter-due') return;
+    expect(card.due).toMatchObject({
+      sessionId: 'starter-a',
+      letter: 'A',
+      name: 'Day A',
+      stillHere: false,
+      moveTo: null,
+    });
+    expect(card.due.moves.map((move) => move.name)).toEqual(['Goblet squat', 'Push-up']);
+    expect(card.due.moves[0].lastTime).toMatchObject({ bestLoad: 8, repetitions: 10 });
+    expect(card.due.moves[1].lastTime).toBeNull();
+    // Numbers are numbers, whatever the read sent.
+    expect(card.starter).toMatchObject({ version: 3, programWeek: 1, minutesPerSession: 35 });
+  });
+
+  it('keeps a session still here from an earlier day of this week due, with the day it was placed', () => {
+    const due = starterDue({ day: '2026-09-17', stillHere: true, moveTo: '2026-09-21' });
+    const card = trainingCard(starterDayRead({ due }), starterUpcoming(), false);
+    expect(card).toMatchObject({
+      kind: 'starter-due',
+      due: { day: '2026-09-17', stillHere: true, moveTo: '2026-09-21' },
+    });
+  });
+
+  it('puts a session still here before one finished today: a miss is named once, on Today', () => {
+    const due = starterDue({ sessionId: 'starter-b', letter: 'B', name: 'Day B', stillHere: true });
+    const read = starterDayRead({ due, doneToday: starterSession(), firstDoneOn: TODAY });
+    expect(trainingCard(read, starterUpcoming(), false).kind).toBe('starter-due');
+  });
+
+  it('says a starter session finished today, whether it finished the week, and what is next', () => {
+    const next = starterSession({
+      sessionId: 'starter-b',
+      letter: 'B',
+      name: 'Day B',
+      day: '2026-09-23',
+    });
+    const done = starterDayRead({ doneToday: starterSession(), next, firstDoneOn: TODAY });
+    expect(trainingCard(done, starterUpcoming(), false)).toMatchObject({
+      kind: 'starter-done',
+      done: { sessionId: 'starter-a', name: 'Day A' },
+      weekDone: false,
+      next: { sessionId: 'starter-b', day: '2026-09-23' },
+    });
+    const weekDone = starterDayRead({
+      doneToday: starterSession(),
+      weekDoneToday: true,
+      weekDoneCount: 2,
+      firstDoneOn: '2026-09-17',
+    });
+    expect(trainingCard(weekDone, starterUpcoming(), false)).toMatchObject({
+      kind: 'starter-done',
+      weekDone: true,
+    });
+  });
+
+  it('reads a starter day with nothing due as a rest, saying whether a session was ever finished', () => {
+    const next = starterSession({ day: '2026-09-24' });
+    expect(trainingCard(starterDayRead({ next }), starterUpcoming(), false)).toMatchObject({
+      kind: 'starter-rest',
+      next: { day: '2026-09-24' },
+      everDone: false,
+    });
+    expect(
+      trainingCard(starterDayRead({ next, firstDoneOn: '2026-09-17' }), starterUpcoming(), false),
+    ).toMatchObject({ kind: 'starter-rest', everDone: true });
+    expect(trainingCard(starterDayRead({ paused: true }), starterUpcoming(), false)).toMatchObject({
+      kind: 'starter-rest',
+      next: null,
+      starter: { paused: true },
+    });
+  });
+
+  it('lets a program block covering today win over the starter, and a program still to come wait behind it', () => {
+    const read = starterDayRead({ due: starterDue() });
+    // The server never sends both; were it to, the program's day stands.
+    expect(trainingCard(read, upcoming(), false).kind).toBe('rest-day');
+    expect(trainingCard({ ...read, workouts: [workout()] }, upcoming(), false).kind).toBe(
+      'scheduled',
+    );
+    const later = starterUpcoming({
+      todayCoverage: { activeBlock: null, nextBlockStartDate: '2026-10-05' },
+    });
+    expect(trainingCard(read, later, false).kind).toBe('starter-due');
+  });
+
+  it('keeps a workout of one’s own in progress, a coach’s workout included, before the starter', () => {
+    const read = {
+      ...dayWithOwn(ownWorkout({ status: 'InProgress' })),
+      starter: starterDayRead({ due: starterDue() }).starter,
+    };
+    expect(trainingCard(read, starterUpcoming(), false).kind).toBe('own-in-progress');
+  });
+
+  it('still says why while training is closed, a starter read or not', () => {
+    const read = {
+      ...starterDayRead({ due: starterDue() }),
+      isAllowed: false,
+      accessReason: 'Paused',
+    };
+    expect(trainingCard(read, starterUpcoming(), false)).toEqual({
+      kind: 'access-closed',
+      reason: 'Paused',
+    });
   });
 });
 
