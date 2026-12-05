@@ -23,6 +23,12 @@ public sealed class ApplicationUser : IdentityUser<Guid>
     /// </summary>
     public DateTimeOffset? WeightUnitChosenAtUtc { get; set; }
 
+    /// <summary>
+    /// The person's wish to hide their weight line on their own Progress in TB Gym's own space (PRG-016, CX42a, the
+    /// lead's call L98). It hides nothing on the server: weigh-ins are kept and read as before, and staff never read it.
+    /// </summary>
+    public bool HidesWeightLine { get; set; }
+
     public bool IsPlatformBlocked { get; set; }
 
     public DateTimeOffset CreatedAtUtc { get; set; }

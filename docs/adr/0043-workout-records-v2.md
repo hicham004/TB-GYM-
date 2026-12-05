@@ -45,4 +45,6 @@ is never celebrated. Since the trainee fix plan's CX04 a first log is said on th
 and its best set), never marked, and the finish counts no "0 records". The contracts keep their names and fields, add
 `kind` and `estimatedMax`, and send no load or unit on a Most reps record. The screens followed in T12b: one mark a
 set, one line a kind an exercise in a workout's lists, and the estimate in whole units under a PR where the server
-sends it (TRN-019).
+sends it (TRN-019). Since CX42a the records list says when every set behind it is one workout's (`startingLineOnly`),
+so a newcomer's list can read as their starting line rather than a row of PRs, and each history row names the lines its
+workout started; the rule itself is unchanged.

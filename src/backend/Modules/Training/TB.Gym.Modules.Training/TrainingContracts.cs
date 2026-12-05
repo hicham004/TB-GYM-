@@ -1838,10 +1838,16 @@ public sealed record ClientPersonalRecordView(
     string RuleKey,
     int RuleVersion);
 
+/// <param name="StartingLineOnly">
+/// True while every set the rule counts for this client belongs to one workout (CX42a, TRN-019): the list is that
+/// workout's starting line, nothing on it beaten yet. False with no record and from the second workout holding a
+/// counted set.
+/// </param>
 public sealed record ClientPersonalRecordsResult(
     bool IsAllowed,
     string AccessReason,
-    IReadOnlyList<ClientPersonalRecordView> Items);
+    IReadOnlyList<ClientPersonalRecordView> Items,
+    bool StartingLineOnly);
 
 /// <summary>
 /// The client's Training page (R2.5b): the program it describes (the one covering today, else the
@@ -2004,6 +2010,10 @@ public sealed record ClientWorkoutHistoryPage(
 /// The newest notes on the workout, the client's and the coach's, oldest first (TRN-009), so a coach's note on a
 /// finished workout reaches the client after its day (P4).
 /// </param>
+/// <param name="StartingLines">
+/// The lines this workout started (TRN-019, CX42a), as its finish summary names them, in the rule's order; empty when
+/// every line it holds was logged before.
+/// </param>
 /// <param name="IsOwnWorkout">A workout of one's own (TRN-033), started with no program behind it.</param>
 public sealed record ClientWorkoutHistoryItemView(
     Guid WorkoutExecutionId,
@@ -2018,6 +2028,7 @@ public sealed record ClientWorkoutHistoryItemView(
     IReadOnlyList<WorkoutVolumeView> Volume,
     IReadOnlyList<WorkoutPersonalRecordView> PersonalRecords,
     IReadOnlyList<WorkoutNoteView> Notes,
+    IReadOnlyList<WorkoutStartingLineView> StartingLines,
     bool IsOwnWorkout = false);
 
 public sealed record WorkoutVolumeView(TrainingLoadUnit Unit, decimal LoadTimesRepetitions);

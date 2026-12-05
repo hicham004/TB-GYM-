@@ -221,6 +221,7 @@ in the player does): only after the finish succeeds, never from a staff sheet an
 failed save of the unit is not shown. In the intake's height and weight boxes a unit switch empties the box and never
 converts (the lead's call L36). A trainee off Max has no set-up since CX13b2, so that finish never reaches them: their
 unit comes from their first weighted set, Me, or Your answers' plates, which save through the same account route.
+Since CX42a the account's own settings are the theme, the unit and the weight line (PRG-016).
 
 **CLI-018** Coach attention v10 (`CoachAttention`; v1 in R3.1, v2 in P4c, v3 in audit A8, v4 in critique B4a, v5 in critique B10c, v6 in critique B13, v7 in notes plan N10a, v8 in notes plan N6d, v9 in notes plan N9a1, v10 in trainee plan CX02a) is what Coach Today asks a
 coach to act on and the status the client list shows. It covers the clients the caller may manage (CLI-013: a Coach
@@ -1478,10 +1479,15 @@ sets leave every record and a corrected set counts with its new numbers at once,
 remains (T9b); a max recorded from a set keeps its own numbers (STR-017).
 A removed workout can also make a later workout a lift's starting line, taking its record away.
 The client's workout history (R2.5b) shows, for each finished workout, the records it set against
-the workouts finished before it started, through the same rule. The records list gives, for each exercise and unit, the
+the workouts finished before it started, through the same rule, and since CX42a the lines it started (`startingLines`,
+as its finish names them, from the same grouped reads). The records list gives, for each exercise and unit, the
 standing PR (the strongest set so far, the starting line's included, the first to reach it), the standing heaviest
 weight when its load is above the PR's, and with no weight the most reps, for the twelve exercises whose newest standing
-record is newest. A record is dated the day its workout was done
+record is newest. Since CX42a it also says whether every set behind it is one workout's (`startingLineOnly`): true while
+every set the rule counts for the client belongs to one finished workout, so after the first and again once a second is
+removed; false with none and from a second finished one, weighted or not; a discarded or unfinished workout never
+counts. Staff read the same answer, and it is asked of a list with an item alone (the lead's call L99: only then does
+Progress call the list "Your starting line"; from the second workout TRN-019's marks stand, unchanged). A record is dated the day its workout was done
 (`WorkoutDay` v1, TRN-035, the trainee fix plan's T8). The list reads its exercises newest first by the day of each one's
 newest record, and an exercise's records together: kilograms, then pounds, then no weight, each as PR, then Heaviest
 weight, then Most reps (T12a). On screen (T12b) a set shows one mark, "PR", "Heaviest weight" or "Most reps"; the
@@ -2728,6 +2734,16 @@ Everything logged is kept, nothing is locked or deleted, and the whole shows aga
 reach comes back the day it stops. It never touches the house's staff's reads of the same trainee, a coach's client,
 a by-id read (a history, a photo, an export), workout history or records (TRN-019), which stay whole; an empty
 window means no limit. The number is the owner's, entered in the app.
+
+**PRG-016** Hide my weight line (the trainee fix plan's CX42a; the coachless plan's safety review S23; the lead's call
+L98). A person may hide their weight line on their own Progress in TB Gym's own space. The wish is the account's, as
+the theme and the unit are (CLI-017): `HidesWeightLine`, false for every account, set by `PUT /api/auth/me/weight-line`
+(`{ "hidden": true }` or `false`; signed in, antiforgery, the routine limit, 401 for a platform-blocked account, 400 on
+`hidden` when it is missing) and read back as `hidesWeightLine` on the account, so it holds on every device, after a
+sign-out and when the person comes back. Nothing stored changes and nothing is refused: weigh-ins are kept, logged,
+corrected and read as before, by the person and by staff, and staff reads never read the wish. It reaches no log,
+analytics or notice, since a wish to hide one's weight can itself say something about the person. The migration's
+way back stops while any account holds it. Closing an account leaves it as CLI-027 leaves the theme and the unit.
 
 ## 8. Messaging, notifications, media, and libraries
 

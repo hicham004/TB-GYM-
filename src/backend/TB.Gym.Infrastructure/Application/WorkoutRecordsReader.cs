@@ -23,6 +23,8 @@ internal static class WorkoutRecordsReader
 
     internal const string StandingTag = "Workout records: a client's standing records";
 
+    internal const string StartingLineTag = "Workout records: whether a client's counted sets are one workout's";
+
     /// <summary>A workout to read the records of: its client, when it began, and its completed sets in the rule's order.</summary>
     internal sealed record RecordWorkout(
         Guid Id,
@@ -46,9 +48,9 @@ internal static class WorkoutRecordsReader
 
     /// <summary>
     /// The records each workout set and the lines it started, by workout id, from the same grouped reads: a line
-    /// started is one with no earlier best, so it needs no query of its own.
+    /// started is one with no earlier best, so it needs no query of its own. History reads a page this way (CX42a).
     /// </summary>
-    private static async Task<IReadOnlyDictionary<Guid, WorkoutMarks>> ReadMarksAsync(
+    internal static async Task<IReadOnlyDictionary<Guid, WorkoutMarks>> ReadMarksAsync(
         GymDbContext dbContext,
         IReadOnlyList<RecordWorkout> workouts,
         CancellationToken cancellationToken)
@@ -231,6 +233,23 @@ internal static class WorkoutRecordsReader
                 .Concat(bodyweightRows.Select(item => new DatedRecordRow(
                     new RecordRow(new RecordLine(item.ExerciseId, null), item.Repetitions, null), item.FirstOn))));
     }
+
+    /// <summary>
+    /// Whether every set the rule counts for this client belongs to one workout (CX42a, TRN-019): true after the first
+    /// workout holding a counted set, false with none and from the second. So the records list can say its records are
+    /// that workout's starting line. One command, reading two distinct workouts at most.
+    /// </summary>
+    internal static async Task<bool> OneWorkoutBehindAsync(
+        GymDbContext dbContext,
+        Guid clientProfileId,
+        CancellationToken cancellationToken) =>
+        await CountedSets(dbContext)
+            .Where(item => item.ClientProfileId == clientProfileId)
+            .Select(item => item.WorkoutId)
+            .Distinct()
+            .Take(2)
+            .TagWith(StartingLineTag)
+            .CountAsync(cancellationToken) == 1;
 
     /// <summary>A grouped read's row: the heaviest load at one rep count of one lift, in one workout or over many.</summary>
     private sealed record GroupedRow(

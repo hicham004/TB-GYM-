@@ -953,7 +953,8 @@ number, start and sharing, but sessions only for weeks the calendar policy shows
 with its `ClientSessionStatePolicy` state (TRN-020). `GET /api/training/me/history` pages finished
 workouts ten at a time, newest first. Its records come from the same rule and reader as the finish summary
 (`StrengthRecords` v2 and `WorkoutRecordsReader` since T12a, ADR 0043), compared with the client's workouts finished
-before each one started.
+before each one started. Since the trainee fix plan's CX42a each row also names the lines its workout started
+(`startingLines`), from those same grouped reads, so the page asks no more of the database.
 
 Audit A9 adds fields and no schema: both program reads give each started session its start day in the
 block's time zone and whether that was late (`StartedOn`, `IsLate`, TRN-020 v2), from the workout's
@@ -1026,7 +1027,9 @@ dashboard asks the server for the client's own numbers in that unit (`displayUni
 changes. The trainee fix plan's T4a adds `identity."Users"."WeightUnitChosenAtUtc"`, stamped once by that endpoint
 and backfilled for accounts on pounds, and the account shape's `weightUnitChosen`, so a client can tell a chosen unit
 from the default; and `CK_WorkoutSetPerformances_ActualLoadHasUnit`, so the database refuses a logged load with no
-unit as the domain does (TRN-016). The installable app is static files plus one service: `public/manifest.webmanifest`, the
+unit as the domain does (TRN-016). CX42a adds `identity."Users"."HidesWeightLine"` (false for every account; the
+migration's way back stops while any account holds it) and `PUT /api/auth/me/weight-line`, answering with the same
+account shape (`hidesWeightLine`, PRG-016). The installable app is static files plus one service: `public/manifest.webmanifest`, the
 icons, a launch screen in `index.html`, and `InstallPrompt`, created at start-up to keep Chrome's
 one-time install event. There is no service worker, so nothing is cached offline. nginx's default
 type table has no `.webmanifest`, so `nginx.conf` names the manifest's type itself; the built app
@@ -1056,7 +1059,8 @@ with two years of the demo's training (28,864 logged sets) Coach Today answered 
 summary, the past workout's page, history, the share facts and the records lists read too (E28): page one of a
 trainee's history read 47 rows in 16 commands after 11 workouts and 58 after 22 before, and 51 rows in 21 commands
 after either since (the second grouped read, and four reads that decide a PR's estimate for a trainee of the house). The records lists group the same rows over all time and pick each line's standing records in C#
-(`StrengthRecords.Standing`).
+(`StrengthRecords.Standing`). Since CX42a a list holding an item asks one more command (`StartingLineTag`): the
+client's counted sets' distinct workouts, two at most, so it can say `startingLineOnly` when there is one.
 
 R3.2 draws Coach Today from that read with no other call. `ApiClient.getCoachToday` returns the
 generated contract, and `coach-today.models.ts` turns it into sentences and links inside the lazy

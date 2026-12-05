@@ -1884,6 +1884,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("HidesWeightLine")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsPlatformBlocked")
                         .HasColumnType("boolean");
 

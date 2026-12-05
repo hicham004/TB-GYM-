@@ -73,6 +73,13 @@ public static class IdentityEndpoints
             .Produces<CurrentUserResponse>()
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized);
+        group.MapPut("/me/weight-line", UpdateWeightLineAsync)
+            .RequireAuthorization()
+            .RequireRateLimiting(RateLimitPolicies.RoutineWrite)
+            .WithName("UpdateOwnWeightLine")
+            .Produces<CurrentUserResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized);
         // Reads a link without spending it, so the page knows whether to ask for a password and which documents.
         group.MapPost("/confirm-email/check", CheckConfirmationLinkAsync)
             .AllowAnonymous()
@@ -272,6 +279,35 @@ public static class IdentityEndpoints
         if (user is null || user.IsPlatformBlocked) return Results.Unauthorized();
         user.PreferredWeightUnit = request.Unit;
         user.WeightUnitChosenAtUtc ??= clock.UtcNow;
+        var result = await userManager.UpdateAsync(user);
+        return result.Succeeded
+            ? Results.Ok(await ToResponseAsync(user, userManager))
+            : IdentityValidationProblem(result);
+    }
+
+    /// <summary>
+    /// "Hide my weight line" (PRG-016, CX42a): the account's, like the theme, so it holds on every phone and after a
+    /// sign-out. It changes no weigh-in and refuses nothing; only the person's own Progress in TB Gym's space reads it.
+    /// </summary>
+    private static async Task<IResult> UpdateWeightLineAsync(
+        WeightLineRequest request,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        UserManager<ApplicationUser> userManager)
+    {
+        await antiforgery.ValidateRequestAsync(context);
+        if (request.Hidden is not { } hidden)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["hidden"] = ["Say whether to hide your weight line."],
+            });
+        }
+
+        var user = await userManager.GetUserAsync(principal);
+        if (user is null || user.IsPlatformBlocked) return Results.Unauthorized();
+        user.HidesWeightLine = hidden;
         var result = await userManager.UpdateAsync(user);
         return result.Succeeded
             ? Results.Ok(await ToResponseAsync(user, userManager))
@@ -613,7 +649,8 @@ public static class IdentityEndpoints
             roles.ToArray(),
             user.PreferredThemeMode,
             user.PreferredWeightUnit,
-            user.WeightUnitChosenAtUtc is not null);
+            user.WeightUnitChosenAtUtc is not null,
+            user.HidesWeightLine);
     }
 
     private static IResult AuthenticationFailed() =>
@@ -739,12 +776,18 @@ public sealed record ThemeModeRequest(string Mode);
 
 public sealed record WeightUnitRequest(string Unit);
 
+/// <param name="Hidden">True to hide the weight line on one's own Progress, false to show it; required.</param>
+public sealed record WeightLineRequest(bool? Hidden);
+
 /// <param name="EmailAvailable">False when this deployment sends no email at all (audit LOST-1).</param>
 public sealed record EmailActionResponse(string Message, string? DevelopmentActionUrl, bool EmailAvailable);
 
 /// <param name="WeightUnitChosen">
 /// True once the person chose <paramref name="PreferredWeightUnit"/> (T4): the workout player starts on it then, and
 /// asks while it is false (TRN-016).
+/// </param>
+/// <param name="HidesWeightLine">
+/// The person's wish to hide their weight line on their own Progress in TB Gym's own space (PRG-016, CX42a).
 /// </param>
 public sealed record CurrentUserResponse(
     Guid Id,
@@ -755,4 +798,5 @@ public sealed record CurrentUserResponse(
     IReadOnlyList<string> Roles,
     string PreferredThemeMode,
     string PreferredWeightUnit,
-    bool WeightUnitChosen);
+    bool WeightUnitChosen,
+    bool HidesWeightLine);

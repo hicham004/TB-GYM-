@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http.Json;
 using TB.Gym.Infrastructure.Application;
 using TB.Gym.Modules.Training;
 
@@ -99,6 +100,53 @@ public sealed partial class Phase3TrainingWorkflowTests
         var weekTwo = await T12aProgramSetAsync(maya, 15, 110m);
         Assert.IsEmpty(weekTwo.Summary.StartingLines);
         Assert.AreEqual("StrongestSet Scenario squat 15x110 Kilogram 165.000", T12aMarks(weekTwo.Summary.PersonalRecords));
+    }
+
+    /// <summary>
+    /// The trainee fix plan's CX42a: each history row names the lines its workout started, as its finish did, from the
+    /// fold the row's records already come from, so the page still reads the earlier bests once.
+    /// </summary>
+    [TestMethod]
+    public async Task CX04CX42aAHistoryRowNamesTheLinesItsWorkoutStartedAsItsFinishDid()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("cx42a-history", withCoach: true, withExercise: false);
+        var library = await N9b1PLibraryAsync(house.Coach!);
+        var squat = library.Squat.Id;
+        var hold = library.Hold.Id;
+        using var dalia = await N9a1TraineeAsync(house.TenantId, "cx42a-history-dalia@example.test", address: "203.0.113.243");
+        var client = dalia.Client;
+
+        // The same day: the first workout starts the squat in kilograms and the hold; the second starts nothing (a record
+        // and a tie); the third logs the squat in pounds, a line of its own.
+        var (first, _) = await T12aFinishedOwnAsync(client, (squat, [(8, 60m), (6, 62.5m)]), (hold, [(10, null), (12, null)]));
+        RequiredTestClock.Advance(TimeSpan.FromHours(1));
+        var (second, _) = await T12aFinishedOwnAsync(client, (squat, [(8, 65m)]), (hold, [(12, null)]));
+        RequiredTestClock.Advance(TimeSpan.FromHours(1));
+        var third = await CX42aFinishedInPoundsAsync(client, squat, 5, 135m);
+        Assert.AreEqual("Back Squat Kilogram 2 8x60 | arch hold - 2 12x-", CX04Lines(first.StartingLines));
+        Assert.IsEmpty(second.StartingLines);
+        Assert.AreEqual("Back Squat Pound 1 5x135", CX04Lines(third.StartingLines), "Pounds are never compared with kilograms.");
+
+        // The page, newest first: each row the lines its finish named, the second none, its records as before; one
+        // grouped read of the earlier bests and one of the workouts since, as before CX42a.
+        RequiredTodayQueryCounter.Reset();
+        var page = await ReadSliceAsync<ClientWorkoutHistoryPage>(client, "/api/training/me/history");
+        Assert.AreEqual(1, RequiredTodayQueryCounter.ReadsTagged(WorkoutRecordsReader.EarlierBestTag).Commands);
+        Assert.AreEqual(1, RequiredTodayQueryCounter.ReadsTagged(WorkoutRecordsReader.RecentSetsTag).Commands);
+        CollectionAssert.AreEqual(
+            new[] { CX04Lines(third.StartingLines), string.Empty, CX04Lines(first.StartingLines) },
+            page.Items.Select(item => CX04Lines(item.StartingLines)).ToArray());
+        Assert.AreEqual(T12aMarks(second.PersonalRecords), T12aMarks(page.Items[1].PersonalRecords));
+        Assert.AreEqual("StrongestSet Back Squat 8x65 Kilogram -", T12aMarks(page.Items[1].PersonalRecords));
+
+        // Each row and its past workout's read say the same lines.
+        foreach (var row in page.Items)
+        {
+            Assert.AreEqual(
+                CX04Lines((await T9bReadAsync(client, row.WorkoutExecutionId)).Summary!.StartingLines),
+                CX04Lines(row.StartingLines));
+        }
     }
 
     /// <summary>
@@ -220,6 +268,35 @@ public sealed partial class Phase3TrainingWorkflowTests
             UPDATE training."WorkoutExecutions" SET "ClientProfileId" = '{to.Client}'
             WHERE "TenantId" = '{tenantId}' AND "CompletedAtUtc" IS NOT NULL
             """);
+    }
+
+    /// <summary>A workout of one's own holding one set of the lift saved in pounds, finished: its finish summary.</summary>
+    private static async Task<WorkoutFinishSummaryView> CX42aFinishedInPoundsAsync(
+        HttpClient client,
+        Guid exerciseId,
+        int repetitions,
+        decimal load)
+    {
+        var workout = await N9b2AOkAsync<OwnWorkoutView>(N9b2AStartAsync(client));
+        var id = workout.WorkoutExecutionId;
+        workout = await N9b2AOkAsync<OwnWorkoutView>(N9b2AAddExerciseAsync(client, id, exerciseId, workout.Version));
+        var performanceId = workout.Exercises[^1].PerformanceId;
+        workout = await N9b2AOkAsync<OwnWorkoutView>(N9b2AAddSetAsync(client, id, performanceId, workout.Version));
+        var setId = workout.Exercises.Single(item => item.PerformanceId == performanceId).Sets[^1].PerformanceId;
+        await RefreshCsrfAsync(client);
+        var saved = await N9b2AOkAsync<WorkoutSetSaveView>(client.PutAsJsonAsync($"{N9b2AWorkoutsUrl}/{id}/sets/{setId}", new
+        {
+            repetitions,
+            load,
+            loadUnit = "Pound",
+            rpe = (decimal?)null,
+            rir = (decimal?)null,
+            isCompleted = true,
+            clientNote = (string?)null,
+            version = workout.Version,
+        }));
+        var finished = await N9b2AOkAsync<WorkoutExecutionView>(N9b2AFinishAsync(client, id, saved.ExecutionVersion));
+        return finished.FinishSummary!;
     }
 
     /// <summary>A workout's starting lines, each "exercise unit sets repsxload" in the summary's order.</summary>

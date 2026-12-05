@@ -333,9 +333,9 @@ internal sealed partial class TrainingApplicationService
             .ToDictionaryAsync(item => item.Id, cancellationToken);
         var notes = (await ReadNewestNotesAsync(ids, cancellationToken)).ToLookup(item => item.WorkoutExecutionId);
         // Each workout's records against what finished before it began, from grouped bests (E28): the rows read grow
-        // with the page, never with the client's history.
-        var records = await WorkoutRecordsReader.ReadAsync(dbContext, RecordWorkouts(workouts.Values), cancellationToken);
-        var summaries = workouts.Values.ToDictionary(item => item.Id, item => SummarizeWorkout(item, records[item.Id]));
+        // with the page, never with the client's history. The lines each started come from the same reads (CX42a).
+        var marks = await WorkoutRecordsReader.ReadMarksAsync(dbContext, RecordWorkouts(workouts.Values), cancellationToken);
+        var summaries = workouts.Values.ToDictionary(item => item.Id, item => SummarizeWorkout(item, marks[item.Id].Records));
         var reader = new RecordReader(client, access);
         var items = shown.Select(row =>
         {
@@ -355,6 +355,7 @@ internal sealed partial class TrainingApplicationService
                 summary.Volume,
                 summary.PersonalRecords,
                 notes[workout.Id].Select(ToView).ToArray(),
+                ToStartingLineViews(workout, marks[workout.Id].StartingLines),
                 workout.IsOwn);
         }).ToArray();
         // The page asks once whether its reader sees a PR's estimate, and only when it holds one.

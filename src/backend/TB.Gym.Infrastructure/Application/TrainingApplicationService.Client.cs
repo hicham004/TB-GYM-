@@ -18,7 +18,7 @@ internal sealed partial class TrainingApplicationService
         var client = await FindSelfClientAsync(cancellationToken);
         if (client is null)
         {
-            return new ClientPersonalRecordsResult(false, FeatureAccessReason.MembershipInactive.ToString(), []);
+            return new ClientPersonalRecordsResult(false, FeatureAccessReason.MembershipInactive.ToString(), [], false);
         }
 
         var access = await GetTrainingAccessAsync(client.Id, cancellationToken);
@@ -42,7 +42,8 @@ internal sealed partial class TrainingApplicationService
     /// exercise and unit the PR and, when it is another set, the heaviest weight, or with no weight the most reps, each
     /// dated by the day its workout was done (`WorkoutDay` v1, T8); the twelve exercises with the newest, newest first.
     /// The client and their coach read the same list by the same rule, so a record on one screen is on the other; a PR's
-    /// estimate reaches the client only when they may see it (<paramref name="clientReader"/>; null for staff).
+    /// estimate reaches the client only when they may see it (<paramref name="clientReader"/>; null for staff). Both are
+    /// told when every set behind the list is one workout's, its starting line (CX42a), asked only of a list with an item.
     /// </summary>
     private async Task<ClientPersonalRecordsResult> ReadPersonalRecordsAsync(
         Guid clientProfileId,
@@ -52,7 +53,7 @@ internal sealed partial class TrainingApplicationService
     {
         if (!access.IsAllowed)
         {
-            return new ClientPersonalRecordsResult(false, access.Reason.ToString(), []);
+            return new ClientPersonalRecordsResult(false, access.Reason.ToString(), [], false);
         }
 
         var standing = await WorkoutRecordsReader.ReadStandingAsync(dbContext, clientProfileId, cancellationToken);
@@ -83,7 +84,9 @@ internal sealed partial class TrainingApplicationService
                 showEstimate ? item.Strength : null,
                 StrengthRecords.Key, StrengthRecords.Version))
             .ToArray();
-        return new ClientPersonalRecordsResult(true, access.Reason.ToString(), items);
+        var startingLineOnly = items.Length > 0 &&
+                               await WorkoutRecordsReader.OneWorkoutBehindAsync(dbContext, clientProfileId, cancellationToken);
+        return new ClientPersonalRecordsResult(true, access.Reason.ToString(), items, startingLineOnly);
     }
 
     /// <summary>The signed-in client a read or a write answers, with their Training access: whom a PR's estimate may reach.</summary>

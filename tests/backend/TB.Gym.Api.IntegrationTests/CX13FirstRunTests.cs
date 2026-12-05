@@ -479,6 +479,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.Contains("roll forward", refused.MessageText);
         Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
         Assert.AreEqual(11L, await A7ScalarAsync(schemaSql));
+        // A refused way back still reverted the later migrations, each in its own transaction: up again before the app is
+        // used (trainee plan CX42a's HideWeightLine is one of them).
+        await migrator.MigrateAsync();
         Assert.AreEqual("Monday,Thursday", CX13aShape((await CX13aSelfAsync(talia.Client)).Answers).Days);
     }
 
