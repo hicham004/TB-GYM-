@@ -3,15 +3,19 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
   AddFoodLogEntryRequest,
+  ChooseOwnTargetRequest,
   FoodLogDayView,
   FoodLogFoodPage,
   OwnNumbersPreferenceView,
+  OwnNumbersView,
   RemoveFoodLogEntryRequest,
   SetOwnNumbersRequest,
+  WorkOutOwnTargetRequest,
 } from '../../core/api/generated';
 
 /**
- * Food's calls (the trainee fix plan's CX17b1, on CX17a's calorie log and CX39a's numbers off), kept out of
+ * Food's calls (the trainee fix plan's CX17b1 and CX17b2, on CX17a's calorie log, CX39a's numbers and CX39b's weekly
+ * moves), kept out of
  * `ApiClient`, which is in every page's first download, so they load with Food. The server decides who may: its food
  * routes answer 404 outside TB Gym's own space and to anyone who is not its self-directed trainee, 403 with no tier.
  * The callers take a fresh antiforgery token before each write (`CsrfService.refresh()`).
@@ -55,6 +59,28 @@ export class FoodApi {
     const request: SetOwnNumbersRequest = { numbersOff, version };
     return firstValueFrom(
       this.http.put<OwnNumbersPreferenceView>('/api/nutrition/me/numbers', request),
+    );
+  }
+
+  /** Pro's and Max's numbers (CX39a): the target in force, the set-up's starting values, what is missing, the week. */
+  target(): Promise<OwnNumbersView> {
+    return firstValueFrom(this.http.get<OwnNumbersView>('/api/nutrition/me/target'));
+  }
+
+  /** Works a target out from the set-up's answers and keeps it; the answer is the numbers as they now read. */
+  workOut(request: WorkOutOwnTargetRequest): Promise<OwnNumbersView> {
+    return firstValueFrom(this.http.post<OwnNumbersView>('/api/nutrition/me/target', request));
+  }
+
+  /** Keeps a number of the person's own over the worked-out target in force. */
+  chooseOwn(request: ChooseOwnTargetRequest): Promise<OwnNumbersView> {
+    return firstValueFrom(this.http.post<OwnNumbersView>('/api/nutrition/me/target/own', request));
+  }
+
+  /** Weighs this house week of the worked-out target once (CX39b, L122), when the read says it is due. */
+  weeklyCheck(): Promise<OwnNumbersView> {
+    return firstValueFrom(
+      this.http.post<OwnNumbersView>('/api/nutrition/me/target/weekly-check', {}),
     );
   }
 }

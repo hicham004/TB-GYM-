@@ -10,6 +10,7 @@ import {
   maxMealPlanDay,
   PITA_FOOD,
   proDay,
+  proTargetDay,
 } from '../../../testing/trainee-food-fixtures';
 import {
   addDays,
@@ -39,6 +40,17 @@ describe('Food’s day (CX17b1)', () => {
       ['Mum’s mujaddara', null, '540 kcal', null],
     ]);
     expect(day.entries[0].removeLabel).toBe('Remove Banana');
+  });
+
+  it('carries the house week’s first day, the day’s eaten totals and its target for Pro’s numbers (CX17b2)', () => {
+    const free = toFoodDay(freeDay(), LOCALE);
+    expect(free.weekStart).toBe(FOOD_WEEK_START);
+    // The read's own total, unrounded: the words round it as the server's words do.
+    expect(free.eatenCalories).toBe(646.8);
+    expect(free.target).toBeNull();
+    const pro = toFoodDay(proTargetDay(), LOCALE);
+    expect(pro.eatenProtein).toBe(1.32);
+    expect(pro.target).toEqual({ calories: 2300, protein: 131.2, fromMealPlan: false });
   });
 
   it('says nothing is logged yet on an empty day', () => {
@@ -201,7 +213,7 @@ describe('Food’s doors (CX17b1 item 8)', () => {
   it('on Free names what Pro adds, then Pro’s price line in its states, and Max’s meal plan', () => {
     const open = foodDoors('trainee', false, plans(), LOCALE);
     expect(open?.pro).toEqual({
-      line: 'With Pro: protein, carbs and fat.',
+      line: 'With Pro: protein, carbs and fat, and a daily target worked out for you.',
       price: { text: 'With Pro · USD 47.50 for 4 weeks', getPro: true },
     });
     expect(open?.max).toEqual({

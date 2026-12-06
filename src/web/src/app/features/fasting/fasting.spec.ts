@@ -333,4 +333,15 @@ describe('goalWords, the one function that words the goal (CX38a item 6, L95)', 
     }
     expect(goalWords(null, 'reveal', true)).toBeNull();
   });
+
+  it('words a daily target’s Lose, Maintain and Gain off, and Keep your strength while on (CX17b2 item 7)', () => {
+    expect(goalWords('Lose', 'target', false)).toBe('Lose weight');
+    expect(goalWords('Maintain', 'target', false)).toBe('Keep your weight');
+    expect(goalWords('Gain', 'target', false)).toBe('Gain weight');
+    for (const goal of ['Lose', 'Maintain', 'Gain'] as const) {
+      expect(goalWords(goal, 'target', true)).toBe('Keep your strength this month');
+    }
+    // A first-run goal on the target's line reads as it does after "You want".
+    expect(goalWords('LoseFat', 'target', false)).toBe(goalAim('LoseFat'));
+  });
 });

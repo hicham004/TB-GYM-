@@ -4,6 +4,10 @@ import type {
   FoodLogFoodPage,
   FoodLogFoodView,
   FoodLogWeekDayView,
+  OwnNumbersView,
+  OwnTargetView,
+  OwnTargetWeeklyCheckView,
+  OwnTargetWeeklyOutcome,
 } from '../app/core/api/generated';
 
 /**
@@ -180,4 +184,160 @@ export const PITA_FOOD: FoodLogFoodView = {
 
 export function foodPage(items: readonly FoodLogFoodView[], total = items.length): FoodLogFoodPage {
   return { total, skip: 0, take: 25, items: [...items] };
+}
+
+/**
+ * Pro's numbers (the trainee fix plan's CX17b2), as CX39a's target read and CX39b's weekly check answer them: a target
+ * worked out on 9 November 2026 from Sami's answers and his weigh-in of the day before. Every figure is a sample.
+ */
+export function workedOutTarget(overrides: Partial<OwnTargetView> = {}): OwnTargetView {
+  return {
+    id: 'target-worked-out',
+    kind: 'WorkedOut',
+    methodKey: 'SelfServeTarget',
+    methodVersion: '1.0',
+    effectiveOn: '2026-11-09',
+    targetCalories: 2288.6,
+    shownCalories: 2300,
+    proteinGrams: 131.2,
+    proteinMissing: null,
+    floorCalories: 1767.5,
+    floorKind: 'RestingFloor',
+    guard: null,
+    working: {
+      inputs: {
+        weighInDate: '2026-11-08',
+        weightKilograms: 82,
+        heightCentimeters: 178,
+        heightSource: 'Profile',
+        ageYears: 34,
+        sex: 'Male',
+        kindOfWork: 'Mixed',
+        averageDailySteps: 8000,
+        workoutsPerWeek: 4,
+      },
+      parts: [
+        { role: 'RestingEstimate', key: 'MifflinStJeor', version: '1.0', value: 1767.5 },
+        { role: 'Activity', key: 'OccupationStepsPal', version: '2.0', value: 1.55 },
+        { role: 'Burn', key: 'BmrTimesPal', version: '1.0', value: 2739.63 },
+        { role: 'GoalAdjustment', key: 'WeeklyWeightChange', version: '1.0', value: -451 },
+      ],
+      bmi: 25.9,
+      goal: 'Lose',
+      pacePercent: 0.5,
+      goalAdjustment: -451,
+      proteinGramsPerKilogram: 1.6,
+      proteinWeightKilograms: 82,
+    },
+    over: null,
+    caloriesAsSet: 2288.6,
+    shownCaloriesAsSet: 2300,
+    ...overrides,
+  };
+}
+
+/** A number of the person's own over the worked-out target. */
+export function ownNumberTarget(calories = 2000, over = workedOutTarget()): OwnTargetView {
+  return {
+    id: 'target-own',
+    kind: 'OwnNumber',
+    methodKey: 'PersonChosenTarget',
+    methodVersion: '1.0',
+    effectiveOn: FOOD_TODAY,
+    targetCalories: calories,
+    shownCalories: calories,
+    proteinGrams: over.proteinGrams,
+    proteinMissing: over.proteinMissing,
+    floorCalories: over.floorCalories,
+    floorKind: over.floorKind,
+    guard: null,
+    working: null,
+    over,
+    caloriesAsSet: calories,
+    shownCaloriesAsSet: calories,
+  };
+}
+
+/** A week weighed by CX39b, this house week unless told. */
+export function weeklyCheck(
+  outcome: OwnTargetWeeklyOutcome,
+  overrides: Partial<OwnTargetWeeklyCheckView> = {},
+): OwnTargetWeeklyCheckView {
+  return {
+    id: 'check-1',
+    methodKey: 'SelfServeWeeklyMove',
+    methodVersion: '1.0',
+    weekStart: FOOD_WEEK_START,
+    outcome,
+    beforeCalories: 2288.6,
+    afterCalories: outcome === 'Moved' ? 2188.6 : 2288.6,
+    shownCalories: outcome === 'Moved' ? 2200 : 2300,
+    moveCalories: outcome === 'Moved' ? -100 : 0,
+    floorCalories: 1767.5,
+    stoppedAtFloor: false,
+    guard: null,
+    facts: {
+      windowStart: '2026-11-16',
+      windowEnd: FOOD_WEEK_START,
+      weighIns: [],
+      firstHalfLoggedDays: 6,
+      secondHalfLoggedDays: 7,
+      meanIntakeCalories: 2250,
+      bmi: 25.6,
+      energyCalories: -500,
+      burnedCalories: 2750,
+      wantedCalories: 2299,
+    },
+    ...overrides,
+  };
+}
+
+/** The target read with a worked-out target in force and nothing missing. */
+export function ownNumbers(overrides: Partial<OwnNumbersView> = {}): OwnNumbersView {
+  return {
+    numbersOff: false,
+    numbersOffVersion: null,
+    target: workedOutTarget(),
+    start: {
+      heightCentimeters: 178,
+      sex: 'Male',
+      kindOfWork: 'Mixed',
+      averageDailySteps: 8000,
+      workoutsPerWeek: 4,
+      goal: 'Lose',
+      pacePercent: 0.5,
+      proteinGramsPerKilogram: 1.6,
+    },
+    latestWeighIn: { date: '2026-11-30', kilograms: 81.4 },
+    missing: [],
+    weeklyCheckDue: false,
+    latestWeeklyCheck: null,
+    ...overrides,
+  };
+}
+
+/** The target read before any target: the profile's height and steps, the first run's days and goal as first picks. */
+export function noTargetNumbers(overrides: Partial<OwnNumbersView> = {}): OwnNumbersView {
+  return ownNumbers({
+    target: null,
+    start: {
+      heightCentimeters: 178,
+      sex: null,
+      kindOfWork: null,
+      averageDailySteps: 8000,
+      workoutsPerWeek: 3,
+      goal: 'Lose',
+      pacePercent: 0.5,
+      proteinGramsPerKilogram: null,
+    },
+    ...overrides,
+  });
+}
+
+/** Pro's day with the target in force on it (CX39a's day target on the calorie log's read). */
+export function proTargetDay(overrides: Partial<FoodLogDayView> = {}): FoodLogDayView {
+  return proDay({
+    target: { calories: 2300, proteinGrams: 131.2, fromMealPlan: false },
+    ...overrides,
+  });
 }

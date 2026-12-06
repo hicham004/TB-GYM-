@@ -9422,6 +9422,43 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   to this list as it builds them. The kinds of work are the coach's sheet's in the second person, "Workouts a week" is
   its label as it stands, and "This is as low as TB Gym goes. A dietitian can set a plan for you." is the plan's.
   Built as listed; the lawyer or a dietitian adjusts them (the owner, 3 December 2026).
+- **CX17b2 · How this was worked out, and the words the row does not give.** Built: "From your answers of {day} and
+  your weigh-in of {day}.", then "Your weight", "Your height" ("178 cm, from your profile" or "178 cm"), "Your age"
+  ("34 years"), "Sex used by the formula" ("Not given, so the formula uses its figure for men" for none), "Your kind
+  of day", "Steps a day, on average", "Workouts a week", "Your goal" ("Lose weight, 0.5% of your weight a week"), "What
+  your body burns at rest", "How active you are" ("× 1.55"), "What you burn in a day", "For your goal" ("−451 kcal a
+  day"), each part with its method and version under it ("MifflinStJeor 1.0"), "Your floor" ("1,768 kcal a day. What
+  your body burns at rest. TB Gym never sets a target under it.", or "TB Gym never sets a target under 1,200 kcal a day
+  for women, or 1,500 for men or when sex isn't given."), "Protein" ("1.6 g for each kg of your weight: 131 g a day", or
+  "No target above a BMI of 30 until a dietitian sets it."), "Your daily target" ("2,300 kcal, to the nearest 50 kcal",
+  `SelfServeTarget 1.0`), and "These are estimates from your answers, not measurements." Besides: the toasts "Your
+  target is ready." and "Your own number is in use.", "Your numbers couldn't load." with Try again, "Your target
+  couldn't be worked out. Please try again.", "Your number couldn't be saved. Please try again.", the set-up's checks
+  ("Choose one, or Prefer not to say.", "Choose your kind of day.", "Choose your goal.", "Choose your pace.", "Give your
+  steps a day, from 0 to 100,000.", "Give your workouts a week, from 0 to 7.", "Log your weight first.", "Give a whole
+  number of calories, from 1 to 20,000."), "Height unit" with "Centimeters" and "Inches", and the paces as "0.25%",
+  "0.5%" and "0.75%" with "Of your weight, each week." under them. The other way: other words. Recommendation: keep; the
+  lawyer or a dietitian reads them with the list above.
+- **CX17b2 · when the guard's and the week's sentences show.** Built: the bound guard's sentence shows only until a
+  week of that target is weighed, after which the week's sentences say what holds it (AtFloor and stoppedAtFloor bring
+  the floor's sentence back), and the week's sentence shows only for the house week holding today, so last week's move
+  goes quiet on Monday until Food asks for the new week. The other way: the guard's sentence always, or the latest
+  week's sentence until a newer one. Recommendation: keep, so one sentence at a time says why the number is what it is.
+- **CX17b2 · the set-up's first picks.** Built: with no target worked out before, sex is asked fresh (nothing picked);
+  a target worked out with no sex starts on "Prefer not to say"; a goal switched to Lose picks 0.5% and to Gain 0.25%
+  unless the pace held fits; a missing height starts in centimetres and is sent to the tenth. The other way: nothing
+  picked, or the account's unit for the height (the row says the set-up never asks it). Recommendation: keep.
+- **CX17b2 · the height a trainee gave sent again.** Found live: CX39a's read starts the set-up from the latest target's
+  height and so lists none missing, while `POST /target` falls back to the profile's height alone, which a trainee who
+  gave it in the set-up never typed (L117: never written to the profile); "Change your answers" then answered 400 for
+  the height. Built on screen: when the target in force was worked out from a height sent with the answers
+  (`heightSource` Sent), the set-up sends that height again; one taken from the profile is not sent. The other way, on
+  the server: `POST /target` falls back to the latest target's sent height too, or the read lists the height missing
+  while the profile holds none. Recommendation: keep the screen's way, and give CX39a's write the same fallback when a
+  server row next touches it, so another client cannot meet the 400.
+- **CX17b2 · the week's check is quiet.** Built: Food sends it at most once while the section is shown; a failed send
+  keeps what is shown with no message, and the next visit asks again. The other way: a sentence saying the week could
+  not be weighed. Recommendation: keep; the trainee did not ask for it.
 - **CX17c · the dishes and the palms, for a dietitian's look.** Ten dishes of Hoteit et al. 2021 at the paper's own
   servings and numbers, with no ingredient list (Moujadara, Foul moudamas, Shawarma dajaj, Kafta wa batata, Riz a
   dajaj, Sayadiah, Yakhnet Fassoulia, Yakhnet Bamia, Fattoush, Tabboula), four palms of protein a day as a minimum,
@@ -9693,7 +9730,7 @@ true for all.
 | `features/notifications/notifications.html:75` | "When your coach sets up a program, shares a week or leaves a note on a workout, it shows here." | "News about your plan and your account shows here." | as today |
 | `features/account/client-account.html:103`; `features/notifications/notification-preferences.html:56` | "Emails from your coach and quiet hours"; "Email me about my coaching plan" | For everyone: "Emails about your plan and quiet hours"; "Email me about my plan" | the same |
 | `features/account/client-account.html:191` | "Your coaches" | For everyone: "Where you train" | the same |
-| `features/account/client-account.html` (Me's Account, TB Gym's own space); `features/food/get-help.ts`; `food-page.html` (the foot and the doors) | no row; no page to get help; "General guidance, not medical advice." | CX17b1b: "Get help" / "If food or training feels out of control", opening Get help; the foot's "**Get help**"; on Free "With Pro: protein, carbs and fat." with Pro's price line and "Get Pro", and "A meal plan made for you comes with Max." (Pro too) | Get help the same; no door |
+| `features/account/client-account.html` (Me's Account, TB Gym's own space); `features/food/get-help.ts`; `food-page.html` (the foot and the doors) | no row; no page to get help; "General guidance, not medical advice." | CX17b1b: "Get help" / "If food or training feels out of control", opening Get help; the foot's "**Get help**"; on Free "With Pro: protein, carbs and fat." (since CX17b2 "…, and a daily target worked out for you.") with Pro's price line and "Get Pro", and "A meal plan made for you comes with Max." (Pro too) | Get help the same; no door |
 | `features/profile/client-profile.html:21, 25, 32, 35, 63, 67` | "A few short questions so your coach can plan for you. …"; "What your coach knows about you. …"; "Your coach has your answers and can plan around them. …" | "A few short questions about you and your training. Your answers are saved at the end of each step."; "Your details and answers. Change your answers with Edit."; "Your answers are saved. You can change them any time from Me." (CX45b1, for everyone: "saved at the end of each step", "Change your answers with Edit."). Off Max since CX13b2, no steps and no "You're all set": "Your answers" (the tab "Your answers \| TB Gym"), "What you told TB Gym, and what each answer is used for.", and Me's row "Your answers" / "What you told TB Gym, and your details" in place of "My profile" | as today |
 | `features/intake/intake.models.ts:260, 262, 264`; `intake-fields.ts:312` | "So your coach knows who they are working with."; "What do you want out of coaching? Your coach builds your plan around it."; "So your plan fits the way you live and eat. …"; "So your coach can reach you." | "So TB Gym knows who you are."; "What do you want out of training?"; "All of this is optional."; "So TB Gym can reach you about your plan." | as today |
 | `features/progress/photo-sheets.ts:230, 395, 494`; `entry-sheets.ts:412`; `progress-entries.html:337` | "Your coach can see these photos. …"; "… your coach cannot see it."; "It leaves your coach's view. …"; "Photo removed. Your coach can no longer see it."; "Your coach cannot see these. …" | "TB Gym's coach can see these photos. …"; "… TB Gym's coach cannot see it."; "It leaves TB Gym's coach's view. …"; "Photo removed. TB Gym's coach can no longer see it."; "TB Gym's coach cannot see these. …" | as today |

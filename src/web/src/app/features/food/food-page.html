@@ -89,6 +89,10 @@
             </section>
           }
           @default {
+            @if (today.macrosShown) {
+              <!-- Pro's numbers (CX17b2): on Pro and Max, above the day; a Max meal plan's own targets on its days. -->
+              <app-food-numbers [day]="today" (changed)="load(true)" />
+            }
             <section class="panel pad day" data-day aria-labelledby="food-day-heading">
               <h2 id="food-day-heading" tabindex="-1">{{ today.heading }}</h2>
               <p class="total" data-total>{{ today.total }}</p>

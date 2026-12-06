@@ -2,10 +2,14 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import type {
   AddFoodLogEntryRequest,
+  ChooseOwnTargetRequest,
   FoodLogDayView,
   FoodLogEntryView,
   FoodLogFoodView,
+  OwnNumbersView,
+  WorkOutOwnTargetRequest,
 } from '../src/app/core/api/generated';
+import { bodyDataDocument, bodyDataView } from '../src/testing/body-data-fixtures';
 import { housePlansView, proPlusOffer } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
@@ -13,8 +17,13 @@ import {
   BANANA_FOOD,
   FOOD_TODAY,
   FOOD_WEEK_START,
+  noTargetNumbers,
+  ownNumbers,
+  ownNumberTarget,
   PITA_FOOD,
   TYPED_ENTRY,
+  weeklyCheck,
+  workedOutTarget,
 } from '../src/testing/trainee-food-fixtures';
 import { personFacing } from './axe-target-size';
 import {
@@ -67,7 +76,16 @@ interface Kitchen {
   version: number | null;
   /** Every write, its path and body, in order. */
   writes: { path: string; body: Record<string, unknown> }[];
+  /** CX39a's target read as it now stands (CX17b2), on Pro and Max. */
+  numbers: OwnNumbersView;
+  /** The body-data yes is due (CX43a): a target write answers 409 until it is given. */
+  bodyDataDue: boolean;
 }
+
+/** The plan's one fixed sentence (CX39a): a number under a target's floor. */
+const PLAN_FLOOR = 'This is as low as TB Gym goes. A dietitian can set a plan for you.';
+/** A Max meal plan's own targets on a day it covers. */
+const MEAL_PLAN_TARGET = { calories: 1800, proteinGrams: 120, fromMealPlan: true };
 
 const sum = (values: (number | string | null)[]) =>
   values.reduce<number>((total, value) => total + Number(value ?? 0), 0);
@@ -120,8 +138,30 @@ function dayOf(kitchen: Kitchen, tier: Tier, mealPlanDay: boolean): FoodLogDayVi
     ],
     numbersOff: kitchen.numbersOff,
     numbersOffVersion: kitchen.version,
-    target: null,
+    target: dayTarget(kitchen, tier, mealPlanDay),
   };
+}
+
+/** The day's target as CX39a puts it on the read: none on Free or with numbers off; a meal plan's own on its day. */
+function dayTarget(kitchen: Kitchen, tier: Tier, mealPlanDay: boolean) {
+  if (tier === 'Free' || kitchen.numbersOff) return null;
+  if (mealPlanDay) return MEAL_PLAN_TARGET;
+  const target = kitchen.numbers.target;
+  return target
+    ? { calories: target.shownCalories, proteinGrams: target.proteinGrams, fromMealPlan: false }
+    : null;
+}
+
+/** A target as CX39a works it out from the answers (a 0.75% loss lets the deficit cap bind), kept on the server. */
+function workedOutFrom(request: WorkOutOwnTargetRequest) {
+  const capped = Number(request.pacePercent) === 0.75;
+  return workedOutTarget({
+    id: `target-${request.idempotencyKey}`,
+    effectiveOn: FOOD_TODAY,
+    guard: capped ? 'DeficitCap' : null,
+    shownCalories: capped ? 2000 : 2300,
+    shownCaloriesAsSet: capped ? 2000 : 2300,
+  });
 }
 
 /** The entry CX17a keeps for an add, its figures worked out on the server. */
@@ -176,6 +216,10 @@ async function openFood(
     paused?: boolean;
     /** The house's plans read (`GET /api/house-plans/me`): asks off and nothing on sale unless a test says. */
     plans?: object;
+    /** CX39a's target read: a target worked out unless a test says. */
+    numbers?: OwnNumbersView;
+    /** The body-data yes is due (a consent published, no yes yet). */
+    bodyDataDue?: boolean;
   } = {},
 ): Promise<Kitchen> {
   const tier = options.tier ?? 'Free';
@@ -184,6 +228,8 @@ async function openFood(
     numbersOff: options.numbersOff ?? false,
     version: options.numbersOff ? 4 : null,
     writes: [],
+    numbers: options.numbers ?? ownNumbers(),
+    bodyDataDue: options.bodyDataDue ?? false,
   };
   let next = 1;
   const granted = tier === 'Max' ? ['Training', 'Nutrition', 'Messaging'] : ['Training'];
@@ -248,6 +294,80 @@ async function openFood(
       ...(options.plans
         ? { 'GET /api/house-plans/me': (route: Route) => json(route, 200, options.plans) }
         : {}),
+      'GET /api/nutrition/me/target': (route: Route) =>
+        tier === 'Free'
+          ? json(route, 403, { code: 'house_numbers_need_pro' })
+          : json(route, 200, {
+              ...kitchen.numbers,
+              numbersOff: kitchen.numbersOff,
+              numbersOffVersion: kitchen.version,
+              target: kitchen.numbersOff ? null : kitchen.numbers.target,
+            }),
+      'POST /api/nutrition/me/target': (route: Route) => {
+        const body = route.request().postDataJSON() as WorkOutOwnTargetRequest;
+        kitchen.writes.push({ path: 'target', body: body as unknown as Record<string, unknown> });
+        if (kitchen.bodyDataDue) {
+          return json(route, 409, {
+            code: 'body_data_consent_required',
+            message: 'Say yes to TB Gym keeping your body data first.',
+          });
+        }
+        // As CX39a's read: the latest target's answers are the next set-up's starting values.
+        kitchen.numbers = {
+          ...kitchen.numbers,
+          target: workedOutFrom(body),
+          start: {
+            ...kitchen.numbers.start,
+            ...(body.heightCentimeters ? { heightCentimeters: body.heightCentimeters } : {}),
+            sex: body.sex ?? null,
+            kindOfWork: body.kindOfWork,
+            averageDailySteps: body.averageDailySteps,
+            workoutsPerWeek: body.workoutsPerWeek,
+            goal: body.goal,
+            pacePercent: body.pacePercent ?? null,
+          },
+          missing: [],
+          latestWeeklyCheck: null,
+        };
+        return json(route, 200, kitchen.numbers);
+      },
+      'POST /api/nutrition/me/target/own': (route: Route) => {
+        const body = route.request().postDataJSON() as ChooseOwnTargetRequest;
+        kitchen.writes.push({ path: 'own', body: body as unknown as Record<string, unknown> });
+        const target = kitchen.numbers.target;
+        const over = target?.kind === 'OwnNumber' ? target.over! : target;
+        if (!over)
+          return json(route, 409, {
+            code: 'target_needed',
+            message: 'Work out your numbers first.',
+          });
+        if (Number(body.calories) < Number(over.floorCalories)) {
+          return json(route, 409, { code: 'own_target_under_floor', message: PLAN_FLOOR });
+        }
+        kitchen.numbers = {
+          ...kitchen.numbers,
+          target: ownNumberTarget(Number(body.calories), over),
+        };
+        return json(route, 200, kitchen.numbers);
+      },
+      'POST /api/nutrition/me/target/weekly-check': (route: Route) => {
+        kitchen.writes.push({ path: 'weekly-check', body: route.request().postDataJSON() });
+        const before = kitchen.numbers.target!;
+        kitchen.numbers = {
+          ...kitchen.numbers,
+          weeklyCheckDue: false,
+          latestWeeklyCheck: weeklyCheck('Moved'),
+          target: { ...before, shownCalories: 2200, shownCaloriesAsSet: 2200 },
+        };
+        return json(route, 200, kitchen.numbers);
+      },
+      'GET /api/progress/me/body-data-consent': (route: Route) =>
+        json(route, 200, bodyDataView(kitchen.bodyDataDue ? bodyDataDocument() : null)),
+      'POST /api/legal/consents': (route: Route) => {
+        kitchen.writes.push({ path: 'yes', body: route.request().postDataJSON() });
+        kitchen.bodyDataDue = false;
+        return json(route, 200, { id: 'acceptance-1' });
+      },
       'PUT /api/nutrition/me/numbers': (route: Route) => {
         const body = route.request().postDataJSON() as { numbersOff: boolean; version: number };
         kitchen.writes.push({ path: 'numbers', body });
@@ -277,6 +397,11 @@ async function openFood(
 }
 
 const food = (page: Page) => page.locator('app-food-page');
+/**
+ * Everything on Food but the kit's fold, whose row bleeds 8 px into the panel's padding by design (`ui/disclosure.ts`):
+ * its own `<details>` reads wider than its box, though nothing passes the screen's edge, which its row is checked for.
+ */
+const ON_FOOD = 'app-food-page *:not(.tb-visually-hidden):not(app-disclosure):not(details)';
 const toast = (page: Page) => page.locator('app-toast-host');
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Add food' });
 
@@ -501,9 +626,7 @@ test.describe('a trainee’s Food', () => {
         await page.addStyleTag({ content: `html { font-size: ${look.text} !important; }` });
       const inside = async (state: string) => {
         await expectNoHorizontalOverflow(page);
-        expect
-          .soft(await pastTheEdge(page, 'app-food-page *:not(.tb-visually-hidden)'), state)
-          .toEqual([]);
+        expect.soft(await pastTheEdge(page, ON_FOOD), state).toEqual([]);
         await axe(page);
         await page.screenshot({
           path: `test-results/cx17b1-food-${state}-${look.name}.png`,
@@ -532,6 +655,278 @@ test.describe('a trainee’s Food', () => {
   }
 });
 
+// ---------- Pro's numbers (CX17b2) ----------
+
+const numbersSection = (page: Page) => food(page).locator('[data-numbers]');
+const setupSheet = (page: Page) => page.getByRole('dialog', { name: 'Your daily target' });
+const ownSheet = (page: Page) => page.getByRole('dialog', { name: 'Your own number' });
+const yesDialog = (page: Page) => page.locator('.tb-modal-pane--dialog [role="dialog"]');
+const lines = (page: Page) => numbersSection(page).locator('[data-numbers-line]');
+/** The kit's fold opens on its summary, a native disclosure rather than a button. */
+const howFold = (page: Page) =>
+  numbersSection(page).locator('summary', { hasText: 'How this was worked out' });
+
+test.describe('Pro’s numbers', () => {
+  test('from the set-up to a target, How this was worked out, Change your answers, and a guard’s sentence opening Get help', async ({
+    page,
+  }) => {
+    const kitchen = await openFood(page, {
+      tier: 'ProPlus',
+      checked: true,
+      entries: [BANANA_ENTRY],
+      numbers: noTargetNumbers(),
+    });
+    const card = food(page).locator('[data-target-setup]');
+    await expect(card.getByRole('heading', { name: 'Your daily target' })).toBeVisible();
+    await expect(numbersSection(page)).toHaveCount(0);
+    await card.getByRole('button', { name: 'Start' }).click();
+
+    const setup = setupSheet(page);
+    await setup.getByRole('radio', { name: 'Male', exact: true }).check();
+    await setup.getByRole('radio', { name: /^Mixed/ }).check();
+    await expect(setup.locator('[data-weigh-in]')).toHaveText('81.4 kg · Mon 30 Nov');
+    await expect(setup.locator('[data-height]')).toHaveCount(0);
+    await setup.getByRole('button', { name: 'Work out my target' }).click();
+    await expect(setup).toBeHidden();
+    await expect(toast(page)).toContainText('Your target is ready.');
+    await expect(numbersSection(page).locator('.figure')).toHaveText([
+      'Protein · 1 g of 131 g',
+      'Calories · 107 kcal of 2,300 kcal',
+    ]);
+    await expect(numbersSection(page).locator('#food-numbers-heading')).toBeFocused();
+    expect(kitchen.writes.map((write) => write.path)).toEqual(['target']);
+    expect(kitchen.writes[0].body).toMatchObject({
+      sex: 'Male',
+      kindOfWork: 'Mixed',
+      averageDailySteps: 8000,
+      workoutsPerWeek: 3,
+      goal: 'Lose',
+      pacePercent: 0.5,
+    });
+
+    await howFold(page).click();
+    const how = numbersSection(page).locator('[data-how]');
+    await expect(how.locator('[data-how-row="weight"]')).toContainText('82.0 kg');
+    await expect(how.locator('[data-how-row="target"]')).toContainText(
+      '2,300 kcal, to the nearest 50 kcal',
+    );
+    await expect(how).toContainText('These are estimates from your answers, not measurements.');
+    await expect(how).not.toContainText(/\bAI\b/);
+
+    await numbersSection(page).getByRole('button', { name: 'Change your answers' }).click();
+    await expect(setup.getByRole('radio', { name: 'Male', exact: true })).toBeChecked();
+    await expect(setup.locator('[data-replaces-own]')).toHaveCount(0);
+    await setup.getByRole('radio', { name: '0.75%' }).check();
+    await setup.getByRole('button', { name: 'Work out my target' }).click();
+    await expect(setup).toBeHidden();
+    await expect(numbersSection(page).locator('[data-calories]')).toHaveText(
+      'Calories · 107 kcal of 2,000 kcal',
+    );
+    await expect(lines(page)).toHaveText([`${PLAN_FLOOR} Get help`]);
+    await lines(page).getByRole('link', { name: 'Get help' }).click();
+    await expect(page).toHaveURL('/get-help');
+    await expect(page.getByRole('heading', { level: 1, name: 'Get help' })).toBeVisible();
+  });
+
+  test('sends the week’s check once when it is due, and says the week’s move', async ({ page }) => {
+    const kitchen = await openFood(page, {
+      tier: 'ProPlus',
+      checked: true,
+      entries: [BANANA_ENTRY],
+      numbers: ownNumbers({ weeklyCheckDue: true }),
+    });
+    await expect(lines(page)).toHaveText([
+      'This week your target moved down 100 kcal, from your weigh-ins and what you logged in the two weeks before.',
+    ]);
+    await expect(numbersSection(page).locator('[data-calories]')).toHaveText(
+      'Calories · 107 kcal of 2,200 kcal',
+    );
+    expect(kitchen.writes.map((write) => write.path)).toEqual(['weekly-check']);
+  });
+
+  test.describe('where the server refuses', () => {
+    // The refusals these tests ask for: a number under the floor, and a target write while the yes is due.
+    test.use({
+      allowedConsoleErrors: {
+        patterns: [/status of 409 \(Conflict\) .*\/api\/nutrition\/me\/target(\/own)?$/],
+      },
+    });
+
+    test('a number of one’s own: refused under the floor, kept, read as one’s own, and back to TB Gym’s target', async ({
+      page,
+    }) => {
+      const kitchen = await openFood(page, {
+        tier: 'ProPlus',
+        checked: true,
+        entries: [BANANA_ENTRY],
+      });
+      const own = numbersSection(page).getByRole('button', { name: 'Use my own number' });
+      await expect(own).toHaveClass(/tb-button--text/);
+      await own.click();
+
+      const sheet = ownSheet(page);
+      const box = sheet.getByLabel('Calories a day (kcal)');
+      await expect(box).toHaveValue('');
+      await box.fill('1200');
+      await sheet.getByRole('button', { name: 'Use this number' }).click();
+      const floor = sheet.locator('[data-own-floor]');
+      await expect(floor).toHaveText(`${PLAN_FLOOR} Get help`);
+      await expect(floor.getByRole('link', { name: 'Get help' })).toHaveAttribute(
+        'href',
+        '/get-help',
+      );
+      await expect(box).toHaveValue('1200');
+
+      await box.fill('2000');
+      await expect(floor).toHaveCount(0);
+      await sheet.getByRole('button', { name: 'Use this number' }).click();
+      await expect(sheet).toBeHidden();
+      await expect(toast(page)).toContainText('Your own number is in use.');
+      await expect(numbersSection(page).locator('[data-calories]')).toHaveText(
+        'Calories · 107 kcal of 2,000 kcal',
+      );
+      await expect(numbersSection(page).locator('[data-own]')).toHaveText(
+        'Your own number. TB Gym worked out 2,300 kcal.',
+      );
+      await expect(lines(page)).toHaveText(['Your own number doesn’t move each week.']);
+      await expect(numbersSection(page).locator('[data-protein]')).toHaveText(
+        'Protein · 1 g of 131 g',
+      );
+
+      await numbersSection(page).getByRole('button', { name: 'Change your answers' }).click();
+      const setup = setupSheet(page);
+      await expect(setup.locator('[data-replaces-own]')).toHaveText(
+        'Working out your target replaces your own number.',
+      );
+      await setup.getByRole('button', { name: 'Work out my target' }).click();
+      await expect(setup).toBeHidden();
+      await expect(numbersSection(page).locator('[data-own]')).toHaveCount(0);
+      await expect(numbersSection(page).locator('[data-calories]')).toHaveText(
+        'Calories · 107 kcal of 2,300 kcal',
+      );
+      expect(kitchen.writes.map((write) => write.path)).toEqual(['own', 'own', 'target']);
+      expect(kitchen.writes[1].body).toMatchObject({ calories: 2000 });
+    });
+
+    test('asks the body-data yes over the set-up on the server’s 409, then sends the same answers again', async ({
+      page,
+    }) => {
+      const kitchen = await openFood(page, {
+        tier: 'ProPlus',
+        checked: true,
+        bodyDataDue: true,
+      });
+      await numbersSection(page).getByRole('button', { name: 'Change your answers' }).click();
+      const setup = setupSheet(page);
+      await setup.getByRole('button', { name: 'Work out my target' }).click();
+      await expect(yesDialog(page)).toBeVisible();
+      await yesDialog(page).getByRole('button', { name: 'Yes, keep them' }).click();
+      await expect(setup).toBeHidden();
+      await expect(toast(page)).toContainText('Your target is ready.');
+      expect(kitchen.writes.map((write) => write.path)).toEqual(['target', 'yes', 'target']);
+      expect(kitchen.writes[2].body).toEqual(kitchen.writes[0].body);
+    });
+  });
+
+  test('says the yes’s line beside Log your weight while the yes is due and no weigh-in is kept', async ({
+    page,
+  }) => {
+    await openFood(page, {
+      tier: 'ProPlus',
+      checked: true,
+      bodyDataDue: true,
+      numbers: noTargetNumbers({ latestWeighIn: null, missing: ['WeighIn'] }),
+    });
+    await food(page).getByRole('button', { name: 'Start' }).click();
+    const setup = setupSheet(page);
+    await expect(setup.locator('[data-yes-line]')).toHaveText(
+      'Your target needs your weight, and TB Gym keeps it only after your yes.',
+    );
+    await expect(setup.getByRole('button', { name: 'Log your weight' })).toBeVisible();
+  });
+
+  test('Hide numbers hides the section, the set-up with it', async ({ page }) => {
+    await openFood(page, { tier: 'ProPlus', checked: true, entries: [BANANA_ENTRY] });
+    await expect(numbersSection(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Hide numbers' }).click();
+    await expect(page.getByRole('heading', { name: 'Numbers are off.' })).toBeVisible();
+    await expect(food(page).locator('[data-numbers], [data-target-setup]')).toHaveCount(0);
+    expect(await numbersOnScreen(food(page))).toEqual([]);
+  });
+
+  test('on Max, a day the meal plan covers shows the plan’s own targets, and no app target', async ({
+    page,
+  }) => {
+    await openFood(page, { tier: 'Max', checked: true, mealPlanDay: true });
+    const plan = food(page).locator('[data-meal-plan-targets]');
+    await expect(plan.getByRole('heading', { name: 'Your meal plan’s targets' })).toBeVisible();
+    await expect(plan.locator('.figure')).toHaveText(['Protein · 120 g', 'Calories · 1,800 kcal']);
+    await expect(food(page).locator('[data-numbers], [data-target-setup]')).toHaveCount(0);
+    await expect(food(page)).not.toContainText(/Use my own number|How this was worked out/);
+    await expect(food(page)).not.toContainText(/coach/i);
+  });
+
+  test('a Max day no meal plan covers reads as Pro', async ({ page }) => {
+    await openFood(page, { tier: 'Max', checked: true, entries: [BANANA_ENTRY] });
+    await expect(numbersSection(page).locator('[data-calories]')).toHaveText(
+      'Calories · 107 kcal of 2,300 kcal',
+    );
+    await expect(food(page).locator('[data-meal-plan-targets]')).toHaveCount(0);
+    await expect(food(page)).not.toContainText(/coach/i);
+  });
+
+  for (const look of [
+    { name: '390', width: 390, text: null, dark: false },
+    { name: '360-200', width: 360, text: '200%', dark: false },
+    { name: 'dark-390', width: 390, text: null, dark: true },
+  ] as const) {
+    test(`at ${look.name}: the numbers, the set-up and the own number pass axe, never scroll sideways and keep inside the screen`, async ({
+      page,
+    }) => {
+      test.slow();
+      await openFood(page, {
+        tier: 'ProPlus',
+        checked: true,
+        width: look.width,
+        dark: look.dark,
+        entries: [BANANA_ENTRY, TYPED_ENTRY],
+        numbers: ownNumbers({
+          target: workedOutTarget({ guard: 'DeficitCap' }),
+          missing: ['Height'],
+        }),
+      });
+      if (look.text)
+        await page.addStyleTag({ content: `html { font-size: ${look.text} !important; }` });
+      await expect(numbersSection(page)).toBeVisible();
+      await howFold(page).click();
+      await expect(numbersSection(page).locator('[data-how-row="target"]')).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await pastTheEdge(page, ON_FOOD), 'numbers').toEqual([]);
+      await axe(page);
+      await page.screenshot({
+        path: `test-results/cx17b2-numbers-${look.name}.png`,
+        fullPage: true,
+      });
+
+      for (const [open, dialog, name] of [
+        ['Change your answers', setupSheet(page), 'setup'],
+        ['Use my own number', ownSheet(page), 'own'],
+      ] as const) {
+        await numbersSection(page).getByRole('button', { name: open }).click();
+        await expect(dialog).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+        expect
+          .soft(await pastTheEdge(page, '.tb-modal-pane *:not(.tb-visually-hidden)'), name)
+          .toEqual([]);
+        await axe(page);
+        await page.screenshot({ path: `test-results/cx17b2-${name}-${look.name}.png` });
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+      }
+    });
+  }
+});
+
 // ---------- the doors and Get help (CX17b1b, items 7 and 8) ----------
 
 /** Pro on sale with asks open, and TB Gym's WhatsApp with its hours, as the house's plans read sends them. */
@@ -554,7 +949,7 @@ test.describe('Food’s doors and Get help', () => {
     await openFood(page, { checked: true, plans: housePlansView() });
     const pro = food(page).locator('[data-door-pro]');
     await expect(pro.locator('p')).toHaveText([
-      'With Pro: protein, carbs and fat.',
+      'With Pro: protein, carbs and fat, and a daily target worked out for you.',
       'With Pro · USD 47.50 for 4 weeks',
     ]);
     await expect(food(page).locator('[data-door-max] p')).toHaveText(
@@ -685,9 +1080,7 @@ test.describe('Food’s doors and Get help', () => {
       await expect(food(page).locator('[data-door-pro]')).toBeVisible();
       await food(page).locator('[data-food-foot]').scrollIntoViewIfNeeded();
       await expectNoHorizontalOverflow(page);
-      expect
-        .soft(await pastTheEdge(page, 'app-food-page *:not(.tb-visually-hidden)'), 'doors')
-        .toEqual([]);
+      expect.soft(await pastTheEdge(page, ON_FOOD), 'doors').toEqual([]);
       await axe(page);
       await page.screenshot({
         path: `test-results/cx17b1b-food-doors-${look.name}.png`,

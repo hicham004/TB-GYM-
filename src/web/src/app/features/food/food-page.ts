@@ -35,6 +35,7 @@ import { HousePlansApi } from '../account/house-plans-api';
 import type { HousePlans } from '../account/house-plans.models';
 import { FoodAddSheet } from './food-add-sheet';
 import { FoodApi } from './food-api';
+import { FoodNumbers } from './food-numbers';
 import {
   dayWords,
   decimal,
@@ -54,14 +55,14 @@ type FoodLoad = 'loading' | 'ready' | 'failed' | 'closed';
 
 /**
  * Food (`/food`; the trainee fix plan's CX17b1, NUT-016): a trainee of TB Gym's own space logs what they ate, under the
- * owner's food ladder of 3 December 2026: calories on every tier, protein, carbs and fat on Pro and Max, and on Max the
- * meal plan beside it. No number shows before this phone holds an answer to the check, nor while numbers are off
+ * owner's food ladder of 3 December 2026: calories on every tier, protein, carbs and fat on Pro and Max with a daily
+ * target of the app's own (CX17b2's `FoodNumbers`), and on Max the meal plan beside it. No number shows before this phone holds an answer to the check, nor while numbers are off
  * (NUT-017). Nothing on it is ever red, and nothing from it reaches a log, analytics or a notice. Presentation only:
  * the server decides who may read and write, and every number is its own.
  */
 @Component({
   selector: 'app-food-page',
-  imports: [Button, ButtonLink, FoodAddSheet, RouterLink, Skeleton, UiConfirm],
+  imports: [Button, ButtonLink, FoodAddSheet, FoodNumbers, RouterLink, Skeleton, UiConfirm],
   templateUrl: './food-page.html',
   styleUrl: './food-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -85,6 +85,20 @@ export interface FoodDay {
   readonly mealPlanDay: boolean;
   /** Today first, then this week's earlier days, newest first. */
   readonly days: readonly FoodDayChoice[];
+  /** The house week's first day, so "This week" is said of the week a check weighed (CX17b2). */
+  readonly weekStart: string;
+  /** The day's totals as the server counted them (CX17b2's "{eaten} of {target}"); protein 0 where none was counted. */
+  readonly eatenCalories: number;
+  readonly eatenProtein: number;
+  /** The day's target on Pro and Max while numbers are on (CX39a): the target in force, or a Max meal plan's own. */
+  readonly target: FoodDayTarget | null;
+}
+
+/** The food log's day target (CX39a): its calories and protein, and whether a meal plan set them. */
+export interface FoodDayTarget {
+  readonly calories: number;
+  readonly protein: number | null;
+  readonly fromMealPlan: boolean;
 }
 
 /** The server's decimals arrive as numbers or strings (exact decimals in the OpenAPI document). */
@@ -247,16 +261,29 @@ export function toFoodDay(view: FoodLogDayView, locale: string): FoodDay {
     week,
     mealPlanDay: thisDay?.mealPlanDay === true,
     days,
+    weekStart: view.weekStart,
+    eatenCalories: calories,
+    eatenProtein: decimal(totals.proteinGrams ?? null) ?? 0,
+    target: view.target
+      ? {
+          calories: decimal(view.target.calories) ?? 0,
+          protein: decimal(view.target.proteinGrams),
+          fromMealPlan: view.target.fromMealPlan,
+        }
+      : null,
   };
 }
 
 /**
  * Food's doors (CX17b1 item 8; the coachless plan's default 5, prices at each Free limit): on Free, what Pro adds, with
  * the shelf's price line; on Free and Pro, the meal plan Max holds; on Max, none. Each tier's name comes from the one
- * source. Pro's sentence names only what is built: CX17b2 adds the daily target, CX17c the plate guide.
+ * source. Pro's sentence names only what is built: the daily target since CX17b2; CX17c adds the plate guide.
  */
 export interface FoodDoors {
-  /** Free alone: "With Pro: protein, carbs and fat." over CX16b2's price line, whose `getPro` links Membership. */
+  /**
+   * Free alone: "With Pro: protein, carbs and fat, and a daily target worked out for you." over CX16b2's price line,
+   * whose `getPro` links Membership.
+   */
   readonly pro: { readonly line: string; readonly price: PriceLine } | null;
   /** Free and Pro: "A meal plan made for you comes with Max."; "See Max" only while the plans read lists a Max plan. */
   readonly max: { readonly line: string; readonly seeMax: boolean } | null;
@@ -281,7 +308,7 @@ export function foodDoors(
     pro: macrosShown
       ? null
       : {
-          line: $localize`:Food; Free's door, what Pro adds:With ${pro}:tier:: protein, carbs and fat.`,
+          line: $localize`:Food; Free's door, what Pro adds:With ${pro}:tier:: protein, carbs and fat, and a daily target worked out for you.`,
           price: priceLine(plans, locale),
         },
     max: {

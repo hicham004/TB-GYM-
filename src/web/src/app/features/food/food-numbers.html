@@ -1,0 +1,166 @@
+@if (mealPlanLines() !== undefined) {
+  <!-- Max on a day its meal plan covers (CX17b2 item 4): the plan's own targets, under its card; the day is logged on
+       Meals, which draws it against them, so no eaten line here, and nothing of the app's own. -->
+  @if (mealPlanLines(); as lines) {
+    <section
+      class="panel pad numbers"
+      data-meal-plan-targets
+      aria-labelledby="food-plan-targets-heading"
+    >
+      <h2 id="food-plan-targets-heading" i18n>Your meal plan’s targets</h2>
+      @for (line of lines; track $index) {
+        <p class="figure">{{ line }}</p>
+      }
+    </section>
+  }
+} @else {
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel pad" aria-busy="true">
+        <app-skeleton [label]="loadingLabel" [lines]="2" />
+      </div>
+    }
+    @case ('failed') {
+      <div class="panel pad failed" data-numbers-failed>
+        <p role="alert" i18n>Your numbers couldn’t load.</p>
+        <button appButton type="button" variant="outlined" size="touch" (click)="read()" i18n>
+          Try again
+        </button>
+      </div>
+    }
+    @default {
+      @if (section(); as shown) {
+        <section class="panel pad numbers" data-numbers aria-labelledby="food-numbers-heading">
+          <h2 id="food-numbers-heading" tabindex="-1" i18n>
+            Your <span class="serif">numbers.</span>
+          </h2>
+          <div class="figures">
+            <p class="figure" data-protein>{{ shown.protein }}</p>
+            @if (shown.noProtein; as words) {
+              <p class="muted" data-no-protein>{{ words }}</p>
+            }
+            <p class="figure" data-calories>{{ shown.calories }}</p>
+            @if (shown.own; as words) {
+              <p class="muted" data-own>{{ words }}</p>
+            }
+          </div>
+          @for (line of shown.lines; track $index) {
+            <p class="line" data-numbers-line>
+              {{ line.text }}
+              @if (line.getHelp) {
+                <a class="help" routerLink="/get-help" data-get-help i18n>Get help</a>
+              }
+            </p>
+          }
+          @if (shown.how; as how) {
+            <app-disclosure class="how" label="How this was worked out" i18n-label data-how>
+              <ng-template appDisclosureContent>
+                <p class="from" data-how-from>{{ how.from }}</p>
+                <dl class="rows">
+                  @for (row of how.rows; track row.key) {
+                    <div class="row" [attr.data-how-row]="row.key">
+                      <dt>{{ row.label }}</dt>
+                      <dd>{{ row.value }}</dd>
+                      @if (row.method; as method) {
+                        <dd class="method">{{ method }}</dd>
+                      }
+                    </div>
+                  }
+                </dl>
+                <p class="muted" i18n>These are estimates from your answers, not measurements.</p>
+              </ng-template>
+            </app-disclosure>
+          }
+          <div class="actions">
+            <button
+              appButton
+              type="button"
+              variant="outlined"
+              size="touch"
+              data-change-answers
+              (click)="openSetup()"
+              i18n
+            >
+              Change your answers
+            </button>
+            <button
+              appButton
+              type="button"
+              variant="text"
+              size="touch"
+              data-own-number
+              (click)="openOwn()"
+              i18n
+            >
+              Use my own number
+            </button>
+          </div>
+        </section>
+      } @else if (numbers()) {
+        <!-- No target in force (CX17b2 item 3): the set-up's card in the section's place. -->
+        <section class="panel pad setup" data-target-setup aria-labelledby="food-setup-heading">
+          <h2 id="food-setup-heading" tabindex="-1" i18n>Your daily target</h2>
+          <p class="muted" i18n>Answer a few questions, and TB Gym works out a starting target.</p>
+          <button
+            appButton
+            type="button"
+            variant="outlined"
+            size="touch"
+            data-start-setup
+            (click)="openSetup()"
+            i18n
+          >
+            Start
+          </button>
+        </section>
+      }
+    }
+  }
+}
+
+<ng-template #setupSheet let-sheet>
+  @if (numbers(); as read) {
+    <app-food-target-setup
+      [numbers]="read"
+      [today]="day().today"
+      [weightUnit]="weightUnit()"
+      [consentDue]="consentDue()"
+      (dirtyChange)="dirty = $event"
+      (stale)="stale()"
+      (logWeight)="logWeight()"
+      (worked)="worked($event, sheet)"
+      (notNow)="closeAsking(sheet)"
+    />
+  }
+</ng-template>
+
+<ng-template #ownSheet let-sheet>
+  @if (section(); as shown) {
+    <app-food-own-number
+      [start]="shown.ownCalories"
+      (dirtyChange)="dirty = $event"
+      (stale)="stale()"
+      (chosen)="chosen($event, sheet)"
+      (notNow)="closeAsking(sheet)"
+    />
+  }
+</ng-template>
+
+<ng-template #confirmDialog let-dialog>
+  @if (asking(); as question) {
+    <app-confirm
+      size="touch"
+      [message]="question.message"
+      [confirmLabel]="question.confirm"
+      [cancelLabel]="question.cancel"
+      (answer)="dialog.close($event)"
+    />
+  }
+</ng-template>
+
+<app-entry-sheets
+  [audience]="audience()"
+  [today]="day().today"
+  [weightUnit]="weightUnit()"
+  (changed)="weightLogged()"
+/>

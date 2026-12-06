@@ -1,0 +1,142 @@
+// "Your numbers." on Food (the trainee fix plan's CX17b2): protein first, the calories as one number, the target's
+// sentences and how it was worked out. Nothing is ever red: no figure, sentence or floor takes a danger or warning tone.
+// Brand v2 tokens only, so it follows light or dark mode; logical properties only, so it reads right to left too.
+:host {
+  color: var(--tb-ink);
+  display: block;
+}
+* {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+h2:focus {
+  outline: none;
+}
+p,
+dt,
+dd {
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.serif {
+  font-family: var(--tb-font-serif);
+  font-size: 1.12em;
+  font-style: italic;
+  font-weight: 400;
+}
+.muted {
+  color: var(--tb-muted);
+}
+.panel {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card);
+  box-shadow: var(--tb-shadow-card);
+}
+.pad {
+  display: grid;
+  gap: var(--space-12);
+  padding: 1.25rem;
+}
+.failed {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+.setup {
+  justify-items: start;
+}
+
+// ---------- the figures ----------
+
+.figures {
+  display: grid;
+  gap: var(--space-4);
+}
+.figure {
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.line {
+  line-height: 1.5;
+}
+.help {
+  color: var(--tb-ink);
+  font-weight: 600;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.help:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid var(--tb-focus);
+  outline-offset: 2px;
+}
+
+// ---------- how this was worked out ----------
+
+.from {
+  margin-block-end: var(--space-8);
+}
+.rows {
+  display: grid;
+}
+.row {
+  border-block-start: 1px solid var(--tb-line);
+  display: grid;
+  gap: 0.125rem var(--space-12);
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: var(--space-8);
+}
+.row dt {
+  color: var(--tb-muted);
+}
+.row dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: end;
+}
+.row .method {
+  color: var(--tb-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  grid-column: 1 / -1;
+  text-align: start;
+}
+// A narrow screen or large text puts each value under its name, read as one line.
+@container (max-width: 22rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row dd {
+    text-align: start;
+  }
+}
+.how {
+  container-type: inline-size;
+}
+.how .muted {
+  font-size: 0.875rem;
+  margin-block-start: var(--space-8);
+}
+
+// ---------- the actions ----------
+
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-12);
+}

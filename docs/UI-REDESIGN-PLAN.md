@@ -3361,10 +3361,26 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   ate", "Calories (kcal)" and, on Pro and Max, "Protein (g), optional", "Carbs (g), optional", "Fat (g), optional"
   (all three or none). "Day" offers today and the week's earlier days. Where TB Gym lists no food the sheet is the
   typed way alone. The browser works nothing out: every number comes back from the server.
-- Nothing red: the page uses no danger tone, not for a total, a day over or a removal. The numbers (a target, its
-  moves) are CX17b2's.
+- Nothing red: the page uses no danger tone, not for a total, a day over or a removal.
+- Pro's numbers (CX17b2), on Pro and Max while numbers show, above the day: "Your *numbers.*" with protein first
+  ("Protein · 92 g of 131 g") and the calories as the one number the read shows ("Calories · 1,450 kcal of 2,300
+  kcal"), never a percent, a ring past full, an "over" or red. Under them the bound guard's sentence, the plan's
+  "This is as low as TB Gym goes. A dietitian can set a plan for you." (or LowBmi's) with "**Get help**", and the
+  week's sentence for this house week ("This week your target moved down 100 kcal, …"); Food asks for the week's
+  check itself when the read says it is due. "How this was worked out", the kit's disclosure: the inputs, the parts
+  with their method and version, the floor, protein and the number, in the read's order and the second person.
+  "Change your answers" (outlined) and "Use my own number" (quiet text). With no target in force, "Your daily
+  target" / "Answer a few questions, and TB Gym works out a starting target." with "Start" (outlined) stands in its
+  place and opens the set-up sheet (sex used by the formula, the height only while missing, your kind of day, steps,
+  workouts a week, your goal and pace, your weight with Progress's Log weight where none is kept), whose own button is
+  "Work out my target". "Your own number", a sheet with one box and "Use this number": under the floor the server's
+  sentence shows with Get help in the sheet's own tone, the number kept; once kept it reads "Your own number. TB Gym
+  worked out 2,300 kcal." and "Your own number doesn't move each week.", and the set-up says "Working out your target
+  replaces your own number." (the way back). On a day Max's meal plan covers, "Your meal plan's targets" (protein
+  first, the plan's own numbers) alone: no app target, set-up or own number. The body-data yes opens over either
+  sheet on the server's 409.
 - The doors (CX17b1b; default 5, prices at each Free limit), after "Hide numbers" and shown whatever stands above
-  them: on Free "With Pro: protein, carbs and fat." over the shelf's price line (`priceLine`, its link named "Get
+  them: on Free "With Pro: protein, carbs and fat, and a daily target worked out for you." (CX17b2) over the shelf's price line (`priceLine`, its link named "Get
   Pro"); on Free and Pro "A meal plan made for you comes with Max.", with "See Max" to Membership only while the
   plans read lists a Max plan; on Max none. Words and text links in one quiet card: "Add food" stays the one filled
   button. The foot reads "General guidance, not medical advice. **Get help**" on every tier.
@@ -3714,6 +3730,8 @@ appendix A.
 | Nutrition *(the dock's place)*; the calorie log, `FoodLogEntry` | Food *(every trainee of TB Gym's own space, Max included; CX17b1)* |
 | `numbersOff` *(CX39a)*; the food check *(kept on the phone)* | Hide numbers, Show numbers, "Numbers are off."; None of these apply, One applies *(Food; CX17b1)* |
 | Help, support *(no page before)* | Get help *(Food's foot and, in TB Gym's own space, Me; CX17b1b)* |
+| `SelfServeTarget`, `OwnNutritionTarget` *(CX39a)*; the coach's "About {name}" | Your numbers, How this was worked out, Change your answers, Your daily target, Work out my target; Sex used by the formula, Your kind of day ("On your feet"), Steps a day, on average, Workouts a week, Your goal, Your pace *(Food; CX17b2)* |
+| `PersonChosenTarget` *(CX39a)* | Use my own number, Your own number, Use this number *(Food; CX17b2)* |
 | Back to Today *(Meals' closed card)*; Meal plans come with Max *(Progress's foot)* | Open Food first, then Back to Today; "… coached by TB Gym. Open Food" *(a trainee on Free or Pro; CX17b1b)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a

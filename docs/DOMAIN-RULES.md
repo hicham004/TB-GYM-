@@ -2731,6 +2731,18 @@ read returns a target and both writes answer 409 `numbers_off`. Routes in `/api/
 the body-data yes (PRG-017) after their own checks and before anything is kept. Keys bound to the normalized request,
 the profile and the weigh-in read replay their first target and refuse anything else 409 `idempotency_key_reused`; one
 trainee's writes run under NUT-016's lock. No staff route, coach sheet, notice or log line reads it.
+On screen (CX17b2), Food on Pro and Max, while its numbers show (NUT-016's check answered, numbers on), draws "Your
+numbers." above the day: protein first ("Protein · {eaten} g of {target} g", or the eaten grams and the dietitian's
+line with `AdjustedWeightNeeded`), then the calories as the one number the day's read shows, never a percent, an
+"over" or red; the bound guard's sentence with Get help (only until a week is weighed); "How this was worked out" from
+the read's inputs and parts in its order, its goal line through `goalWords`; "Change your answers" and "Use my own
+number". With no target in force, a set-up card opens the set-up sheet in its place (sex or none, the height only
+while missing, the kind of day, steps, workouts, the goal and its pace, the latest weigh-in or Progress's Log weight).
+A number of one's own reads as the person's own with the worked-out number under it, its week's line "Your own number
+doesn't move each week." and no guard's sentence; the way back is the next target worked out, which the set-up says.
+On a day a Max meal plan covers, Food shows that plan's own targets alone, with no app target, set-up or own number:
+the coach's numbers win there. Each write awaits a fresh antiforgery token; the server's refusals show beside their
+field, the floor's sentence with Get help in the sheet's own tone, and the body-data yes opens over the sheet.
 
 **NUT-018** The weekly moves of a trainee's worked-out target (the trainee fix plan's CX39b; plan-final 3.6; ADR 0008
 amended, ADR 0045). `SelfServeWeeklyMove` 1.0, a pure Nutrition method, weighs one house week of a worked-out target
@@ -2759,7 +2771,12 @@ for a number of one's own or before the week is due (409 `weekly_check_not_due`)
 moves; working the target out again starts its two weeks again. The target in force on a day is the "after" of the
 latest check of that target whose week starts on or before it, else the target's own: `targetCalories` and
 `shownCalories` as it stands, `caloriesAsSet` and `shownCaloriesAsSet` as set, in `GET /target`, the target under a number
-of one's own, and NUT-016's day target alike. Logs carry ids and the outcome only.
+of one's own, and NUT-016's day target alike. Logs carry ids and the outcome only. Food asks for the week's check
+when the read says it is due (CX17b2): once while it is shown, after a fresh antiforgery token, drawing the answer's
+latest check; a failed send keeps what is shown, and a 409 `body_data_consent_required` reads the target again and opens
+no yes dialog. It words the latest check only for the house week holding today: `Moved` down or up by the whole kcal,
+`Held`, `PausedWeighIns`, `PausedFood`, `AtFloor` (and `stoppedAtFloor`) with the floor's sentence and Get help, and
+`LowBmi`'s sentence when the check names it.
 
 ## 7. Bodyweight and progress
 

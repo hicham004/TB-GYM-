@@ -5,19 +5,29 @@ import { provideRouter } from '@angular/router';
 import { from } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../../core/access/client-access.store';
-import type { FeatureAccessReason, FoodLogDayView } from '../../core/api/generated';
+import type { FeatureAccessReason, FoodLogDayView, OwnNumbersView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import type { ClientSelfProfile } from '../../core/api/api.models';
 import { ClientSelfStore, type ClientVoice } from '../../core/client-self/client-self.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UiToast } from '../../ui/toast';
+import { BODY_DATA_NOT_DUE } from '../../../testing/body-data-fixtures';
 import { settle } from '../../../testing/dom';
+import { fakeFasting } from '../../../testing/fasting';
 import { fakeClientAccess } from '../../../testing/today-fixtures';
 import { housePlansView, proPlusOffer } from '../../../testing/house-program-fixtures';
-import { emptyDay, freeDay, maxMealPlanDay, proDay } from '../../../testing/trainee-food-fixtures';
+import {
+  emptyDay,
+  freeDay,
+  maxMealPlanDay,
+  ownNumbers,
+  proDay,
+  proTargetDay,
+} from '../../../testing/trainee-food-fixtures';
 import { HousePlansApi } from '../account/house-plans-api';
 import { type HousePlans, toHousePlans } from '../account/house-plans.models';
+import { BodyDataConsentApi } from '../progress/body-data-consent-api';
 import { FoodApi } from './food-api';
 import { FoodPage } from './food-page';
 
@@ -33,6 +43,8 @@ interface Answers {
   readonly voice?: ClientVoice;
   /** The house's plans read: Pro on sale with asks open unless a test says otherwise. */
   readonly plans?: () => Promise<HousePlans>;
+  /** CX39a's target read behind "Your numbers." on Pro and Max (CX17b2). */
+  readonly target?: () => Promise<OwnNumbersView>;
 }
 
 /** The profile the guard read, for each voice (T3's `voiceOf`). */
@@ -64,6 +76,13 @@ async function render(answers: Answers = {}) {
         ((value: boolean) => Promise.resolve({ numbersOff: value, numbersOffVersion: 4 }))
       )(off, version);
     }),
+    target: vi.fn(() => {
+      calls.push('target');
+      return (answers.target ?? (() => Promise.resolve(ownNumbers())))();
+    }),
+    workOut: vi.fn(),
+    chooseOwn: vi.fn(),
+    weeklyCheck: vi.fn(() => Promise.resolve(ownNumbers())),
   };
   const csrf = {
     refresh: vi.fn(() => {
@@ -87,6 +106,11 @@ async function render(answers: Answers = {}) {
       { provide: UiToast, useValue: toast },
       { provide: HousePlansApi, useValue: housePlans },
       {
+        provide: BodyDataConsentApi,
+        useValue: { read: vi.fn(() => Promise.resolve(BODY_DATA_NOT_DUE)), accept: vi.fn() },
+      },
+      fakeFasting(null).provider,
+      {
         provide: ClientAccessStore,
         useValue: fakeClientAccess({
           Nutrition: answers.nutrition ?? 'NoEntitlement',
@@ -107,7 +131,10 @@ async function render(answers: Answers = {}) {
           selectedMembership: signal({ tenantId: 'tenant-house', isHouse: true }),
         },
       },
-      { provide: AuthStore, useValue: { user: signal({ id: ACCOUNT }) } },
+      {
+        provide: AuthStore,
+        useValue: { user: signal({ id: ACCOUNT }), weightUnit: signal('Kilogram') },
+      },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(FoodPage);
@@ -293,6 +320,48 @@ describe('Food', () => {
     expect(text()).toContain('Monday 30 November: 1,840 kcal, 92 g protein');
   });
 
+  it('draws “Your numbers.” above the day on Pro, and hides it with numbers off until Show numbers (CX17b2)', async () => {
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const { host, click, fixture } = await render({
+      day: () => Promise.resolve(proTargetDay({ numbersOffVersion: 3 })),
+    });
+    await settle(fixture);
+    const section = host.querySelector('[data-numbers]')!;
+    expect(section.querySelector('h2')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Your numbers.',
+    );
+    expect(
+      section.compareDocumentPosition(host.querySelector('[data-day]')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await click('Hide numbers');
+    expect(host.querySelector('[data-numbers], [data-target-setup], app-food-numbers')).toBeNull();
+    await click('Show numbers');
+    await settle(fixture);
+    expect(host.querySelector('[data-numbers]')).not.toBeNull();
+  });
+
+  it('hides the set-up with numbers off too, and reads no target before the check', async () => {
+    const { host, api, click } = await render({
+      day: () => Promise.resolve(proDay({ numbersOffVersion: 3 })),
+      target: () => Promise.resolve(ownNumbers({ target: null })),
+    });
+    expect(api.target).not.toHaveBeenCalled();
+    await click('None of these apply');
+    expect(host.querySelector('[data-target-setup]')).not.toBeNull();
+    await click('Hide numbers');
+    expect(host.querySelector('[data-target-setup]')).toBeNull();
+  });
+
+  it('draws no numbers section on Free, and reads no target there', async () => {
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const { host, api } = await render();
+    expect(host.querySelector('[data-day]')).not.toBeNull();
+    expect(host.querySelector('app-food-numbers, [data-numbers], [data-target-setup]')).toBeNull();
+    expect(api.target).not.toHaveBeenCalled();
+  });
+
   it('draws the week as seven days, today marked, read only', async () => {
     sessionStorage.setItem(CHECK_KEY, 'none');
     const { host } = await render();
@@ -435,7 +504,7 @@ describe('Food', () => {
     expect(housePlans.plans).toHaveBeenCalledTimes(1);
     const pro = host.querySelector('[data-door-pro]')!;
     expect(Array.from(pro.querySelectorAll('p'), words)).toEqual([
-      'With Pro: protein, carbs and fat.',
+      'With Pro: protein, carbs and fat, and a daily target worked out for you.',
       'With Pro · USD 47.50 for 4 weeks',
     ]);
     const getPro = pro.querySelector<HTMLAnchorElement>('a[data-get-pro]')!;
