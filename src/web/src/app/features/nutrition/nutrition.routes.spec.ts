@@ -2,9 +2,12 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, type Route } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ClientSelfProfile } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { MAX_TRAINEE_PROFILE, TRAINEE_PROFILE } from '../../../testing/client-dock-fakes';
 import { nutritionRoutes } from './nutrition.routes';
 
 @Component({ template: '' })
@@ -17,6 +20,11 @@ const stubbed: Route[] = nutritionRoutes.map((route) =>
     : route,
 );
 
+/** Who reads, for a client of TB Gym's own space (CX17b1): the profile's answer, or a failed read (null). */
+let profile: Partial<ClientSelfProfile> | null = null;
+let house = false;
+const read = vi.fn(async () => profile as ClientSelfProfile | null);
+
 async function landing(
   role: 'Owner' | 'Coach' | 'Client' | null,
   url: string,
@@ -26,9 +34,11 @@ async function landing(
     providers: [
       provideRouter([
         { path: 'nutrition', children: stubbed },
+        { path: 'food', component: Stub },
         { path: 'auth/sign-in', component: Stub },
         { path: '', component: Stub },
       ]),
+      { provide: ClientSelfStore, useValue: { read } },
       {
         provide: AuthStore,
         useValue: {
@@ -43,6 +53,7 @@ async function landing(
           canCoach: signal(role === 'Owner' || role === 'Coach'),
           isOwner: signal(role === 'Owner'),
           isClient: signal(role === 'Client'),
+          selectedMembership: signal({ isHouse: house }),
         },
       },
     ],
@@ -54,10 +65,41 @@ async function landing(
 
 /** `/nutrition` typed opens the reader's own page (trainee fix plan CX03b). */
 describe('Nutrition, typed', () => {
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    profile = null;
+    house = false;
+    read.mockClear();
+  });
 
-  it('opens Meals for a client', async () => {
+  it('opens Meals for a coach’s client, never asking for a profile', async () => {
     expect(await landing('Client', '/nutrition')).toBe('/nutrition/today');
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  // The trainee fix plan's CX17b1: a trainee of TB Gym's own space has Food in place of Nutrition.
+  it('opens Food for a trainee of TB Gym’s own space, Max’s included', async () => {
+    house = true;
+    for (const who of [TRAINEE_PROFILE, MAX_TRAINEE_PROFILE]) {
+      profile = who;
+      expect(await landing('Client', '/nutrition')).toBe('/food');
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('opens Meals for a client of TB Gym’s own space it invited, and when the profile could not be read', async () => {
+    house = true;
+    profile = { selfDirected: false, coachedByTheHouse: false };
+    expect(await landing('Client', '/nutrition')).toBe('/nutrition/today');
+    TestBed.resetTestingModule();
+    profile = null;
+    expect(await landing('Client', '/nutrition')).toBe('/nutrition/today');
+  });
+
+  it('keeps Meals itself for a trainee who types it: Max’s card opens it', async () => {
+    house = true;
+    profile = MAX_TRAINEE_PROFILE;
+    expect(await landing('Client', '/nutrition/today')).toBe('/nutrition/today');
   });
 
   it('keeps Meal plans for the owner and a coach', async () => {

@@ -22,7 +22,8 @@
               <!-- The dock's own drawings (§5 M0, "The places"): pictures, not live data. Plain parts
                      take the label's colour; the accent part reads --tb-accent through a class. -->
               <span class="glyph">
-                @switch (tab.key) {
+                <!-- Food is drawn with Nutrition's drawing, since no reader has both (CX17b1). -->
+                @switch (tab.key === 'food' ? 'nutrition' : tab.key) {
                   @case ('training') {
                     <svg class="drawing" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                       <rect x="2.5" y="13" width="4" height="8" rx="1" fill="currentColor" />

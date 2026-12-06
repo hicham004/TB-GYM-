@@ -1,7 +1,8 @@
 import type { CoachingFeature } from '../core/api/api.models';
+import type { ClientVoice } from '../core/client-self/client-self.store';
 
 export type ClientTabKey =
-  'today' | 'training' | 'programs' | 'nutrition' | 'progress' | 'messages';
+  'today' | 'training' | 'programs' | 'nutrition' | 'food' | 'progress' | 'messages';
 
 /** A place of the client's dock. Its drawing is the dock's own, by key (UI plan §5 M0). */
 export interface ClientTab {
@@ -9,17 +10,18 @@ export interface ClientTab {
   readonly label: string;
   readonly link: string;
   /**
-   * The path every page this tab stands for sits at or under ('' is Today alone). Where one tab's path is
-   * under another's, its pages are its own, never the other's: the shelf is Programs', not Training's.
+   * The paths every page this tab stands for sits at or under (none for Today, which is its link alone). Where
+   * one tab's path is under another's, its pages are its own, never the other's: the shelf is Programs', not
+   * Training's. Food stands for its own pages and Nutrition's, since no dock holds both (CX17b1).
    */
-  readonly section: string;
-  /** Hidden when this feature is not in the client's plan; Today, Programs and Progress are not features. */
+  readonly sections: readonly string[];
+  /** Hidden when this feature is not in the client's plan; Today, Programs, Food and Progress are not features. */
   readonly feature: CoachingFeature | null;
   /**
-   * Shown only to a trainee of TB Gym's own space whom Max does not coach (the trainee fix plan's CX16b):
-   * who reads the dock decides it, never the plan's answer.
+   * Who reads the dock for it to show, whatever the plan says (the trainee fix plan's CX16b and CX17b1); null for
+   * every reader, by the plan.
    */
-  readonly traineeOnly: boolean;
+  readonly voices: readonly ClientVoice[] | null;
 }
 
 /**
@@ -32,49 +34,61 @@ export const CLIENT_TABS: readonly ClientTab[] = [
     key: 'today',
     label: $localize`:Bottom tab; about 10 characters at most:Today`,
     link: '/',
-    section: '',
+    sections: [],
     feature: null,
-    traineeOnly: false,
+    voices: null,
   },
   {
     key: 'training',
     label: $localize`:Bottom tab; about 8 characters at most:Training`,
     link: '/training/program',
-    section: 'training',
+    sections: ['training'],
     feature: 'Training',
-    traineeOnly: false,
+    voices: null,
   },
   {
     key: 'programs',
     label: $localize`:Bottom tab; about 8 characters at most:Programs`,
     link: '/training/house-programs',
-    section: 'training/house-programs',
+    sections: ['training/house-programs'],
     feature: null,
-    traineeOnly: true,
+    // A trainee of TB Gym's own space whom Max does not coach (CX16b).
+    voices: ['trainee'],
   },
   {
     key: 'nutrition',
     label: $localize`:Bottom tab; about 8 characters at most:Nutrition`,
     link: '/nutrition/today',
-    section: 'nutrition',
+    sections: ['nutrition'],
     feature: 'Nutrition',
-    traineeOnly: false,
+    // A coach's client, or a reader not known yet: a trainee of TB Gym's own space has Food instead (CX17b1).
+    voices: ['client', 'unknown'],
+  },
+  {
+    key: 'food',
+    label: $localize`:Bottom tab; about 8 characters at most:Food`,
+    link: '/food',
+    // A Max trainee's meal plan opens from Food, so its pages light Food (CX17b1).
+    sections: ['food', 'nutrition'],
+    feature: null,
+    // Every trainee of TB Gym's own space, Free, Pro and Max: never a feature, so the plan never hides it.
+    voices: ['trainee', 'max'],
   },
   {
     key: 'progress',
     label: $localize`:Bottom tab; about 8 characters at most:Progress`,
     link: '/progress/dashboard',
-    section: 'progress',
+    sections: ['progress'],
     feature: null,
-    traineeOnly: false,
+    voices: null,
   },
   {
     key: 'messages',
     label: $localize`:Bottom tab; about 8 characters at most:Messages`,
     link: '/messages',
-    section: 'messages',
+    sections: ['messages'],
     feature: 'Messaging',
-    traineeOnly: false,
+    voices: null,
   },
 ];
 
@@ -93,24 +107,31 @@ function within(path: string, section: string): boolean {
 export function clientTabState(url: string, tab: ClientTab): 'page' | 'section' | null {
   const path = url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
   if (path === tab.link) return 'page';
-  if (tab.section === '' || !within(path, tab.section)) return null;
-  const deeper = CLIENT_TABS.some(
-    (other) =>
-      other.section.startsWith(`${tab.section}/`) &&
-      (path === other.link || within(path, other.section)),
+  const lit = tab.sections.some(
+    (section) =>
+      within(path, section) &&
+      !CLIENT_TABS.some((other) =>
+        other.sections.some(
+          (deeper) =>
+            deeper.startsWith(`${section}/`) && (path === other.link || within(path, deeper)),
+        ),
+      ),
   );
-  return deeper ? null : 'section';
+  return lit ? 'section' : null;
 }
 
 /**
- * The tabs to show: a feature outside the client's plan has none, and Programs is a trainee's alone
- * (CX16b), whatever the plan says.
+ * The tabs to show for who reads the dock: a feature outside the client's plan has none; Programs is a trainee's
+ * alone (CX16b); Food is every trainee's of TB Gym's own space, Max's included, in place of Nutrition, whatever the
+ * plan says (CX17b1); Nutrition is a coach's client's, or a reader's not known yet, by the plan.
  */
 export function visibleClientTabs(
   notInPlan: (feature: CoachingFeature) => boolean,
-  trainee: boolean,
+  voice: ClientVoice,
 ): ClientTab[] {
-  return CLIENT_TABS.filter((tab) =>
-    tab.traineeOnly ? trainee : tab.feature === null || !notInPlan(tab.feature),
+  return CLIENT_TABS.filter(
+    (tab) =>
+      (tab.voices === null || tab.voices.includes(voice)) &&
+      (tab.feature === null || !notInPlan(tab.feature)),
   );
 }

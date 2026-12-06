@@ -44,6 +44,16 @@ export function mealPlansWithMaxLine(): string {
 }
 
 /**
+ * Food closed to a trainee of TB Gym's own space whose access is paused (the trainee fix plan's CX17b1): TB Gym is the
+ * one acting; while who reads is unknown the sentence names no one.
+ */
+export function foodClosedMessage(voice: ClientVoice): string {
+  return voice === 'trainee' || voice === 'max'
+    ? $localize`TB Gym has paused your access, so Food is closed.`
+    : $localize`Your access is paused, so Food is closed.`;
+}
+
+/**
  * Why Meals are closed. "Access is denied" and "there is nothing here" are different facts, so a refused day must
  * never fall through to an empty one.
  */

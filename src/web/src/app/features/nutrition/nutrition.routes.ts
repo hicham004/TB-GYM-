@@ -1,13 +1,24 @@
 import { Routes } from '@angular/router';
 import { clientGuard, coachGuard } from '../../core/auth/auth.guards';
 import { ownPage } from '../../core/auth/own-page';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { confirmBeforeLeaving } from '../../core/forms/leave-guard';
 import { REDESIGNED } from '../../core/theme/redesigned-route';
 
-/** `/nutrition` typed (trainee fix plan CX03b): a client opens Meals; the staff keep Meal plans. */
-export const ownNutritionPage = ownPage('/nutrition', (tenants) =>
-  tenants.isClient() ? 'today' : 'plans',
-);
+/**
+ * `/nutrition` typed (trainee fix plan CX03b): a client opens Meals; the staff keep Meal plans. A trainee of TB Gym's
+ * own space, Max's included, opens Food (CX17b1), from the profile read as Food's guard reads it; a coach's client is
+ * never asked for one, and a profile that could not be read opens Meals.
+ */
+export const ownNutritionPage = ownPage('/nutrition', async (tenants, injector) => {
+  if (!tenants.isClient()) return 'plans';
+  if (tenants.selectedMembership()?.isHouse !== true) return 'today';
+  const self = await injector
+    .get(ClientSelfStore)
+    .read()
+    .catch(() => null);
+  return self?.selfDirected === true ? '/food' : 'today';
+});
 
 export const nutritionRoutes: Routes = [
   {

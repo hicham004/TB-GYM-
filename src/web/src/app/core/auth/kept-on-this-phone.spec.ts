@@ -47,6 +47,31 @@ describe('KeptOnThisPhone (trainee fix plan CX08b, the phone rule)', () => {
     expect(kept.marked()).toBe(true);
   });
 
+  // The trainee fix plan's CX17b1: Food's "One applies" drops this phone's answer to its check, and nothing else.
+  it('forgets one name for the account from both storages, and nothing else', () => {
+    const kept = TestBed.inject(KeptOnThisPhone);
+    kept.signedIn(RANA, true);
+    localStorage.setItem('tb.me:user-rana:food-check', 'none');
+    sessionStorage.setItem('tb.me:user-rana:food-check', 'none');
+    localStorage.setItem('tb.me:user-rana:first-run.not-now', 'closed');
+    localStorage.setItem('tb.me:user-omar:food-check', 'none');
+    localStorage.setItem('tb.theme', 'dark');
+
+    kept.forget(RANA, 'food-check');
+
+    expect(kept.read(RANA, 'food-check')).toBeNull();
+    expect(storedKeys(localStorage)).toEqual([
+      KEPT_SIGNED_IN,
+      'tb.me:user-omar:food-check',
+      'tb.me:user-rana:first-run.not-now',
+      'tb.theme',
+    ]);
+    expect(storedKeys(sessionStorage)).toEqual([]);
+    // No account: nothing goes.
+    kept.forget(null, 'first-run.not-now');
+    expect(kept.read(RANA, 'first-run.not-now')).toBe('closed');
+  });
+
   it('keeps nothing for no account', () => {
     TestBed.inject(KeptOnThisPhone).keep(undefined, 'first-run.not-now', 'closed');
 

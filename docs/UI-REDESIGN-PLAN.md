@@ -2815,7 +2815,12 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   Max does not coach (Free and Pro), from the profile the dock keeps (`voiceOf(ClientSelfStore.profile())`,
   never `voice()`, so a page's refresh never takes it away): a coach's client, a trainee Max coaches and a
   profile not known have none. It is not a feature, so the plan's answer never hides or shows it. It sits
-  after Training, so a trainee's dock is Training · plate · Programs, Progress. The shelf and anything under
+  after Training. Food (the trainee fix plan's CX17b1) leads to `/food` and shows to every trainee of TB Gym's own
+  space, Max too, in Nutrition's place and with Nutrition's drawing; it is not a feature either, and a dock never
+  holds both. It is lit on `/food` and, for its reader, on `/nutrition` and the pages under it (Max's meal plan);
+  a coach's client and a profile not known keep Nutrition by the plan, as before. So a trainee's dock is
+  Training, Programs · plate · Food, Progress, and a Max trainee's Training, Food · plate · Progress, Messages
+  (`visibleClientTabs(notInPlan, voice)`, each place naming the voices it shows to). The shelf and anything under
   it are Programs' pages, never Training's: where the dock has no Programs place, no place is lit there. On the
   shelf (CX19b), on Free and under Pro, the heading "*Start here.*" ("here." in the serif accent, the page's
   one) stands over the programs to start here, a gym's first, each on Today's hero gradient with its words in
@@ -2866,9 +2871,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   centre, centred by the layout, with no transform on the link (a press or a turn would throw it
   sideways). Its picture is one hidden SVG on an 88-unit grid, word and marks included, never an HTML
   layer over an SVG one. The shadow is on the link. Four places are two and two (a trainee's with Food: Training, Programs ·
-  plate · Food, Progress), three are one and two (a trainee's: Training · plate · Programs, Progress),
-  two are one and one, and one place sits after the plate; five (a trainee whose plan keeps Nutrition's and
-  Messages' places, as a Max that lapsed or is paused does, CX16b) are two and three with the plate drawn
+  plate · Food, Progress; a Max trainee's: Training, Food · plate · Progress, Messages, CX17b1), three are one
+  and two, two are one and one, and one place sits after the plate; five (a trainee whose plan keeps Messages'
+  place, as a Max that lapsed or is paused does, CX16b: Training, Programs · plate · Food, Progress, Messages,
+  Food in Nutrition's place since CX17b1) are two and three with the plate drawn
   flat, since a side of three never fits half the dock; right to left, "before" is the right. Each
   side is a list of its own and shares its room by need: an ordinary label stays whole and only the
   coach's first name gives way. While the plate is round the host's box includes its rise, so the
@@ -3331,6 +3337,33 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   closed sentence follows who reads it: "TB Gym has paused your access, so meals are closed." to a trainee, words
   that name no coach while who reads is not known, a coach's client's as before.
 
+**Food (`/food`; trainee fix plan CX17b1, CX17b2, CX17c)**
+- A trainee of TB Gym's own space logs what they ate here, on every tier (the owner's food ladder of 3 December
+  2026): Free calories, with today's total and the house's week; Pro protein, carbs and fat too; Max the coach's meal
+  plan besides. A lazy section of its own (`features/food/`), its guard letting in only such a trainee: any other
+  client goes to Meals, staff to Meal plans. `/nutrition` typed by such a trainee opens Food. A coach's client keeps
+  Nutrition, Meals and Me as they are.
+- Top to bottom (CX17b1a): "Your meal plan" with "Open your meal plan" (outlined) where the plan holds Nutrition;
+  the check, or numbers off, or the day; "General guidance, not medical advice." at the foot. The day: "Today ·
+  {weekday d MMM}", the total ("1,450 kcal today", or "Nothing logged yet today."), Pro's "Protein · Carbs · Fat"
+  line, the entries each with its amount, kcal and Remove (no question; the toast says "Removed {name}."), then
+  "Add food", or on a day Max's meal plan covers CX17a's "Your meal plan covers this day. Log it there." in its
+  place. "This week": the house's seven days from its first, a letter and the day's kcal (and Pro's "P 92 g", whole grams), in one row on a phone, today
+  marked, each day said whole to a screen reader. "Hide numbers" (text) last.
+- The check comes before the first number on a phone: "Numbers aren't right for everyone. …" with "None of these
+  apply" (filled) and "One applies" (outlined). "None" is kept on this phone for the account (CLI-019); "One
+  applies" turns numbers off on the server and drops the phone's answer. Numbers off (NUT-016, NUT-017) shows
+  "Numbers are off." / "What you logged is kept." with "Show numbers" (outlined), which asks the check again unless
+  this phone holds "None". No number anywhere while it holds: no entry, total, week or a food's kcal in the sheet.
+- Add food, a sheet: "Search TB Gym's foods" from two letters, each result with its own line ("89 kcal per 100 g"),
+  then the amount in the food's unit ("Amount (g)", "Amount (ml)", "Servings"); or "Type it yourself": "What you
+  ate", "Calories (kcal)" and, on Pro and Max, "Protein (g), optional", "Carbs (g), optional", "Fat (g), optional"
+  (all three or none). "Day" offers today and the week's earlier days. Where TB Gym lists no food the sheet is the
+  typed way alone. The browser works nothing out: every number comes back from the server.
+- Nothing red: the page uses no danger tone, not for a total, a day over or a removal. Get help (the page and its
+  links from Food's foot and Me) and Open Food from Meals' closed card and Progress's foot are CX17b1b's; the
+  numbers (a target, its moves) are CX17b2's.
+
 **M5. Progress**
 - A hero **weight trend chart** with a weekly-average band and a range switch (4 w / 12 w / All).
 - A "Log weight" bottom sheet; its button sits in the range row. With fewer than three weigh-ins the
@@ -3665,6 +3698,8 @@ appendix A.
 | `hidesWeightLine` *(the account)* | Hide my weight line, Show my weight line, "Your weight line is hidden." *(the same; CX42d)* |
 | `BodyDataConsent` *(a legal kind)*; `body_data_consent_required` | Body data consent; "Yes, keep them", "Not now", "Nothing is kept until you say yes." *(TB Gym's own space; CX43b)* |
 | Target: *(a program's set, in the player)* | Guide: *(a coach's workout's set, CX11b2; the guide is never a prescription)* |
+| Nutrition *(the dock's place)*; the calorie log, `FoodLogEntry` | Food *(every trainee of TB Gym's own space, Max included; CX17b1)* |
+| `numbersOff` *(CX39a)*; the food check *(kept on the phone)* | Hide numbers, Show numbers, "Numbers are off."; None of these apply, One applies *(Food; CX17b1)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a
 trainee as one (`trainee`, on Max too), with the tier's name from `core/i18n/house-tier-names.ts` (Q3); a Max

@@ -139,7 +139,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX17a | Food, the calorie log · the server | The owner's food ladder (3 Dec): Free logs calories; Pro and Max also log protein, carbs and fat; Max keeps its coach's meal plan. Food opens once built (the lawyer, 2 Dec). Left out: the screens (CX17b1), Pro's numbers (CX39a, CX39b), a staff read of the log, the photo calculator (later). | Done · 2026-12-06 · a08029a; two lines added to Waiting for the owner |
 | CX39a | Pro's numbers · the server: the target, a target of one's own, numbers off | The food ladder (3 Dec) moves CX39 into phase B: plan-final 3.6's `SelfServeTarget` 1.0 and its guards on Pro and Max, with R23's floors binding, open once built (2 Dec). Left out: the weekly moves (CX39b), the screens (CX17b2), a fat and carbs target, protein above a BMI of 30 (the dietitian's adjusted weight). | Done · 2026-12-06 · 6714b20; three lines added to Waiting for the owner |
 | CX39b | Pro's numbers · the server: the weekly moves | The food ladder (3 Dec): plan-final 3.6's weekly moves, at most 150 kcal, none in the first two weeks, paused under four weigh-ins in 14 days. Open once built (2 Dec). Left out: pauses for water weight the person reports. | Done · 2026-12-06 · c25ce84; four lines added to Waiting for the owner |
-| CX17b1 | Food · on screen: the place, the log, the check and Get help | The owner's food ladder (3 Dec 2026): Free logs calories, Pro and Max add protein, carbs and fat; default 6 ("Food" on every tier); Q2 (a): no {Coach} on Food, WhatsApp for joining and paying; the lawyer note (open once built). Left out: Pro's target (CX17b2), the plate guide and Today's plate line (CX17c), the dinner face (CX18), logging a Max meal-plan day on Food (CX41). | Open |
+| CX17b1a | Food · on screen: the place, the log, the check, numbers off, Max's card | Split from CX17b1 by its chat (2026-12-06): items 1 to 6, 9 and 10 to 12. The owner's food ladder (3 Dec 2026): Free logs calories, Pro and Max add protein, carbs and fat; default 6 ("Food" on every tier); Q2 (a): no {Coach} on Food; the lawyer note (open once built). Left out: Get help, the doors and the Open Food links (CX17b1b); Pro's target (CX17b2), the plate guide and Today's plate line (CX17c), the dinner face (CX18), logging a Max meal-plan day on Food (CX41). | Open |
+| CX17b1b | Food · on screen: Get help, the doors, the Open Food links | Split from CX17b1 by its chat (2026-12-06): items 7, 8 and 13. Q2 (a): WhatsApp for joining and paying; default 5 (prices at each Free limit). Left out: as CX17b1a's. | Open |
 | CX17b2 | Food · on screen: Pro's numbers | The food ladder (3 Dec 2026): Pro's daily target from SelfServeTarget 1.0, its weekly moves and a number of one's own (CX39a and CX39b, moved into phase B); Q9 (a): once the owner publishes the body-data consent, a weight is kept only after the yes (CX43a, CX43b); a coach's meal plan wins on Max. Left out: the photo macro calculator (later; Pro and Max only; CX17a's Left out line holds it), a protein pick above 1.6 g per kg. | Open |
 | CX17c | The plate guide · on screen: Food's guide and Today's plate line | The food ladder (3 Dec 2026): the plate guide is Pro's and Max's, never Free's, with the Cedar Guide's servings until a dietitian writes per-goal ranges, and Today's plate line with it; default 14; Q2 (a): no {Coach} on Food. Left out: the dishes' photographs and a dietitian's name, labneh and shish tawouk (and so the rest day's own plate line), the fasting split (CX38b). | Open |
 | CX18 | The dinner face | Q4 (a), 2 Dec: the dinner face, SAHTEIN, Food on a tap. The food ladder, 3 Dec: Food on every tier. Left out: nothing; Today's food line is CX17c's (Pro and Max). | Open |
@@ -6871,6 +6872,10 @@ Database:
 
 ### CX17b1 · Food, on screen: the place, the log, the check and Get help
 
+**Split (its chat, 6 December 2026).** CX17b1a builds items 1 to 6, 9 and 10 to 12; CX17b1b builds items 7, 8 and 13.
+Item 9 moved into the first part so a Max trainee reaches the meal plan from Food as soon as the dock shows Food; the
+foot's Get help link waits for CX17b1b. The tests below fall to the part that builds their item.
+
 **Fixes** the coachless review's L23 (someone who joins alone has no food at all, and every food mention is a dead end), its L25 in part (a food found by name, not six boxes typed by hand; the numbers are CX17b2's) and its L39 in part (a page to get help). The owner's food ladder of 3 December 2026, which replaces the coachless plan's 3.6 tier table and Q1 (a)'s "no numbers": Free logs calories, with today's total and the week; Pro adds protein, carbs and fat; Max adds the coach's meal plan. The coachless plan's default 6 ("Food" on every tier; Me stays on Today) and its R2 (a trainee-only place). Q2 (a) of 3 December 2026: no {Coach} on Food, and WhatsApp for joining and paying. The owner's word on the lawyer: Food opens once built, and its words are listed in section 3 for the lawyer or a dietitian to adjust. Web only, on CX17a's reads and writes and CX39a's numbers off. Coaches' spaces do not change: a coach's client keeps the Nutrition place, Meals and Me as they are.
 
 **Today.**
@@ -9363,6 +9368,29 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   blocked Membership's third sentence instead, "Questions about TB Gym's plans or paying? …", with the plans message,
   through CX30's shared line (CX30 item 6). The other way: no WhatsApp on Get help, or a line inviting any question.
   Recommendation: keep.
+- **CX17b1a · the split, with Max's card in the first part.** Its chat split CX17b1 (6 Dec 2026): CX17b1a builds
+  items 1 to 6, 9 and 10 to 12 (the place, the fit, the page, the check, numbers off, Max's card and meal-plan day,
+  the add sheet, the states); CX17b1b builds items 7, 8 and 13 (Get help and its links, the doors, the two Open Food
+  links). Until CX17b1b, Food's foot reads "General guidance, not medical advice." with no Get help link. The other
+  way: the spec's own split, item 9 with the second part, which leaves a Max trainee whose dock lost Nutrition with no
+  way to the meal plan from the dock in between. Recommendation: keep.
+- **CX17b1a · words the row does not give.** Built: "Added to today." or "Added to {Wed 2 Dec}." and "Removed
+  {name}." as toasts; "Food couldn't load." with Try again, "The food couldn't be added. Please try again.", "That
+  item couldn't be removed. Please try again.", "Your numbers couldn't be changed. Please try again."; in the sheet
+  "Search TB Gym's foods", "Type two letters or more.", "No food of TB Gym's matches that. Type it yourself.", "TB
+  Gym's foods couldn't load. Type it yourself, or try again.", "Choose another food", "Choose a food from the list, or
+  type it yourself.", "Protein, carbs and fat are optional. Give all three, or leave them empty." over "Protein (g),
+  optional" and its two siblings, and "Day"; the week's day "P 92 g" (whole grams) under its kcal on Pro and Max; a paused
+  trainee's one sentence, "TB Gym has paused your access, so Food is closed.". The other way: other words. Recommendation:
+  keep; the lawyer or a dietitian reads them with the check's.
+- **CX17b1a · Remove asks nothing.** Built: Remove takes an item back at once, with a toast (the item is ended, never
+  erased, NUT-016), with no question and no undo. The other way: "Remove {name}?" first, or Undo in the toast (a new
+  item, since an ended one stays ended). Recommendation: keep; an undo can come with corrections (CX41).
+- **CX17b1a · the house's day moving on.** The web client holds no house time zone, so Food reads the day again when
+  the browser's own calendar day changes (a check each minute), after a minute away from the page, and when a write
+  answers for a day that is no longer the house's today. Near midnight a trainee in another zone can see the house's
+  day a while longer. The other way: the read names the house's next midnight (a server change). Recommendation: keep
+  until a trainee abroad reports it.
 - **CX17b2 · Pro's target and the yes.** Pro's target needs a kept weigh-in (Q9 (a), CX43a). Once the owner publishes
   the body-data consent, a trainee who has not said yes reads "Your target needs your weight, and TB Gym keeps it only
   after your yes."; until then weigh-ins are kept as today (CX43a L103) and Pro's target works. Free's door names the
@@ -9652,6 +9680,7 @@ true for all.
 
 | Where | Today | A trainee reads | On Max |
 | --- | --- | --- | --- |
+| `shell/client-navigation.ts` (the dock) | "Nutrition", to Meals | CX17b1: "Food", to `/food`, with Nutrition's drawing | "Food" too; its meal plan opens from Food's card |
 | `features/notifications/notifications.html:75` | "When your coach sets up a program, shares a week or leaves a note on a workout, it shows here." | "News about your plan and your account shows here." | as today |
 | `features/account/client-account.html:103`; `features/notifications/notification-preferences.html:56` | "Emails from your coach and quiet hours"; "Email me about my coaching plan" | For everyone: "Emails about your plan and quiet hours"; "Email me about my plan" | the same |
 | `features/account/client-account.html:191` | "Your coaches" | For everyone: "Where you train" | the same |

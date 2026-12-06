@@ -876,7 +876,10 @@ and the profile's answers, a failed read counting as one, or 1.5 s (a failed pla
 failed or late profile shows no Programs), and five places draw the plate flat; unread is a dot whose count is in
 words. Since trainee fix plan CX16b a trainee of the house whom Max does not coach (Free, Pro) has a Programs
 place after Training, leading to TB Gym's programs (`/training/house-programs`), decided by the profile the
-dock reads once (`ClientSelfStore.read()`), never by the plan; Training no longer links there. Since R7.1c its Messages place shows the coach (initials over
+dock reads once (`ClientSelfStore.read()`), never by the plan; Training no longer links there. Since CX17b1 every
+trainee of the house, Max too, has Food (`/food`, the lazy `features/food/` section) in Nutrition's place, by the same
+profile: each place names the voices it shows to (`visibleClientTabs(notInPlan, voice)`), and a coach's client or a
+profile not known keeps Nutrition by the plan. Since R7.1c its Messages place shows the coach (initials over
 the first name) where Messaging is open and `GET /api/client-profile/me/coach` names one; that read is one
 shared `ClientCoachStore` (core/client-self) for the dock and the six pages that name the coach, kept per
 space and session, read again after a minute away or on Try again, and never asked by the dock for a trainee

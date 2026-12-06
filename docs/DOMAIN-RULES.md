@@ -317,8 +317,11 @@ the spent link's notice and no form, and a check that cannot reach the server of
 The phone rule (CX08b): a page keeps something about a person in the browser only through `KeptOnThisPhone`, under
 the account's id, in local storage while the browser holds the mark and in session storage otherwise, so an unticked
 sign-in keeps nothing past the browser (first run's "Not now", the health self-check's date, CLI-031, the rest
-lengths of a workout of one's own, TRN-033, and "I'm fasting", CX38a, are the only such things; that "Not now" is
-T4b's card's, a Max trainee's alone since CX13c1, and the first run at `/start` keeps nothing on the phone).
+lengths of a workout of one's own, TRN-033, "I'm fasting", CX38a, and Food's check answered "None of these apply",
+CX17b1, are the only such things; that "Not now" is
+T4b's card's, a Max trainee's alone since CX13c1, and the first run at `/start` keeps nothing on the phone). A page
+drops one name of its own with `forget(accountId, name)`, which removes it for that account from both storages and
+nothing else: Food's "One applies" drops the check's answer as it turns numbers off (NUT-016).
 "I'm fasting" keeps the house day it was turned on (or "off"), the Hijri year Today's offer was put away and the
 `since` its end question kept on for; none of it is ever sent, logged, counted or put in a notice, since whether a
 person fasts can tell their faith, and it shows in TB Gym's own space alone. It is wiped, with the mark, at
@@ -2693,6 +2696,9 @@ and its row version `numbersOffVersion` on every tier (null while no row is kept
 are on, the day's `target` (NUT-017): the calories shown and the protein of the target in force that day (its weekly moves counted, NUT-018), or on a day a
 meal plan covers while Nutrition is allowed that plan's calculation's calories and protein (`fromMealPlan`), since the
 coach's numbers win there; none before any target takes effect.
+On screen (CX17b1), Food shows no number before its check is answered on this phone (CLI-019's phone rule), nor
+while numbers are off (NUT-017): no item, total, week or a food's kcal in the add sheet; the items stay kept. The
+browser works out no number of its own: every figure Food shows is the server's.
 
 **NUT-017** A trainee's own numbers (the trainee fix plan's CX39a; the owner's food ladder of 3 Dec 2026; ADR 0008
 amended, ADR 0045). A self-directed trainee of the house on Pro or Max works out a daily target with `SelfServeTarget`

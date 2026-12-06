@@ -52,6 +52,13 @@ export class KeptOnThisPhone {
     if (there) guarded(() => there.removeItem(key), undefined);
   }
 
+  /** Drops what was kept for this account under `name`, from both storages; nothing else (CX17b1's food check). */
+  forget(accountId: string | null | undefined, name: string): void {
+    if (!accountId) return;
+    const key = personKey(accountId, name);
+    for (const store of this.stores()) guarded(() => store.removeItem(key), undefined);
+  }
+
   /** Whether this browser holds the mark. */
   marked(): boolean {
     const local = this.local();

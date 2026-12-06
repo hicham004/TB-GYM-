@@ -1,0 +1,187 @@
+// Food for a trainee of TB Gym's own space (the trainee fix plan's CX17b1): the check, numbers off, the day and its
+// entries, the week as seven days. Nothing is ever red: no number, total, day or drawing takes a danger or warning tone.
+// Brand v2 tokens only, so it follows light or dark mode; logical properties only, so it reads right to left too.
+:host {
+  color: var(--tb-ink);
+  display: block;
+}
+* {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.food {
+  display: grid;
+  gap: var(--space-16);
+  margin-inline: auto;
+  max-inline-size: 44rem;
+}
+h1,
+h2,
+p,
+ul,
+ol {
+  margin: 0;
+}
+ul,
+ol {
+  list-style: none;
+  padding: 0;
+}
+h1:focus,
+h2:focus,
+p:focus {
+  outline: none;
+}
+p,
+li {
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-size: clamp(1.95rem, 7vw, 2.4rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.muted {
+  color: var(--tb-muted);
+}
+.panel {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card);
+  box-shadow: var(--tb-shadow-card);
+}
+.pad {
+  display: grid;
+  gap: var(--space-12);
+  padding: 1.25rem;
+}
+.load-failed {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+.meal-plan {
+  justify-items: start;
+}
+
+// ---------- the check and numbers off ----------
+
+.check-words {
+  line-height: 1.5;
+}
+.stack {
+  display: grid;
+  gap: var(--space-8);
+}
+.stack > * {
+  inline-size: 100%;
+}
+.off {
+  justify-items: start;
+}
+
+// ---------- the day ----------
+
+.total {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.figures {
+  font-variant-numeric: tabular-nums;
+}
+.entries {
+  border-block-start: 1px solid var(--tb-line);
+}
+.entry {
+  align-items: center;
+  border-block-end: 1px solid var(--tb-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  justify-content: space-between;
+  padding-block: var(--space-8);
+}
+.entry-text {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 0.125rem;
+}
+.entry-name {
+  font-weight: 600;
+}
+.add {
+  justify-self: start;
+}
+
+// ---------- the week ----------
+
+.week {
+  container-type: inline-size;
+}
+.strip {
+  display: grid;
+  gap: var(--space-4);
+  // Where seven days are too narrow (320 px, or larger text) the row wraps, never sideways.
+  grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
+}
+// A phone at its own text size holds the whole week in one row: never six days and a lone seventh.
+@container (min-width: 17rem) {
+  .strip {
+    gap: 2px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.strip-day {
+  align-content: start;
+  border: 1px solid transparent;
+  border-radius: var(--tb-radius-control);
+  display: grid;
+  font-variant-numeric: tabular-nums;
+  gap: 0.125rem;
+  justify-items: center;
+  min-block-size: 4rem;
+  // No side padding: a phone's seventh of the week holds "1,244" whole (CX17b1's live pass measured 0.4 px short).
+  padding: var(--space-8) 0;
+  text-align: center;
+}
+.strip-day.today {
+  background: var(--tb-surface-2);
+  border-color: var(--tb-ink);
+}
+.letter {
+  color: var(--tb-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.today .letter {
+  color: var(--tb-ink);
+}
+.kcal {
+  display: grid;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.unit,
+.protein {
+  color: var(--tb-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.hide {
+  justify-self: start;
+}
+.foot {
+  color: var(--tb-muted);
+  font-size: 0.875rem;
+}

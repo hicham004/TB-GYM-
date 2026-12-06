@@ -1,0 +1,223 @@
+<div class="food tb-theme">
+  <header class="page-head">
+    <h1 tabindex="-1" i18n>Food</h1>
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel pad" aria-busy="true">
+        <app-skeleton [label]="loadingLabel" [lines]="4" />
+      </div>
+    }
+    @case ('failed') {
+      <div class="panel pad load-failed" data-food-failed>
+        <p role="alert" i18n>Food couldn’t load.</p>
+        <button appButton type="button" variant="outlined" size="touch" (click)="load()" i18n>
+          Try again
+        </button>
+      </div>
+    }
+    @case ('closed') {
+      <div class="panel pad" data-food-closed>
+        <p role="status">{{ closedWords() }}</p>
+      </div>
+    }
+    @default {
+      @if (day(); as today) {
+        @if (mealPlanCard()) {
+          <!-- Max (CX17b1 item 9): the meal plan opens from Food, as the Nutrition place did. -->
+          <section class="panel pad meal-plan" data-meal-plan aria-labelledby="food-meal-plan">
+            <h2 id="food-meal-plan" i18n>Your meal plan</h2>
+            <a appButton variant="outlined" size="touch" routerLink="/nutrition/today" i18n
+              >Open your meal plan</a
+            >
+          </section>
+        }
+
+        @switch (showing()) {
+          @case ('check') {
+            <!-- The check before the first number (CX17b1 item 5): its answer is kept on this phone alone. -->
+            <section class="panel pad check" data-food-check aria-labelledby="food-check-words">
+              <p id="food-check-words" class="check-words" tabindex="-1" i18n>
+                Numbers aren’t right for everyone. If you’re pregnant or breastfeeding, take
+                medicine for diabetes or another condition, or have had an eating disorder, please
+                don’t use calorie numbers. A doctor or dietitian can set yours.
+              </p>
+              <div class="stack">
+                <button
+                  appButton
+                  type="button"
+                  size="touch"
+                  data-none-apply
+                  [loading]="switching()"
+                  (click)="noneApply()"
+                  i18n
+                >
+                  None of these apply
+                </button>
+                <button
+                  appButton
+                  type="button"
+                  variant="outlined"
+                  size="touch"
+                  data-one-applies
+                  [disabled]="switching()"
+                  (click)="oneApplies()"
+                  i18n
+                >
+                  One applies
+                </button>
+              </div>
+            </section>
+          }
+          @case ('off') {
+            <section class="panel pad off" data-numbers-off aria-labelledby="food-off-heading">
+              <h2 id="food-off-heading" tabindex="-1" i18n>Numbers are off.</h2>
+              <p class="muted" i18n>What you logged is kept.</p>
+              <button
+                appButton
+                type="button"
+                variant="outlined"
+                size="touch"
+                data-show-numbers
+                [loading]="switching()"
+                (click)="showNumbers()"
+                i18n
+              >
+                Show numbers
+              </button>
+            </section>
+          }
+          @default {
+            <section class="panel pad day" data-day aria-labelledby="food-day-heading">
+              <h2 id="food-day-heading" tabindex="-1">{{ today.heading }}</h2>
+              <p class="total" data-total>{{ today.total }}</p>
+              @if (today.macros; as macros) {
+                <p class="muted" data-day-macros>{{ macros }}</p>
+              }
+              @if (today.entries.length > 0) {
+                <ul class="entries" data-entries>
+                  @for (entry of today.entries; track entry.id) {
+                    <li class="entry">
+                      <div class="entry-text">
+                        <p class="entry-name">
+                          <bdi dir="auto">{{ entry.name }}</bdi>
+                        </p>
+                        <p class="muted figures">
+                          @if (entry.amount; as amount) {
+                            <span>{{ amount }}</span>
+                            <span aria-hidden="true"> · </span>
+                          }
+                          <span>{{ entry.kcal }}</span>
+                        </p>
+                        @if (entry.macros; as macros) {
+                          <p class="muted figures">{{ macros }}</p>
+                        }
+                      </div>
+                      <button
+                        appButton
+                        type="button"
+                        variant="text"
+                        size="touch"
+                        data-remove
+                        [attr.aria-label]="entry.removeLabel"
+                        [loading]="removing() === entry.id"
+                        [disabled]="removing() !== null && removing() !== entry.id"
+                        (click)="remove(entry)"
+                        i18n
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+              @if (today.mealPlanDay) {
+                <p class="muted" data-meal-plan-day i18n>
+                  Your meal plan covers this day. Log it there.
+                </p>
+              } @else {
+                <button
+                  appButton
+                  type="button"
+                  size="touch"
+                  class="add"
+                  data-add-food
+                  (click)="openAdd()"
+                  i18n
+                >
+                  Add food
+                </button>
+              }
+            </section>
+
+            <section class="panel pad week" data-week aria-labelledby="food-week-heading">
+              <h2 id="food-week-heading" i18n>This week</h2>
+              <ol class="strip">
+                @for (weekDay of today.week; track weekDay.date) {
+                  <li
+                    class="strip-day"
+                    [class.today]="weekDay.today"
+                    [attr.aria-current]="weekDay.today ? 'date' : null"
+                  >
+                    <span class="tb-visually-hidden">{{ weekDay.label }}</span>
+                    <span class="letter" aria-hidden="true">{{ weekDay.letter }}</span>
+                    @if (weekDay.kcal; as kcal) {
+                      <span class="kcal" aria-hidden="true"
+                        >{{ kcal }} <span class="unit" i18n>kcal</span></span
+                      >
+                    }
+                    @if (weekDay.protein; as protein) {
+                      <span class="protein" aria-hidden="true">{{ protein }}</span>
+                    }
+                  </li>
+                }
+              </ol>
+            </section>
+
+            <button
+              appButton
+              type="button"
+              variant="text"
+              class="hide"
+              data-hide-numbers
+              [loading]="switching()"
+              (click)="hideNumbers()"
+              i18n
+            >
+              Hide numbers
+            </button>
+          }
+        }
+
+        <!-- Get help, linked here on every tier, is the next part's (CX17b1b). -->
+        <p class="foot" data-food-foot i18n>General guidance, not medical advice.</p>
+      }
+    }
+  }
+</div>
+
+<ng-template #addSheet let-sheet>
+  @if (day(); as today) {
+    <app-food-add-sheet
+      [days]="today.days"
+      [macrosShown]="today.macrosShown"
+      (dirtyChange)="dirty = $event"
+      (stale)="load(true)"
+      (added)="added($event, sheet)"
+      (notNow)="closeAsking(sheet)"
+    />
+  }
+</ng-template>
+
+<ng-template #confirmDialog let-dialog>
+  @if (asking(); as question) {
+    <app-confirm
+      size="touch"
+      [message]="question.message"
+      [confirmLabel]="question.confirm"
+      [cancelLabel]="question.cancel"
+      (answer)="dialog.close($event)"
+    />
+  }
+</ng-template>

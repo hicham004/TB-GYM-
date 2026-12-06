@@ -9,6 +9,7 @@ import {
   starterView,
 } from '../src/testing/house-program-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
+import { emptyDay } from '../src/testing/trainee-food-fixtures';
 import { personFacing } from './axe-target-size';
 import {
   starterDay,
@@ -262,6 +263,20 @@ const TRAINEE_WITH_EVERYTHING = {
 };
 
 /**
+ * A trainee TB Gym coaches (Max): no Programs place, and Food where a coach's client has Nutrition (the trainee fix
+ * plan's CX17b1): Training and Food before the plate, Progress and Messages after it.
+ */
+const ON_MAX = {
+  'GET /api/client-profile/me': (route: Route) =>
+    json(route, 200, finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+};
+
+/** A trainee's Food under mocks (CX17b1): CX17a's calorie log, nothing logged today. */
+const FOOD_READS = {
+  'GET /api/nutrition/me/food-log': (route: Route) => json(route, 200, emptyDay()),
+};
+
+/**
  * TB Gym's programs as the shelf reads them (the trainee fix plan's CX16b): the dock's Programs place leads there.
  * Since CX11b1 the shelf reads the trainee's starter too: none followed.
  */
@@ -325,14 +340,16 @@ const SETS: {
   { name: 'four places', without: ['Nutrition'], count: 4 },
   { name: 'three places', without: ['Nutrition', 'Messaging'], count: 3 },
   { name: 'two places', without: ['Training', 'Nutrition', 'Messaging'], count: 2 },
-  // A trainee on Free or Pro (CX16b): Training before the plate, then Programs and Progress.
+  // A trainee on Free or Pro (CX16b, CX17b1): Training and Programs before the plate, then Food and Progress.
   {
     name: 'a trainee’s places',
     without: ['Nutrition', 'Messaging'],
-    count: 4,
+    count: 5,
     membership: HOUSE,
     extra: ON_FREE,
   },
+  // A trainee TB Gym coaches (CX17b1): Training and Food, then Progress and Messages.
+  { name: 'a Max trainee’s places', without: [], count: 5, membership: HOUSE, extra: ON_MAX },
   {
     name: 'a trainee’s five places',
     without: [],
@@ -536,16 +553,16 @@ test('holds the places until the plan answers, then draws them in one frame, the
 
 // ---------- A trainee's Programs place (the trainee fix plan's CX16b, UI plan §5 M0 "The places") ----------
 
-test('a trainee’s dock is Training before the plate, then Programs and Progress, in that order', async ({
+test('a trainee’s dock is Training and Programs before the plate, then Food and Progress, in that order', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openAsClient(page, '/me', { membership: HOUSE, extra: { ...ON_FREE, ...SHELF } });
-  await expect(places(page)).toHaveCount(4);
+  await expect(places(page)).toHaveCount(5);
   // The page's order is the keyboard's: no place sets its own.
   expect(
     await places(page).evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
-  ).toEqual(['/training/program', '/', '/training/house-programs', '/progress/dashboard']);
+  ).toEqual(['/training/program', '/training/house-programs', '/', '/food', '/progress/dashboard']);
   expect(await dock(page).locator('[tabindex]').count()).toBe(0);
   const programs = dock(page).getByRole('link', { name: 'Programs', exact: true });
   await expect(programs).toHaveAttribute('href', '/training/house-programs');
@@ -626,16 +643,16 @@ test('holds a trainee’s places until the profile answers too, then draws them 
     });
   });
   answer();
-  await expect(places(page)).toHaveCount(4);
+  await expect(places(page)).toHaveCount(5);
   await expect(dock(page).getByRole('link', { name: 'Programs', exact: true })).toBeVisible();
   const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
-  expect(seen.filter((count) => count !== 1 && count !== 4)).toEqual([]);
+  expect(seen.filter((count) => count !== 1 && count !== 5)).toEqual([]);
 });
 
 test('axe and the target-size check pass on a trainee’s dock at 390 px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openAsClient(page, '/me', { membership: HOUSE, extra: ON_FREE });
-  await expect(places(page)).toHaveCount(4);
+  await expect(places(page)).toHaveCount(5);
   await waitForFonts(page);
   const result = await new AxeBuilder({ page })
     .include('app-client-tabs')
@@ -645,6 +662,47 @@ test('axe and the target-size check pass on a trainee’s dock at 390 px', async
     [],
   );
   await expect(dock(page).getByRole('link', { name: 'Programs', exact: true })).toHaveCount(1);
+  await expect(dock(page).getByRole('link', { name: 'Food', exact: true })).toHaveCount(1);
+});
+
+// ---------- A trainee's Food place (the trainee fix plan's CX17b1, UI plan §5 M0 "The places") ----------
+
+test('Food is a trainee’s place where a coach’s client has Nutrition, lit on Food, Max’s too', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAsClient(page, '/food', {
+    membership: HOUSE,
+    extra: { ...ON_MAX, ...FOOD_READS },
+  });
+  await expect(page.getByRole('heading', { level: 1, name: 'Food' })).toBeVisible();
+  await expect(places(page)).toHaveCount(5);
+  expect(
+    await places(page).evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
+  ).toEqual(['/training/program', '/food', '/', '/progress/dashboard', '/messages']);
+  const food = dock(page).getByRole('link', { name: 'Food', exact: true });
+  await expect(food).toHaveAttribute('aria-current', 'page');
+  await expect(food).toHaveClass(/\bselected\b/);
+  // Food takes Nutrition's drawing: the same bowl, under its own word.
+  await expect(food.locator('svg.drawing')).toHaveAttribute('aria-hidden', 'true');
+  await expect(dock(page).getByRole('link', { name: 'Nutrition', exact: true })).toHaveCount(0);
+  await expect(dock(page).getByRole('link', { name: 'Programs', exact: true })).toHaveCount(0);
+  // One baseline of a Max trainee's dock (CX17b1), as Programs keeps a Free trainee's.
+  await settled(page, '/food', 'quiet');
+  await waitForFonts(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator('app-client-tabs')).toHaveScreenshot('food-place-max-390.png');
+});
+
+test('a coach’s client keeps Nutrition, and has no Food place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAsClient(page, '/me');
+  await expect(places(page)).toHaveCount(5);
+  await expect(dock(page).getByRole('link', { name: 'Nutrition', exact: true })).toHaveAttribute(
+    'href',
+    '/nutrition/today',
+  );
+  await expect(dock(page).getByRole('link', { name: 'Food', exact: true })).toHaveCount(0);
 });
 
 test('a trainee’s dock on TB Gym’s programs at 390 px matches its baseline', async ({ page }) => {
@@ -1284,7 +1342,7 @@ test('a trainee’s five places: the plate is drawn flat, a place in the row in 
         '/training/program',
         '/training/house-programs',
         '/',
-        '/nutrition/today',
+        '/food',
         '/progress/dashboard',
         '/messages',
       ]);

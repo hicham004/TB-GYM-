@@ -145,6 +145,12 @@ export const routes: Routes = [
       import('./features/nutrition/nutrition.routes').then((module) => module.nutritionRoutes),
   },
   {
+    // A trainee's food log (the trainee fix plan's CX17b1): its guard and page in their own lazy file.
+    path: 'food',
+    canActivate: [authGuard],
+    loadChildren: () => import('./features/food/food.routes').then((module) => module.foodRoutes),
+  },
+  {
     path: 'checkins',
     canActivate: [authGuard],
     loadChildren: () =>

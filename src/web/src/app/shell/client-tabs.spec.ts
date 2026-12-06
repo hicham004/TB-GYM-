@@ -317,6 +317,23 @@ describe('clientTabState', () => {
     expect(clientTabState('/training/house-sessions/s-1', training)).toBe('section');
     expect(clientTabState('/training/house-sessions/s-1', programs)).toBeNull();
   });
+
+  // The trainee fix plan's CX17b1: Food is its own page, and stands for Nutrition's pages too, since no dock holds
+  // both; Get help lights nothing.
+  it('selects Food on its page and on Nutrition’s pages, and nothing on Get help', () => {
+    const food = tab('food');
+    const nutrition = tab('nutrition');
+    expect(clientTabState('/food', food)).toBe('page');
+    expect(clientTabState('/food/', food)).toBe('page');
+    expect(clientTabState('/food/anything', food)).toBe('section');
+    expect(clientTabState('/nutrition/today', food)).toBe('section');
+    expect(clientTabState('/nutrition', food)).toBe('section');
+    expect(clientTabState('/nutrition/today', nutrition)).toBe('page');
+    expect(clientTabState('/food', nutrition)).toBeNull();
+    expect(clientTabState('/foods', food)).toBeNull();
+    expect(clientTabState('/progress/dashboard', food)).toBeNull();
+    for (const place of CLIENT_TABS) expect(clientTabState('/get-help', place)).toBeNull();
+  });
 });
 
 /** The trainee fix plan's CX16b, UI plan §5 M0 "The places": a trainee's place for TB Gym's programs. */
@@ -351,12 +368,12 @@ describe('the Programs place', () => {
     return { fixture, host, hrefs };
   }
 
-  it('gives a trainee Training before the plate, then Programs and Progress after it, named and drawn', async () => {
+  it('gives a trainee Training and Programs before the plate, then Food and Progress after it, named and drawn', async () => {
     const { host } = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', {
       self: fakeClientSelf(TRAINEE_PROFILE),
     });
     const nav = host.querySelector('nav')!;
-    // Three places are one and two (§5 M0, "The plate").
+    // Four places are two and two (§5 M0, "The plate"): Food stands where Nutrition would (CX17b1).
     expect([...nav.children].map((child) => child.tagName.toLowerCase())).toEqual([
       'ul',
       'app-today-plate',
@@ -366,12 +383,16 @@ describe('the Programs place', () => {
       [...nav.querySelectorAll('ul')].map((list) =>
         [...list.querySelectorAll('a')].map((link) => link.getAttribute('href')),
       ),
-    ).toEqual([['/training/program'], ['/training/house-programs', '/progress/dashboard']]);
+    ).toEqual([
+      ['/training/program', '/training/house-programs'],
+      ['/food', '/progress/dashboard'],
+    ]);
     const links = [...nav.querySelectorAll<HTMLAnchorElement>('a')];
     expect(links.map((link) => link.querySelector('.label')?.textContent?.trim())).toEqual([
       'Training',
-      'Today',
       'Programs',
+      'Today',
+      'Food',
       'Progress',
     ]);
     const programs = nav.querySelector<HTMLAnchorElement>('a[href="/training/house-programs"]')!;
@@ -400,10 +421,11 @@ describe('the Programs place', () => {
       const five = await render(fakeClientAccess(reasons), 0, '/', {
         self: fakeClientSelf(TRAINEE_PROFILE),
       });
+      // Food stands in Nutrition's place (CX17b1), whatever the plan says of Nutrition.
       expect(five.places().map((link) => link.getAttribute('href'))).toEqual([
         '/training/program',
         '/training/house-programs',
-        '/nutrition/today',
+        '/food',
         '/progress/dashboard',
         '/messages',
       ]);
@@ -412,12 +434,19 @@ describe('the Programs place', () => {
       TestBed.resetTestingModule();
     }
 
-    const three = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', {
+    const four = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', {
       self: fakeClientSelf(TRAINEE_PROFILE),
     });
-    expect(three.places()).toHaveLength(3);
+    expect(four.places()).toHaveLength(4);
+    expect(four.host.classList).not.toContain('plate-flat');
+    expect(four.host.querySelector('app-today-plate')?.classList).not.toContain('flat-only');
+    TestBed.resetTestingModule();
+
+    const three = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', {
+      self: fakeClientSelf(),
+    });
+    expect(three.places()).toHaveLength(2);
     expect(three.host.classList).not.toContain('plate-flat');
-    expect(three.host.querySelector('app-today-plate')?.classList).not.toContain('flat-only');
   });
 
   it('is not a feature: a trainee keeps it whatever the plan says, Training paused or out of it', async () => {
@@ -443,10 +472,12 @@ describe('the Programs place', () => {
     for (const self of people) {
       const { place, places } = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', { self });
       expect(place('/training/house-programs')).toBeNull();
-      expect(places().map((tab) => tab.getAttribute('href'))).toEqual([
-        '/training/program',
-        '/progress/dashboard',
-      ]);
+      // Max's trainee has Food, every trainee of TB Gym's own space does (CX17b1); the others not.
+      expect(places().map((tab) => tab.getAttribute('href'))).toEqual(
+        self.profile()?.coachedByTheHouse === true
+          ? ['/training/program', '/food', '/progress/dashboard']
+          : ['/training/program', '/progress/dashboard'],
+      );
       TestBed.resetTestingModule();
     }
   });
@@ -491,8 +522,9 @@ describe('the Programs place', () => {
     fixture.detectChanges();
     expect(hrefs()).toEqual([
       '/training/program',
-      '/',
       '/training/house-programs',
+      '/',
+      '/food',
       '/progress/dashboard',
     ]);
   });
@@ -506,8 +538,9 @@ describe('the Programs place', () => {
     );
     expect(trainee.hrefs()).toEqual([
       '/training/program',
-      '/',
       '/training/house-programs',
+      '/',
+      '/food',
       '/progress/dashboard',
     ]);
     TestBed.resetTestingModule();
@@ -535,7 +568,7 @@ describe('the Programs place', () => {
     expect(hrefs()).toContain('/training/house-programs');
   });
 
-  it('draws the plan’s places after the wait with the profile out, and a late trainee answer adds Programs once', async () => {
+  it('draws the plan’s places after the wait with the profile out, and a late trainee answer adds Programs and Food once', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const self = fakeClientSelf(null, 'loading');
@@ -553,8 +586,9 @@ describe('the Programs place', () => {
       fixture.detectChanges();
       expect(hrefs()).toEqual([
         '/training/program',
-        '/',
         '/training/house-programs',
+        '/',
+        '/food',
         '/progress/dashboard',
       ]);
       // Once: the same answer again changes nothing.
@@ -562,7 +596,7 @@ describe('the Programs place', () => {
       fixture.detectChanges();
       self.answer(TRAINEE_PROFILE);
       fixture.detectChanges();
-      expect(hrefs()).toHaveLength(4);
+      expect(hrefs()).toHaveLength(5);
     } finally {
       vi.useRealTimers();
     }
@@ -647,6 +681,133 @@ describe('the Programs place', () => {
 });
 
 /** UI plan R7.1c, §5 M0 "The coach's place". */
+/** The trainee fix plan's CX17b1, UI plan §5 M0 "The places": Food for every trainee of TB Gym's own space. */
+describe('the Food place', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  /** What a trainee on Free or Pro has in their plan: Training alone. */
+  const TRAINING_ALONE = { Nutrition: 'NoEntitlement', Messaging: 'NoEntitlement' } as const;
+  const hrefsOf = (links: HTMLAnchorElement[]) => links.map((link) => link.getAttribute('href'));
+
+  it('gives Max’s trainee Training and Food before the plate, then Progress and Messages, and no Nutrition', async () => {
+    const { host, places } = await render(fakeClientAccess(), 0, '/', {
+      self: fakeClientSelf(MAX_TRAINEE_PROFILE),
+    });
+    expect(
+      [...host.querySelectorAll('nav ul')].map((list) =>
+        hrefsOf([...list.querySelectorAll<HTMLAnchorElement>('a')]),
+      ),
+    ).toEqual([
+      ['/training/program', '/food'],
+      ['/progress/dashboard', '/messages'],
+    ]);
+    expect(hrefsOf(places())).not.toContain('/nutrition/today');
+    expect(host.classList).not.toContain('plate-flat');
+  });
+
+  it('is named “Food” and drawn with Nutrition’s drawing, a fork beside a plate', async () => {
+    const { place } = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', {
+      self: fakeClientSelf(TRAINEE_PROFILE),
+    });
+    const food = place('/food')!;
+    expect(food.getAttribute('aria-label')).toBeNull();
+    expect(food.textContent?.trim()).toBe('Food');
+    const drawing = food.querySelector('svg.drawing')!;
+    expect(drawing.getAttribute('aria-hidden')).toBe('true');
+    expect(drawing.querySelectorAll('circle')).toHaveLength(4);
+    expect(drawing.querySelector('circle.acc-line')).not.toBeNull();
+  });
+
+  it('is not a feature: the plan never hides it, and Nutrition never shows beside it', async () => {
+    for (const reasons of [
+      TRAINING_ALONE,
+      { Nutrition: 'Paused' },
+      { Nutrition: 'Expired', Messaging: 'Expired' },
+      {},
+    ] as const) {
+      for (const profile of [TRAINEE_PROFILE, MAX_TRAINEE_PROFILE]) {
+        const { place } = await render(fakeClientAccess(reasons), 0, '/', {
+          self: fakeClientSelf(profile),
+        });
+        expect(place('/food')).not.toBeNull();
+        expect(place('/nutrition/today')).toBeNull();
+        TestBed.resetTestingModule();
+      }
+    }
+  });
+
+  it('is never a coach’s client’s, nor a profile not known: they keep Nutrition by the plan', async () => {
+    for (const self of [fakeClientSelf(), fakeClientSelf(null, 'failed')]) {
+      const { places } = await render(fakeClientAccess(), 0, '/', { self });
+      expect(hrefsOf(places())).toEqual([
+        '/training/program',
+        '/nutrition/today',
+        '/progress/dashboard',
+        '/messages',
+      ]);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('lights Food on its page, and on Meals for a Max trainee; a coach’s client’s Nutrition keeps Meals', async () => {
+    const page = await render(fakeClientAccess(TRAINING_ALONE), 0, '/food', {
+      self: fakeClientSelf(TRAINEE_PROFILE),
+    });
+    expect(page.place('/food')?.getAttribute('aria-current')).toBe('page');
+    TestBed.resetTestingModule();
+
+    const meals = await render(fakeClientAccess(), 0, '/nutrition/today', {
+      self: fakeClientSelf(MAX_TRAINEE_PROFILE),
+    });
+    expect(meals.place('/food')?.getAttribute('aria-current')).toBe('true');
+    expect(meals.place('/food')?.classList.contains('selected')).toBe(true);
+    TestBed.resetTestingModule();
+
+    const client = await render(fakeClientAccess(), 0, '/nutrition/today', {
+      self: fakeClientSelf(),
+    });
+    expect(client.place('/food')).toBeNull();
+    expect(client.place('/nutrition/today')?.getAttribute('aria-current')).toBe('page');
+    TestBed.resetTestingModule();
+
+    const help = await render(fakeClientAccess(TRAINING_ALONE), 0, '/get-help', {
+      self: fakeClientSelf(TRAINEE_PROFILE),
+    });
+    expect(help.tabs().every((link) => link.getAttribute('aria-current') === null)).toBe(true);
+  });
+
+  it('changes once when a late answer says the reader is a trainee: Nutrition goes, Food comes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const self = fakeClientSelf(null, 'loading');
+      const access = fakeClientAccess({ Messaging: 'NoEntitlement' });
+      await TestBed.configureTestingModule({
+        imports: [ClientTabs],
+        providers: [
+          provideRouter([{ path: '**', children: [] }]),
+          { provide: ClientAccessStore, useValue: access },
+          { provide: MessageUnreadStore, useValue: fakeUnread() },
+          { provide: ClientSelfStore, useValue: self },
+          { provide: ClientCoachStore, useValue: fakeClientCoach() },
+          { provide: ClientDayStore, useValue: fakeClientDay() },
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(ClientTabs);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const hrefs = () => hrefsOf([...host.querySelectorAll<HTMLAnchorElement>('nav a.tab')]);
+      vi.advanceTimersByTime(DRAWN_TOGETHER_PATIENCE_MS);
+      fixture.detectChanges();
+      expect(hrefs()).toEqual(['/training/program', '/nutrition/today', '/progress/dashboard']);
+      self.answer(MAX_TRAINEE_PROFILE);
+      fixture.detectChanges();
+      expect(hrefs()).toEqual(['/training/program', '/food', '/progress/dashboard']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('the coach’s place', () => {
   afterEach(() => TestBed.resetTestingModule());
 
@@ -895,7 +1056,9 @@ describe('the plate in the dock', () => {
   });
 
   it('splits the places either side of it: two and two, one and two, one and one, or one after it', () => {
-    const four = CLIENT_TABS.filter((tab) => tab.key !== 'today' && tab.key !== 'programs');
+    const four = CLIENT_TABS.filter(
+      (tab) => tab.key !== 'today' && tab.key !== 'programs' && tab.key !== 'food',
+    );
     expect(sideKeys(dockSides(four))).toEqual([
       ['training', 'nutrition'],
       ['progress', 'messages'],

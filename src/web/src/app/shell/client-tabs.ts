@@ -84,11 +84,12 @@ export function dockSides(places: readonly ClientTab[]): [ClientTab[], ClientTab
 export const RIM_WORDS_FIT = plateForm(Object.values(RIM_WORDS)) === 'round';
 
 /**
- * The client's bar, a floating dock (UI plan R7.1b, §5 M0): Training, Programs, Nutrition, Progress and
- * Messages either side of Today, which is the plate in its middle (R7.2b). A feature outside the client's
+ * The client's bar, a floating dock (UI plan R7.1b, §5 M0): Training, Programs, Nutrition or Food, Progress
+ * and Messages either side of Today, which is the plate in its middle (R7.2b). A feature outside the client's
  * plan has no place; a paused or ended one keeps it, and its page says why. Programs is not a feature: it
  * shows only to a trainee of TB Gym's own space whom Max does not coach (the trainee fix plan's CX16b),
- * whatever the plan says. Presentation only: every page keeps its guard and every API its own access
+ * whatever the plan says. Food is not one either: every trainee of TB Gym's own space, Max's included, has it
+ * in place of Nutrition (CX17b1). Presentation only: every page keeps its guard and every API its own access
  * decision. It is a file of its own, outside the first download (plan R7.1a): App draws it in a deferred
  * block, and nothing that starts with the app may import it.
  */
@@ -151,7 +152,7 @@ export class ClientTabs {
   private readonly plateFlat = !RIM_WORDS_FIT;
   /**
    * The plate drawn flat for every look: a rim word does not fit, or five places stand beside it (a trainee
-   * whose plan holds Nutrition and Messages too, CX16b), since a side of three never fits half the dock.
+   * whose plan holds Messages too, CX16b), since a side of three never fits half the dock.
    */
   protected readonly flat = computed(
     () => this.plateFlat || this.sides().some((side) => side.length > 2),
@@ -227,16 +228,17 @@ export class ClientTabs {
     return status === 'loaded' || status === 'failed' || this.selves.profile() !== null;
   });
   /**
-   * A trainee of TB Gym's own space whom Max does not coach, from the profile kept (CX16b): never the
-   * store's `voice()`, which reads unknown while a page reads the profile again, so a page's refresh
-   * never takes the Programs place away. An answer that differs (Max booked, a failed read) changes it.
+   * Who reads the dock, from the profile kept (CX16b, CX17b1): a trainee of TB Gym's own space gets Programs, and
+   * Food in place of Nutrition, Max's trainee Food alone. Never the store's `voice()`, which reads unknown while a
+   * page reads the profile again, so a page's refresh never takes a place away. An answer that differs (Max booked,
+   * a failed read) changes the places once.
    */
-  private readonly trainee = computed(() => voiceOf(this.selves.profile()) === 'trainee');
+  private readonly voice = computed(() => voiceOf(this.selves.profile()));
 
   /**
    * The places arrive together (§5 M0, "How it arrives"): once the plan and the profile have answered,
    * a failed read counting as an answer (a failed plan shows all the plan's places, a failed profile no
-   * Programs), or once 1.5 s have passed with either still out, so nothing is hidden on a guess. Once drawn they change only when a later answer differs, never while the plan or the
+   * Programs and Nutrition by the plan), or once 1.5 s have passed with either still out, so nothing is hidden on a guess. Once drawn they change only when a later answer differs, never while the plan or the
    * profile is read again; on a change of coaching space they go with the old space, and the new
    * space's are held the same way. The plate is drawn from the start, bare until the day is known.
    */
@@ -248,7 +250,7 @@ export class ClientTabs {
   );
   protected readonly places = computed(() =>
     this.placesDrawn()
-      ? visibleClientTabs((feature) => this.access.notInPlan(feature), this.trainee())
+      ? visibleClientTabs((feature) => this.access.notInPlan(feature), this.voice())
       : [],
   );
   /** The places either side of the plate, each a list of its own: Today is the plate. */

@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { housePrograms, starterView } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
+import { emptyDay } from '../src/testing/trainee-food-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import {
   COACH_MEMBERSHIP,
@@ -25,7 +26,8 @@ import {
  * Signed in, it also checks where an address typed with nothing after it lands (trainee fix plan
  * CX03b): `/training`, `/nutrition` and `/checkins` open a client's own page and keep the staff's for
  * a coach, and `/training/programs` opens TB Gym's programs for a trainee of TB Gym's own space and
- * Training for any other client. Those keep no baseline.
+ * Training for any other client. `/nutrition` and `/food` open Food for a trainee of TB Gym's own space,
+ * Meals for any other client and Meal plans for a coach (CX17b1). Those keep no baseline.
  */
 const ROUTES: {
   name: string;
@@ -136,7 +138,7 @@ test.describe('addresses typed with nothing after them', () => {
     await expect(page.getByRole('heading', { level: 2, name: ready, exact: true })).toBeVisible();
   }
 
-  test('a coach’s client who types /training, /nutrition, /checkins or /training/programs lands on Training, Meals, Check-ins and Training', async ({
+  test('a coach’s client who types /training, /nutrition, /food, /checkins or /training/programs lands on Training, Meals, Meals, Check-ins and Training', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -158,6 +160,14 @@ test.describe('addresses typed with nothing after them', () => {
     await expectLanding(
       page,
       '/nutrition',
+      '/nutrition/today',
+      'Meals for the day',
+      "Your coach hasn't set a meal plan for this day yet",
+    );
+    // Food is a trainee's of TB Gym's own space (CX17b1): a coach's client typing it opens Meals.
+    await expectLanding(
+      page,
+      '/food',
       '/nutrition/today',
       'Meals for the day',
       "Your coach hasn't set a meal plan for this day yet",
@@ -206,6 +216,28 @@ test.describe('addresses typed with nothing after them', () => {
     expect(profileReads).toBeGreaterThan(0);
   });
 
+  test('a trainee of TB Gym who types /nutrition or /food lands on Food', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockSession(page, {
+      memberships: [HOUSE],
+      extra: {
+        'GET /api/client-access/me': (route) => json(route, 200, access(['Training'])),
+        'GET /api/client-profile/me': (route) =>
+          json(route, 200, finishedProfile({ selfDirected: true, houseTier: 'Free' })),
+        'GET /api/nutrition/me/food-log': (route) => json(route, 200, emptyDay()),
+      },
+    });
+    for (const typed of ['/nutrition', '/food']) {
+      await page.goto(typed);
+      await expect(page).toHaveURL('/food');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Food', exact: true }),
+      ).toBeVisible();
+      // The check comes first on a phone that holds no answer (CX17b1 item 5).
+      await expect(page.getByRole('button', { name: 'None of these apply' })).toBeVisible();
+    }
+  });
+
   test.describe('for a coach', () => {
     /**
      * Programs asks for TB Gym's programs for trainees (notes plan N9c4); outside TB Gym's own space
@@ -215,7 +247,7 @@ test.describe('addresses typed with nothing after them', () => {
       allowedConsoleErrors: { patterns: [/status of 404 .*\/api\/training\/house-programs/] },
     });
 
-    test('a coach who types /training, /nutrition or /checkins keeps Programs, Meal plans and Check-ins to review', async ({
+    test('a coach who types /training, /nutrition, /food or /checkins keeps Programs, Meal plans and Check-ins to review', async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -249,6 +281,7 @@ test.describe('addresses typed with nothing after them', () => {
         'Meal plans',
         'No meal plans yet',
       );
+      await expectLanding(page, '/food', '/nutrition/plans', 'Meal plans', 'No meal plans yet');
       await expectLanding(
         page,
         '/checkins',

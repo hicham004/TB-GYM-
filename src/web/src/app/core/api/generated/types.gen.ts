@@ -57,6 +57,19 @@ export type AddCoachCertificateLineRequest = {
   shownOn: null | string;
 };
 
+export type AddFoodLogEntryRequest = {
+  idempotencyKey: string;
+  date?: null | string;
+  foodItemVersionId?: null | string;
+  amount?: null | number | string;
+  name?: null | string;
+  calories?: null | number | string;
+  unit?: null | FoodQuantityUnit;
+  proteinGrams?: null | number | string;
+  carbohydrateGrams?: null | number | string;
+  fatGrams?: null | number | string;
+};
+
 export type AddFoodVersionRequest = {
   basisQuantity: number | string;
   basisUnit: FoodQuantityUnit;
@@ -803,6 +816,11 @@ export type CheckInToReviewList = {
   items: Array<CheckInToReviewItem>;
   total: number | string;
   maximum: number | string;
+};
+
+export type ChooseOwnTargetRequest = {
+  idempotencyKey: string;
+  calories?: null | number | string;
 };
 
 export type ClientAllergensView = {
@@ -2059,6 +2077,18 @@ export type CorrectBodyweightRequest = {
   version: number | string;
 };
 
+export type CorrectFoodLogEntryRequest = {
+  idempotencyKey: string;
+  foodItemVersionId?: null | string;
+  amount?: null | number | string;
+  name?: null | string;
+  calories?: null | number | string;
+  unit?: null | FoodQuantityUnit;
+  proteinGrams?: null | number | string;
+  carbohydrateGrams?: null | number | string;
+  fatGrams?: null | number | string;
+};
+
 export type CorrectStartingWeightRequest = {
   value: number | string;
   unit: RecordedMassUnit;
@@ -2762,6 +2792,77 @@ export type FoodItemView = {
   currentRevision: number | string;
   currentVersion: FoodVersionView;
   archivedAtUtc?: null | string;
+};
+
+export type FoodLogDayTargetView = {
+  calories: number | string;
+  proteinGrams: null | number | string;
+  fromMealPlan: boolean;
+};
+
+export type FoodLogDayView = {
+  date: string;
+  today: string;
+  weekStart: string;
+  macrosShown: boolean;
+  entries: Array<FoodLogEntryView>;
+  totals: FoodLogTotalsView;
+  week: Array<FoodLogWeekDayView>;
+  numbersOff?: boolean;
+  numbersOffVersion?: null | number | string;
+  target?: null | FoodLogDayTargetView;
+};
+
+export type FoodLogEntryView = {
+  id: string;
+  name: string;
+  amount: null | number | string;
+  unit: null | FoodQuantityUnit;
+  calories: number | string;
+  proteinGrams: null | number | string;
+  carbohydrateGrams: null | number | string;
+  fatGrams: null | number | string;
+  fromList: boolean;
+  loggedAtUtc: string;
+  correctsEntryId: null | string;
+};
+
+export type FoodLogFoodPage = {
+  total: number | string;
+  skip: number | string;
+  take: number | string;
+  items: Array<FoodLogFoodView>;
+};
+
+export type FoodLogFoodView = {
+  foodItemVersionId: string;
+  name: string;
+  basisQuantity: number | string;
+  basisUnit: FoodQuantityUnit;
+  preparationBasis: PreparationBasis;
+  calories: number | string;
+  proteinGrams: null | number | string;
+  carbohydrateGrams: null | number | string;
+  fatGrams: null | number | string;
+};
+
+export type FoodLogTotalsView = {
+  calories: number | string;
+  proteinGrams: null | number | string;
+  carbohydrateGrams: null | number | string;
+  fatGrams: null | number | string;
+  items: number | string;
+  itemsWithoutMacros: number | string;
+};
+
+export type FoodLogWeekDayView = {
+  date: string;
+  calories: number | string;
+  proteinGrams: null | number | string;
+  carbohydrateGrams: null | number | string;
+  fatGrams: null | number | string;
+  items: number | string;
+  mealPlanDay: boolean;
 };
 
 export type FoodProvenance = 'UsdaFdc' | 'CoachAuthored' | 'LabelTranscribed';
@@ -3981,6 +4082,22 @@ export type OwnFreePlanView = {
   features: Array<CoachingFeature>;
 };
 
+export type OwnNumbersPreferenceView = {
+  numbersOff: boolean;
+  numbersOffVersion: number | string;
+};
+
+export type OwnNumbersView = {
+  numbersOff: boolean;
+  numbersOffVersion: null | number | string;
+  target: null | OwnTargetView;
+  start: OwnTargetStartView;
+  latestWeighIn: null | OwnTargetWeighInView;
+  missing: Array<OwnTargetMissing>;
+  weeklyCheckDue?: boolean;
+  latestWeeklyCheck?: null | OwnTargetWeeklyCheckView;
+};
+
 export type OwnPlansView = {
   today: string;
   plans: Array<OwnPlanView>;
@@ -4017,6 +4134,122 @@ export type OwnSessionView = {
   day: string;
   outcome: SessionOutcome;
   reason: null | string;
+};
+
+export type OwnTargetGoal = 'Lose' | 'Maintain' | 'Gain';
+
+export type OwnTargetGuard = 'DeficitCap' | 'LowBmi' | 'SexFloor' | 'RestingFloor';
+
+export type OwnTargetHeightSource = 'Sent' | 'Profile';
+
+export type OwnTargetInputsView = {
+  weighInDate: string;
+  weightKilograms: number | string;
+  heightCentimeters: number | string;
+  heightSource: OwnTargetHeightSource;
+  ageYears: number | string;
+  sex: null | FormulaSex;
+  kindOfWork: OccupationActivityType;
+  averageDailySteps: number | string;
+  workoutsPerWeek: number | string;
+};
+
+export type OwnTargetKind = 'WorkedOut' | 'OwnNumber';
+
+export type OwnTargetMissing = 'WeighIn' | 'Height';
+
+export type OwnTargetPartRole = 'RestingEstimate' | 'Activity' | 'Burn' | 'GoalAdjustment';
+
+export type OwnTargetPartView = {
+  role: OwnTargetPartRole;
+  key: string;
+  version: string;
+  value: number | string;
+};
+
+export type OwnTargetProteinMissing = 'AdjustedWeightNeeded';
+
+export type OwnTargetStartView = {
+  heightCentimeters: null | number | string;
+  sex: null | FormulaSex;
+  kindOfWork: null | OccupationActivityType;
+  averageDailySteps: null | number | string;
+  workoutsPerWeek: null | number | string;
+  goal: null | OwnTargetGoal;
+  pacePercent: null | number | string;
+  proteinGramsPerKilogram: null | number | string;
+};
+
+export type OwnTargetTrendPointView = {
+  date: string;
+  trendKilograms: number | string;
+};
+
+export type OwnTargetView = {
+  id: string;
+  kind: OwnTargetKind;
+  methodKey: string;
+  methodVersion: string;
+  effectiveOn: string;
+  targetCalories: number | string;
+  shownCalories: number | string;
+  proteinGrams: null | number | string;
+  proteinMissing: null | OwnTargetProteinMissing;
+  floorCalories: number | string;
+  floorKind: OwnTargetGuard;
+  guard: null | OwnTargetGuard;
+  working: null | OwnTargetWorkingView;
+  over: null | OwnTargetView;
+  caloriesAsSet: number | string;
+  shownCaloriesAsSet: number | string;
+};
+
+export type OwnTargetWeeklyCheckView = {
+  id: string;
+  methodKey: string;
+  methodVersion: string;
+  weekStart: string;
+  outcome: OwnTargetWeeklyOutcome;
+  beforeCalories: number | string;
+  afterCalories: number | string;
+  shownCalories: number | string;
+  moveCalories: number | string;
+  floorCalories: number | string;
+  stoppedAtFloor: boolean;
+  guard: null | OwnTargetGuard;
+  facts: OwnTargetWeeklyFactsView;
+};
+
+export type OwnTargetWeeklyFactsView = {
+  windowStart: string;
+  windowEnd: string;
+  weighIns: Array<OwnTargetTrendPointView>;
+  firstHalfLoggedDays: number | string;
+  secondHalfLoggedDays: number | string;
+  meanIntakeCalories: null | number | string;
+  bmi: null | number | string;
+  energyCalories: null | number | string;
+  burnedCalories: null | number | string;
+  wantedCalories: null | number | string;
+};
+
+export type OwnTargetWeeklyOutcome =
+  'NotDue' | 'PausedWeighIns' | 'PausedFood' | 'Moved' | 'Held' | 'AtFloor';
+
+export type OwnTargetWeighInView = {
+  date: string;
+  kilograms: number | string;
+};
+
+export type OwnTargetWorkingView = {
+  inputs: OwnTargetInputsView;
+  parts: Array<OwnTargetPartView>;
+  bmi: number | string;
+  goal: OwnTargetGoal;
+  pacePercent: null | number | string;
+  goalAdjustment: number | string;
+  proteinGramsPerKilogram: number | string;
+  proteinWeightKilograms: null | number | string;
 };
 
 export type OwnWorkoutChangeRequest = {
@@ -4879,6 +5112,10 @@ export type RemoveCoachRequest = {
   version: number | string;
 };
 
+export type RemoveFoodLogEntryRequest = {
+  idempotencyKey: string;
+};
+
 export type RemoveOwnExerciseRequest = {
   version: number | string;
 };
@@ -5151,6 +5388,11 @@ export type SetFoundingBadgeVisibilityRequest = {
 export type SetOfferAvailabilityRequest = {
   isActive: boolean;
   version: number | string;
+};
+
+export type SetOwnNumbersRequest = {
+  numbersOff: boolean;
+  version?: null | number | string;
 };
 
 export type SetPrescriptionRequest = {
@@ -5885,6 +6127,18 @@ export type WorkoutNoteView = {
   authorRole: WorkoutNoteAuthorRole;
   text: string;
   createdAtUtc: string;
+};
+
+export type WorkOutOwnTargetRequest = {
+  idempotencyKey: string;
+  heightCentimeters?: null | number | string;
+  sex?: null | FormulaSex;
+  kindOfWork?: null | OccupationActivityType;
+  averageDailySteps?: null | number | string;
+  workoutsPerWeek?: null | number | string;
+  goal?: null | OwnTargetGoal;
+  pacePercent?: null | number | string;
+  proteinGramsPerKilogram?: null | number | string;
 };
 
 export type WorkoutPersonalRecordView = {
@@ -13654,6 +13908,355 @@ export type CompleteOwnNutritionLogResponses = {
 
 export type CompleteOwnNutritionLogResponse =
   CompleteOwnNutritionLogResponses[keyof CompleteOwnNutritionLogResponses];
+
+export type GetOwnFoodLogData = {
+  body?: never;
+  path?: never;
+  query?: {
+    date?: string;
+  };
+  url: '/api/nutrition/me/food-log';
+};
+
+export type GetOwnFoodLogErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetOwnFoodLogResponses = {
+  /**
+   * OK
+   */
+  200: FoodLogDayView;
+};
+
+export type GetOwnFoodLogResponse = GetOwnFoodLogResponses[keyof GetOwnFoodLogResponses];
+
+export type AddOwnFoodLogEntryData = {
+  body: AddFoodLogEntryRequest;
+  path?: never;
+  query?: never;
+  url: '/api/nutrition/me/food-log/entries';
+};
+
+export type AddOwnFoodLogEntryErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type AddOwnFoodLogEntryError = AddOwnFoodLogEntryErrors[keyof AddOwnFoodLogEntryErrors];
+
+export type AddOwnFoodLogEntryResponses = {
+  /**
+   * OK
+   */
+  200: FoodLogDayView;
+};
+
+export type AddOwnFoodLogEntryResponse =
+  AddOwnFoodLogEntryResponses[keyof AddOwnFoodLogEntryResponses];
+
+export type CorrectOwnFoodLogEntryData = {
+  body: CorrectFoodLogEntryRequest;
+  path: {
+    entryId: string;
+  };
+  query?: never;
+  url: '/api/nutrition/me/food-log/entries/{entryId}/correct';
+};
+
+export type CorrectOwnFoodLogEntryErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type CorrectOwnFoodLogEntryError =
+  CorrectOwnFoodLogEntryErrors[keyof CorrectOwnFoodLogEntryErrors];
+
+export type CorrectOwnFoodLogEntryResponses = {
+  /**
+   * OK
+   */
+  200: FoodLogDayView;
+};
+
+export type CorrectOwnFoodLogEntryResponse =
+  CorrectOwnFoodLogEntryResponses[keyof CorrectOwnFoodLogEntryResponses];
+
+export type RemoveOwnFoodLogEntryData = {
+  body: RemoveFoodLogEntryRequest;
+  path: {
+    entryId: string;
+  };
+  query?: never;
+  url: '/api/nutrition/me/food-log/entries/{entryId}/remove';
+};
+
+export type RemoveOwnFoodLogEntryErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type RemoveOwnFoodLogEntryError =
+  RemoveOwnFoodLogEntryErrors[keyof RemoveOwnFoodLogEntryErrors];
+
+export type RemoveOwnFoodLogEntryResponses = {
+  /**
+   * OK
+   */
+  200: FoodLogDayView;
+};
+
+export type RemoveOwnFoodLogEntryResponse =
+  RemoveOwnFoodLogEntryResponses[keyof RemoveOwnFoodLogEntryResponses];
+
+export type ListOwnFoodLogFoodsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    query?: string;
+    skip?: number | string;
+    take?: number | string;
+  };
+  url: '/api/nutrition/me/foods';
+};
+
+export type ListOwnFoodLogFoodsErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type ListOwnFoodLogFoodsResponses = {
+  /**
+   * OK
+   */
+  200: FoodLogFoodPage;
+};
+
+export type ListOwnFoodLogFoodsResponse =
+  ListOwnFoodLogFoodsResponses[keyof ListOwnFoodLogFoodsResponses];
+
+export type GetOwnTargetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/nutrition/me/target';
+};
+
+export type GetOwnTargetErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetOwnTargetResponses = {
+  /**
+   * OK
+   */
+  200: OwnNumbersView;
+};
+
+export type GetOwnTargetResponse = GetOwnTargetResponses[keyof GetOwnTargetResponses];
+
+export type WorkOutOwnTargetData = {
+  body: WorkOutOwnTargetRequest;
+  path?: never;
+  query?: never;
+  url: '/api/nutrition/me/target';
+};
+
+export type WorkOutOwnTargetErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type WorkOutOwnTargetError = WorkOutOwnTargetErrors[keyof WorkOutOwnTargetErrors];
+
+export type WorkOutOwnTargetResponses = {
+  /**
+   * OK
+   */
+  200: OwnNumbersView;
+};
+
+export type WorkOutOwnTargetResponse = WorkOutOwnTargetResponses[keyof WorkOutOwnTargetResponses];
+
+export type ChooseOwnTargetData = {
+  body: ChooseOwnTargetRequest;
+  path?: never;
+  query?: never;
+  url: '/api/nutrition/me/target/own';
+};
+
+export type ChooseOwnTargetErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type ChooseOwnTargetError = ChooseOwnTargetErrors[keyof ChooseOwnTargetErrors];
+
+export type ChooseOwnTargetResponses = {
+  /**
+   * OK
+   */
+  200: OwnNumbersView;
+};
+
+export type ChooseOwnTargetResponse = ChooseOwnTargetResponses[keyof ChooseOwnTargetResponses];
+
+export type SetOwnNumbersData = {
+  body: SetOwnNumbersRequest;
+  path?: never;
+  query?: never;
+  url: '/api/nutrition/me/numbers';
+};
+
+export type SetOwnNumbersErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type SetOwnNumbersError = SetOwnNumbersErrors[keyof SetOwnNumbersErrors];
+
+export type SetOwnNumbersResponses = {
+  /**
+   * OK
+   */
+  200: OwnNumbersPreferenceView;
+};
+
+export type SetOwnNumbersResponse = SetOwnNumbersResponses[keyof SetOwnNumbersResponses];
+
+export type WeighOwnTargetWeekData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/nutrition/me/target/weekly-check';
+};
+
+export type WeighOwnTargetWeekErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type WeighOwnTargetWeekError = WeighOwnTargetWeekErrors[keyof WeighOwnTargetWeekErrors];
+
+export type WeighOwnTargetWeekResponses = {
+  /**
+   * OK
+   */
+  200: OwnNumbersView;
+};
+
+export type WeighOwnTargetWeekResponse =
+  WeighOwnTargetWeekResponses[keyof WeighOwnTargetWeekResponses];
 
 export type GetOwnBodyweightSpanData = {
   body?: never;
