@@ -382,4 +382,19 @@ internal static class DatabaseConstraintNames
     /// </summary>
     public const string OneOwnExerciseNamePerClient =
         "UX_Exercises_OneOwnNamePerClient";
+
+    /// <summary>
+    /// One end per item of the calorie log (NUT-016, CX17a): a correction and a removal of one item at once keep one, and
+    /// the other answers <c>food_log_entry_changed</c>.
+    /// </summary>
+    public const string OneEndPerFoodLogEntry =
+        "UX_FoodLogEntryRemovals_OneEndPerEntry";
+
+    /// <summary>One correction per item of the calorie log (NUT-016, CX17a).</summary>
+    public const string OneCorrectionPerFoodLogEntry =
+        "UX_FoodLogEntries_OneCorrectionPerEntry";
+
+    /// <summary>One calorie log write per key in a workspace (NUT-016, CX17a): another write under it is refused.</summary>
+    public const string OneFoodLogCommandPerKey =
+        "UX_FoodLogCommands_OneCommandPerKey";
 }

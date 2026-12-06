@@ -186,6 +186,12 @@ client's body never sits in an address. Since B8b development sets the version t
 `appsettings.Development.json`; the integration tests pin 1 except version 2's own. The client's Nutrition tab
 reads the model before it opens the sheet and, under version 2, the Training read of the client's program
 for the workouts of its current week; the sheet asks the preview 300 ms after typing pauses.
+The trainee fix plan's CX17a (NUT-016, ADR 0045): a self-directed trainee's calorie log is the Nutrition module's own
+record (`FoodLogEntry`, `FoodLogEntryRemoval`, `FoodLogCommand`, append-only, kept to the house's self-directed
+trainees by a trigger), beside the meal-plan lifecycle and never a daily log. The module takes `FoodLogDetail` and never
+names a tier: `NutritionApplicationService.FoodLog` composes it in Infrastructure with the house calendar and
+`HouseTierReader` (after `ICoachingFeatureAccessService`), reads the week's meal-plan days only while Nutrition is
+allowed, and runs one trainee's writes under a transaction-scoped advisory lock (`/* food-log */`).
 
 Progress Phase 5A extends the Phase 1 `BodyweightObservation` rather than introducing another
 profile weight. It stores canonical kilograms plus the entered value/unit, keeps one current

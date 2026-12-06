@@ -1042,6 +1042,27 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(((DateTimeOffset?)null, (Guid?)null), (closedJad.FirstRunEndedAtUtc, closedJad.RunCommandId));
     }
 
+    // ---------- 10c. a trainee's calorie log (the trainee fix plan's CX17a) ----------
+
+    [TestMethod]
+    public async Task CX17aClosingATraineesAccountKeepsTheirCalorieLogUnderTheAnonymousRecord()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("cx17a-close");
+        using var talia = await N9a1TraineeAsync(house.TenantId, "cx17a-close-talia@example.test", "Talia", "Wexford", address: "198.51.100.187");
+        var kibbeh = (await CX17aAddedAsync(talia.Client, CX17aTyped(Guid.NewGuid(), "Kibbeh", 300m))).Entries.Single();
+        await CX17aAddedAsync(talia.Client, CX17aTyped(Guid.NewGuid(), "Tabbouleh", 120m));
+        await AssertStatusAsync(await CX17aRemoveAsync(talia.Client, kibbeh.Id, Guid.NewGuid()), HttpStatusCode.OK);
+
+        await AssertStatusAsync(await N9eCloseAsync(talia.Client, Password), HttpStatusCode.NoContent);
+
+        // The record is anonymised, and every item, its end and its commands stay with it, as workouts do.
+        var closed = (await N9eProfilesAsync(talia.UserId)).Single();
+        Assert.AreEqual(talia.ProfileId, closed.Id);
+        Assert.IsNotNull(closed.AnonymisedAtUtc);
+        Assert.AreEqual((2L, 1L, 3L), await CX17aKeptAsync(talia.ProfileId));
+    }
+
     // ---------- 11. a former coach ----------
 
     [TestMethod]

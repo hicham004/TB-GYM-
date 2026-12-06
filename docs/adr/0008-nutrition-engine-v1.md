@@ -173,6 +173,8 @@ in SQL before loading its bounded slot/log graph.
 ## Consequences and deferred work
 
 The nutrition history is explainable and compatible with live-database additive migration.
+Since the trainee fix plan's CX17a a self-directed trainee's calorie log sits beside this lifecycle: a list item names
+a food version and copies its numbers when it is logged, and nothing is seeded for it (ADR 0045).
 Provider records that omit protein, fat or carbohydrate are visibly rejected rather than imported
 with false precision; omitted fibre, polyols or ethanol are imported as named zeros. Estimates are not clinical facts.
 

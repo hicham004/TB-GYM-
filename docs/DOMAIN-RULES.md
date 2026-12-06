@@ -623,7 +623,7 @@ the one change that row ever takes (SUB-020), the ask and its booking staying; t
 once (MED-020); a sign-up still waiting is deleted; and the account is emptied as CLI-025 empties one (a reserved
 address, no name, phone or password, locked, every session and link spent), so it can never sign in again and its
 email may sign up as a new person. Kept under the anonymous record, as SYS-004 asks: payments, plans, workouts,
-follows of TB Gym's starter with their paused weeks and moved sessions (TRN-038), routines (TRN-036), exercises of their own (LIB-008), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
+follows of TB Gym's starter with their paused weeks and moved sessions (TRN-038), routines (TRN-036), exercises of their own (LIB-008), the calorie log with its ends and commands (NUT-016), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
 `identity."AccountClosures"` row records whose account, when, who closed it and the counts; logs carry counts only.
 A closed account takes nothing new: the database refuses, at commit, an active membership, a client record or an
 upload for it, so a join, an invitation's acceptance or an upload under way when it closed cannot put the person back.
@@ -972,7 +972,9 @@ client's plan on the Clients row or page reads while another plan or a pack runs
 the row says so, `isHouseFree`, and names no end, trainee plan T15), and never covers a program
 (TRN-011): a program needs another plan of the house, which it sells as Pro+ or Max. It holds TB Gym's starter as
 workouts of one's own (TRN-038, the trainee fix plan's CX11a1), followed free on every tier, and a follow outlives
-Free's yearly renewal. Since notes plan N9c3 a program's
+Free's yearly renewal. Free also holds the calorie log (NUT-016), a feature of the house's tiers, not a commercial
+feature; Pro and Max add protein, carbs and fat to it, and Max keeps the coach's meal plan (decision 26 and C20 as the
+owner's food ladder changed them, 3 Dec 2026, ADR 0045). Since notes plan N9c3 a program's
 sessions in the house open only while the plan it sits under grants (TRN-034), not whenever Training is open. Nobody books, renews, pauses, resumes, cancels, edits or
 reprices Free by hand (409 `house_free_plan`); it ends only with the relationship (ADR 0027), and someone who comes
 back through sign-up gets a new profile and a new Free, while one the house invites back gets none, as no client it
@@ -2583,6 +2585,7 @@ meal snapshot. It contributes to consumed totals only. Its tenant-scoped entry i
 cannot be added after the day is completed (ADR 0032).
 A mistaken extra-food entry can be reversed once before day completion. The original entry and its
 actor/time-stamped reversal remain in history; consumed totals exclude the reversed entry.
+A trainee's own calorie log is NUT-016's, a record of its own; an extra food stays part of a meal-plan day.
 
 **NUT-013** Meal-plan working drafts (R4.4a, ADR 0033). The meal-plan builder keeps each coach's
 changes as a `MealPlanDraft` on the server: one per person and plan, plus up to 20 new plans per
@@ -2654,6 +2657,34 @@ types, for version 2 only, and records nothing; `GET /api/nutrition/energy-model
 force takes, and the targets sheet asks exactly that (B8b): under version 2 it fills the workouts in from the
 program's current week and shows the server's words as they come, never working a number out itself.
 Version 2 becomes the default only after the review B8c records in ADR 0008.
+
+**NUT-016** The calorie log (the trainee fix plan's CX17a; the owner's food ladder of 3 Dec 2026; ADR 0045). A
+self-directed trainee of the house (CLI-026) keeps a log of what they ate, a record of its own beside the meal plan
+(`/api/nutrition/me/food-log`, `.../entries`, `.../entries/{entryId}/correct` and `/remove`, and `/api/nutrition/me/foods`).
+Every route answers 404 outside the house and to anyone who is not its self-directed trainee (a client the house invited
+and every coach's client keep NUT-012's meal plan), and 403 while no tier grants (SUB-019: a block, an inactive
+membership, no plan of a tier today). The tier, read on the server, decides what it holds: Free keeps a name and
+calories; Pro and Max also protein, carbs and fat, all three or none, and a Free trainee who sends them is refused
+409 `food_log_macros_need_pro` with nothing kept. An item is typed (a name of 1 to 200 characters, calories 0 to 20,000,
+an amount above 0 and up to 100,000 with its unit or neither, macros 0 to 10,000 g each), or picked from the house's
+own foods (not archived; never another space's, never USDA): the current version's numbers and `ComputedCalories` in
+proportion to an amount in that version's own unit, the name and numbers copied when it is logged (NUT-006), so a
+new version or an archive changes no item; an older version or an archived food's answers 409 `food_changed`, and an
+amount whose numbers pass an item's bounds 400. A list item keeps its four numbers on every tier; only the read hides
+the macros on Free (`macrosShown` false, every macro null in the items, totals, week and food list), so a move to Pro
+shows them, and none on what was typed on Free. Numbers keep six decimals. An item names a house day from the day the
+record was created, in house time, to today; any day can be read, with the day's live items oldest first, its totals
+(`items` counts the log's own, `itemsWithoutMacros` those with none) and its house week. Entries, their ends and the
+commands that wrote them are append-only (UPDATE and DELETE refused in the database); a correction ends the item
+(`Corrected`) and a new one names it on the same day in one transaction, a removal ends it (`Removed`); an item ends
+once (409 `food_log_entry_changed` after that), and a wrong day is a removal and a new item. A day holds 50 items,
+ended ones included (409 `food_log_day_full`). While Nutrition is allowed, a day an active meal plan of theirs covers
+takes no new item and no correction (409 `food_log_meal_plan_day`); the read marks it `mealPlanDay` and adds that day's
+daily log (its `Selected*`) to its totals; a removal stays open. Each write carries a non-empty key bound to its
+normalized command: the same command answers its first result, any other (another kind, another trainee) 409
+`idempotency_key_reused`, showing nothing; one trainee's writes run one at a time under an advisory lock. Nobody else
+reads the log: no staff route, notice or log line (ids and codes only). CX17c's plate guide follows `CaloriesAndMacros`:
+it shows where the read says `macrosShown` (Pro and Max), never on Free.
 
 ## 7. Bodyweight and progress
 
@@ -4003,6 +4034,8 @@ At minimum, later migrations should enforce:
 | A meal's choices in the coach's order, one to a place, published and copied alike (NUT-005)                          | Unique `(TenantId, slot, Order)` on both choice tables, check `Order >= 0`                            |
 | A meal plan's filled-in fat names its share and the split together, 0 to 100 (NUT-013)                               | Check `CK_MealPlanTemplateVersions_TargetSplit`: all three null, or all set and the share in range    |
 | One working draft per person and recipe; an AI suggestion only on a new recipe's (NUT-014)                           | Filtered unique `(TenantId, OwnerUserId, RecipeId)`, check `CK_RecipeDrafts_Suggestion`, composite FK |
+| A calorie log's rows are append-only, the house's self-directed trainees' alone, within their bounds (NUT-016)       | Triggers refusing update and delete and a non-self-directed profile; checks on name, amount, numbers  |
+| A calorie-log item ends once, is corrected once on its own profile and day, and each key is spent once (NUT-016)     | Unique ends and keys; filtered unique `CorrectsEntryId`; FK to the entry's profile, day and id        |
 | Tenant-safe child relationship                                                                                       | Composite FK including `TenantId` where practical                                                     |
 | One active owner per workspace                                                                                       | Partial unique `(TenantId)` where `Role = 'Owner' AND Status = 'Active'`                              |
 | A client's coach is active staff or nobody, and every coach change, a wait included, is recorded in the history     | Composite FK to memberships plus deferred constraint triggers on the client and the membership       |

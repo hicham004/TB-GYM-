@@ -22,7 +22,8 @@ internal sealed partial class NutritionApplicationService(
     IAiMealDraftProvider aiMealDraftProvider,
     IOptions<NutritionAiAllowanceOptions> aiAllowance,
     CoachClientScope coachClientScope,
-    IOptions<NutritionEnergyModelOptions> energyModelOptions) : INutritionApplicationService
+    IOptions<NutritionEnergyModelOptions> energyModelOptions,
+    HouseTierReader houseTierReader) : INutritionApplicationService
 {
     private const string AiSchemaVersion = "meal-draft-v1";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

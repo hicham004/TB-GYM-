@@ -298,6 +298,35 @@ public static class NutritionEndpoints
             return ToResult(await service.CompleteOwnLogAsync(dailyLogId, request, token));
         }).WithName("CompleteOwnNutritionLog").Produces<ClientNutritionDayView>().ProducesProblem(StatusCodes.Status409Conflict).Produces(StatusCodes.Status403Forbidden);
 
+        // The calorie log of the house's own trainees (NUT-016, ADR 0045): 404 outside the house and to anyone who is not
+        // its self-directed trainee, 403 on no tier. Each write answers with the day as the read does.
+        client.MapGet("/food-log", async (DateOnly? date, INutritionApplicationService service, CancellationToken token) =>
+            ToFoodLogResult(await service.GetOwnFoodLogAsync(date, token)))
+            .WithName("GetOwnFoodLog").Produces<FoodLogDayView>().Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+        client.MapPost("/food-log/entries", async (AddFoodLogEntryRequest request, HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToFoodLogResult(await service.AddOwnFoodLogEntryAsync(request, token));
+        }).WithName("AddOwnFoodLogEntry").Produces<FoodLogDayView>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+        client.MapPost("/food-log/entries/{entryId:guid}/correct", async (Guid entryId, CorrectFoodLogEntryRequest request, HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToFoodLogResult(await service.CorrectOwnFoodLogEntryAsync(entryId, request, token));
+        }).WithName("CorrectOwnFoodLogEntry").Produces<FoodLogDayView>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+        client.MapPost("/food-log/entries/{entryId:guid}/remove", async (Guid entryId, RemoveFoodLogEntryRequest request, HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToFoodLogResult(await service.RemoveOwnFoodLogEntryAsync(entryId, request, token));
+        }).WithName("RemoveOwnFoodLogEntry").Produces<FoodLogDayView>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+        client.MapGet("/foods", async (string? query, int? skip, int? take, INutritionApplicationService service, CancellationToken token) =>
+        {
+            var page = Page(skip, take);
+            return ToFoodLogResult(await service.ListOwnFoodLogFoodsAsync(query, page.Skip, page.Take, token));
+        }).WithName("ListOwnFoodLogFoods").Produces<FoodLogFoodPage>().Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+
         return endpoints;
     }
 
@@ -313,6 +342,15 @@ public static class NutritionEndpoints
             title: result.Code ?? "nutrition_provider_unavailable",
             extensions: new Dictionary<string, object?> { ["code"] = result.Code ?? "nutrition_provider_unavailable", ["message"] = result.Message }),
         _ => Results.Conflict(new { code = result.Code ?? "nutrition_conflict", message = result.Message ?? "Nutrition state changed or conflicts with another request." }),
+    };
+
+    private static IResult ToFoodLogResult(FoodLogResult result) => result.Status switch
+    {
+        NutritionCommandStatus.Success => Results.Ok((object?)result.Day ?? result.Foods),
+        NutritionCommandStatus.NotFound => Results.NotFound(),
+        NutritionCommandStatus.Forbidden => Results.Forbid(),
+        NutritionCommandStatus.Invalid => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
+        _ => Results.Conflict(new { code = result.Code ?? "food_log_conflict", message = result.Message ?? "Your day changed. Reload it and try again." }),
     };
 
     private static IResult ToReadResult<T>(ClientNutritionRead<T> read) where T : class => read.Reach switch

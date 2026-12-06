@@ -9278,6 +9278,17 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   measurements and photos only. The other way: the yes (CX43a) also names the calorie log and comes before the first
   item. Recommendation: add to the lawyer's list whether a calorie log reveals health status under art. 91, and keep
   the log open meanwhile, as the owner's word of 2 December says.
+- **CX17a · what a meal-plan day's count holds.** Built: on a day an open meal plan covers, the read adds the daily
+  log's calories, protein, carbs and fat to the day and its week, but `items` counts the calorie log's own items alone,
+  so a day eaten from the plan reads "0 items" beside its calories. The other way: count each logged meal of the plan
+  as an item. Recommendation: keep; CX17b1 words that day as the meal plan's, not as items.
+- **CX17a · the server's words for a refused item.** Built, under each field: "Give the food a name of up to 200
+  characters.", "Give the calories, from 0 to 20,000.", "Give an amount above 0 and up to 100,000.", "Give the amount
+  with its unit, or neither.", "Choose grams, millilitres or servings.", "Give protein, carbs and fat together, or none
+  of them.", "Protein, carbs and fat each run from 0 to 10,000 g.", "Send a food from the list or one you type, not
+  both.", "Choose a food from the list.", "That amount counts more than one item can hold. Log a smaller amount." and
+  "Choose a day from the day you joined to today." CX17b1's form keeps most of them from being reached. The other way:
+  other words. Recommendation: read them with CX17b1's screen.
 - **CX39a · steps in Pro's numbers.** Built: the multiplier comes from the kind of work and steps a day (ADR 0008's
   version 2 table, the owner's decision of 27 Oct), with workouts a week. The trainer partner's spec says steps must
   never set TDEE, and only he can say whether he means daily step logs or the average (code-partner-specs.md, its

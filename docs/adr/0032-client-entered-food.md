@@ -23,3 +23,5 @@ history, while day totals and the client day view exclude it. The client may rev
 entry on an active plan before completing the day. The log version and a database guard protect
 against concurrent completion; tenant-composite foreign keys bind the reversal to that food and day.
 No food library, provider import, coach prescription or clinical claim is created by this action.
+A self-directed trainee's own calorie log is a record of its own beside the meal plan, not an extra food
+(ADR 0045, NUT-016).

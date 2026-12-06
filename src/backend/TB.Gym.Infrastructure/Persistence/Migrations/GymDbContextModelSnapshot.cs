@@ -6496,6 +6496,228 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.FoodLogCommand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .IsFixedLength();
+
+                    b.Property<Guid>("FoodLogEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "ClientProfileId");
+
+                    b.HasIndex("TenantId", "FoodLogEntryId");
+
+                    b.HasIndex(new[] { "TenantId", "IdempotencyKey" }, "UX_FoodLogCommands_OneCommandPerKey")
+                        .IsUnique();
+
+                    b.ToTable("FoodLogCommands", "nutrition", t =>
+                        {
+                            t.HasCheckConstraint("CK_FoodLogCommands_Key", "\"IdempotencyKey\" <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.FoodLogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)");
+
+                    b.Property<decimal>("Calories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("CarbohydrateGrams")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<Guid>("ClientProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CorrectsEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("FatGrams")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<Guid?>("FoodItemVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal?>("ProteinGrams")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "FoodItemVersionId");
+
+                    b.HasIndex("TenantId", "ClientProfileId", "Date", "CorrectsEntryId");
+
+                    b.HasIndex(new[] { "TenantId", "CorrectsEntryId" }, "UX_FoodLogEntries_OneCorrectionPerEntry")
+                        .IsUnique()
+                        .HasFilter("\"CorrectsEntryId\" IS NOT NULL");
+
+                    b.ToTable("FoodLogEntries", "nutrition", t =>
+                        {
+                            t.HasCheckConstraint("CK_FoodLogEntries_Amount", "(\"Amount\" IS NULL) = (\"Unit\" IS NULL) AND (\"Amount\" IS NULL OR (\"Amount\" > 0 AND \"Amount\" <= 100000)) AND (\"FoodItemVersionId\" IS NULL OR \"Amount\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_FoodLogEntries_Calories", "\"Calories\" >= 0 AND \"Calories\" <= 20000");
+
+                            t.HasCheckConstraint("CK_FoodLogEntries_Correction", "\"CorrectsEntryId\" IS NULL OR \"CorrectsEntryId\" <> \"Id\"");
+
+                            t.HasCheckConstraint("CK_FoodLogEntries_Macros", "(\"ProteinGrams\" IS NULL) = (\"CarbohydrateGrams\" IS NULL) AND (\"ProteinGrams\" IS NULL) = (\"FatGrams\" IS NULL) AND (\"ProteinGrams\" IS NULL OR (\"ProteinGrams\" BETWEEN 0 AND 10000 AND \"CarbohydrateGrams\" BETWEEN 0 AND 10000 AND \"FatGrams\" BETWEEN 0 AND 10000)) AND (\"FoodItemVersionId\" IS NULL OR \"ProteinGrams\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_FoodLogEntries_Name", "char_length(\"Name\") BETWEEN 1 AND 300 AND (\"FoodItemVersionId\" IS NOT NULL OR char_length(\"Name\") <= 200)");
+                        });
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.FoodLogEntryRemoval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FoodLogEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex(new[] { "TenantId", "FoodLogEntryId" }, "UX_FoodLogEntryRemovals_OneEndPerEntry")
+                        .IsUnique();
+
+                    b.ToTable("FoodLogEntryRemovals", "nutrition");
+                });
+
             modelBuilder.Entity("TB.Gym.Modules.Nutrition.MacroOverrideAudit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -15015,6 +15237,55 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.HasOne("TB.Gym.Modules.Nutrition.FoodItem", null)
                         .WithMany("Versions")
                         .HasForeignKey("TenantId", "FoodItemId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.FoodLogCommand", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Clients.ClientProfile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClientProfileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TB.Gym.Modules.Nutrition.FoodLogEntry", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FoodLogEntryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.FoodLogEntry", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Clients.ClientProfile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClientProfileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TB.Gym.Modules.Nutrition.FoodItemVersion", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FoodItemVersionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TB.Gym.Modules.Nutrition.FoodLogEntry", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClientProfileId", "Date", "CorrectsEntryId")
+                        .HasPrincipalKey("TenantId", "ClientProfileId", "Date", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.FoodLogEntryRemoval", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Nutrition.FoodLogEntry", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FoodLogEntryId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

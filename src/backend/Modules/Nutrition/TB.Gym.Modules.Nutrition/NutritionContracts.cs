@@ -135,6 +135,22 @@ public interface INutritionApplicationService
     Task<NutritionCommandResult> AddOwnCustomFoodAsync(AddNutritionCustomFoodRequest request, CancellationToken cancellationToken);
     Task<NutritionCommandResult> ReverseOwnCustomFoodAsync(Guid foodId, ReverseNutritionCustomFoodRequest request, CancellationToken cancellationToken);
     Task<NutritionCommandResult> CompleteOwnLogAsync(Guid dailyLogId, CompleteNutritionLogRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A day of the caller's own calorie log and its house week (NUT-016): the house's self-directed trainees alone, 404
+    /// to anyone else and outside the house, 403 to a trainee on no tier. Any day reads; one with nothing reads empty.
+    /// </summary>
+    Task<FoodLogResult> GetOwnFoodLogAsync(DateOnly? day, CancellationToken cancellationToken);
+
+    Task<FoodLogResult> AddOwnFoodLogEntryAsync(AddFoodLogEntryRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Ends the item as corrected and keeps its replacement on the same day, in one transaction.</summary>
+    Task<FoodLogResult> CorrectOwnFoodLogEntryAsync(Guid entryId, CorrectFoodLogEntryRequest request, CancellationToken cancellationToken);
+
+    Task<FoodLogResult> RemoveOwnFoodLogEntryAsync(Guid entryId, RemoveFoodLogEntryRequest request, CancellationToken cancellationToken);
+
+    /// <summary>The house's foods a trainee picks from (L110): not archived, by name, never another space's or USDA.</summary>
+    Task<FoodLogResult> ListOwnFoodLogFoodsAsync(string? query, int skip, int take, CancellationToken cancellationToken);
     Task<NutritionCommandResult> GenerateAiDraftAsync(GenerateAiMealDraftRequest request, CancellationToken cancellationToken);
     Task<NutritionCommandResult> ReviewAiDraftAsync(Guid operationId, ReviewAiMealDraftRequest request, CancellationToken cancellationToken);
 }

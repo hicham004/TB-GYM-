@@ -111,6 +111,101 @@ public sealed partial class GymDbContext
         ConfigureMealPlans(builder);
         ConfigureAssignedPlansAndLogs(builder);
         ConfigureNutritionSafetyAndAi(builder);
+        ConfigureFoodLog(builder);
+    }
+
+    /// <summary>
+    /// The calorie log of the house's own trainees (NUT-016, ADR 0045): items, their once-only ends and the writes' keys,
+    /// each append-only, each in its workspace. The migration adds the triggers: no row is rewritten or deleted, and an
+    /// item is only a self-directed trainee's.
+    /// </summary>
+    private void ConfigureFoodLog(ModelBuilder builder)
+    {
+        builder.Entity<FoodLogEntry>(entity =>
+        {
+            entity.ToTable("FoodLogEntries", "nutrition");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Date).HasColumnType("date");
+            entity.Property(item => item.Name).HasMaxLength(FoodLogRule.CopiedNameMaximum).IsRequired();
+            entity.Property(item => item.Amount).HasPrecision(12, 6);
+            entity.Property(item => item.Unit).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.Calories).HasPrecision(18, 6);
+            entity.Property(item => item.ProteinGrams).HasPrecision(18, 6);
+            entity.Property(item => item.CarbohydrateGrams).HasPrecision(18, 6);
+            entity.Property(item => item.FatGrams).HasPrecision(18, 6);
+            entity.Ignore(item => item.FromList);
+            entity.Ignore(item => item.HasMacros);
+            // A correction reaches the item it replaces through this key, so it stays on that item's profile and day. Its
+            // index leads with the profile and the day, so it is also the index every day's and week's read uses.
+            entity.HasAlternateKey(item => new { item.TenantId, item.ClientProfileId, item.Date, item.Id });
+            entity.HasIndex(item => new { item.TenantId, item.CorrectsEntryId }, DatabaseConstraintNames.OneCorrectionPerFoodLogEntry)
+                .IsUnique()
+                .HasFilter("\"CorrectsEntryId\" IS NOT NULL");
+            entity.HasOne<ClientProfile>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<FoodItemVersion>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.FoodItemVersionId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<FoodLogEntry>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId, item.Date, item.CorrectsEntryId })
+                .HasPrincipalKey(item => new { item.TenantId, item.ClientProfileId, item.Date, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_FoodLogEntries_Name",
+                    "char_length(\"Name\") BETWEEN 1 AND 300 AND (\"FoodItemVersionId\" IS NOT NULL OR char_length(\"Name\") <= 200)");
+                table.HasCheckConstraint(
+                    "CK_FoodLogEntries_Amount",
+                    "(\"Amount\" IS NULL) = (\"Unit\" IS NULL) AND (\"Amount\" IS NULL OR (\"Amount\" > 0 AND \"Amount\" <= 100000)) " +
+                    "AND (\"FoodItemVersionId\" IS NULL OR \"Amount\" IS NOT NULL)");
+                table.HasCheckConstraint("CK_FoodLogEntries_Calories", "\"Calories\" >= 0 AND \"Calories\" <= 20000");
+                table.HasCheckConstraint(
+                    "CK_FoodLogEntries_Macros",
+                    "(\"ProteinGrams\" IS NULL) = (\"CarbohydrateGrams\" IS NULL) AND (\"ProteinGrams\" IS NULL) = (\"FatGrams\" IS NULL) " +
+                    "AND (\"ProteinGrams\" IS NULL OR (\"ProteinGrams\" BETWEEN 0 AND 10000 AND \"CarbohydrateGrams\" BETWEEN 0 AND 10000 " +
+                    "AND \"FatGrams\" BETWEEN 0 AND 10000)) AND (\"FoodItemVersionId\" IS NULL OR \"ProteinGrams\" IS NOT NULL)");
+                table.HasCheckConstraint(
+                    "CK_FoodLogEntries_Correction",
+                    "\"CorrectsEntryId\" IS NULL OR \"CorrectsEntryId\" <> \"Id\"");
+            });
+            ConfigureTenantEntity(entity);
+        });
+
+        builder.Entity<FoodLogEntryRemoval>(entity =>
+        {
+            entity.ToTable("FoodLogEntryRemovals", "nutrition");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Reason).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(item => new { item.TenantId, item.FoodLogEntryId }, DatabaseConstraintNames.OneEndPerFoodLogEntry).IsUnique();
+            entity.HasOne<FoodLogEntry>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.FoodLogEntryId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            ConfigureTenantEntity(entity);
+        });
+
+        builder.Entity<FoodLogCommand>(entity =>
+        {
+            entity.ToTable("FoodLogCommands", "nutrition");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.Fingerprint).HasMaxLength(64).IsFixedLength().IsRequired();
+            entity.HasIndex(item => new { item.TenantId, item.IdempotencyKey }, DatabaseConstraintNames.OneFoodLogCommandPerKey).IsUnique();
+            entity.HasOne<ClientProfile>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<FoodLogEntry>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.FoodLogEntryId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint("CK_FoodLogCommands_Key", "\"IdempotencyKey\" <> '00000000-0000-0000-0000-000000000000'"));
+            ConfigureTenantEntity(entity);
+        });
     }
 
     private void ConfigureRecipes(ModelBuilder builder)

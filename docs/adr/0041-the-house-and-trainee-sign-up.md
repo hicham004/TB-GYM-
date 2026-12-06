@@ -123,6 +123,8 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   triggers and composed in Infrastructure with the Pro+ pass read from the commercial records; Start makes the same
   snapshot as Assign program. A trainee's own max (STR-021) is the Strength module's, behind the same pass. In the
   house a program's sessions follow the plan it sits under, since Free opens Training beside every plan.
+- The trainee fix plan's CX17a gives every self-directed trainee a calorie log of their own, gated by the house's tier
+  read: calories on Free, protein, carbs and fat on Pro and Max (ADR 0045, NUT-016).
   N9c5 adds Max's places to the settings (empty keeps Max closed) and their rule (SUB-021) to the Subscriptions module,
   kept by `HousePlanAskService` under a house-wide lock of its own; no migration.
 - The owner's Q3 (2 Dec 2026, the trainee fix plan's CX03a): a person reads the tiers Free, Pro and Max, each named
@@ -216,3 +218,6 @@ guard; its `Down` drops them while no week is paused and no session moved, and s
 `TraineeAnswers` adds a profile's answers, the first run's end, key and fingerprint and the home ask, their checks and
 the key's index, and keeps the end and the key through AccountClosure's freeze; its `Down` restores that freeze and
 drops them while nobody has answered, ended a first run or asked, and stops with "roll forward" once someone has.
+CX17a's `FoodLog` adds the calorie log's three tables, their checks, keys and indexes, the guard keeping them to
+self-directed trainees and their append-only triggers; its `Down` drops them while no item is kept and stops with "roll
+forward" once one is.
