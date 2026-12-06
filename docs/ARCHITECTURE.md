@@ -192,6 +192,10 @@ trainees by a trigger), beside the meal-plan lifecycle and never a daily log. Th
 names a tier: `NutritionApplicationService.FoodLog` composes it in Infrastructure with the house calendar and
 `HouseTierReader` (after `ICoachingFeatureAccessService`), reads the week's meal-plan days only while Nutrition is
 allowed, and runs one trainee's writes under a transaction-scoped advisory lock (`/* food-log */`).
+CX39a (NUT-017): `SelfServeTarget` and `PersonChosenTarget` are pure Nutrition methods over the existing parts, and
+`OwnNutritionTarget` (append-only) and `OwnNutritionPreference` are its records; `NutritionApplicationService.OwnTarget`
+reads the latest weigh-in, the profile's height and birth date and the tier in Infrastructure, asks CX43a's
+`BodyDataConsentGate`, and writes under the same food-log lock.
 
 Progress Phase 5A extends the Phase 1 `BodyweightObservation` rather than introducing another
 profile weight. It stores canonical kilograms plus the entered value/unit, keeps one current

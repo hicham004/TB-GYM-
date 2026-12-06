@@ -291,6 +291,10 @@ public sealed partial class GymDbContext(
 
     public DbSet<FoodLogCommand> FoodLogCommands => Set<FoodLogCommand>();
 
+    public DbSet<OwnNutritionTarget> OwnNutritionTargets => Set<OwnNutritionTarget>();
+
+    public DbSet<OwnNutritionPreference> OwnNutritionPreferences => Set<OwnNutritionPreference>();
+
     public DbSet<NutritionPlanLifecycleEvent> NutritionPlanLifecycleEvents => Set<NutritionPlanLifecycleEvent>();
 
     public DbSet<AllergenConflictRecord> AllergenConflictRecords => Set<AllergenConflictRecord>();

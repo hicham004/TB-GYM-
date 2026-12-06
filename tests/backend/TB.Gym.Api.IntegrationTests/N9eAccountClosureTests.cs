@@ -1063,6 +1063,30 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((2L, 1L, 3L), await CX17aKeptAsync(talia.ProfileId));
     }
 
+    // ---------- 10d. a trainee's own numbers (the trainee fix plan's CX39a) ----------
+
+    [TestMethod]
+    public async Task CX39aClosingATraineesAccountKeepsTheirTargetsAndPreferenceUnderTheAnonymousRecord()
+    {
+        var today = N9b1FStartAtMidday();
+        using var space = await N9c1OpenAsync("cx39a-close");
+        using var talia = await N9a1TraineeAsync(space.House.TenantId, "cx39a-close-talia@example.test", "Talia", "Wexford", CX39aBirthDate(today, 28), address: "198.51.100.215");
+        await CX39aOnProAsync(space, talia);
+        await AssertStatusAsync(await CX43WeighAsync(talia.Client, today, 80m), HttpStatusCode.OK);
+        await CX39aWorkedAsync(talia.Client, CX39aReference(Guid.NewGuid(), height: 178m));
+        await CX39aOwnedAsync(talia.Client, Guid.NewGuid(), 2_400m);
+        var off = await CX39aSetNumbersAsync(talia.Client, true, null);
+        await CX39aSetNumbersAsync(talia.Client, false, off.NumbersOffVersion);
+
+        await AssertStatusAsync(await N9eCloseAsync(talia.Client, Password), HttpStatusCode.NoContent);
+
+        // The record is anonymised, and both targets and the preference stay with it, as the weigh-in they came from does.
+        var closed = (await N9eProfilesAsync(talia.UserId)).Single();
+        Assert.AreEqual(talia.ProfileId, closed.Id);
+        Assert.IsNotNull(closed.AnonymisedAtUtc);
+        Assert.AreEqual((2L, 1L), await CX39aKeptAsync(talia.ProfileId));
+    }
+
     // ---------- 11. a former coach ----------
 
     [TestMethod]

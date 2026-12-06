@@ -112,6 +112,88 @@ public sealed partial class GymDbContext
         ConfigureAssignedPlansAndLogs(builder);
         ConfigureNutritionSafetyAndAi(builder);
         ConfigureFoodLog(builder);
+        ConfigureOwnTargets(builder);
+    }
+
+    /// <summary>
+    /// A trainee's own numbers (NUT-017, the trainee fix plan's CX39a): each target worked out or chosen, append-only, and
+    /// the one mutable numbers-off preference. The migration adds the triggers: no target is rewritten or deleted, and both
+    /// are only a self-directed trainee's.
+    /// </summary>
+    private void ConfigureOwnTargets(ModelBuilder builder)
+    {
+        builder.Entity<OwnNutritionTarget>(entity =>
+        {
+            entity.ToTable("OwnNutritionTargets", "nutrition");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.MethodKey).HasMaxLength(50).IsRequired();
+            entity.Property(item => item.MethodVersion).HasMaxLength(20).IsRequired();
+            entity.Property(item => item.EffectiveOn).HasColumnType("date");
+            entity.Property(item => item.TargetCalories).HasPrecision(18, 6);
+            entity.Property(item => item.ShownCalories).HasPrecision(18, 6);
+            entity.Property(item => item.ProteinGrams).HasPrecision(18, 6);
+            entity.Property(item => item.ProteinMissing).HasConversion<string>().HasMaxLength(30);
+            entity.Property(item => item.FloorCalories).HasPrecision(18, 6);
+            entity.Property(item => item.FloorKind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.Guard).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.Goal).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.PacePercent).HasPrecision(5, 2);
+            entity.Property(item => item.ProteinGramsPerKilogram).HasPrecision(4, 2);
+            entity.Property(item => item.RestingCalories).HasPrecision(18, 6);
+            entity.Property(item => item.Pal).HasPrecision(6, 3);
+            entity.Property(item => item.BurnCalories).HasPrecision(18, 6);
+            entity.Property(item => item.Bmi).HasPrecision(12, 6);
+            entity.Property(item => item.GoalAdjustment).HasPrecision(18, 6);
+            entity.Property(item => item.InputsJson).HasColumnName("Inputs").HasColumnType("jsonb").IsRequired();
+            entity.Property(item => item.Fingerprint).HasMaxLength(64).IsFixedLength().IsRequired();
+            entity.HasIndex(item => new { item.TenantId, item.IdempotencyKey }, DatabaseConstraintNames.OneOwnTargetPerKey).IsUnique();
+            // Its index also serves "the newest taking effect on or before a day" for one trainee.
+            entity.HasIndex(item => new { item.TenantId, item.ClientProfileId, item.Sequence }, DatabaseConstraintNames.OneOwnTargetPerSequence).IsUnique();
+            // A number of one's own reaches the target it sits over through this key, so it stays on that trainee.
+            entity.HasAlternateKey(item => new { item.TenantId, item.ClientProfileId, item.Id });
+            entity.HasOne<ClientProfile>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<OwnNutritionTarget>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId, item.OverTargetId })
+                .HasPrincipalKey(item => new { item.TenantId, item.ClientProfileId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_OwnNutritionTargets_Sequence", "\"Sequence\" >= 1");
+                table.HasCheckConstraint(
+                    "CK_OwnNutritionTargets_Numbers",
+                    "\"TargetCalories\" > 0 AND \"TargetCalories\" <= 20000 AND \"ShownCalories\" > 0 AND \"ShownCalories\" <= 20000 " +
+                    "AND \"FloorCalories\" > 0 AND \"TargetCalories\" >= \"FloorCalories\" AND \"ShownCalories\" >= \"FloorCalories\" " +
+                    "AND (\"ProteinGrams\" IS NULL) <> (\"ProteinMissing\" IS NULL) AND (\"ProteinGrams\" IS NULL OR \"ProteinGrams\" > 0)");
+                table.HasCheckConstraint(
+                    "CK_OwnNutritionTargets_Kind",
+                    "(\"Kind\" = 'WorkedOut' AND \"MethodKey\" = 'SelfServeTarget' AND \"OverTargetId\" IS NULL AND \"Goal\" IS NOT NULL " +
+                    "AND \"ProteinGramsPerKilogram\" BETWEEN 1.6 AND 2.2 AND \"RestingCalories\" > 0 AND \"Pal\" BETWEEN 1.4 AND 2.4 " +
+                    "AND \"BurnCalories\" > 0 AND \"Bmi\" > 0 AND \"GoalAdjustment\" IS NOT NULL " +
+                    "AND (\"PacePercent\" IS NULL) = (\"Goal\" = 'Maintain') AND (\"PacePercent\" IS NULL OR \"PacePercent\" BETWEEN 0.25 AND 1)) " +
+                    "OR (\"Kind\" = 'OwnNumber' AND \"MethodKey\" = 'PersonChosenTarget' AND \"OverTargetId\" IS NOT NULL AND \"Guard\" IS NULL " +
+                    "AND \"Goal\" IS NULL AND \"PacePercent\" IS NULL AND \"ProteinGramsPerKilogram\" IS NULL AND \"RestingCalories\" IS NULL " +
+                    "AND \"Pal\" IS NULL AND \"BurnCalories\" IS NULL AND \"Bmi\" IS NULL AND \"GoalAdjustment\" IS NULL " +
+                    "AND \"TargetCalories\" = \"ShownCalories\" AND \"OverTargetId\" <> \"Id\")");
+                table.HasCheckConstraint("CK_OwnNutritionTargets_Key", "\"IdempotencyKey\" <> '00000000-0000-0000-0000-000000000000'");
+            });
+            ConfigureTenantEntity(entity);
+        });
+
+        builder.Entity<OwnNutritionPreference>(entity =>
+        {
+            entity.ToTable("OwnNutritionPreferences", "nutrition");
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.TenantId, item.ClientProfileId }, DatabaseConstraintNames.OneOwnNutritionPreferencePerClient).IsUnique();
+            entity.HasOne<ClientProfile>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            ConfigureTenantEntity(entity);
+        });
     }
 
     /// <summary>

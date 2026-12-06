@@ -9304,6 +9304,25 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   leaves the adjusted weight to the dietitian and no named source gives one. The other way: a stand-in weight (such as
   the weight a BMI of 30 gives at the person's height), a number nobody sourced. Recommendation: ask Q12's dietitian
   for the adjusted weight, added as `SelfServeTarget` 1.1.
+- **CX39a · a pace is asked, never assumed.** Built: `POST /target` refuses Lose or Gain sent with no pace, and
+  Maintain sent with one, beside `pacePercent`; the read's first pick (Lose 0.5%, Gain 0.25% from the first run's
+  goal) only fills the form. The other way: a missing pace taken as that first pick. Recommendation: keep, so every
+  kept target names a pace the person saw.
+- **CX39a · a Max meal plan's numbers only while its Nutrition is allowed.** Built: the calorie log's read gives a
+  day's target from the meal plan only while Max's Nutrition is allowed, as CX17a refuses new items on its days only
+  then; on a paused Max the day reads the person's own target, or none. The other way: the plan's numbers on every day
+  it covers, paused or not. Recommendation: keep, so the target and the log's refusal always agree.
+- **CX39a · the server's words for a refused answer.** Built, under each field: "Give your height, from 50 to 300
+  cm.", "Choose female, male, or leave it out.", "Choose your kind of day: seated, mixed, on your feet or heavy
+  manual.", "Give your steps a day, from 0 to 100,000.", "Give your workouts a week, from 0 to 7.", "Choose your goal:
+  lose, keep or gain weight.", "Choose a pace of 0.25, 0.5 or 0.75% of your weight a week." (0.25 or 0.5% for a
+  gain; "Keeping your weight takes no pace."), "Choose protein of 1.6, 1.8, 2.0 or 2.2 g per kg.", "Your latest
+  weight is outside 20 to 500 kg. Correct it on Progress first.", "Your numbers are worked out from 18 to 120 years
+  old.", "Your weight, height and age give no resting estimate. Check them first." and "Give a whole number of
+  calories, from 1 to 20,000." (a number of one's own is whole calories); and "Your numbers setting changed in another
+  tab. Reload and try again." for a stale numbers-off version. A house whose sign-up takes people under 18 gives them
+  no numbers. The other way: other words, or decimals in a number of one's own. Recommendation: read them with CX17b2's
+  screen.
 - **CX17b1 · Food in place of Nutrition, Max included.** Every trainee of TB Gym's own space has the Food place and no
   Nutrition place (default 6; the coachless plan's 3.8), so a Max trainee's meal plan opens from Food's first card.
   The other way: Max keeps Nutrition beside Food, five places beside the plate, which CX16b1 draws flat.

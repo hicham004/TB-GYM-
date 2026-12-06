@@ -7435,6 +7435,210 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.OwnNutritionPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("NumbersOff")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex(new[] { "TenantId", "ClientProfileId" }, "UX_OwnNutritionPreferences_OnePerClient")
+                        .IsUnique();
+
+                    b.ToTable("OwnNutritionPreferences", "nutrition");
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.OwnNutritionTarget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Bmi")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)");
+
+                    b.Property<decimal?>("BurnCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<Guid>("ClientProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("EffectiveOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .IsFixedLength();
+
+                    b.Property<decimal>("FloorCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<string>("FloorKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Goal")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("GoalAdjustment")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<string>("Guard")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InputsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("Inputs");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("MethodKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("MethodVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("OverTargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("PacePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal?>("Pal")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)");
+
+                    b.Property<decimal?>("ProteinGrams")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("ProteinGramsPerKilogram")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)");
+
+                    b.Property<string>("ProteinMissing")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal?>("RestingCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("ShownCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal>("TargetCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "ClientProfileId", "OverTargetId");
+
+                    b.HasIndex(new[] { "TenantId", "IdempotencyKey" }, "UX_OwnNutritionTargets_OnePerKey")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "TenantId", "ClientProfileId", "Sequence" }, "UX_OwnNutritionTargets_OnePerSequence")
+                        .IsUnique();
+
+                    b.ToTable("OwnNutritionTargets", "nutrition", t =>
+                        {
+                            t.HasCheckConstraint("CK_OwnNutritionTargets_Key", "\"IdempotencyKey\" <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_OwnNutritionTargets_Kind", "(\"Kind\" = 'WorkedOut' AND \"MethodKey\" = 'SelfServeTarget' AND \"OverTargetId\" IS NULL AND \"Goal\" IS NOT NULL AND \"ProteinGramsPerKilogram\" BETWEEN 1.6 AND 2.2 AND \"RestingCalories\" > 0 AND \"Pal\" BETWEEN 1.4 AND 2.4 AND \"BurnCalories\" > 0 AND \"Bmi\" > 0 AND \"GoalAdjustment\" IS NOT NULL AND (\"PacePercent\" IS NULL) = (\"Goal\" = 'Maintain') AND (\"PacePercent\" IS NULL OR \"PacePercent\" BETWEEN 0.25 AND 1)) OR (\"Kind\" = 'OwnNumber' AND \"MethodKey\" = 'PersonChosenTarget' AND \"OverTargetId\" IS NOT NULL AND \"Guard\" IS NULL AND \"Goal\" IS NULL AND \"PacePercent\" IS NULL AND \"ProteinGramsPerKilogram\" IS NULL AND \"RestingCalories\" IS NULL AND \"Pal\" IS NULL AND \"BurnCalories\" IS NULL AND \"Bmi\" IS NULL AND \"GoalAdjustment\" IS NULL AND \"TargetCalories\" = \"ShownCalories\" AND \"OverTargetId\" <> \"Id\")");
+
+                            t.HasCheckConstraint("CK_OwnNutritionTargets_Numbers", "\"TargetCalories\" > 0 AND \"TargetCalories\" <= 20000 AND \"ShownCalories\" > 0 AND \"ShownCalories\" <= 20000 AND \"FloorCalories\" > 0 AND \"TargetCalories\" >= \"FloorCalories\" AND \"ShownCalories\" >= \"FloorCalories\" AND (\"ProteinGrams\" IS NULL) <> (\"ProteinMissing\" IS NULL) AND (\"ProteinGrams\" IS NULL OR \"ProteinGrams\" > 0)");
+
+                            t.HasCheckConstraint("CK_OwnNutritionTargets_Sequence", "\"Sequence\" >= 1");
+                        });
+                });
+
             modelBuilder.Entity("TB.Gym.Modules.Nutrition.Recipe", b =>
                 {
                     b.Property<Guid>("Id")
@@ -15399,6 +15603,32 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.OwnNutritionPreference", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Clients.ClientProfile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClientProfileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.OwnNutritionTarget", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Clients.ClientProfile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClientProfileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TB.Gym.Modules.Nutrition.OwnNutritionTarget", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClientProfileId", "OverTargetId")
+                        .HasPrincipalKey("TenantId", "ClientProfileId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("TB.Gym.Modules.Nutrition.RecipeDraft", b =>

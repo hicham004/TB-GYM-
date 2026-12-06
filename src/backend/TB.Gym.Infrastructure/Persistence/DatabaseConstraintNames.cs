@@ -397,4 +397,19 @@ internal static class DatabaseConstraintNames
     /// <summary>One calorie log write per key in a workspace (NUT-016, CX17a): another write under it is refused.</summary>
     public const string OneFoodLogCommandPerKey =
         "UX_FoodLogCommands_OneCommandPerKey";
+
+    /// <summary>
+    /// One target write per key in a workspace (NUT-017, CX39a): a worked-out target and a number of one's own share it,
+    /// so a key spent on one is never honoured by the other.
+    /// </summary>
+    public const string OneOwnTargetPerKey =
+        "UX_OwnNutritionTargets_OnePerKey";
+
+    /// <summary>A trainee's targets are numbered once each, in the order they were set (NUT-017, CX39a).</summary>
+    public const string OneOwnTargetPerSequence =
+        "UX_OwnNutritionTargets_OnePerSequence";
+
+    /// <summary>One numbers preference per trainee (NUT-017, CX39a).</summary>
+    public const string OneOwnNutritionPreferencePerClient =
+        "UX_OwnNutritionPreferences_OnePerClient";
 }

@@ -33,7 +33,8 @@ public sealed record RemoveFoodLogEntryRequest(Guid IdempotencyKey);
 
 /// <summary>
 /// A day of the calorie log and the house week holding it. <c>MacrosShown</c> says whether the reader's plan holds
-/// protein, carbs and fat (Pro and Max); when it does not, every one of them is null.
+/// protein, carbs and fat (Pro and Max); when it does not, every one of them is null. <c>NumbersOff</c> and its version
+/// come on every tier (NUT-017); the day's target only on Pro and Max while numbers are on.
 /// </summary>
 public sealed record FoodLogDayView(
     DateOnly Date,
@@ -42,7 +43,10 @@ public sealed record FoodLogDayView(
     bool MacrosShown,
     IReadOnlyList<FoodLogEntryView> Entries,
     FoodLogTotalsView Totals,
-    IReadOnlyList<FoodLogWeekDayView> Week);
+    IReadOnlyList<FoodLogWeekDayView> Week,
+    bool NumbersOff = false,
+    uint? NumbersOffVersion = null,
+    FoodLogDayTargetView? Target = null);
 
 /// <param name="FromList">Picked from the house's foods rather than typed.</param>
 /// <param name="CorrectsEntryId">The item this one replaced.</param>

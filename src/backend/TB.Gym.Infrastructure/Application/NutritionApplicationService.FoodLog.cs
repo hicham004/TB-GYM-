@@ -252,7 +252,8 @@ internal sealed partial class NutritionApplicationService
             FoodLogDetailOf(tier),
             decisions.Any(decision => decision.Feature == CoachingFeature.Nutrition && decision.IsAllowed),
             calendar,
-            DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(profile.CreatedAtUtc, zone).DateTime)));
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(profile.CreatedAtUtc, zone).DateTime),
+            tier));
     }
 
     /// <summary>The detail each tier holds (the owner's food ladder, 3 Dec 2026): Free calories, Pro and Max macros too.</summary>
@@ -265,7 +266,8 @@ internal sealed partial class NutritionApplicationService
 
     /// <summary>
     /// A day and its house week as the reader is shown them: the week's live items in one query and, while their
-    /// Nutrition is allowed, the week's meal-plan days and their daily logs, counted in each day's numbers.
+    /// Nutrition is allowed, the week's meal-plan days and their daily logs, counted in each day's numbers. Numbers off and
+    /// its version on every tier, and on Pro and Max while numbers are on the day's target (NUT-017).
     /// </summary>
     private async Task<FoodLogDayView> ReadFoodLogDayAsync(FoodLogCaller caller, DateOnly day, CancellationToken cancellationToken)
     {
@@ -289,6 +291,10 @@ internal sealed partial class NutritionApplicationService
         }).ToArray();
         var live = byDay[day].ToArray();
         var dayTotals = FoodLogRule.Totals(live, caller.Detail, mealPlan.GetValueOrDefault(day));
+        var numbers = await OwnNumbersPreferenceAsync(caller.ProfileId, cancellationToken);
+        var target = HoldsNumbers(caller.Tier) && numbers?.NumbersOff != true
+            ? await FoodLogDayTargetAsync(caller.ProfileId, day, mealPlan.ContainsKey(day), cancellationToken)
+            : null;
         return new FoodLogDayView(
             day,
             caller.Calendar.Today,
@@ -300,7 +306,10 @@ internal sealed partial class NutritionApplicationService
                 return new FoodLogEntryView(entry.Id, entry.Name, entry.Amount, entry.Unit, entry.Calories, protein, carbohydrate, fat, entry.FromList, entry.CreatedAtUtc, entry.CorrectsEntryId);
             })],
             new FoodLogTotalsView(dayTotals.Calories, dayTotals.ProteinGrams, dayTotals.CarbohydrateGrams, dayTotals.FatGrams, dayTotals.Items, dayTotals.ItemsWithoutMacros),
-            week);
+            week,
+            numbers?.NumbersOff ?? false,
+            numbers?.Version,
+            target);
     }
 
     /// <summary>
@@ -529,7 +538,8 @@ internal sealed partial class NutritionApplicationService
         FoodLogConflict("idempotency_key_reused", "That clashes with an earlier request. Reload the page to see what was saved.");
 
     /// <param name="FirstDay">The house day the trainee's record began, the first a food may be logged on.</param>
-    private sealed record FoodLogCaller(Guid ProfileId, FoodLogDetail Detail, bool NutritionAllowed, WorkspaceCalendar Calendar, DateOnly FirstDay);
+    /// <param name="Tier">The house tier granting today: Pro and Max hold the app's numbers too (NUT-017).</param>
+    private sealed record FoodLogCaller(Guid ProfileId, FoodLogDetail Detail, bool NutritionAllowed, WorkspaceCalendar Calendar, DateOnly FirstDay, HouseTier Tier);
 
     private sealed record FoodLogWrite(DateOnly Date, FoodLogResult? Refusal)
     {

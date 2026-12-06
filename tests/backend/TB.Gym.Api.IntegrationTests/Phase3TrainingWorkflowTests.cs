@@ -114,10 +114,11 @@ public sealed partial class Phase3TrainingWorkflowTests
 
             // Energy version 2 is switched off until B8c, so only its own tests switch it on (critique B8a). Development
             // runs it since B8b, so every other test pins version 1, the default everywhere else; a B8bDevelopment test
-            // reads what development's own settings say.
+            // reads what development's own settings say. CX39aV2 shows a trainee's own target ignores the setting.
             var energyModelVersion =
                 TestContext.TestName?.StartsWith("B8aV2", StringComparison.Ordinal) == true ||
-                TestContext.TestName?.StartsWith("B8bV2", StringComparison.Ordinal) == true ? "2"
+                TestContext.TestName?.StartsWith("B8bV2", StringComparison.Ordinal) == true ||
+                TestContext.TestName?.StartsWith("CX39aV2", StringComparison.Ordinal) == true ? "2"
                 : TestContext.TestName?.StartsWith("B8bDevelopment", StringComparison.Ordinal) == true ? null
                 : "1";
             if (energyModelVersion is not null)

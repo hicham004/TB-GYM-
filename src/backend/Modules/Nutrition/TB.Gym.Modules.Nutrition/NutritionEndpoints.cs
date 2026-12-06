@@ -327,6 +327,30 @@ public static class NutritionEndpoints
             return ToFoodLogResult(await service.ListOwnFoodLogFoodsAsync(query, page.Skip, page.Take, token));
         }).WithName("ListOwnFoodLogFoods").Produces<FoodLogFoodPage>().Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
 
+        // A trainee's own numbers (NUT-017): behind the calorie log's door, then Pro and Max alone (403 to read on Free, 409
+        // to write); numbers off on every tier. Each target write answers with the numbers as the read does.
+        client.MapGet("/target", async (INutritionApplicationService service, CancellationToken token) =>
+            ToOwnTargetResult(await service.GetOwnTargetAsync(token)))
+            .WithName("GetOwnTarget").Produces<OwnNumbersView>().Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+        client.MapPost("/target", async (WorkOutOwnTargetRequest request, HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToOwnTargetResult(await service.WorkOutOwnTargetAsync(request, token));
+        }).WithName("WorkOutOwnTarget").Produces<OwnNumbersView>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+        client.MapPost("/target/own", async (ChooseOwnTargetRequest request, HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToOwnTargetResult(await service.ChooseOwnTargetAsync(request, token));
+        }).WithName("ChooseOwnTarget").Produces<OwnNumbersView>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+        client.MapPut("/numbers", async (SetOwnNumbersRequest request, HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToOwnTargetResult(await service.SetOwnNumbersAsync(request, token));
+        }).WithName("SetOwnNumbers").Produces<OwnNumbersPreferenceView>().ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+
         return endpoints;
     }
 
@@ -351,6 +375,15 @@ public static class NutritionEndpoints
         NutritionCommandStatus.Forbidden => Results.Forbid(),
         NutritionCommandStatus.Invalid => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
         _ => Results.Conflict(new { code = result.Code ?? "food_log_conflict", message = result.Message ?? "Your day changed. Reload it and try again." }),
+    };
+
+    private static IResult ToOwnTargetResult(OwnTargetResult result) => result.Status switch
+    {
+        NutritionCommandStatus.Success => Results.Ok((object?)result.Numbers ?? result.Preference),
+        NutritionCommandStatus.NotFound => Results.NotFound(),
+        NutritionCommandStatus.Forbidden => Results.Forbid(),
+        NutritionCommandStatus.Invalid => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
+        _ => Results.Conflict(new { code = result.Code ?? "own_target_conflict", message = result.Message ?? "Your numbers changed. Reload them and try again." }),
     };
 
     private static IResult ToReadResult<T>(ClientNutritionRead<T> read) where T : class => read.Reach switch

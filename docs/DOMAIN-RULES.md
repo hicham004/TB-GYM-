@@ -623,7 +623,7 @@ the one change that row ever takes (SUB-020), the ask and its booking staying; t
 once (MED-020); a sign-up still waiting is deleted; and the account is emptied as CLI-025 empties one (a reserved
 address, no name, phone or password, locked, every session and link spent), so it can never sign in again and its
 email may sign up as a new person. Kept under the anonymous record, as SYS-004 asks: payments, plans, workouts,
-follows of TB Gym's starter with their paused weeks and moved sessions (TRN-038), routines (TRN-036), exercises of their own (LIB-008), the calorie log with its ends and commands (NUT-016), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
+follows of TB Gym's starter with their paused weeks and moved sessions (TRN-038), routines (TRN-036), exercises of their own (LIB-008), the calorie log with its ends and commands (NUT-016), their own targets and numbers-off setting (NUT-017), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
 `identity."AccountClosures"` row records whose account, when, who closed it and the counts; logs carry counts only.
 A closed account takes nothing new: the database refuses, at commit, an active membership, a client record or an
 upload for it, so a join, an invitation's acceptance or an upload under way when it closed cannot put the person back.
@@ -974,7 +974,8 @@ the row says so, `isHouseFree`, and names no end, trainee plan T15), and never c
 workouts of one's own (TRN-038, the trainee fix plan's CX11a1), followed free on every tier, and a follow outlives
 Free's yearly renewal. Free also holds the calorie log (NUT-016), a feature of the house's tiers, not a commercial
 feature; Pro and Max add protein, carbs and fat to it, and Max keeps the coach's meal plan (decision 26 and C20 as the
-owner's food ladder changed them, 3 Dec 2026, ADR 0045). Since notes plan N9c3 a program's
+owner's food ladder changed them, 3 Dec 2026, ADR 0045). Pro and Max also hold the app's own maths, a daily target and a
+number of one's own (NUT-017; decision 32, which Q3 put inside Pro). Since notes plan N9c3 a program's
 sessions in the house open only while the plan it sits under grants (TRN-034), not whenever Training is open. Nobody books, renews, pauses, resumes, cancels, edits or
 reprices Free by hand (409 `house_free_plan`); it ends only with the relationship (ADR 0027), and someone who comes
 back through sign-up gets a new profile and a new Free, while one the house invites back gets none, as no client it
@@ -2506,7 +2507,8 @@ BMR estimate -> activity model -> TDEE estimate -> coach goal adjustment -> calo
 
 Training intensity alone is insufficient for TDEE; activity/steps and the chosen formula
 must be explicit. The selected BMR/TDEE formula, coefficients, inputs, units, and version are
-stored in a calculation snapshot.
+stored in a calculation snapshot. A trainee's own target (NUT-017) keeps the same chain apart: the resting estimate,
+what they burn, the goal's adjustment and the target are separate fields of its row.
 
 **NUT-008** Given a validated calorie target, the requested simplified macro calculation is:
 
@@ -2656,7 +2658,9 @@ or 1,500 for men. `POST /api/nutrition/energy-preview` works the targets sheet's
 types, for version 2 only, and records nothing; `GET /api/nutrition/energy-model` says what the model in
 force takes, and the targets sheet asks exactly that (B8b): under version 2 it fills the workouts in from the
 program's current week and shows the server's words as they come, never working a number out itself.
-Version 2 becomes the default only after the review B8c records in ADR 0008.
+Version 2 becomes the default only after the review B8c records in ADR 0008. The floors refuse only in the self-serve
+method (NUT-017, the coachless plan's R23), where a target under them is raised to them; on the coach's sheet they stay
+warnings, and its version setting never changes a trainee's own target.
 
 **NUT-016** The calorie log (the trainee fix plan's CX17a; the owner's food ladder of 3 Dec 2026; ADR 0045). A
 self-directed trainee of the house (CLI-026) keeps a log of what they ate, a record of its own beside the meal plan
@@ -2684,7 +2688,43 @@ daily log (its `Selected*`) to its totals; a removal stays open. Each write carr
 normalized command: the same command answers its first result, any other (another kind, another trainee) 409
 `idempotency_key_reused`, showing nothing; one trainee's writes run one at a time under an advisory lock. Nobody else
 reads the log: no staff route, notice or log line (ids and codes only). CX17c's plate guide follows `CaloriesAndMacros`:
-it shows where the read says `macrosShown` (Pro and Max), never on Free.
+it shows where the read says `macrosShown` (Pro and Max), never on Free. Since CX39a the read also carries `numbersOff`
+and its row version `numbersOffVersion` on every tier (null while no row is kept), and on Pro and Max, while numbers
+are on, the day's `target` (NUT-017): the calories shown and the protein of the target in force that day, or on a day a
+meal plan covers while Nutrition is allowed that plan's calculation's calories and protein (`fromMealPlan`), since the
+coach's numbers win there; none before any target takes effect.
+
+**NUT-017** A trainee's own numbers (the trainee fix plan's CX39a; the owner's food ladder of 3 Dec 2026; ADR 0008
+amended, ADR 0045). A self-directed trainee of the house on Pro or Max works out a daily target with `SelfServeTarget`
+1.0, whatever `Nutrition:EnergyModel:Version` says: `MifflinStJeor` 1.0 (its male constant when sex is not given),
+`OccupationStepsPal` 2.0 (version 2's four kinds of work, steps 0 to 100,000, workouts 0 to 7 a week), `BmrTimesPal`
+1.0, and the goal's daily adjustment at `WeeklyWeightChange` 1.0 (that share of the weight a week, 7,700 kcal a kg, over
+seven days). Its guards, in order: only the paces Lose 0.25, 0.5 or 0.75% and Gain 0.25 or 0.5% a week (none above 1%;
+Maintain takes none); below a BMI of 18.5 every goal works out at what they burn (`LowBmi`); at most 750 kcal a day under
+what they burn (`DeficitCap`, the 2013 AHA/ACC/TOS guideline's largest fixed deficit); never under the floor, the higher
+of 1,200 kcal for women or 1,500 for men (1,500 when sex is not given) and the resting estimate (`SexFloor` or
+`RestingFloor`). The last guard that changed the number is the one named. The target is kept unrounded and shown to
+the nearest 50 kcal (half away from zero), never under its floor. Protein is 1.6 g per kg unless 1.8, 2.0 or 2.2 is
+picked, worked from the weight up to a BMI of 30 and none above it (`AdjustedWeightNeeded`) until a dietitian names the
+adjusted weight; there is no fat or carbs target. The inputs: the latest active weigh-in of the last 84 house days
+(else 409 `weigh_in_needed`), the height as sent or else the profile's (never written back), whole years of age on the
+target's day, sex as sent or none; each within the coach's tool's bounds (weight 20 to 500 kg, height 50 to 300 cm, age
+18 to 120) and refused 400 beside its field. `PersonChosenTarget` 1.0 keeps a number of the person's own, whole
+calories from 1 to 20,000, over the worked-out target in force, which it names (none: 409 `target_needed`), within its
+guards (never under its floor, more than 750 kcal under what it says they burn, or under what they burn below a BMI of
+18.5: 409 `own_target_under_floor`, "This is as low as TB Gym goes. A dietitian can set a plan for you."); protein stays
+the worked-out target's. Every target is an append-only `OwnNutritionTarget` row (numbered per trainee, keyed and
+fingerprinted, UPDATE and DELETE refused) holding its method, the day it takes effect (the house day it was set), its
+numbers, guard, parts' values and inputs as used (the weigh-in's id, day and kilograms, never the date of birth); the
+one in force on a day is the newest taking effect on or before it. Numbers off is one flag a trainee
+(`OwnNutritionPreference`, with its row version, no reason) on every tier: `PUT /api/nutrition/me/numbers`
+`{ numbersOff, version }` (a null version while none is kept; a stale one 409 `concurrency_conflict`); while it holds no
+read returns a target and both writes answer 409 `numbers_off`. Routes in `/api/nutrition/me`: `GET /target`, `POST
+/target`, `POST /target/own`, behind NUT-016's door (404 outside the house or to anyone not its self-directed trainee,
+403 while no tier grants); on Free the read answers 403 and the writes 409 `house_numbers_need_pro`. Both writes ask
+the body-data yes (PRG-017) after their own checks and before anything is kept. Keys bound to the normalized request,
+the profile and the weigh-in read replay their first target and refuse anything else 409 `idempotency_key_reused`; one
+trainee's writes run under NUT-016's lock. No staff route, coach sheet, notice or log line reads it.
 
 ## 7. Bodyweight and progress
 
@@ -4036,6 +4076,8 @@ At minimum, later migrations should enforce:
 | One working draft per person and recipe; an AI suggestion only on a new recipe's (NUT-014)                           | Filtered unique `(TenantId, OwnerUserId, RecipeId)`, check `CK_RecipeDrafts_Suggestion`, composite FK |
 | A calorie log's rows are append-only, the house's self-directed trainees' alone, within their bounds (NUT-016)       | Triggers refusing update and delete and a non-self-directed profile; checks on name, amount, numbers  |
 | A calorie-log item ends once, is corrected once on its own profile and day, and each key is spent once (NUT-016)     | Unique ends and keys; filtered unique `CorrectsEntryId`; FK to the entry's profile, day and id        |
+| A trainee's targets are append-only, numbered and keyed once, their kind's columns only, over their own (NUT-017)    | Append-only and self-directed triggers; unique sequence and key; checks; FK to the profile's target   |
+| One numbers-off row a trainee, a self-directed trainee's alone (NUT-017)                                             | Unique `(TenantId, ClientProfileId)`; the targets' self-directed trigger                              |
 | Tenant-safe child relationship                                                                                       | Composite FK including `TenantId` where practical                                                     |
 | One active owner per workspace                                                                                       | Partial unique `(TenantId)` where `Role = 'Owner' AND Status = 'Active'`                              |
 | A client's coach is active staff or nobody, and every coach change, a wait included, is recorded in the history     | Composite FK to memberships plus deferred constraint triggers on the client and the membership       |

@@ -25,6 +25,10 @@ as today. The lawyer's note of 2 December: Food opens once it is built, with the
   and `ComputedCalories` in proportion (L113) and keeps its macros on every tier; only the read hides them on Free (L111).
 - On a day an open meal plan covers, while Nutrition is allowed, the log takes no new item, so each day has one place
   to log (L112).
+- Pro's numbers (CX39a, 2026-12-06): Pro and Max also work out a daily target with the app's own maths or keep a
+  number of their own (NUT-017, ADR 0008 amended), behind the same door and tier read; Free's read answers 403 and its
+  writes 409 `house_numbers_need_pro`. Numbers off is one flag on every tier. The log's read carries the day's target,
+  a Max meal plan's own on its days, since the coach's numbers win there.
 
 ## Other ways
 

@@ -151,6 +151,21 @@ public interface INutritionApplicationService
 
     /// <summary>The house's foods a trainee picks from (L110): not archived, by name, never another space's or USDA.</summary>
     Task<FoodLogResult> ListOwnFoodLogFoodsAsync(string? query, int skip, int take, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The caller's own numbers (NUT-017): Pro and Max of the house only, behind the calorie log's door; 403 on Free.
+    /// </summary>
+    Task<OwnTargetResult> GetOwnTargetAsync(CancellationToken cancellationToken);
+
+    /// <summary>Works a target out with <see cref="SelfServeTarget"/> from the latest weigh-in and keeps it.</summary>
+    Task<OwnTargetResult> WorkOutOwnTargetAsync(WorkOutOwnTargetRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Keeps a number of the person's own over the worked-out target in force (<see cref="PersonChosenTarget"/>).</summary>
+    Task<OwnTargetResult> ChooseOwnTargetAsync(ChooseOwnTargetRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Turns numbers off or on, on every tier behind the calorie log's door.</summary>
+    Task<OwnTargetResult> SetOwnNumbersAsync(SetOwnNumbersRequest request, CancellationToken cancellationToken);
+
     Task<NutritionCommandResult> GenerateAiDraftAsync(GenerateAiMealDraftRequest request, CancellationToken cancellationToken);
     Task<NutritionCommandResult> ReviewAiDraftAsync(Guid operationId, ReviewAiMealDraftRequest request, CancellationToken cancellationToken);
 }

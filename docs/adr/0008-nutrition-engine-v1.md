@@ -74,6 +74,16 @@ weekly rate (`WeeklyWeightChange 1.0`). Since B8b (2026-10-30) development runs 
 so the targets sheet's v2 screens and the demo can be shown to the reviewers there; production and the test copy
 stay on v1 until B8c.
 
+Amended 2026-12-06 (the trainee fix plan's CX39a; the owner's food ladder of 3 Dec 2026; NUT-017): a trainee of the
+house on Pro or Max works out a target of their own with `SelfServeTarget 1.0`, which composes `MifflinStJeor v1` (its
+male constant when sex is not given), `OccupationStepsPal 2.0`, `BmrTimesPal 1.0` and `WeeklyWeightChange 1.0`. It pins
+v2's table whatever `Nutrition:EnergyModel:Version` says (L114), so a trainee's number never moves with the coach's
+setting, while the coach's default stays v1 until B8c. Its guards bind where the coach's sheet only warns (R23): the
+paces, `LowBmi`, `DeficitCap` and the energy floors, with no protein above a BMI of 30 until a dietitian names an
+adjusted weight (L116). `PersonChosenTarget 1.0` keeps a person's own number within those guards, as a coach's override
+wins over a formula. Both open once built, by the owner's word of 2 and 3 December 2026; B8c's review then covers this
+method and its words too, read by someone with no coach beside them (the coachless plan's safety review, S11).
+
 NUT-008 macro splitting retains unrounded results and validates residual calories. Display/
 prescription rounding is separate, and a positive result that rounds to zero is rejected.
 ISSN protein ranges produce warnings only; a coach remains responsible for the decision.
