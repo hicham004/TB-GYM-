@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { housePrograms } from '../src/testing/house-program-fixtures';
+import { housePrograms, starterView } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import {
@@ -187,6 +187,8 @@ test.describe('addresses typed with nothing after them', () => {
           return json(route, 200, finishedProfile({ selfDirected: true }));
         },
         'GET /api/training/me/house-programs': (route) => json(route, 200, housePrograms()),
+        // Since CX11b1 the shelf reads the trainee's starter beside its programs: none followed.
+        'GET /api/training/me/starter': (route) => json(route, 200, starterView()),
       },
     });
 
