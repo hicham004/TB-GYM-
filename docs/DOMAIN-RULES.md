@@ -623,7 +623,7 @@ the one change that row ever takes (SUB-020), the ask and its booking staying; t
 once (MED-020); a sign-up still waiting is deleted; and the account is emptied as CLI-025 empties one (a reserved
 address, no name, phone or password, locked, every session and link spent), so it can never sign in again and its
 email may sign up as a new person. Kept under the anonymous record, as SYS-004 asks: payments, plans, workouts,
-follows of TB Gym's starter with their paused weeks and moved sessions (TRN-038), routines (TRN-036), exercises of their own (LIB-008), the calorie log with its ends and commands (NUT-016), their own targets and numbers-off setting (NUT-017), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
+follows of TB Gym's starter with their paused weeks and moved sessions (TRN-038), routines (TRN-036), exercises of their own (LIB-008), the calorie log with its ends and commands (NUT-016), their own targets with their weekly checks and numbers-off setting (NUT-017, NUT-018), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
 `identity."AccountClosures"` row records whose account, when, who closed it and the counts; logs carry counts only.
 A closed account takes nothing new: the database refuses, at commit, an active membership, a client record or an
 upload for it, so a join, an invitation's acceptance or an upload under way when it closed cannot put the person back.
@@ -2690,7 +2690,7 @@ normalized command: the same command answers its first result, any other (anothe
 reads the log: no staff route, notice or log line (ids and codes only). CX17c's plate guide follows `CaloriesAndMacros`:
 it shows where the read says `macrosShown` (Pro and Max), never on Free. Since CX39a the read also carries `numbersOff`
 and its row version `numbersOffVersion` on every tier (null while no row is kept), and on Pro and Max, while numbers
-are on, the day's `target` (NUT-017): the calories shown and the protein of the target in force that day, or on a day a
+are on, the day's `target` (NUT-017): the calories shown and the protein of the target in force that day (its weekly moves counted, NUT-018), or on a day a
 meal plan covers while Nutrition is allowed that plan's calculation's calories and protein (`fromMealPlan`), since the
 coach's numbers win there; none before any target takes effect.
 
@@ -2716,7 +2716,7 @@ guards (never under its floor, more than 750 kcal under what it says they burn, 
 the worked-out target's. Every target is an append-only `OwnNutritionTarget` row (numbered per trainee, keyed and
 fingerprinted, UPDATE and DELETE refused) holding its method, the day it takes effect (the house day it was set), its
 numbers, guard, parts' values and inputs as used (the weigh-in's id, day and kilograms, never the date of birth); the
-one in force on a day is the newest taking effect on or before it. Numbers off is one flag a trainee
+one in force on a day is the newest taking effect on or before it, its weekly moves counted (NUT-018). Numbers off is one flag a trainee
 (`OwnNutritionPreference`, with its row version, no reason) on every tier: `PUT /api/nutrition/me/numbers`
 `{ numbersOff, version }` (a null version while none is kept; a stale one 409 `concurrency_conflict`); while it holds no
 read returns a target and both writes answer 409 `numbers_off`. Routes in `/api/nutrition/me`: `GET /target`, `POST
@@ -2725,6 +2725,35 @@ read returns a target and both writes answer 409 `numbers_off`. Routes in `/api/
 the body-data yes (PRG-017) after their own checks and before anything is kept. Keys bound to the normalized request,
 the profile and the weigh-in read replay their first target and refuse anything else 409 `idempotency_key_reused`; one
 trainee's writes run under NUT-016's lock. No staff route, coach sheet, notice or log line reads it.
+
+**NUT-018** The weekly moves of a trainee's worked-out target (the trainee fix plan's CX39b; plan-final 3.6; ADR 0008
+amended, ADR 0045). `SelfServeWeeklyMove` 1.0, a pure Nutrition method, weighs one house week of a worked-out target
+(NUT-017) from the 14 house days before the week's first day, `[weekStart − 14, weekStart)`: the active weigh-ins there
+with Progress's trend (`BodyweightTrendEwma` 2.0, PRG-007, its warm-up included), the days logged in each seven-day half
+(a live calorie-log item or, while Nutrition is allowed, an active meal plan's daily log holding a choice or an extra
+food not reversed), and the mean calories of the logged days, both together as NUT-016's day counts them. Not due when
+the week starts under 14 days after the target took effect; `PausedWeighIns` under four weigh-ins; `PausedFood` with more
+than three unlogged days in either half (L123). Otherwise: the energy the trend's change stands for ((last − first) ÷
+the days between × 7,700 kcal a kg), what they burned (the mean intake minus it), the target wanted (burned plus the
+goal's daily adjustment, at most 750 kcal under, `DeficitCap`, and none below a BMI of 18.5 at the last trend weight and
+the target's height, `LowBmi`), and the move from the target as it stands, at most 150 kcal either way, never under the
+floor (`stoppedAtFloor`, the floor's guard named) or above 20,000: `Moved`; `Held` when under 50 kcal either way (L124);
+`AtFloor` when the target already sits at its floor and the wanted one is lower. Each week weighed is an append-only
+`OwnTargetWeeklyCheck` (`nutrition."OwnTargetWeeklyChecks"`, one a target and week, a worked-out target of a
+self-directed trainee from its third week, in the database): the outcome, the target before and after, the shown number
+(nearest 50, never under the floor), the move, floor and guard, the method's key and version, and the facts as used in
+jsonb (the window, each weigh-in's day and trend value, each half's logged days, the mean intake, BMI, energy, burned and
+wanted). A week is weighed only when asked, with no Worker loop (L122): `POST /api/nutrition/me/target/weekly-check`
+weighs the house week holding today, under NUT-016's lock, and answers `GET /target`'s read; a second call or two at
+once answer with the check kept (the unique index decides); missed weeks are never made up, and a check is never worked
+out again. `GET /target` says `weeklyCheckDue` and carries the latest check of the target in force. Nothing is weighed
+for a number of one's own or before the week is due (409 `weekly_check_not_due`), while numbers are off (409
+`numbers_off`), on Free (409 `house_numbers_need_pro`), or while the body-data yes is due (409
+`body_data_consent_required`, PRG-017, and `weeklyCheckDue` false); NUT-016's door answers everyone else. Protein never
+moves; working the target out again starts its two weeks again. The target in force on a day is the "after" of the
+latest check of that target whose week starts on or before it, else the target's own: `targetCalories` and
+`shownCalories` as it stands, `caloriesAsSet` and `shownCaloriesAsSet` as set, in `GET /target`, the target under a number
+of one's own, and NUT-016's day target alike. Logs carry ids and the outcome only.
 
 ## 7. Bodyweight and progress
 
@@ -4078,6 +4107,7 @@ At minimum, later migrations should enforce:
 | A calorie-log item ends once, is corrected once on its own profile and day, and each key is spent once (NUT-016)     | Unique ends and keys; filtered unique `CorrectsEntryId`; FK to the entry's profile, day and id        |
 | A trainee's targets are append-only, numbered and keyed once, their kind's columns only, over their own (NUT-017)    | Append-only and self-directed triggers; unique sequence and key; checks; FK to the profile's target   |
 | One numbers-off row a trainee, a self-directed trainee's alone (NUT-017)                                             | Unique `(TenantId, ClientProfileId)`; the targets' self-directed trigger                              |
+| One check per worked-out target and week, append-only, from its third week, its outcome's columns only (NUT-018)     | Unique per target and week; append-only and guard triggers; checks; FK to the profile's target        |
 | Tenant-safe child relationship                                                                                       | Composite FK including `TenantId` where practical                                                     |
 | One active owner per workspace                                                                                       | Partial unique `(TenantId)` where `Role = 'Owner' AND Status = 'Active'`                              |
 | A client's coach is active staff or nobody, and every coach change, a wait included, is recorded in the history     | Composite FK to memberships plus deferred constraint triggers on the client and the membership       |

@@ -166,6 +166,12 @@ public interface INutritionApplicationService
     /// <summary>Turns numbers off or on, on every tier behind the calorie log's door.</summary>
     Task<OwnTargetResult> SetOwnNumbersAsync(SetOwnNumbersRequest request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Weighs this house week once for the worked-out target in force (<see cref="SelfServeWeeklyMove"/>, NUT-018) and
+    /// answers with the numbers; a week already weighed answers with its check.
+    /// </summary>
+    Task<OwnTargetResult> WeighOwnTargetWeekAsync(CancellationToken cancellationToken);
+
     Task<NutritionCommandResult> GenerateAiDraftAsync(GenerateAiMealDraftRequest request, CancellationToken cancellationToken);
     Task<NutritionCommandResult> ReviewAiDraftAsync(Guid operationId, ReviewAiMealDraftRequest request, CancellationToken cancellationToken);
 }

@@ -295,6 +295,8 @@ public sealed partial class GymDbContext(
 
     public DbSet<OwnNutritionPreference> OwnNutritionPreferences => Set<OwnNutritionPreference>();
 
+    public DbSet<OwnTargetWeeklyCheck> OwnTargetWeeklyChecks => Set<OwnTargetWeeklyCheck>();
+
     public DbSet<NutritionPlanLifecycleEvent> NutritionPlanLifecycleEvents => Set<NutritionPlanLifecycleEvent>();
 
     public DbSet<AllergenConflictRecord> AllergenConflictRecords => Set<AllergenConflictRecord>();

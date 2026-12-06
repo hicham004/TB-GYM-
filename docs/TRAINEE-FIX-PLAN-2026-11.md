@@ -9323,6 +9323,21 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   tab. Reload and try again." for a stale numbers-off version. A house whose sign-up takes people under 18 gives them
   no numbers. The other way: other words, or decimals in a number of one's own. Recommendation: read them with CX17b2's
   screen.
+- **CX39b · a week's move keeps the 750 kcal cap.** Built: the target a week wants is what the week says they burned
+  plus the goal's daily adjustment, at most 750 kcal under it (`DeficitCap`, as NUT-017's target holds), besides the
+  row's low-BMI hold. The other way: the goal's adjustment alone, so a week could want more than 750 under what it
+  says they burn. Recommendation: keep, so a move never takes the target past a guard the target itself holds.
+- **CX39b · a move the floor cuts under 50 kcal is held.** Built: when the floor cuts a move down to under 50 kcal the
+  week is `Held`, naming the floor's guard and `stoppedAtFloor`, and the target stays; `AtFloor` is kept for a target
+  already at its floor. The other way: `Moved` by the few calories left to the floor, a change the shown number may
+  not show. Recommendation: keep (L124).
+- **CX39b · asking for a week that is not due.** Built: `POST /target/weekly-check` answers 409 `weekly_check_not_due`,
+  "Your own number stays as you set it." under a number of one's own and "Your next weekly check isn't due yet." in a
+  target's first two weeks. The other way: answer the read unchanged, since Food sends a check only when the read says
+  one is due. Recommendation: keep; read the words with CX17b2's screen.
+- **CX39b · a paused Max meal plan's days.** Built: a meal plan's daily logs count as eaten only while Max's Nutrition
+  is allowed, as CX17a's read counts them, so on a paused Max those days read as unlogged and can pause the week (more
+  than three in a half). The other way: count them whatever. Recommendation: keep, so the week reads what the log shows.
 - **CX17b1 · Food in place of Nutrition, Max included.** Every trainee of TB Gym's own space has the Food place and no
   Nutrition place (default 6; the coachless plan's 3.8), so a Max trainee's meal plan opens from Food's first card.
   The other way: Max keeps Nutrition beside Food, five places beside the plate, which CX16b1 draws flat.

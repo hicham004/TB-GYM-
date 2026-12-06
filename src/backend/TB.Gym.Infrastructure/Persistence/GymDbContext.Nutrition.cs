@@ -116,8 +116,8 @@ public sealed partial class GymDbContext
     }
 
     /// <summary>
-    /// A trainee's own numbers (NUT-017, the trainee fix plan's CX39a): each target worked out or chosen, append-only, and
-    /// the one mutable numbers-off preference. The migration adds the triggers: no target is rewritten or deleted, and both
+    /// A trainee's own numbers (NUT-017, the trainee fix plan's CX39a): each target worked out or chosen, append-only, each
+    /// week weighed for one (NUT-018, CX39b), append-only, and the one mutable numbers-off preference. The migration adds the triggers: no target is rewritten or deleted, and both
     /// are only a self-directed trainee's.
     /// </summary>
     private void ConfigureOwnTargets(ModelBuilder builder)
@@ -179,6 +179,54 @@ public sealed partial class GymDbContext
                     "AND \"Pal\" IS NULL AND \"BurnCalories\" IS NULL AND \"Bmi\" IS NULL AND \"GoalAdjustment\" IS NULL " +
                     "AND \"TargetCalories\" = \"ShownCalories\" AND \"OverTargetId\" <> \"Id\")");
                 table.HasCheckConstraint("CK_OwnNutritionTargets_Key", "\"IdempotencyKey\" <> '00000000-0000-0000-0000-000000000000'");
+            });
+            ConfigureTenantEntity(entity);
+        });
+
+        // NUT-018 (CX39b): one week weighed per worked-out target and week, append-only. The migration's trigger keeps it to
+        // a worked-out target of a self-directed trainee, from the target's third week.
+        builder.Entity<OwnTargetWeeklyCheck>(entity =>
+        {
+            entity.ToTable("OwnTargetWeeklyChecks", "nutrition");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.WeekStart).HasColumnType("date");
+            entity.Property(item => item.Outcome).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.Guard).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.BeforeCalories).HasPrecision(18, 6);
+            entity.Property(item => item.AfterCalories).HasPrecision(18, 6);
+            entity.Property(item => item.ShownCalories).HasPrecision(18, 6);
+            entity.Property(item => item.MoveCalories).HasPrecision(18, 6);
+            entity.Property(item => item.FloorCalories).HasPrecision(18, 6);
+            entity.Property(item => item.MethodKey).HasMaxLength(50).IsRequired();
+            entity.Property(item => item.MethodVersion).HasMaxLength(20).IsRequired();
+            entity.Property(item => item.FactsJson).HasColumnName("Facts").HasColumnType("jsonb").IsRequired();
+            // Its leading columns are the target key's, so it also serves "the latest week of a target on or before a day".
+            entity.HasIndex(
+                    item => new { item.TenantId, item.ClientProfileId, item.OwnNutritionTargetId, item.WeekStart },
+                    DatabaseConstraintNames.OneOwnTargetWeeklyCheckPerWeek)
+                .IsUnique();
+            // Through the target's (tenant, trainee, id) key, so a check stays on its own target's trainee.
+            entity.HasOne<OwnNutritionTarget>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId, item.OwnNutritionTargetId })
+                .HasPrincipalKey(item => new { item.TenantId, item.ClientProfileId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_OwnTargetWeeklyChecks_Method", "\"MethodKey\" = 'SelfServeWeeklyMove'");
+                table.HasCheckConstraint(
+                    "CK_OwnTargetWeeklyChecks_Numbers",
+                    "\"FloorCalories\" > 0 AND \"BeforeCalories\" >= \"FloorCalories\" AND \"AfterCalories\" >= \"FloorCalories\" " +
+                    "AND \"ShownCalories\" >= \"FloorCalories\" AND \"BeforeCalories\" <= 20000 AND \"AfterCalories\" <= 20000 " +
+                    "AND \"ShownCalories\" <= 20000 AND \"AfterCalories\" = \"BeforeCalories\" + \"MoveCalories\"");
+                table.HasCheckConstraint(
+                    "CK_OwnTargetWeeklyChecks_Outcome",
+                    "(\"Outcome\" = 'Moved' AND abs(\"MoveCalories\") BETWEEN 50 AND 150) " +
+                    "OR (\"Outcome\" IN ('Held', 'AtFloor', 'PausedWeighIns', 'PausedFood') AND \"MoveCalories\" = 0)");
+                table.HasCheckConstraint(
+                    "CK_OwnTargetWeeklyChecks_Guard",
+                    "(\"Outcome\" IN ('PausedWeighIns', 'PausedFood') AND \"Guard\" IS NULL AND NOT \"StoppedAtFloor\") " +
+                    "OR (\"Outcome\" = 'AtFloor' AND COALESCE(\"Guard\", '') IN ('SexFloor', 'RestingFloor') AND NOT \"StoppedAtFloor\") " +
+                    "OR (\"Outcome\" IN ('Moved', 'Held') AND (NOT \"StoppedAtFloor\" OR COALESCE(\"Guard\", '') IN ('SexFloor', 'RestingFloor')))");
             });
             ConfigureTenantEntity(entity);
         });

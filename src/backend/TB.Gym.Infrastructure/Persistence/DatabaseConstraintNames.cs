@@ -412,4 +412,8 @@ internal static class DatabaseConstraintNames
     /// <summary>One numbers preference per trainee (NUT-017, CX39a).</summary>
     public const string OneOwnNutritionPreferencePerClient =
         "UX_OwnNutritionPreferences_OnePerClient";
+
+    /// <summary>One check per worked-out target and house week (NUT-018, CX39b): a second call answers with the first.</summary>
+    public const string OneOwnTargetWeeklyCheckPerWeek =
+        "UX_OwnTargetWeeklyChecks_OnePerWeek";
 }

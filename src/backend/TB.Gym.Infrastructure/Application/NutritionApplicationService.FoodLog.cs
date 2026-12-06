@@ -280,7 +280,7 @@ internal sealed partial class NutritionApplicationService
             .ThenBy(entry => entry.Id)
             .ToListAsync(cancellationToken);
         var mealPlan = caller.NutritionAllowed
-            ? await FoodLogMealPlanWeekAsync(caller.ProfileId, weekStart, weekEnd, cancellationToken)
+            ? (await FoodLogMealPlanDaysAsync(caller.ProfileId, weekStart, weekEnd, cancellationToken)).Numbers
             : [];
         var byDay = entries.ToLookup(entry => entry.Date);
         var week = Enumerable.Range(0, 7).Select(offset =>
@@ -313,25 +313,26 @@ internal sealed partial class NutritionApplicationService
     }
 
     /// <summary>
-    /// The days of the week an open meal plan of theirs covers (L112), each with its daily log's numbers as the meal plan's
-    /// day reads them, or none while nothing is logged there yet.
+    /// The days of <c>[firstDay, toExclusive)</c> an open meal plan of theirs covers (L112), each with its daily log's numbers as
+    /// the meal plan's day reads them, or none while nothing is logged there yet; and the days whose daily log holds a choice
+    /// or an extra food not reversed (NUT-018's logged day).
     /// </summary>
-    private async Task<Dictionary<DateOnly, FoodLogMealPlanNumbers?>> FoodLogMealPlanWeekAsync(
+    private async Task<FoodLogMealPlanDays> FoodLogMealPlanDaysAsync(
         Guid clientProfileId,
-        DateOnly weekStart,
-        DateOnly weekEnd,
+        DateOnly firstDay,
+        DateOnly toExclusive,
         CancellationToken cancellationToken)
     {
         var days = await (from planDay in dbContext.ClientNutritionPlanDays.AsNoTracking()
                           join plan in dbContext.ClientNutritionPlans.AsNoTracking()
                               on new { planDay.TenantId, Id = planDay.ClientNutritionPlanId } equals new { plan.TenantId, plan.Id }
                           where plan.ClientProfileId == clientProfileId && plan.Status == ClientNutritionPlanStatus.Active &&
-                                planDay.Date >= weekStart && planDay.Date < weekEnd
+                                planDay.Date >= firstDay && planDay.Date < toExclusive
                           select new { planDay.Id, planDay.Date })
             .ToListAsync(cancellationToken);
         if (days.Count == 0)
         {
-            return [];
+            return new FoodLogMealPlanDays([], []);
         }
 
         var dayIds = days.Select(item => item.Id).ToArray();
@@ -341,12 +342,17 @@ internal sealed partial class NutritionApplicationService
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
         var numbers = days.DistinctBy(item => item.Date).ToDictionary(item => item.Date, _ => (FoodLogMealPlanNumbers?)null);
+        HashSet<DateOnly> logged = [];
         foreach (var log in logs)
         {
             numbers[log.Date] = new FoodLogMealPlanNumbers(log.SelectedCalories, log.SelectedProteinGrams, log.SelectedCarbohydrateGrams, log.SelectedFatGrams);
+            if (log.Entries.Count > 0 || log.CustomFoods.Any(food => log.CustomFoodReversals.All(reversal => reversal.CustomFoodId != food.Id)))
+            {
+                logged.Add(log.Date);
+            }
         }
 
-        return numbers;
+        return new FoodLogMealPlanDays(numbers, logged);
     }
 
     /// <summary>
@@ -540,6 +546,10 @@ internal sealed partial class NutritionApplicationService
     /// <param name="FirstDay">The house day the trainee's record began, the first a food may be logged on.</param>
     /// <param name="Tier">The house tier granting today: Pro and Max hold the app's numbers too (NUT-017).</param>
     private sealed record FoodLogCaller(Guid ProfileId, FoodLogDetail Detail, bool NutritionAllowed, WorkspaceCalendar Calendar, DateOnly FirstDay, HouseTier Tier);
+
+    /// <param name="Numbers">Each covered day, with its daily log's numbers or none.</param>
+    /// <param name="Logged">The covered days whose daily log holds a choice or an extra food not reversed.</param>
+    private sealed record FoodLogMealPlanDays(Dictionary<DateOnly, FoodLogMealPlanNumbers?> Numbers, HashSet<DateOnly> Logged);
 
     private sealed record FoodLogWrite(DateOnly Date, FoodLogResult? Refusal)
     {

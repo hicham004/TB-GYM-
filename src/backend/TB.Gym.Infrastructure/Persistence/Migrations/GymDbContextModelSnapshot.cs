@@ -7639,6 +7639,112 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.OwnTargetWeeklyCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AfterCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal>("BeforeCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<Guid>("ClientProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FactsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("Facts");
+
+                    b.Property<decimal>("FloorCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<string>("Guard")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("MethodKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("MethodVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("MoveCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("OwnNutritionTargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("ShownCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<bool>("StoppedAtFloor")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex(new[] { "TenantId", "ClientProfileId", "OwnNutritionTargetId", "WeekStart" }, "UX_OwnTargetWeeklyChecks_OnePerWeek")
+                        .IsUnique();
+
+                    b.ToTable("OwnTargetWeeklyChecks", "nutrition", t =>
+                        {
+                            t.HasCheckConstraint("CK_OwnTargetWeeklyChecks_Guard", "(\"Outcome\" IN ('PausedWeighIns', 'PausedFood') AND \"Guard\" IS NULL AND NOT \"StoppedAtFloor\") OR (\"Outcome\" = 'AtFloor' AND COALESCE(\"Guard\", '') IN ('SexFloor', 'RestingFloor') AND NOT \"StoppedAtFloor\") OR (\"Outcome\" IN ('Moved', 'Held') AND (NOT \"StoppedAtFloor\" OR COALESCE(\"Guard\", '') IN ('SexFloor', 'RestingFloor')))");
+
+                            t.HasCheckConstraint("CK_OwnTargetWeeklyChecks_Method", "\"MethodKey\" = 'SelfServeWeeklyMove'");
+
+                            t.HasCheckConstraint("CK_OwnTargetWeeklyChecks_Numbers", "\"FloorCalories\" > 0 AND \"BeforeCalories\" >= \"FloorCalories\" AND \"AfterCalories\" >= \"FloorCalories\" AND \"ShownCalories\" >= \"FloorCalories\" AND \"BeforeCalories\" <= 20000 AND \"AfterCalories\" <= 20000 AND \"ShownCalories\" <= 20000 AND \"AfterCalories\" = \"BeforeCalories\" + \"MoveCalories\"");
+
+                            t.HasCheckConstraint("CK_OwnTargetWeeklyChecks_Outcome", "(\"Outcome\" = 'Moved' AND abs(\"MoveCalories\") BETWEEN 50 AND 150) OR (\"Outcome\" IN ('Held', 'AtFloor', 'PausedWeighIns', 'PausedFood') AND \"MoveCalories\" = 0)");
+                        });
+                });
+
             modelBuilder.Entity("TB.Gym.Modules.Nutrition.Recipe", b =>
                 {
                     b.Property<Guid>("Id")
@@ -15629,6 +15735,16 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "ClientProfileId", "OverTargetId")
                         .HasPrincipalKey("TenantId", "ClientProfileId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Nutrition.OwnTargetWeeklyCheck", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Nutrition.OwnNutritionTarget", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClientProfileId", "OwnNutritionTargetId")
+                        .HasPrincipalKey("TenantId", "ClientProfileId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TB.Gym.Modules.Nutrition.RecipeDraft", b =>

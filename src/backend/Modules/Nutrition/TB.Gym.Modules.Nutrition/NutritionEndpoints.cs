@@ -351,6 +351,15 @@ public static class NutritionEndpoints
         }).WithName("SetOwnNumbers").Produces<OwnNumbersPreferenceView>().ProducesProblem(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
 
+        // The weekly move (NUT-018, L122): this house week weighed once when Food asks, no key needed since the server names
+        // the week; a second call answers with the check already kept.
+        client.MapPost("/target/weekly-check", async (HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToOwnTargetResult(await service.WeighOwnTargetWeekAsync(token));
+        }).WithName("WeighOwnTargetWeek").Produces<OwnNumbersView>().ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+
         return endpoints;
     }
 

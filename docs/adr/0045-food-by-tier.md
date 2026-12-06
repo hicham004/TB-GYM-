@@ -29,6 +29,9 @@ as today. The lawyer's note of 2 December: Food opens once it is built, with the
   number of their own (NUT-017, ADR 0008 amended), behind the same door and tier read; Free's read answers 403 and its
   writes 409 `house_numbers_need_pro`. Numbers off is one flag on every tier. The log's read carries the day's target,
   a Max meal plan's own on its days, since the coach's numbers win there.
+- Pro's weekly moves (CX39b, 2026-12-06): a worked-out target moves each week from what the log and a Max meal plan's
+  daily logs say was eaten and how the weight trend moved (NUT-018), so Pro's numbers read the log Free also keeps; a
+  number of one's own never moves, and Free has no target to move.
 
 ## Other ways
 

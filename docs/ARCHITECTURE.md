@@ -195,7 +195,10 @@ allowed, and runs one trainee's writes under a transaction-scoped advisory lock 
 CX39a (NUT-017): `SelfServeTarget` and `PersonChosenTarget` are pure Nutrition methods over the existing parts, and
 `OwnNutritionTarget` (append-only) and `OwnNutritionPreference` are its records; `NutritionApplicationService.OwnTarget`
 reads the latest weigh-in, the profile's height and birth date and the tier in Infrastructure, asks CX43a's
-`BodyDataConsentGate`, and writes under the same food-log lock.
+`BodyDataConsentGate`, and writes under the same food-log lock. CX39b (NUT-018): `SelfServeWeeklyMove` is a pure
+Nutrition method over trend points and logged-day calories handed to it; `NutritionApplicationService.OwnTargetWeeklyCheck`
+gathers them in Infrastructure (Progress's `BodyweightTrendEwma`, the calorie log, a meal plan's daily logs) and keeps
+the append-only `OwnTargetWeeklyCheck` under the same lock, only when Food asks, with no Worker loop.
 
 Progress Phase 5A extends the Phase 1 `BodyweightObservation` rather than introducing another
 profile weight. It stores canonical kilograms plus the entered value/unit, keeps one current

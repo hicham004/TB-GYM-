@@ -84,6 +84,11 @@ adjusted weight (L116). `PersonChosenTarget 1.0` keeps a person's own number wit
 wins over a formula. Both open once built, by the owner's word of 2 and 3 December 2026; B8c's review then covers this
 method and its words too, read by someone with no coach beside them (the coachless plan's safety review, S11).
 
+Amended 2026-12-06 (CX39b; NUT-018): `SelfServeWeeklyMove 1.0` moves a worked-out target each house week from its
+third, from the trend of the weigh-ins (`BodyweightTrendEwma 2.0`) and the calories logged over the 14 days before, at
+most 150 kcal either way, held under 50, paused on too few weigh-ins or too many unlogged days, under the same guards.
+It is part of the self-serve method: B8c's review covers it, and the dietitian's line in the plan names it.
+
 NUT-008 macro splitting retains unrounded results and validates residual calories. Display/
 prescription rounding is separate, and a positive result that rounds to zero is rejected.
 ISSN protein ranges produce warnings only; a coach remains responsible for the decision.

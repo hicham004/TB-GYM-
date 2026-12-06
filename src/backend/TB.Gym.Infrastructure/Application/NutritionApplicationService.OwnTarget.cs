@@ -324,6 +324,15 @@ internal sealed partial class NutritionApplicationService
         var preference = await OwnNumbersPreferenceAsync(caller.ProfileId, cancellationToken);
         var numbersOff = preference?.NumbersOff ?? false;
         var (inForce, workedOut) = numbersOff ? (null, null) : await OwnTargetInForceAsync(caller.ProfileId, today, cancellationToken);
+
+        // NUT-018: each target stands at the "after" of its latest week weighed, and a number of one's own is never weighed.
+        var inForceCheck = inForce is { Kind: OwnTargetKind.WorkedOut }
+            ? await LatestWeeklyCheckAsync(caller.ProfileId, inForce.Id, today, cancellationToken)
+            : null;
+        var overCheck = inForce is { Kind: OwnTargetKind.OwnNumber }
+            ? await LatestWeeklyCheckAsync(caller.ProfileId, workedOut!.Id, today, cancellationToken)
+            : null;
+        var weeklyCheckDue = await WeeklyCheckDueAsync(caller, inForce, inForceCheck, cancellationToken);
         var weighIn = await LatestOwnWeighInAsync(caller.ProfileId, today, cancellationToken);
         OwnTargetStartView start;
         if (workedOut?.WorkedOutInputs() is { } inputs)
@@ -362,10 +371,12 @@ internal sealed partial class NutritionApplicationService
         return new OwnNumbersView(
             numbersOff,
             preference?.Version,
-            inForce is null ? null : OwnTargetViewOf(inForce, inForce.Kind == OwnTargetKind.OwnNumber ? workedOut : null),
+            inForce is null ? null : OwnTargetViewOf(inForce, inForceCheck, inForce.Kind == OwnTargetKind.OwnNumber ? workedOut : null, overCheck),
             start,
             weighIn is null ? null : new OwnTargetWeighInView(weighIn.Date, weighIn.Kilograms),
-            missing);
+            missing,
+            weeklyCheckDue,
+            inForceCheck is null ? null : WeeklyCheckViewOf(inForceCheck));
     }
 
     /// <summary>
@@ -393,7 +404,8 @@ internal sealed partial class NutritionApplicationService
 
     /// <summary>
     /// The day's target on the calorie log's read (Pro and Max, numbers on): a meal plan's own on a day it covers while
-    /// Nutrition is allowed, since the coach's numbers win there; otherwise the target in force that day, or none.
+    /// Nutrition is allowed, since the coach's numbers win there; otherwise the target in force that day, at its latest week
+    /// weighed on or before that day (NUT-018), or none.
     /// </summary>
     private async Task<FoodLogDayTargetView?> FoodLogDayTargetAsync(Guid clientProfileId, DateOnly day, bool mealPlanDay, CancellationToken cancellationToken)
     {
@@ -417,9 +429,18 @@ internal sealed partial class NutritionApplicationService
         var target = await dbContext.OwnNutritionTargets.AsNoTracking()
             .Where(item => item.ClientProfileId == clientProfileId && item.EffectiveOn <= day)
             .OrderByDescending(item => item.Sequence)
-            .Select(item => new { item.ShownCalories, item.ProteinGrams })
+            .Select(item => new
+            {
+                item.ShownCalories,
+                item.ProteinGrams,
+                Moved = dbContext.OwnTargetWeeklyChecks
+                    .Where(check => check.ClientProfileId == clientProfileId && check.OwnNutritionTargetId == item.Id && check.WeekStart <= day)
+                    .OrderByDescending(check => check.WeekStart)
+                    .Select(check => (decimal?)check.ShownCalories)
+                    .FirstOrDefault(),
+            })
             .FirstOrDefaultAsync(cancellationToken);
-        return target is null ? null : new FoodLogDayTargetView(target.ShownCalories, target.ProteinGrams, false);
+        return target is null ? null : new FoodLogDayTargetView(target.Moved ?? target.ShownCalories, target.ProteinGrams, false);
     }
 
     /// <summary>Numbers off and its version, or none while no preference is kept.</summary>
@@ -510,6 +531,11 @@ internal sealed partial class NutritionApplicationService
             // Another trainee's write under the same key won the race: their lock is not this one.
             return OwnTargetKeyReused();
         }
+        catch (DbUpdateException exception) when (IsFoodLogViolation(exception, DatabaseConstraintNames.OneOwnTargetWeeklyCheckPerWeek))
+        {
+            // The week was weighed first elsewhere (NUT-018): the unique index decides, and this call answers with that check.
+            outcome = OwnTargetWrite.Replayed;
+        }
         finally
         {
             dbContext.ChangeTracker.Clear();
@@ -518,8 +544,15 @@ internal sealed partial class NutritionApplicationService
         return outcome.Refusal ?? new OwnTargetResult(NutritionCommandStatus.Success, Numbers: await ReadOwnNumbersAsync(caller, cancellationToken));
     }
 
-    /// <summary>A target as its reader is shown it, with how a worked-out one was worked out, or the one under an own number.</summary>
-    private static OwnTargetView OwnTargetViewOf(OwnNutritionTarget target, OwnNutritionTarget? over)
+    /// <summary>
+    /// A target as its reader is shown it, standing at the "after" of its latest week weighed (NUT-018) or else as set, with
+    /// how a worked-out one was worked out, or the one under an own number.
+    /// </summary>
+    private static OwnTargetView OwnTargetViewOf(
+        OwnNutritionTarget target,
+        OwnTargetWeeklyCheck? check,
+        OwnNutritionTarget? over,
+        OwnTargetWeeklyCheck? overCheck)
     {
         OwnTargetWorkingView? working = null;
         if (target.WorkedOutInputs() is { } inputs)
@@ -551,15 +584,17 @@ internal sealed partial class NutritionApplicationService
             target.MethodKey,
             target.MethodVersion,
             target.EffectiveOn,
-            target.TargetCalories,
-            target.ShownCalories,
+            check?.AfterCalories ?? target.TargetCalories,
+            check?.ShownCalories ?? target.ShownCalories,
             target.ProteinGrams,
             target.ProteinMissing,
             target.FloorCalories,
             target.FloorKind,
             target.Guard,
             working,
-            over is null ? null : OwnTargetViewOf(over, null));
+            over is null ? null : OwnTargetViewOf(over, overCheck, null, null),
+            target.TargetCalories,
+            target.ShownCalories);
     }
 
     private static OwnTargetResult OwnTargetInvalid(string field, string message) =>
