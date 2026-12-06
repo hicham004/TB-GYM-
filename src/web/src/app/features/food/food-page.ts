@@ -15,13 +15,15 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { FoodLogDayView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
-import { ClientSelfStore } from '../../core/client-self/client-self.store';
+import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { foodClosedMessage } from '../../core/client-self/closed-words';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
@@ -29,6 +31,8 @@ import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink } from '../../ui/button';
 import { UiConfirm } from '../../ui/confirm';
 import { Skeleton } from '../../ui/skeleton';
+import { HousePlansApi } from '../account/house-plans-api';
+import type { HousePlans } from '../account/house-plans.models';
 import { FoodAddSheet } from './food-add-sheet';
 import { FoodApi } from './food-api';
 import {
@@ -38,6 +42,7 @@ import {
   FOOD_CHECK_NONE,
   type FoodDay,
   type FoodEntryRow,
+  foodDoors,
   foodShows,
   toFoodDay,
 } from './food-page.models';
@@ -68,6 +73,7 @@ export class FoodPage extends GuardedSheets {
   private readonly kept = inject(KeptOnThisPhone);
   private readonly selves = inject(ClientSelfStore);
   private readonly access = inject(ClientAccessStore);
+  private readonly housePlans = inject(HousePlansApi);
   private readonly tenants = inject(TenantStore);
   private readonly locale = inject(LOCALE_ID);
   private readonly document = inject(DOCUMENT);
@@ -79,6 +85,8 @@ export class FoodPage extends GuardedSheets {
   private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmDialog');
 
   protected readonly loadingLabel = $localize`Loading Food…`;
+  protected readonly proName = houseTierName('ProPlus');
+  protected readonly maxName = houseTierName('Max');
 
   protected readonly state = signal<FoodLoad>('loading');
   protected readonly day = signal<FoodDay | null>(null);
@@ -103,6 +111,16 @@ export class FoodPage extends GuardedSheets {
     return decision !== null && decision.reason !== 'NoEntitlement';
   });
   protected readonly closedWords = computed(() => foodClosedMessage(this.selves.voice()));
+  /** The house's plans, read once for the doors' price and Max (CX17b1 item 8); null when they could not be read. */
+  private readonly plans = signal<HousePlans | null>(null);
+  /** The plans read has answered, or failed: the doors wait for it, so a price never arrives under the reader's eye. */
+  private readonly plansAnswered = signal(false);
+  /** Food's doors (CX17b1 item 8): on Free what Pro adds and its price, on Free and Pro the meal plan Max holds. */
+  protected readonly doors = computed(() => {
+    const day = this.day();
+    if (day === null || !this.plansAnswered()) return null;
+    return foodDoors(this.selves.voice(), day.macrosShown, this.plans(), this.locale);
+  });
 
   /** Each Remove's key, kept until it lands, so a retry of the same tap removes once. */
   private readonly removeKeys = new Map<string, string>();
@@ -113,6 +131,7 @@ export class FoodPage extends GuardedSheets {
     super();
     this.checked.set(this.kept.read(this.accountId(), FOOD_CHECK) === FOOD_CHECK_NONE);
     void this.load();
+    void this.readPlans();
     afterNextRender(() => {
       const view = this.document.defaultView;
       let hiddenAt: number | null = null;
@@ -160,6 +179,24 @@ export class FoodPage extends GuardedSheets {
         if (quiet && this.day() !== null) return;
         this.state.set('failed');
       }
+    });
+  }
+
+  /**
+   * The house's plans for the doors, read once and only for a trainee whom Max does not coach (Max has no door); the
+   * guard read the profile, so this asks no second time. A failure leaves Pro's price line as "With Pro" alone.
+   */
+  private async readPlans(): Promise<void> {
+    await this.scope.run('plans', async (owner) => {
+      const profile = await owner.wait(this.selves.read().catch(() => null));
+      if (voiceOf(profile) !== 'trainee') return;
+      try {
+        this.plans.set(await owner.wait(firstValueFrom(this.housePlans.plans())));
+      } catch {
+        if (!owner.current) return;
+        this.plans.set(null);
+      }
+      this.plansAnswered.set(true);
     });
   }
 

@@ -190,8 +190,33 @@
           }
         }
 
-        <!-- Get help, linked here on every tier, is the next part's (CX17b1b). -->
-        <p class="foot" data-food-foot i18n>General guidance, not medical advice.</p>
+        @if (doors(); as door) {
+          <!-- The doors (CX17b1 item 8): on Free what Pro adds and its price, on Free and Pro Max's meal plan. -->
+          <div class="panel pad doors" data-food-doors>
+            @if (door.pro; as pro) {
+              <div class="door" data-door-pro>
+                <p>{{ pro.line }}</p>
+                <p class="price-line" data-price-line>{{ pro.price.text }}</p>
+                @if (pro.price.getPro) {
+                  <a class="door-link" routerLink="/plan" data-get-pro i18n>Get {{ proName }}</a>
+                }
+              </div>
+            }
+            @if (door.max; as max) {
+              <div class="door" data-door-max>
+                <p>{{ max.line }}</p>
+                @if (max.seeMax) {
+                  <a class="door-link" routerLink="/plan" data-see-max i18n>See {{ maxName }}</a>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <p class="foot" data-food-foot i18n>
+          General guidance, not medical advice.
+          <a class="foot-link" routerLink="/get-help" data-get-help>Get help</a>
+        </p>
       }
     }
   }

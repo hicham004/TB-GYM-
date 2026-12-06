@@ -435,6 +435,9 @@ test.describe('a Free trainee of the house, whose plan holds no meal plan (train
       await expect(card).toContainText(
         'With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own.',
       );
+      // Food first, then Back to Today (CX17b1 item 13).
+      await expect(card.getByRole('link')).toHaveText(['Open Food', 'Back to Today']);
+      await expect(card.getByRole('link', { name: 'Open Food' })).toHaveAttribute('href', '/food');
       await waitForFonts(page);
 
       await expect(page.getByRole('navigation', { name: 'Choose a day' })).toHaveCount(0);

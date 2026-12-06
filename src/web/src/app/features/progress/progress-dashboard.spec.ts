@@ -623,6 +623,8 @@ describe('ProgressDashboardView, by who reads it (T3)', () => {
       });
       expect(nutritionHeading(host)).toBe('Nutrition logging');
       expect(nutritionText(host)).toBe('This is not part of the current plan.');
+      // Open Food is a Free or Pro trainee's alone (CX17b1 item 13).
+      expect(host.querySelector('[data-open-food]')).toBeNull();
       TestBed.resetTestingModule();
     }
   });
@@ -1996,9 +1998,13 @@ describe('ProgressDashboardView in TB Gym’s own space (CX42c)', () => {
       expect(host.querySelector('.footnote')).toBeNull();
       expect(host.querySelector('.toolbar')).toBeNull();
       expect(host.textContent).not.toContain('One does not explain another');
+      // The line leads to Food, where every trainee of TB Gym's own space logs food (CX17b1 item 13).
       expect(textOf(query(host, '[data-meal-plans]'))).toBe(
-        'Meal plans come with Max, coached by TB Gym.',
+        'Meal plans come with Max, coached by TB Gym. Open Food',
       );
+      const food = query<HTMLAnchorElement>(host, '[data-meal-plans] a[data-open-food]');
+      expect(textOf(food)).toBe('Open Food');
+      expect(food.getAttribute('href')).toBe('/food');
       expect(host.querySelector('.nutrition-panel')).toBeNull();
     });
 
@@ -2016,6 +2022,7 @@ describe('ProgressDashboardView in TB Gym’s own space (CX42c)', () => {
       ]);
       expect(period.querySelector('[data-reach]')).toBeNull();
       expect(parts(host).at(-1)).toBe('meal plans line');
+      expect(link(host, 'Open Food')?.getAttribute('href')).toBe('/food');
     });
 
     it('keeps Max’s nutrition card last, under its heading, with no eyebrow', async () => {
@@ -2047,6 +2054,8 @@ describe('ProgressDashboardView in TB Gym’s own space (CX42c)', () => {
       expect(card.querySelector('.eyebrow')).toBeNull();
       expect(textOf(card)).toContain('6 of 7 days logged recently');
       expect(host.querySelector('[data-meal-plans]')).toBeNull();
+      // Max's Food is in the dock; this page has no Open Food for it.
+      expect(host.querySelector('[data-open-food]')).toBeNull();
     });
 
     it('keeps the headings a ladder and the ⓘ its name and state', async () => {

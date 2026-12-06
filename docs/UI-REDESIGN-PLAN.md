@@ -3335,7 +3335,8 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   with Max", "With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and
   Pro you train on your own." and Back to Today (`MaxFeatureCard`), with no coach's lede and no week of days. A
   closed sentence follows who reads it: "TB Gym has paused your access, so meals are closed." to a trainee, words
-  that name no coach while who reads is not known, a coach's client's as before.
+  that name no coach while who reads is not known, a coach's client's as before. Since CX17b1b the card leads with
+  "Open Food" (`/food`, outlined) before Back to Today; Check-ins' card keeps Back to Today alone.
 
 **Food (`/food`; trainee fix plan CX17b1, CX17b2, CX17c)**
 - A trainee of TB Gym's own space logs what they ate here, on every tier (the owner's food ladder of 3 December
@@ -3360,9 +3361,18 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   ate", "Calories (kcal)" and, on Pro and Max, "Protein (g), optional", "Carbs (g), optional", "Fat (g), optional"
   (all three or none). "Day" offers today and the week's earlier days. Where TB Gym lists no food the sheet is the
   typed way alone. The browser works nothing out: every number comes back from the server.
-- Nothing red: the page uses no danger tone, not for a total, a day over or a removal. Get help (the page and its
-  links from Food's foot and Me) and Open Food from Meals' closed card and Progress's foot are CX17b1b's; the
-  numbers (a target, its moves) are CX17b2's.
+- Nothing red: the page uses no danger tone, not for a total, a day over or a removal. The numbers (a target, its
+  moves) are CX17b2's.
+- The doors (CX17b1b; default 5, prices at each Free limit), after "Hide numbers" and shown whatever stands above
+  them: on Free "With Pro: protein, carbs and fat." over the shelf's price line (`priceLine`, its link named "Get
+  Pro"); on Free and Pro "A meal plan made for you comes with Max.", with "See Max" to Membership only while the
+  plans read lists a Max plan; on Max none. Words and text links in one quiet card: "Add food" stays the one filled
+  button. The foot reads "General guidance, not medical advice. **Get help**" on every tier.
+- Get help (`/get-help`, CX17b1b): any client's page, in the person's light or dark with no serif word: "Get help",
+  "If food or training feels out of control, you don't have to figure it out alone.", "Signs to watch for" (four),
+  "If any of these sounds like you, talk to a doctor.", the National Lifeline's sentence with "Call 1564" (`tel:1564`,
+  the page's one filled button), and in TB Gym's own space Membership's WhatsApp sentence with the health line where
+  the house's plans read sends a contact. It lights no place in the dock. Linked from Food's foot and from Me.
 
 **M5. Progress**
 - A hero **weight trend chart** with a weekly-average band and a range switch (4 w / 12 w / All).
@@ -3397,7 +3407,8 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   the height of the tab bar, so a control reached by keyboard stops above it (since R7.1b the dock's host:
   the dock and the gap under it).
 - Trainee fix plan CX03b: a trainee's last panel reads "Meal plans" over "Meal plans come with Max, coached by TB
-  Gym." (the eyebrow stays); a block of the whole platform and every other reader keep "Nutrition logging".
+  Gym." (the eyebrow stays); a block of the whole platform and every other reader keep "Nutrition logging". Since
+  CX42c it is one quiet line at the page's foot, and since CX17b1b it ends with the link "Open Food" (`/food`).
 - Trainee fix plan CX45b2: a body weight shows to one decimal, half away from zero (PRG-001): the hero and its
   count-up, the chart's readings, its scrub and its Chart values, All entries and Your entries' rows ("78.0 kg" for
   172 lb read in kg); the chart's change is worked out from the two weights as shown, so it adds up and no sign
@@ -3497,7 +3508,9 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
 - Trainee fix plan CX03b: a trainee's card reads their plan, "{tier} · {line}" ("Free · training with TB Gym",
   "Pro · TB Gym's programs"), or "Training with TB Gym" when no plan is named, beside TB Gym's mark or logo and over
   the who-sees sentence; a Max trainee's card stays the coach's. In TB Gym's own space Close your account reads
-  "Leave TB Gym and any coach you have, and erase your details."
+  "Leave TB Gym and any coach you have, and erase your details." Since CX17b1b Account ends, in TB Gym's own space
+  alone (Max included), with "Get help" / "If food or training feels out of control" (the `info` icon) to
+  `/get-help`, before a platform admin's rows; a coach's client's Me does not change.
 - Trainee fix plan CX45b1, My profile (`/profile`): the set-up lede ends "Your answers are saved at the end of each
   step." ("A few short questions about you and your training." for a trainee; "A few short questions so your coach
   can plan for you." for a coach's client and a Max trainee), and a finished profile reads "Your details and answers.
@@ -3700,6 +3713,8 @@ appendix A.
 | Target: *(a program's set, in the player)* | Guide: *(a coach's workout's set, CX11b2; the guide is never a prescription)* |
 | Nutrition *(the dock's place)*; the calorie log, `FoodLogEntry` | Food *(every trainee of TB Gym's own space, Max included; CX17b1)* |
 | `numbersOff` *(CX39a)*; the food check *(kept on the phone)* | Hide numbers, Show numbers, "Numbers are off."; None of these apply, One applies *(Food; CX17b1)* |
+| Help, support *(no page before)* | Get help *(Food's foot and, in TB Gym's own space, Me; CX17b1b)* |
+| Back to Today *(Meals' closed card)*; Meal plans come with Max *(Progress's foot)* | Open Food first, then Back to Today; "… coached by TB Gym. Open Food" *(a trainee on Free or Pro; CX17b1b)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a
 trainee as one (`trainee`, on Max too), with the tier's name from `core/i18n/house-tier-names.ts` (Q3); a Max

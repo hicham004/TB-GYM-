@@ -1067,6 +1067,38 @@ describe('ClientAccount', () => {
       expect(planRow(unreadable.host)).toBe('My plan');
     });
 
+    it('ends Account with Get help in TB Gym’s own space alone, before a platform admin’s rows (CX17b1)', async () => {
+      const rows = (host: HTMLElement) =>
+        Array.from(
+          host.querySelectorAll('section[aria-labelledby="me-account"] a.row strong'),
+          (row) => textOf(row),
+        );
+      for (const self of ['trainee', 'max'] as const) {
+        const { host } = await render({
+          self,
+          memberships: [HOUSE],
+          selected: HOUSE.tenantId,
+          roles: ['PlatformAdmin'],
+        });
+        const help = host.querySelector<HTMLAnchorElement>('a[data-get-help]')!;
+        expect(help.getAttribute('href')).toBe('/get-help');
+        expect(textOf(help.querySelector('small'))).toBe(
+          'If food or training feels out of control',
+        );
+        expect(help.querySelector('app-icon')?.getAttribute('name')).toBe('info');
+        expect(rows(host).indexOf('Get help')).toBe(
+          rows(host).indexOf('Password and security') + 1,
+        );
+        expect(rows(host).indexOf('Get help')).toBeLessThan(rows(host).indexOf('Platform billing'));
+        TestBed.resetTestingModule();
+      }
+
+      // A coach's client's Me does not change, even in a space of theirs that is not the house.
+      const client = await render();
+      expect(client.host.querySelector('[data-get-help]')).toBeNull();
+      expect(rows(client.host)).not.toContain('Get help');
+    });
+
     it('names My profile with health details again in another space, once the house is left', async () => {
       const { fixture, host, api, selectedTenantId } = await render({
         self: 'trainee',

@@ -462,10 +462,13 @@ for (const width of [390, 1440]) {
     await expect(own).toContainText('14 workouts finished in this period');
     await expect(page.locator('app-bar-chart')).toHaveCount(0);
     // Free holds no meal plans: one quiet line at the page's foot says where they come from, with no card
-    // and no capital label (CX03b, CX42c).
+    // and no capital label (CX03b, CX42c), and leads to Food (CX17b1).
     await expect(page.locator('[data-meal-plans]')).toHaveText(
-      'Meal plans come with Max, coached by TB Gym.',
+      'Meal plans come with Max, coached by TB Gym. Open Food',
     );
+    await expect(
+      page.locator('[data-meal-plans]').getByRole('link', { name: 'Open Food' }),
+    ).toHaveAttribute('href', '/food');
     await expect(page.locator('section[aria-labelledby="nutrition-heading"]')).toHaveCount(0);
     await expect(page.locator('.eyebrow')).toHaveCount(0);
     await expect(page.getByText('Nutrition logging')).toHaveCount(0);
@@ -673,7 +676,7 @@ for (const { name, width, height, dark, large } of [
     );
     await expect(page.locator('[data-body] a')).toHaveText(['Add measurements', 'Add photos']);
     await expect(page.locator('[data-meal-plans]')).toHaveText(
-      'Meal plans come with Max, coached by TB Gym.',
+      'Meal plans come with Max, coached by TB Gym. Open Food',
     );
     await waitForFonts(page);
     expect(await pastTheEdge(page, HOUSE_PARTS)).toEqual([]);

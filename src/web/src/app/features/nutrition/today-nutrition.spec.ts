@@ -838,9 +838,15 @@ describe('TodayNutrition', () => {
       expect(card.textContent).toContain(
         'With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own.',
       );
-      const back = query<HTMLAnchorElement>(card, 'a');
+      // Food first, in the card's outlined look, then Back to Today (CX17b1 item 13).
+      const [food, back] = Array.from(card.querySelectorAll<HTMLAnchorElement>('a'));
+      expect(card.querySelectorAll('a')).toHaveLength(2);
+      expect(food.textContent?.trim()).toBe('Open Food');
+      expect(food.getAttribute('href')).toBe('/food');
+      expect(food.classList).toContain('tb-button--outlined');
       expect(back.textContent?.trim()).toBe('Back to Today');
       expect(back.getAttribute('href')).toBe('/');
+      expect(back.classList).toContain('tb-button--outlined');
       // The page's own heading stays; the coach's lede, the week and the closed card do not.
       expect(query(host, 'h1').textContent?.trim()).toBe('Meals for the day');
       expect(host.textContent).not.toContain('See what your coach planned, then log what you ate.');

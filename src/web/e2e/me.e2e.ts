@@ -157,6 +157,8 @@ for (const [width, height] of [
       'href',
       '/account/security',
     );
+    // Get help is linked from Me in TB Gym's own space alone (CX17b1): a coach's client's Me does not change.
+    await expect(page.getByRole('link', { name: /Get help/ })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: 'Device' })).toBeChecked();
     // On a phone and on a laptop alike, so it names no phone alone (trainee fix plan CX09).
     await expect(page.locator('.pref-hint').first()).toHaveText(
@@ -1860,6 +1862,34 @@ test.describe('a trainee of the house whom Max coaches, on Me (notes plan N9c5b)
       });
     });
   }
+
+  test('Me ends Account with Get help, which opens the page (CX17b1)', async ({ page }) => {
+    await openMe(page, { memberships: [HOUSE], extra: FREE_TRAINEE });
+    const account = page.getByRole('region', { name: 'Account' });
+    await expect(account.locator('a.row strong')).toHaveText([
+      'Membership',
+      'Your answers',
+      'Notifications',
+      'Password and security',
+      'Get help',
+    ]);
+    const row = account.getByRole('link', { name: /^Get help/ });
+    await expect(row).toHaveAttribute('href', '/get-help');
+    await expect(row).toHaveAccessibleName(
+      /^Get help\s*,\s*If food or training feels out of control$/,
+    );
+    await expect(row.locator('app-icon[name="info"]')).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolationsWhereReached(page);
+    await row.click();
+    await expect(page).toHaveURL('/get-help');
+    await expect(page.getByRole('heading', { level: 1, name: 'Get help' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Call 1564' })).toHaveAttribute('href', 'tel:1564');
+    await page.screenshot({
+      path: test.info().outputPath('cx17b1b-me-get-help-390.png'),
+      fullPage: true,
+    });
+  });
 });
 
 // ---------- a self-directed trainee's My plan: Free, the plans TB Gym sells, the ask (notes plan N9c2) ----------

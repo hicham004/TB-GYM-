@@ -181,7 +181,49 @@ h2 {
 .hide {
   justify-self: start;
 }
+
+// ---------- the doors and the foot ----------
+
+// Quiet: Add food stays the page's one filled button, so each door is words and a text link.
+.doors {
+  gap: 0;
+  padding-block: 0.25rem;
+}
+.door {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  padding-block: 1rem;
+}
+.door + .door {
+  border-block-start: 1px solid var(--tb-line);
+}
+.price-line {
+  color: var(--tb-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.door-link {
+  align-items: center;
+  color: var(--tb-accent-ink);
+  display: inline-flex;
+  font-weight: 600;
+  // A 44 px target, its words where they stand.
+  min-block-size: 2.75rem;
+  text-underline-offset: 3px;
+}
 .foot {
   color: var(--tb-muted);
   font-size: 0.875rem;
+}
+.foot-link {
+  color: var(--tb-ink);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.door-link:focus-visible,
+.foot-link:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid var(--tb-focus);
+  outline-offset: 2px;
 }

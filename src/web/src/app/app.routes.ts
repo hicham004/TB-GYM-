@@ -151,6 +151,14 @@ export const routes: Routes = [
     loadChildren: () => import('./features/food/food.routes').then((module) => module.foodRoutes),
   },
   {
+    // Get help (the trainee fix plan's CX17b1): any client's, linked from Food's foot and, in TB Gym's own space, Me.
+    path: 'get-help',
+    canActivate: [authGuard, clientGuard],
+    data: REDESIGNED,
+    title: $localize`Get help | TB Gym`,
+    loadComponent: () => import('./features/food/get-help').then((module) => module.GetHelpPage),
+  },
+  {
     path: 'checkins',
     canActivate: [authGuard],
     loadChildren: () =>

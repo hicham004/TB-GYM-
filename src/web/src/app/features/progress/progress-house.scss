@@ -94,3 +94,14 @@
   font-size: 0.85rem;
   margin: 0;
 }
+// Food, where every trainee of TB Gym's own space logs what they ate (CX17b1 item 13).
+.open-food {
+  color: var(--tb-accent-ink);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.open-food:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid var(--tb-focus);
+  outline-offset: 2px;
+}

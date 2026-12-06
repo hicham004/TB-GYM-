@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { housePlansView, proPlusAsk, proPlusOffer } from '../../../testing/house-program-fixtures';
+import { toHousePlans } from '../account/house-plans.models';
 import {
   BANANA_FOOD,
   emptyDay,
@@ -13,6 +15,7 @@ import {
   addDays,
   amountProblems,
   caloriesProblems,
+  foodDoors,
   foodShows,
   macroProblems,
   nameProblems,
@@ -182,5 +185,64 @@ describe('the add sheet’s words and numbers', () => {
     expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-12-01', -1)).toBe('2026-11-30');
+  });
+});
+
+describe('Food’s doors (CX17b1 item 8)', () => {
+  const plans = (overrides: Parameters<typeof housePlansView>[0] = {}) =>
+    toHousePlans(housePlansView(overrides));
+  const MAX_OFFER = proPlusOffer({
+    offerId: 'max-4',
+    tier: 'Max',
+    name: 'Max',
+    priceAmount: '120',
+  });
+
+  it('on Free names what Pro adds, then Pro’s price line in its states, and Max’s meal plan', () => {
+    const open = foodDoors('trainee', false, plans(), LOCALE);
+    expect(open?.pro).toEqual({
+      line: 'With Pro: protein, carbs and fat.',
+      price: { text: 'With Pro · USD 47.50 for 4 weeks', getPro: true },
+    });
+    expect(open?.max).toEqual({
+      line: 'A meal plan made for you comes with Max.',
+      seeMax: false,
+    });
+    // Asks closed: the price, and paying opens soon, with no Get Pro.
+    expect(foodDoors('trainee', false, plans({ asksOpen: false }), LOCALE)?.pro?.price).toEqual({
+      text: 'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+      getPro: false,
+    });
+    // An ask open: the price alone.
+    expect(
+      foodDoors('trainee', false, plans({ asks: [proPlusAsk()] }), LOCALE)?.pro?.price,
+    ).toEqual({ text: 'With Pro · USD 47.50 for 4 weeks', getPro: false });
+    expect(foodDoors('trainee', false, plans({ plans: [] }), LOCALE)?.pro?.price.text).toBe(
+      'With Pro · not on sale yet',
+    );
+  });
+
+  it('says “With Pro” alone, and no See Max, when the plans could not be read', () => {
+    const doors = foodDoors('trainee', false, null, LOCALE);
+    expect(doors?.pro?.price).toEqual({ text: 'With Pro', getPro: false });
+    expect(doors?.max?.seeMax).toBe(false);
+  });
+
+  it('on Pro gives the Max door alone; See Max only while the plans read lists a Max plan', () => {
+    const pro = foodDoors('trainee', true, plans(), LOCALE);
+    expect(pro?.pro).toBeNull();
+    expect(pro?.max?.line).toBe('A meal plan made for you comes with Max.');
+    expect(pro?.max?.seeMax).toBe(false);
+    expect(
+      foodDoors('trainee', true, plans({ plans: [proPlusOffer(), MAX_OFFER] }), LOCALE)?.max
+        ?.seeMax,
+    ).toBe(true);
+  });
+
+  it('gives Max, a coach’s client and an unknown reader no door', () => {
+    for (const voice of ['max', 'client', 'unknown'] as const) {
+      expect(foodDoors(voice, voice !== 'max', plans(), LOCALE)).toBeNull();
+      expect(foodDoors(voice, true, plans(), LOCALE)).toBeNull();
+    }
   });
 });

@@ -2,17 +2,22 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { from } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import type { FeatureAccessReason, FoodLogDayView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import type { ClientSelfProfile } from '../../core/api/api.models';
 import { ClientSelfStore, type ClientVoice } from '../../core/client-self/client-self.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UiToast } from '../../ui/toast';
 import { settle } from '../../../testing/dom';
 import { fakeClientAccess } from '../../../testing/today-fixtures';
+import { housePlansView, proPlusOffer } from '../../../testing/house-program-fixtures';
 import { emptyDay, freeDay, maxMealPlanDay, proDay } from '../../../testing/trainee-food-fixtures';
+import { HousePlansApi } from '../account/house-plans-api';
+import { type HousePlans, toHousePlans } from '../account/house-plans.models';
 import { FoodApi } from './food-api';
 import { FoodPage } from './food-page';
 
@@ -26,6 +31,17 @@ interface Answers {
   /** What the plan says of Nutrition: Free and Pro hold none. */
   readonly nutrition?: FeatureAccessReason;
   readonly voice?: ClientVoice;
+  /** The house's plans read: Pro on sale with asks open unless a test says otherwise. */
+  readonly plans?: () => Promise<HousePlans>;
+}
+
+/** The profile the guard read, for each voice (T3's `voiceOf`). */
+function profileOf(voice: ClientVoice): ClientSelfProfile | null {
+  if (voice === 'unknown') return null;
+  return {
+    selfDirected: voice !== 'client',
+    coachedByTheHouse: voice === 'max',
+  } as ClientSelfProfile;
 }
 
 const refuse = (status: number, error: unknown = null) =>
@@ -56,6 +72,12 @@ async function render(answers: Answers = {}) {
     }),
   };
   const toast = { show: vi.fn() };
+  const housePlans = {
+    plans: vi.fn(() =>
+      from((answers.plans ?? (() => Promise.resolve(toHousePlans(housePlansView()))))()),
+    ),
+  };
+  const voice = answers.voice ?? 'trainee';
   await TestBed.configureTestingModule({
     imports: [FoodPage],
     providers: [
@@ -63,6 +85,7 @@ async function render(answers: Answers = {}) {
       { provide: FoodApi, useValue: api },
       { provide: CsrfService, useValue: csrf },
       { provide: UiToast, useValue: toast },
+      { provide: HousePlansApi, useValue: housePlans },
       {
         provide: ClientAccessStore,
         useValue: fakeClientAccess({
@@ -72,7 +95,10 @@ async function render(answers: Answers = {}) {
       },
       {
         provide: ClientSelfStore,
-        useValue: { voice: signal<ClientVoice>(answers.voice ?? 'trainee') },
+        useValue: {
+          voice: signal<ClientVoice>(voice),
+          read: vi.fn(() => Promise.resolve(profileOf(voice))),
+        },
       },
       {
         provide: TenantStore,
@@ -98,7 +124,7 @@ async function render(answers: Answers = {}) {
     found.click();
     await settle(fixture);
   };
-  return { fixture, host, text, button, click, api, csrf, toast, calls };
+  return { fixture, host, text, button, click, api, csrf, toast, calls, housePlans };
 }
 
 /** The trainee fix plan's CX17b1: Food on screen. */
@@ -396,5 +422,121 @@ describe('Food', () => {
       host.querySelector('[class*="danger"], [class*="warning"], [class*="error"]'),
     ).toBeNull();
     expect(host.textContent).not.toMatch(/over|%/i);
+  });
+
+  // ---------- the doors and the foot (CX17b1b, items 7 and 8) ----------
+
+  const words = (element: Element | null) =>
+    (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('on Free names what Pro adds with Pro’s price and Get Pro, then Max’s meal plan, after Hide numbers', async () => {
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const { host, housePlans } = await render();
+    expect(housePlans.plans).toHaveBeenCalledTimes(1);
+    const pro = host.querySelector('[data-door-pro]')!;
+    expect(Array.from(pro.querySelectorAll('p'), words)).toEqual([
+      'With Pro: protein, carbs and fat.',
+      'With Pro · USD 47.50 for 4 weeks',
+    ]);
+    const getPro = pro.querySelector<HTMLAnchorElement>('a[data-get-pro]')!;
+    expect(words(getPro)).toBe('Get Pro');
+    expect(getPro.getAttribute('href')).toBe('/plan');
+    expect(words(host.querySelector('[data-door-max] p'))).toBe(
+      'A meal plan made for you comes with Max.',
+    );
+    // Max is switched off, so the plans read lists no Max plan, and nothing leads to it.
+    expect(host.querySelector('[data-see-max]')).toBeNull();
+    // Quiet: Add food stays the one filled button, and the doors come after Hide numbers, before the foot.
+    expect(host.querySelectorAll('.tb-button--filled')).toHaveLength(1);
+    const order = Array.from(
+      host.querySelectorAll('[data-hide-numbers], [data-food-doors], [data-food-foot]'),
+      (each) =>
+        each.matches('[data-hide-numbers]')
+          ? 'hide'
+          : each.matches('[data-food-doors]')
+            ? 'doors'
+            : 'foot',
+    );
+    expect(order).toEqual(['hide', 'doors', 'foot']);
+  });
+
+  it('keeps the doors while the check stands, with no food number among them', async () => {
+    const { host } = await render({
+      plans: () => Promise.resolve(toHousePlans(housePlansView({ asksOpen: false }))),
+    });
+    expect(host.querySelector('[data-food-check]')).not.toBeNull();
+    expect(words(host.querySelector('[data-door-pro] [data-price-line]'))).toBe(
+      'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+    );
+    expect(host.querySelector('[data-get-pro]')).toBeNull();
+    expect(words(host.querySelector('[data-food-doors]'))).not.toMatch(/kcal|\d+\s*g\b/);
+  });
+
+  it('on Pro gives the Max door alone, and See Max to Membership while a Max plan is listed', async () => {
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const { host } = await render({ day: () => Promise.resolve(proDay()) });
+    expect(host.querySelector('[data-door-pro]')).toBeNull();
+    expect(words(host.querySelector('[data-door-max] p'))).toBe(
+      'A meal plan made for you comes with Max.',
+    );
+    expect(host.querySelector('[data-see-max]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const listed = await render({
+      day: () => Promise.resolve(proDay()),
+      plans: () =>
+        Promise.resolve(
+          toHousePlans(
+            housePlansView({
+              plans: [proPlusOffer(), proPlusOffer({ offerId: 'max', tier: 'Max', name: 'Max' })],
+            }),
+          ),
+        ),
+    });
+    const seeMax = listed.host.querySelector<HTMLAnchorElement>('a[data-see-max]')!;
+    expect(words(seeMax)).toBe('See Max');
+    expect(seeMax.getAttribute('href')).toBe('/plan');
+  });
+
+  it('gives Max no door, and never reads the plans for it', async () => {
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const { host, housePlans } = await render({
+      day: () => Promise.resolve(maxMealPlanDay()),
+      nutrition: 'Granted',
+      voice: 'max',
+    });
+    expect(host.querySelector('[data-food-doors]')).toBeNull();
+    expect(housePlans.plans).not.toHaveBeenCalled();
+  });
+
+  it('says “With Pro” alone when the plans could not be read, and keeps the Max door', async () => {
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const { host } = await render({ plans: () => refuse(500) });
+    expect(words(host.querySelector('[data-door-pro] [data-price-line]'))).toBe('With Pro');
+    expect(host.querySelector('[data-get-pro]')).toBeNull();
+    expect(host.querySelector('[data-door-max]')).not.toBeNull();
+  });
+
+  it('links Get help from the foot on every tier, the check and numbers off included', async () => {
+    const foot = (host: HTMLElement) => host.querySelector('[data-food-foot]')!;
+    const link = (host: HTMLElement) => foot(host).querySelector<HTMLAnchorElement>('a')!;
+    const free = await render();
+    expect(words(foot(free.host))).toBe('General guidance, not medical advice. Get help');
+    expect(words(link(free.host))).toBe('Get help');
+    expect(link(free.host).getAttribute('href')).toBe('/get-help');
+    TestBed.resetTestingModule();
+
+    const off = await render({ day: () => Promise.resolve(freeDay({ numbersOff: true })) });
+    expect(off.host.querySelector('[data-numbers-off]')).not.toBeNull();
+    expect(link(off.host).getAttribute('href')).toBe('/get-help');
+    TestBed.resetTestingModule();
+
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const max = await render({
+      day: () => Promise.resolve(maxMealPlanDay()),
+      nutrition: 'Granted',
+      voice: 'max',
+    });
+    expect(link(max.host).getAttribute('href')).toBe('/get-help');
   });
 });

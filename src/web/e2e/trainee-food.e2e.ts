@@ -6,6 +6,7 @@ import type {
   FoodLogEntryView,
   FoodLogFoodView,
 } from '../src/app/core/api/generated';
+import { housePlansView, proPlusOffer } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
   BANANA_ENTRY,
@@ -173,6 +174,8 @@ async function openFood(
     mealPlanDay?: boolean;
     /** TB Gym paused the trainee's access: every food read answers 403. */
     paused?: boolean;
+    /** The house's plans read (`GET /api/house-plans/me`): asks off and nothing on sale unless a test says. */
+    plans?: object;
   } = {},
 ): Promise<Kitchen> {
   const tier = options.tier ?? 'Free';
@@ -242,6 +245,9 @@ async function openFood(
         kitchen.entries.push(entryFor(body, `entry-${next++}`));
         return json(route, 200, day());
       },
+      ...(options.plans
+        ? { 'GET /api/house-plans/me': (route: Route) => json(route, 200, options.plans) }
+        : {}),
       'PUT /api/nutrition/me/numbers': (route: Route) => {
         const body = route.request().postDataJSON() as { numbersOff: boolean; version: number };
         kitchen.writes.push({ path: 'numbers', body });
@@ -522,6 +528,184 @@ test.describe('a trainee’s Food', () => {
       await page.getByRole('button', { name: 'Hide numbers' }).click();
       await expect(page.getByRole('heading', { name: 'Numbers are off.' })).toBeVisible();
       await inside('off');
+    });
+  }
+});
+
+// ---------- the doors and Get help (CX17b1b, items 7 and 8) ----------
+
+/** Pro on sale with asks open, and TB Gym's WhatsApp with its hours, as the house's plans read sends them. */
+const PLANS_WITH_CONTACT = {
+  ...housePlansView(),
+  contact: { whatsAppNumber: '+96170123456', hours: 'Mon–Sat, 9:00–18:00' },
+};
+const SIGNS = [
+  'Eating much less than you need',
+  'Skipping meals to make up for food',
+  'Training to burn food off',
+  'Feeling out of control around food',
+];
+const help = (page: Page) => page.locator('app-get-help');
+
+test.describe('Food’s doors and Get help', () => {
+  test('on Free: what Pro adds with Pro’s price and Get Pro to Membership, then Max’s meal plan with no See Max', async ({
+    page,
+  }) => {
+    await openFood(page, { checked: true, plans: housePlansView() });
+    const pro = food(page).locator('[data-door-pro]');
+    await expect(pro.locator('p')).toHaveText([
+      'With Pro: protein, carbs and fat.',
+      'With Pro · USD 47.50 for 4 weeks',
+    ]);
+    await expect(food(page).locator('[data-door-max] p')).toHaveText(
+      'A meal plan made for you comes with Max.',
+    );
+    // Max stays off (default 20): the plans read lists no Max plan, so nothing leads there.
+    await expect(food(page).getByRole('link', { name: 'See Max' })).toHaveCount(0);
+    expect(await numbersOnScreen(food(page).locator('[data-food-doors]'))).toEqual([]);
+    await pro.getByRole('link', { name: 'Get Pro' }).click();
+    await expect(page).toHaveURL('/plan');
+    await expect(page.getByRole('heading', { level: 1, name: 'Membership' })).toBeVisible();
+  });
+
+  test('while the check stands the doors stay, with asks closed saying paying opens soon', async ({
+    page,
+  }) => {
+    await openFood(page, { plans: housePlansView({ asksOpen: false }) });
+    await expect(food(page).locator('[data-food-check]')).toBeVisible();
+    await expect(food(page).locator('[data-price-line]')).toHaveText(
+      'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+    );
+    await expect(food(page).getByRole('link', { name: 'Get Pro' })).toHaveCount(0);
+  });
+
+  test('on Pro the Max door alone, and See Max to Membership once a Max plan is listed', async ({
+    page,
+  }) => {
+    await openFood(page, {
+      tier: 'ProPlus',
+      checked: true,
+      plans: housePlansView({
+        plans: [proPlusOffer(), proPlusOffer({ offerId: 'max-4', tier: 'Max', name: 'Max' })],
+      }),
+    });
+    await expect(food(page).locator('[data-door-pro]')).toHaveCount(0);
+    await expect(food(page).locator('[data-door-max] p')).toHaveText(
+      'A meal plan made for you comes with Max.',
+    );
+    await expect(food(page).getByRole('link', { name: 'See Max' })).toHaveAttribute(
+      'href',
+      '/plan',
+    );
+  });
+
+  test('on Max no door, and the foot still links Get help', async ({ page }) => {
+    await openFood(page, { tier: 'Max', checked: true });
+    await expect(food(page).locator('[data-total]')).toBeVisible();
+    await expect(
+      food(page).locator('[data-food-foot]').getByRole('link', { name: 'Get help' }),
+    ).toHaveAttribute('href', '/get-help');
+    await expect(food(page).locator('[data-food-doors]')).toHaveCount(0);
+  });
+
+  test('the foot’s Get help opens Get help by keyboard: the signs, the Lifeline and Call 1564, TB Gym’s WhatsApp, no place lit', async ({
+    page,
+  }) => {
+    await openFood(page, { checked: true, plans: PLANS_WITH_CONTACT });
+    await expect(food(page).locator('[data-food-foot]')).toHaveText(
+      'General guidance, not medical advice. Get help',
+    );
+    // From Hide numbers: the doors' link, then the foot's.
+    await page.getByRole('button', { name: 'Hide numbers' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(food(page).getByRole('link', { name: 'Get Pro' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    const foot = food(page).locator('[data-food-foot]').getByRole('link', { name: 'Get help' });
+    await expect(foot).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL('/get-help');
+    await expect(page).toHaveTitle('Get help | TB Gym');
+    await expect(help(page).getByRole('heading', { level: 1, name: 'Get help' })).toBeVisible();
+    await expect(help(page).locator('.lede')).toHaveText(
+      'If food or training feels out of control, you don’t have to figure it out alone.',
+    );
+    await expect(help(page).locator('[data-signs] li')).toHaveText(SIGNS);
+    await expect(help(page).locator('#help-lifeline')).toHaveText(
+      'The National Lifeline, 1564, is Lebanon’s line for emotional support and suicide prevention: free, confidential, 24/7.',
+    );
+    await expect(help(page).locator('[data-contact] p')).toHaveText([
+      'Questions about your plan? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab) · Mon–Sat, 9:00–18:00.',
+      'Please don’t send health details on WhatsApp.',
+    ]);
+    await expect(page.locator('app-client-tabs a[aria-current]')).toHaveCount(0);
+    await expect(help(page)).not.toContainText('Coach');
+
+    await help(page).locator('h1').focus();
+    await page.keyboard.press('Tab');
+    const call = help(page).getByRole('link', { name: 'Call 1564' });
+    await expect(call).toBeFocused();
+    await expect(call).toHaveAttribute('href', 'tel:1564');
+    await page.keyboard.press('Tab');
+    const number = help(page).locator('a.contact-number');
+    await expect(number).toBeFocused();
+    await expect(number).toHaveAttribute('href', 'https://wa.me/96170123456');
+    await expect(number).toHaveAttribute('target', '_blank');
+  });
+
+  test('Get help shows no WhatsApp line where the house sends no contact', async ({ page }) => {
+    await openFood(page, { checked: true });
+    await food(page).locator('[data-food-foot]').getByRole('link', { name: 'Get help' }).click();
+    await expect(help(page).getByRole('heading', { level: 1, name: 'Get help' })).toBeVisible();
+    await expect(help(page).getByRole('link', { name: 'Call 1564' })).toBeVisible();
+    await expect(help(page).locator('[data-contact]')).toHaveCount(0);
+    await expect(help(page)).not.toContainText('WhatsApp');
+  });
+
+  for (const look of [
+    { name: '390', width: 390, text: null, dark: false },
+    { name: '360-200', width: 360, text: '200%', dark: false },
+    { name: 'dark-390', width: 390, text: null, dark: true },
+  ] as const) {
+    test(`at ${look.name}: the doors and Get help pass axe, never scroll sideways and keep inside the screen`, async ({
+      page,
+    }) => {
+      test.slow();
+      await openFood(page, {
+        checked: true,
+        width: look.width,
+        dark: look.dark,
+        entries: [BANANA_ENTRY],
+        plans: PLANS_WITH_CONTACT,
+      });
+      const big = look.text
+        ? () => page.addStyleTag({ content: `html { font-size: ${look.text} !important; }` })
+        : async () => undefined;
+      await big();
+      await expect(food(page).locator('[data-door-pro]')).toBeVisible();
+      await food(page).locator('[data-food-foot]').scrollIntoViewIfNeeded();
+      await expectNoHorizontalOverflow(page);
+      expect
+        .soft(await pastTheEdge(page, 'app-food-page *:not(.tb-visually-hidden)'), 'doors')
+        .toEqual([]);
+      await axe(page);
+      await page.screenshot({
+        path: `test-results/cx17b1b-food-doors-${look.name}.png`,
+        fullPage: true,
+      });
+
+      await food(page).locator('[data-food-foot]').getByRole('link', { name: 'Get help' }).click();
+      await expect(help(page).locator('[data-contact]')).toBeVisible();
+      await big();
+      await expectNoHorizontalOverflow(page);
+      expect
+        .soft(await pastTheEdge(page, 'app-get-help *:not(.tb-visually-hidden)'), 'get help')
+        .toEqual([]);
+      await axe(page);
+      await page.screenshot({
+        path: `test-results/cx17b1b-get-help-${look.name}.png`,
+        fullPage: true,
+      });
     });
   }
 });

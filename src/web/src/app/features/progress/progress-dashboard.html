@@ -204,9 +204,12 @@
           }
         </section>
 
-        <!-- A trainee on Free or Pro: one quiet line, no card (CX03b1's words). -->
+        <!-- A trainee on Free or Pro: one quiet line, no card (CX03b1's words), and the way to Food (CX17b1). -->
         @if (mealPlansWithMax(view.nutrition)) {
-          <p class="meal-plans-line" data-meal-plans>{{ mealPlansLine }}</p>
+          <p class="meal-plans-line" data-meal-plans>
+            {{ mealPlansLine }}
+            <a class="open-food" routerLink="/food" data-open-food i18n>Open Food</a>
+          </p>
         } @else {
           <ng-container [ngTemplateOutlet]="nutritionPanel" />
         }

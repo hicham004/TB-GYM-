@@ -377,6 +377,8 @@ test('a Free trainee of the house opening Check-ins reads what Max holds, with n
   ).toBeVisible();
   await expect(card).toContainText(MAX_LINE);
   await expect(card.getByRole('link', { name: 'Back to Today' })).toHaveAttribute('href', '/');
+  // Open Food is Meals' card's alone (CX17b1).
+  await expect(card.getByRole('link')).toHaveCount(1);
   await expect(page.getByText("Your coach's questions, one at a time.")).toHaveCount(0);
   await expect(page.getByText('Check-ins are closed')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);

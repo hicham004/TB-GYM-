@@ -135,6 +135,19 @@
           <app-icon name="chevron-right" class="row-chevron" />
         </a>
       </li>
+      <!-- Get help (CX17b1 item 7), in TB Gym's own space alone: a coach's client's Me does not change. -->
+      @if (inHouse()) {
+        <li>
+          <a class="row" routerLink="/get-help" data-get-help>
+            <span class="row-icon"><app-icon name="info" /></span>
+            <span class="row-text">
+              <strong i18n>Get help</strong><span class="tb-visually-hidden">, </span>
+              <small i18n>If food or training feels out of control</small>
+            </span>
+            <app-icon name="chevron-right" class="row-chevron" />
+          </a>
+        </li>
+      }
       @if (isPlatformAdmin()) {
         <li>
           <a class="row" routerLink="/admin/billing">

@@ -6,7 +6,11 @@ import type {
   FoodLogWeekDayView,
   FoodQuantityUnit,
 } from '../../core/api/generated';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { asciiDigits } from '../../ui/ascii-digits';
+import type { HousePlans } from '../account/house-plans.models';
+import { priceLine, type PriceLine } from '../training/house-programs.models';
 
 /**
  * Food's day and week for a trainee of TB Gym's own space (the trainee fix plan's CX17b1, NUT-016), as the calorie
@@ -243,6 +247,47 @@ export function toFoodDay(view: FoodLogDayView, locale: string): FoodDay {
     week,
     mealPlanDay: thisDay?.mealPlanDay === true,
     days,
+  };
+}
+
+/**
+ * Food's doors (CX17b1 item 8; the coachless plan's default 5, prices at each Free limit): on Free, what Pro adds, with
+ * the shelf's price line; on Free and Pro, the meal plan Max holds; on Max, none. Each tier's name comes from the one
+ * source. Pro's sentence names only what is built: CX17b2 adds the daily target, CX17c the plate guide.
+ */
+export interface FoodDoors {
+  /** Free alone: "With Pro: protein, carbs and fat." over CX16b2's price line, whose `getPro` links Membership. */
+  readonly pro: { readonly line: string; readonly price: PriceLine } | null;
+  /** Free and Pro: "A meal plan made for you comes with Max."; "See Max" only while the plans read lists a Max plan. */
+  readonly max: { readonly line: string; readonly seeMax: boolean } | null;
+}
+
+/**
+ * The doors for who reads: a trainee whom Max does not coach gets them, Free (the food log's `macrosShown` false, as
+ * CX17a gives it to Free alone) both, Pro the Max door alone; Max, a coach's client and an unknown reader none.
+ * `plans` is the house's plans read, null while it could not be read: the price line then says "With Pro" alone and
+ * "See Max" stays away. Max stays off until CX40 and CX41 (default 20), so the server lists no Max plan before then.
+ */
+export function foodDoors(
+  voice: ClientVoice,
+  macrosShown: boolean,
+  plans: HousePlans | null,
+  locale: string,
+): FoodDoors | null {
+  if (voice !== 'trainee') return null;
+  const pro = houseTierName('ProPlus');
+  const max = houseTierName('Max');
+  return {
+    pro: macrosShown
+      ? null
+      : {
+          line: $localize`:Food; Free's door, what Pro adds:With ${pro}:tier:: protein, carbs and fat.`,
+          price: priceLine(plans, locale),
+        },
+    max: {
+      line: $localize`:Food; the door to Max on Free and Pro:A meal plan made for you comes with ${max}:tier:.`,
+      seeMax: plans?.plans.some((offer) => offer.tier === 'Max') === true,
+    },
   };
 }
 

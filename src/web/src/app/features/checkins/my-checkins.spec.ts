@@ -391,6 +391,9 @@ describe('MyCheckIns', () => {
     const back = card.querySelector('a')!;
     expect(back.textContent?.trim()).toBe('Back to Today');
     expect(back.getAttribute('href')).toBe('/');
+    // Check-ins' card keeps Back to Today alone: Open Food is Meals' card's (CX17b1).
+    expect(card.querySelectorAll('a')).toHaveLength(1);
+    expect(card.querySelector('[data-open-food]')).toBeNull();
     expect(host.querySelector('.page-lede')).toBeNull();
     expect(read()).not.toContain("Your coach's questions");
     expect(read()).not.toContain('Check-ins are closed');

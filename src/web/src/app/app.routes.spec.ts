@@ -16,6 +16,7 @@ import { confirmBeforeLeaving, confirmSheetLeave } from './core/forms/leave-guar
 import { REDESIGNED, WEBSITE_PAGE } from './core/theme/redesigned-route';
 import { Home } from './features/home/home';
 import { firstRunRoutes } from './features/first-run/first-run.routes';
+import { GetHelpPage } from './features/food/get-help';
 import { FirstWeeks } from './features/month/first-weeks';
 import { NotFound } from './features/not-found/not-found';
 import { platformAdminGuard } from './features/platform-admin/platform-admin.guard';
@@ -60,6 +61,17 @@ describe('the app routes', () => {
     expect(await (start.loadChildren as () => Promise<Routes>)()).toBe(firstRunRoutes);
     expect(serverRoutes.map((item) => item.path)).not.toContain('start');
     expect(routes.indexOf(start)).toBeLessThan(routes.findIndex((item) => item.path === '**'));
+  });
+
+  // Trainee fix plan CX17b1: Get help, any client's page, lazy, following the person's light or dark.
+  it('opens Get help to a signed-in client, as a lazy page of its own, before the not-found page', async () => {
+    const help = route('get-help');
+    expect(help.canActivate).toEqual([authGuard, clientGuard]);
+    expect(help.title).toBe('Get help | TB Gym');
+    expect(help.data).toBe(REDESIGNED);
+    expect(await (help.loadComponent as () => Promise<unknown>)()).toBe(GetHelpPage);
+    expect(serverRoutes.map((item) => item.path)).not.toContain('get-help');
+    expect(routes.indexOf(help)).toBeLessThan(routes.findIndex((item) => item.path === '**'));
   });
 
   // Trainee fix plan CX23b: the house's first weeks, the house's Owner's alone (L34), drawn as This month is.
