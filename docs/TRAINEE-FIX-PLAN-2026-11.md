@@ -177,10 +177,11 @@ finishing it); WebP uploads; a unit per exercise; warm-up sets.
 
 ## 1. How a row is built
 
-**Where.** On this laptop, by the plan runner, one fresh chat per Open row, as the notes plan was built. Until phase A's end each chat ran the multi-agent mode, with at most four readers
-and one adversarial review of at most four lenses (the owner's limits of 10 November 2026). From phase B each
-chat works alone, with no workflows and no subagents (the owner, 4 December 2026, to save tokens). Every chat
-runs on Opus 5.5 at extra-high effort (the owner, 17 November and 4 December 2026). The plan was registered in the runner that day: `-Plan trainee` is the default of
+**Where.** On this laptop, by the plan runner, one fresh chat per Open row, as the notes plan was built:
+ultracode on, with at most four readers and one adversarial review of at most four lenses (the owner's limits
+of 10 November 2026). Phase B's rows CX10a to CX17b2 were built alone, with no workflows and no subagents (the
+owner, 4 December 2026, to save tokens); ultracode is back from CX17c (the owner, 10 December 2026). Every chat,
+and every agent it starts, runs on Opus 5.5 at extra-high effort (the owner, 17 November and 4 December 2026). The plan was registered in the runner that day: `-Plan trainee` is the default of
 `scripts/plan-runner.ps1` and `scripts/start-plan-runner.ps1`, and `docs/ROADMAP.md` names the plan. A row is
 never built by a chat that also edits the runner.
 
