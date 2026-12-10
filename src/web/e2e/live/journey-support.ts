@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { personFacing } from '../axe-target-size';
-import { ACCOUNTS, api, endFirstRun, expect, LIVE_URL, signIn, uniqueEmail } from './support';
+import { ACCOUNTS, api, endFirstRun, expect, LIVE_URL, signIn, test, uniqueEmail } from './support';
 
 /**
  * Helpers for the whole-journey specs (trainee fix plan T24b): a phone of 360 x 800, the checks every page
@@ -44,12 +44,14 @@ export async function newContext(
 /**
  * The checks every page a journey reaches gets, once its content has drawn: axe clean (as the mocked suite reads
  * it: a target the pinned dock covers at this scroll is judged again in the middle of the window), nothing scrolls
- * sideways, no card's words run past its edge, no two words overlap, and a still named `label`.
+ * sideways, no card's words run past its edge, no two words overlap, and a still named `label`. `knownCut` names
+ * the selector of words section 3 already lists as running past their edge on a screen this plan may not change (a
+ * coach's): they are noted on the test, not failed, and every other card is still checked.
  */
 export async function checkPage(
   page: Page,
   label: string,
-  options: { skipOverlap?: boolean; exclude?: string[] } = {},
+  options: { skipOverlap?: boolean; exclude?: string[]; knownCut?: string } = {},
 ): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await still(page, label);
@@ -71,39 +73,51 @@ export async function checkPage(
   );
   expect(sideways, `nothing scrolls sideways on ${label}`).toBeLessThanOrEqual(0);
   // The words themselves, not scrollWidth: a control's wider tap area or a drawn mark past a box is no cut word.
-  const cut = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        'main p, main h1, main h2, main h3, main li, [role="dialog"] p, [role="dialog"] h2, .auth__content',
-      ),
-    ]
-      // A screen reader's own list (the week ring's days) is clipped to nothing on purpose.
-      .filter((card) => !card.closest('.tb-visually-hidden, [aria-hidden="true"]'))
-      .filter((card) =>
-        card.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }),
-      )
-      .filter((card) => card.scrollWidth > card.clientWidth + 1)
-      .filter((card) => {
-        const edge = card.getBoundingClientRect();
-        const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-        for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-          if (!text.textContent?.trim() || text.parentElement?.closest('.tb-visually-hidden'))
-            continue;
-          const words = document.createRange();
-          words.selectNodeContents(text);
-          for (const line of words.getClientRects()) {
-            if (line.width > 0 && (line.right > edge.right + 1 || line.left < edge.left - 1))
-              return true;
+  const cut = await page.evaluate(
+    (knownCut) =>
+      [
+        ...document.querySelectorAll(
+          'main p, main h1, main h2, main h3, main li, [role="dialog"] p, [role="dialog"] h2, .auth__content',
+        ),
+      ]
+        // A screen reader's own list (the week ring's days) is clipped to nothing on purpose.
+        .filter((card) => !card.closest('.tb-visually-hidden, [aria-hidden="true"]'))
+        .filter((card) =>
+          card.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }),
+        )
+        .filter((card) => card.scrollWidth > card.clientWidth + 1)
+        .filter((card) => {
+          const edge = card.getBoundingClientRect();
+          const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+          for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+            if (!text.textContent?.trim() || text.parentElement?.closest('.tb-visually-hidden'))
+              continue;
+            const words = document.createRange();
+            words.selectNodeContents(text);
+            for (const line of words.getClientRects()) {
+              if (line.width > 0 && (line.right > edge.right + 1 || line.left < edge.left - 1))
+                return true;
+            }
           }
-        }
-        return false;
-      })
-      .map(
-        (card) =>
-          `${card.tagName.toLowerCase()}.${card.className} ${card.scrollWidth}/${card.clientWidth}: ${(card.textContent ?? '').trim().slice(0, 40)}`,
-      ),
+          return false;
+        })
+        .map(
+          (card) =>
+            `${knownCut && card.matches(knownCut) ? 'known ' : ''}${card.tagName.toLowerCase()}.${card.className} ${card.scrollWidth}/${card.clientWidth}: ${(card.textContent ?? '').trim().slice(0, 40)}`,
+        ),
+    options.knownCut ?? '',
   );
-  expect(cut, `no card's words run past its edge on ${label}`).toEqual([]);
+  const known = cut.filter((line) => line.startsWith('known '));
+  if (known.length > 0) {
+    test.info().annotations.push({
+      type: 'known-cut',
+      description: `${label}: ${known.map((line) => line.slice(6)).join('; ')}`,
+    });
+  }
+  expect(
+    cut.filter((line) => !line.startsWith('known ')),
+    `no card's words run past its edge on ${label}`,
+  ).toEqual([]);
 
   if (!options.skipOverlap) {
     const overlaps = await overlappingWords(page);
@@ -126,6 +140,12 @@ export async function still(page: Page, label: string): Promise<void> {
   mkdirSync(STILLS, { recursive: true });
   const name = label.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
   await page.screenshot({ path: join(STILLS, `${name}.png`) });
+  // An open menu (ui/menu.ts's overlay) closes once its button scrolls out of sight, so it is taken as it stands;
+  // a toast's pane or a sheet's does not stop the frames further down.
+  const menuOpen = await page.evaluate(
+    () => document.querySelector('.tb-menu-pane:not(:empty)') !== null,
+  );
+  if (menuOpen) return;
   const start = await page.evaluate(() => window.scrollY);
   for (let frame = 2; frame <= 4; frame++) {
     const moved = await page.evaluate(() => {

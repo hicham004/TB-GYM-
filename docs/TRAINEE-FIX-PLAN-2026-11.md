@@ -7412,6 +7412,14 @@ the API process, so a run of more sign-ups restarts the API first; and a spec th
 week's figure back in a `finally` (`fullAgain`, `putBack`), or the Worker lets the waiting sign-up in and the next spec
 finds the week open.
 
+T24b2 built journeys 5 to 7 as five live specs on those helpers: `journey-words-and-me` and
+`journey-food-and-body-data` (journey 5), `journey-staff` (journey 6), and `journey-older` and `journey-plan-cancelled`
+(journey 7). Two helpers changed: `still` takes the window alone while a menu is open, since scrolling closes it, and
+`checkPage`'s `knownCut` notes, without failing, cut words that section 3 lists on a screen T24b may not change (a
+coach's). `journey-older` lets T24a's waiting sign-up (Tala) in for good, since admission is oldest first, and no spec
+relies on her waiting; `journey-food-and-body-data` publishes a test body-data consent and withdraws it with Stop asking,
+again in its `afterAll`. Its lines are in section 3 under T24b2.
+
 **Rules and docs.** None, unless a journey finds the code breaking a rule; then the fix and that rule's line.
 
 **Tests.** The new live specs, each run twice on two fresh demos; the existing live specs they touch run whole.
@@ -9646,6 +9654,53 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   row for every reader, a coach's clients included. The other way: at large text the row's two buttons take a line of
   their own under the set's words, as the rest card's now do. Recommendation: the other way, in the next row that
   touches the player.
+- **T24b2 · This month's counts at 200% text on a phone.** Found by journey 6 (its still is
+  `artifacts/trainee-plan/T24b2/stills/run1/j6-29-owner-month-200-2.png`): at 390 × 844 with 200% text the counts keep
+  two columns, so a label ("Coaching plans sold", "1-on-1 sessions held") and its last month's note ("November: 2") are
+  wider than their column and reach the card's edge. This month is every space's owner's screen, so it is listed, not
+  changed (T24b), and the live spec notes it as known (`checkPage`'s `knownCut`). The other way: one step more in
+  `month.scss`, the counts in one column under a container of about 22rem, which at 100% text changes no phone.
+  Recommendation: the other way, in the next row that touches This month.
+- **T24b2 · Strength Base 2's line after a cancelled plan and a new one.** Seen in journey 7's `journey-plan-cancelled`
+  (its still is `artifacts/trainee-plan/T24b2/stills/run1/j7-66-programs-running-again-4.png`): staff cancel Pro
+  mid-program, the trainee buys Pro again and starts Strength Base 1 again, and the shelf then shows Strength Base 2 as
+  a full card ("“Strength Base 1” runs until Wed 6 Jan 2027. One program at a time."), where a trainee with no cancel
+  reads "Strength Base 2: comes after Strength Base 1. It opens on …". `HousePrograms.Opening` takes the earliest start
+  at the place before, and the cancelled pass's start counts there as ended on the cancel day. The server still
+  refuses a second program at once, so only the words differ. Built: nothing (a server rule of T16a, folded into CX20,
+  phase C). The other way: the newest start at the place before decides. Recommendation: the other way, in CX20.
+- **T24b2 · a closed account's mailbox may take a second place the same week.** Seen by reading, not walked (it
+  costs a place): the week's "one mailbox, one place" check (T2a, `TraineeSignUpService.MailboxHasPlaceAsync`)
+  compares the addresses of the week's accounts, and closing an account erases its address (CLI-027), so the same
+  mailbox can sign up again that week as a new person and take a second place. Built: nothing. The other way: the
+  sign-up row keeps a keyed hash of its mailbox until its week ends, which erasure then also clears. Recommendation:
+  keep for now (erasure first, and one person taking two places a week by closing an account is rare); the other way
+  if places run short.
+- **T24b2 · Me at 200% text on a phone.** Seen in this row's stills, which no check catches (a word broken inside its
+  own box passes both the cut and the overlap checks): `artifacts/trainee-plan/T24b2/stills/run1/j6-37-maya-me-200.png`
+  (and its `-2`), `j5-38-me-signed-in-again-200.png` and `j7-67-me-two-spaces-200.png`. Beside the avatar the hero's
+  name breaks inside the word ("Fakho / ury", "Nour / a"), the coach's card leaves "Lea Khoury" a column a few letters
+  wide, and the account rows break "Membershi / p" and "Notification / s", from `overflow-wrap: anywhere` in
+  `client-account.scss` and `client-account-rows.scss`. Me is a coach's client's screen too, so it is listed, not
+  changed (T24b). The other way: at large text the avatar stands above the name and the coach's card takes the full
+  width, and names and labels wrap with `break-word`, which breaks only a word that cannot fit a line. Recommendation:
+  the other way, in T24c's sweep or the next row that touches Me.
+- **T24b2 · the close-account dialog's refusal starts out of sight.** Seen in journey 7 (its still is
+  `artifacts/trainee-plan/T24b2/stills/run1/j7-38-close-wrong-password.png`, taken once the spec scrolls it into view):
+  at 360 × 800 a wrong password puts "That password isn't right. Type the one you sign in with." under the password box,
+  and focusing the box scrolls the dialog's body only to the box, so the sentence stays behind the footer and Close my
+  account seems to do nothing; a phone's keyboard hides more. The dialog is staff's too (Account security), so it is
+  listed, not changed (T24b). The other way: once a refusal is set, scroll it into view (`block: 'nearest'`) after the
+  focus, a line in `close-account.ts`. Recommendation: the other way, in the next row that touches signing in or Me.
+- **T24b2 · Earlier asks after TB Gym cancels the plan.** Seen in journey 7's `journey-plan-cancelled` (its stills are
+  `j7-54-membership-cancelled-3.png` and `j7-60-membership-pro-again-3.png` in `artifacts/trainee-plan/T24b2/stills/run1/`):
+  once staff cancel Pro, the ask that bought it still reads "Booked Thu 10 Dec: runs 10 Dec 2026 – 13 Jan 2027." under
+  the cancelled card, and after a new Pro the page lists two Booked asks with the same dates, the cancelled one not told
+  apart, since an ask's outcome reads its plan's dates and not its status (`HousePlanAskService`, `outcomeLine`). The
+  money records are right; only the words about what was paid for are not. Built: nothing (the server's read and new
+  words). The other way: the ask's outcome carries the cancel, and the row reads "Booked Thu 10 Dec · TB Gym cancelled
+  it on Thu 10 Dec.". Recommendation: the other way, with CX27 (phase D), which reworks the staff's booking and
+  cancelling.
 
 ## 4. Where each finding went
 
