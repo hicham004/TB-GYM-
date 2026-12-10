@@ -312,12 +312,13 @@ test('a trainee on Free sees the owner example’s marks, a PR then the heaviest
     .getByRole('button', { name: 'Confirm finish' })
     .click();
 
-  // 3. The finish summary: one line a kind, the records counted as listed; the share card names the PR, no number.
+  // 3. The finish summary: one line a kind, and the workout's one line; the share card names the PR, no number.
   const summary = page.getByRole('region', { name: 'Workout summary' });
   await expect(summary.locator('.pr-list .pr-mark')).toHaveText(['PR', 'Heaviest weight']);
   await expect(summary.locator('.pr-list .pr-figures')).toHaveText(['110 kg × 15', '120 kg × 5']);
-  await expect(summary.locator('[data-stat="records"] strong')).toHaveText('2');
-  await expect(summary.locator('[data-stat="records"]')).toHaveText(/^2\s*records$/);
+  // In TB Gym's own space the tiles are one line, with no records tile (CX14d): the records are the list above.
+  await expect(summary.locator('[data-finish-line]')).toHaveText(/^\s*.+ · 2 sets · 1 move\s*$/);
+  await expect(summary.locator('[data-stat]')).toHaveCount(0);
   // The lift's line started in the first workout: nothing starts here.
   await expect(summary.getByRole('heading', { name: 'Your starting line' })).toHaveCount(0);
   const teaser = summary.locator('app-share-teaser');
