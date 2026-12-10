@@ -291,8 +291,9 @@ test('a trainee on Free shares a PR without its number, and the heaviest weight 
   const summary = page.getByRole('region', { name: 'Workout summary' });
   await expect(summary.locator('.pr-mark')).toHaveText(['PR', 'Heaviest weight', 'Most reps']);
   await expect(summary.locator('.pr-figures')).toHaveText(['110 kg × 15', '120 kg × 5', '15']);
-  await expect(summary.locator('[data-stat="records"] strong')).toHaveText('3');
-  await expect(summary.locator('[data-stat="records"] span')).toHaveText('records');
+  // In TB Gym's own space the tiles are one line, with no records tile (CX14d): the list above names them.
+  await expect(summary.locator('[data-finish-line]')).toHaveText(/^\s*1 h · 1 set · 1 move\s*$/);
+  await expect(summary.locator('[data-stat]')).toHaveCount(0);
   const teaser = page.locator('app-share-teaser');
   await expect(teaser.locator('.kicker')).toHaveText('New PR');
   await expect(teaser.locator('.headline')).toHaveText('110 kg × 15');

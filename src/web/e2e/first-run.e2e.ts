@@ -14,6 +14,7 @@ import {
   houseSessionView,
   proPass,
   starterSessionId,
+  starterView,
   STARTER_LISTING,
 } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
@@ -128,6 +129,9 @@ async function openFirstRun(page: Page, options: Options = {}): Promise<Scene> {
           200,
           options.plans ?? housePlansView({ today: FIRST_RUN_TODAY, asksOpen: false }),
         ),
+      // Programs reads the starter too (CX11b1), once "See it on Programs" opens it: none followed.
+      'GET /api/training/me/starter': (route: Route) =>
+        json(route, 200, starterView({ today: FIRST_RUN_TODAY })),
       ...sessions,
       ...demoHandlers(Buffer.alloc(0), GRANTS),
       ...houseWorkspace(FIRST_RUN_TODAY),

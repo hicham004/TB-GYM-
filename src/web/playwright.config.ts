@@ -66,7 +66,8 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: [builtFiles, liveFiles, edgeFiles],
+      // The private build's checks fail without its server; `npm run e2e:private` runs them (trainee plan T24c).
+      testIgnore: [builtFiles, liveFiles, edgeFiles, privateFiles],
       use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1 },
     },
     {
