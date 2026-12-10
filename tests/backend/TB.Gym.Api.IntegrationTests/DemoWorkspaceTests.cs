@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +13,7 @@ using TB.Gym.Infrastructure.Initialization;
 using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.CheckIns;
 using TB.Gym.Modules.Clients;
+using TB.Gym.Modules.Identity;
 using TB.Gym.Modules.Invitations;
 using TB.Gym.Modules.Messaging;
 using TB.Gym.Modules.Nutrition;
@@ -290,46 +294,211 @@ public sealed class DemoWorkspaceTests
             ("Personal Training", "10 sessions", 10, 6, 4),
             (mayaPack.Name, mayaPack.OptionLabel, mayaPack.Sessions!.Count, mayaPack.Sessions.Left, mayaPack.Sessions.Sessions.Count));
 
-        // TB Gym's own coaching space beside it (notes plan N9a2): marked as the house, with its owner and its coach,
-        // nobody signed up and no setting written, so its sign-up is closed.
-        Assert.Contains(
-            $"{DemoWorkspaceCast.HouseName} is the house; its sign-up stays closed until a platform admin fills its settings and its exercise library holds an exercise in use:",
-            output.ToString());
-        Assert.Contains(DemoWorkspaceCast.HouseCoach.Email, output.ToString());
+        // TB Gym's own coaching space beside it (notes plan N9a2), filled since the trainee fix plan's T24a as its people
+        // would: a made-up platform admin's settings, its staff's library, programs, foods and plans, and trainees on
+        // every plan through the public door, each past the first run. A build on a Monday says why two looks are missing.
+        var printed = output.ToString();
+        Assert.Contains($"{DemoWorkspaceCast.HouseName} is the house, its sign-up open and this week full at ", printed);
+        Assert.Contains($"Admin   {DemoWorkspaceCast.PlatformAdmin.Email} (platform admin: the House page)", printed);
+        Assert.Contains($"Coach   {DemoWorkspaceCast.HouseCoach.Email}", printed);
+        var houseTrainees = DemoWorkspaceCast.Atlas.HouseTrainees;
+        foreach (var trainee in houseTrainees)
+        {
+            StringAssert.Matches(printed, new Regex($@"Trainee {Regex.Escape(trainee.Email)} +{Regex.Escape(trainee.Shows)}"));
+        }
+
+        var weekFirstDay = today.DayOfWeek == DayOfWeek.Monday;
+        Assert.AreEqual(weekFirstDay, printed.Contains("Built on the house week's first day", StringComparison.Ordinal), printed);
         Guid houseId;
+        Guid adminId;
+        Guid nadimId;
+        Guid joelleId;
+        int joinedThisWeek;
+        Dictionary<DemoHouseStory, Guid> house = [];
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GymDbContext>();
-            var house = await db.Tenants.SingleAsync(item => item.IsHouse);
-            houseId = house.Id;
+            var houseTenant = await db.Tenants.SingleAsync(item => item.IsHouse);
+            houseId = houseTenant.Id;
             Assert.AreEqual(
                 (DemoWorkspaceCast.HouseName, DemoWorkspaceCast.TimeZoneId, DayOfWeek.Monday),
-                (house.Name, house.TimeZoneId, house.WeekStartsOn));
+                (houseTenant.Name, houseTenant.TimeZoneId, houseTenant.WeekStartsOn));
+            adminId = (await db.Users.SingleAsync(user => user.Email == DemoWorkspaceCast.PlatformAdmin.Email)).Id;
+            nadimId = (await db.Users.SingleAsync(user => user.Email == DemoWorkspaceCast.HouseOwner.Email)).Id;
+            joelleId = (await db.Users.SingleAsync(user => user.Email == DemoWorkspaceCast.HouseCoach.Email)).Id;
+            var emails = houseTrainees.Select(trainee => trainee.Email).ToArray();
+            var traineeUsers = await db.Users.Where(user => emails.Contains(user.Email!)).ToListAsync();
+            Assert.HasCount(houseTrainees.Count, traineeUsers);
+            house = houseTrainees
+                .Where(trainee => trainee.Story != DemoHouseStory.Cohort)
+                .ToDictionary(trainee => trainee.Story, trainee => traineeUsers.Single(user => user.Email == trainee.Email).Id);
+            var traineeIds = traineeUsers.Select(user => user.Id).ToList();
+
+            // Everyone but the one waiting is a client of the house and of nothing else; nobody of Atlas is in it.
             var houseRoles = await db.TenantMemberships.IgnoreQueryFilters()
-                .Where(item => item.TenantId == house.Id && item.Status == MembershipStatus.Active)
+                .Where(item => item.TenantId == houseId && item.Status == MembershipStatus.Active)
                 .GroupBy(item => item.Role)
                 .ToDictionaryAsync(group => group.Key, group => group.Count());
-            Assert.HasCount(2, houseRoles);
-            Assert.AreEqual((1, 1), (houseRoles[TenantRole.Owner], houseRoles[TenantRole.Coach]));
-            Assert.AreEqual(0, await db.ClientProfiles.IgnoreQueryFilters().CountAsync(item => item.TenantId == house.Id));
-            Assert.AreEqual(0, await db.HouseSettingChanges.IgnoreQueryFilters().CountAsync());
-            Assert.AreEqual(0, await db.TraineeSignUps.IgnoreQueryFilters().CountAsync());
+            Assert.AreEqual(
+                (3, 1, 1, houseTrainees.Count - 1),
+                (houseRoles.Count, houseRoles[TenantRole.Owner], houseRoles[TenantRole.Coach], houseRoles[TenantRole.Client]));
+            Assert.AreEqual(0, await db.TenantMemberships.IgnoreQueryFilters()
+                .CountAsync(item => item.TenantId != houseId && traineeIds.Contains(item.UserId)));
+            var atlasEmails = DemoWorkspaceCast.Atlas.Clients.Select(client => client.Email).ToArray();
+            Assert.AreEqual(0, await db.TenantMemberships.IgnoreQueryFilters()
+                .Where(item => item.TenantId == houseId)
+                .Join(db.Users, item => item.UserId, user => user.Id, (_, user) => user.Email)
+                .CountAsync(email => atlasEmails.Contains(email!)));
+            var profiles = await db.ClientProfiles.IgnoreQueryFilters().Where(item => item.TenantId == houseId).ToListAsync();
+            Assert.HasCount(houseTrainees.Count - 1, profiles);
+            Assert.IsTrue(profiles.All(item => item.IsSelfDirected && item.FirstRunEndedAtUtc is not null && item.AssignedCoachUserId == joelleId));
 
-            // Marking the house made its Free plan (notes plan N9b1, SUB-019): one plan with one option, booked by nobody.
-            var housePlan = await db.CoachingProducts.IgnoreQueryFilters().SingleAsync(item => item.TenantId == house.Id);
+            // The settings: every change the platform admin's, sign-ups a week opened at ten and lowered to this week's
+            // joiners, so this week is full; the Whish number and Max's places filled only for the steps that need them.
+            var changes = await db.HouseSettingChanges.IgnoreQueryFilters()
+                .Where(item => item.TenantId == houseId)
+                .OrderBy(item => item.Setting).ThenBy(item => item.Sequence)
+                .ToListAsync();
+            Assert.IsTrue(changes.All(item => item.ChangedByUserId == adminId));
+            foreach (var (setting, value) in DemoWorkspaceCast.HouseSettingsFilled)
+            {
+                Assert.AreEqual(value, changes.Single(item => item.Setting == setting).Value, setting.ToString());
+            }
+
+            var perWeek = changes.Where(item => item.Setting == HouseSetting.SignUpsPerWeek).Select(item => item.Value).ToList();
+            Assert.HasCount(2, perWeek);
+            Assert.AreEqual(DemoWorkspaceCast.HouseSignUpsPerWeek, perWeek[0]);
+            joinedThisWeek = int.Parse(perWeek[1]!, CultureInfo.InvariantCulture);
+            Assert.IsTrue(joinedThisWeek is > 0 and < 10, $"Lowered to {joinedThisWeek}.");
+            Assert.Contains($"this week full at {joinedThisWeek}:", printed);
+            CollectionAssert.AreEqual(
+                new[] { DemoWorkspaceCast.HouseWhishNumber, null, DemoWorkspaceCast.HouseWhishNumber, null, DemoWorkspaceCast.HouseWhishNumber, null },
+                changes.Where(item => item.Setting == HouseSetting.WhishNumber).Select(item => item.Value).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { DemoWorkspaceCast.HouseMaxPlaces, null },
+                changes.Where(item => item.Setting == HouseSetting.MaxPlaces).Select(item => item.Value).ToArray());
+
+            // The paper's dishes, per 100 g, each crediting it.
+            var foods = await db.FoodItemVersions.IgnoreQueryFilters().Where(item => item.TenantId == houseId).ToListAsync();
+            Assert.HasCount(DemoWorkspaceCast.HouseFoods.Count, foods);
+            Assert.IsTrue(foods.All(item => item.SourceAttribution == DemoWorkspaceCast.HouseFoodSource && item.FibreGrams == 0m));
+
+            // One sign-up each; the one on a full week waits with no profile; one earlier week of five joiners or more
+            // and one of fewer (CX23a), counted on the house's weeks.
+            var signUps = await db.TraineeSignUps.IgnoreQueryFilters().Where(item => item.TenantId == houseId).ToListAsync();
+            Assert.HasCount(houseTrainees.Count, signUps);
+            var waiting = signUps.Single(item => item.ConfirmedAtUtc is null);
             Assert.AreEqual(
-                ("Free", (HouseTier?)HouseTier.Free, true),
-                (housePlan.Name, housePlan.HouseTier, housePlan.IsActive));
-            var houseOption = await db.ProductOffers.IgnoreQueryFilters().SingleAsync(item => item.TenantId == house.Id);
+                (house[DemoHouseStory.Waiting], true, (Guid?)null),
+                (waiting.UserId, waiting.EmailConfirmedAtUtc is not null, waiting.ClientProfileId));
+
+            // Plans: Free for everyone with a place, Pro and Max booked from an ask with the exact price in its currency.
+            var enrollments = await db.ClientEnrollments.IgnoreQueryFilters().Where(item => item.TenantId == houseId).ToListAsync();
+            Assert.AreEqual(houseTrainees.Count - 1, enrollments.Count(item => item.HouseTier == HouseTier.Free));
+            var paid = enrollments.Where(item => item.HouseTier is HouseTier.ProPlus or HouseTier.Max).ToList();
+            Assert.HasCount(2, paid);
+            Assert.IsTrue(paid.All(item =>
+                item.Status == EnrollmentStatus.Active && item.StartDate <= today && today < item.EndDateExclusive));
+            var receipts = await db.PaymentRecords.IgnoreQueryFilters().Where(item => item.TenantId == houseId).ToListAsync();
+            Assert.HasCount(2, receipts);
+            foreach (var receipt in receipts)
+            {
+                var plan = paid.Single(item => item.Id == receipt.EnrollmentId);
+                Assert.AreEqual(
+                    (PaymentOperation.Receipt, plan.PriceAmount, plan.PriceCurrency),
+                    (receipt.Operation, receipt.Amount, receipt.CurrencyCode));
+            }
+
             Assert.AreEqual(
-                (housePlan.Id, 0m, 365, OfferDurationUnit.Day, true),
-                (houseOption.ProductId, houseOption.PriceAmount, houseOption.DurationCount, houseOption.DurationUnit, houseOption.IsActive));
-            Assert.AreEqual(0, await db.ClientEnrollments.IgnoreQueryFilters().CountAsync(item => item.TenantId == house.Id));
+                (10m, 60m, DemoWorkspaceCast.Currency),
+                (paid.Single(item => item.HouseTier == HouseTier.ProPlus).PriceAmount,
+                    paid.Single(item => item.HouseTier == HouseTier.Max).PriceAmount,
+                    paid.Select(item => item.PriceCurrency).Distinct().Single()));
+            Assert.AreEqual(
+                DemoWorkspaceCast.HouseProWeighIns.Count + DemoWorkspaceCast.HouseMaxWeighIns.Count,
+                await db.BodyweightObservations.IgnoreQueryFilters().CountAsync(item => item.TenantId == houseId));
+            Assert.AreEqual(1, await db.ClientNutritionPlans.IgnoreQueryFilters()
+                .CountAsync(item => item.TenantId == houseId && item.Status == ClientNutritionPlanStatus.Active));
         }
 
+        // What the house's people see.
+        var admin = await requests.AsAsync<IHouseAdminService, HouseAdminView>(
+            new DemoActor(adminId, null), service => service.GetAsync(CancellationToken.None));
+        Assert.AreEqual((TraineeSignUpStatus.Full, joinedThisWeek), (admin.SignUp!.Status, admin.SignUp.SignUpsThisWeek));
+        Assert.IsTrue(admin.Settings.Where(item => item.Value is not null || item.Version > 0)
+            .All(item => item.ChangedByName == DemoWorkspaceCast.PlatformAdmin.DisplayName));
         var signUp = await requests.AsAsync<ITraineeSignUpService, TraineeSignUpStatusView>(
             DemoActor.Anonymous, service => service.GetStatusAsync(CancellationToken.None));
-        Assert.AreEqual(TraineeSignUpStatus.Closed, signUp.Status);
+        Assert.AreEqual(TraineeSignUpStatus.Full, signUp.Status);
+        var talaReads = await requests.AsAsync<ITraineeSignUpService, TraineeSignUpStatusView>(
+            new DemoActor(house[DemoHouseStory.Waiting], null), service => service.GetStatusAsync(CancellationToken.None));
+        Assert.AreEqual(TraineeCallerSignUp.Waiting, talaReads.CallerSignUp);
+
+        var weeks = await requests.AsAsync<ITraineeFirstWeeksService, TraineeFirstWeeksView?>(
+            new DemoActor(nadimId, houseId), service => service.GetAsync(CancellationToken.None));
+        Assert.IsTrue(weeks!.Weeks.Any(week => week.Joined >= 5), "An earlier week of five joiners or more.");
+        Assert.IsTrue(weeks.Weeks.Skip(1).Any(week => week.FewerThanFive), "An earlier week of fewer.");
+
+        foreach (var (story, userId) in house.Where(item => item.Key != DemoHouseStory.Waiting))
+        {
+            var self = await requests.AsAsync<IClientProfileApplicationService, ClientSelfProfile?>(
+                new DemoActor(userId, houseId), service => service.GetSelfAsync(CancellationToken.None));
+            Assert.AreEqual((true, false), (self!.SelfDirected, self.FirstRunDue), $"{story} opens on Today.");
+            if (story == DemoHouseStory.Max)
+            {
+                Assert.AreNotEqual(ClientOnboardingStatus.NotStarted, self.OnboardingStatus, "Max's three quick questions are answered.");
+            }
+        }
+
+        async Task<ClientTrainingDayResult> TodayOf(DemoHouseStory story) =>
+            await requests.AsAsync<ITrainingApplicationService, ClientTrainingDayResult>(
+                new DemoActor(house[story], houseId), service => service.GetTodayAsync(CancellationToken.None));
+
+        // Joined today: the starter followed, its first session tomorrow. Joined yesterday: Day A due today, nothing logged.
+        var lara = (await TodayOf(DemoHouseStory.JoinedToday)).Starter!;
+        Assert.AreEqual(((ClientStarterDueView?)null, today.AddDays(1), "Day A"), (lara.Due, lara.Next!.Day, lara.Next.Name));
+        var fadi = await TodayOf(DemoHouseStory.StartsToday);
+        Assert.AreEqual(("Day A", today, 0), (fadi.Starter!.Due!.Name, fadi.Starter.Due.Day, fadi.Week!.TrainedToday));
+
+        // The full ring and the dinner face need an earlier day of this house week, which a Monday has not.
+        var hiba = await TodayOf(DemoHouseStory.WeekDone);
+        var rima = await TodayOf(DemoHouseStory.RestDay);
+        if (weekFirstDay)
+        {
+            Assert.AreEqual(("Day A", false), (hiba.Starter!.DoneToday!.Name, hiba.Starter.WeekDoneToday));
+            Assert.AreEqual(("Day A", 2), (rima.Starter!.Due!.Name, rima.Starter.ProgramWeek));
+        }
+        else
+        {
+            Assert.AreEqual(
+                (true, 2, 2, true, (DateOnly?)today),
+                (hiba.Starter!.WeekDoneToday, hiba.Starter.WeekDoneCount, hiba.Starter.WeekSessionCount,
+                    hiba.Week!.TrainedBeforeToday, hiba.Week.WeekDoneOn));
+            Assert.AreEqual(
+                (2, (ClientStarterDueView?)null, 0, true),
+                (rima.Starter!.ProgramWeek, rima.Starter.Due, rima.Week!.TrainedToday, rima.Week.TrainedBeforeToday));
+        }
+
+        // Pro: Strength Base 1's week 2, its Day B today, and a worked-out target with no weekly check yet.
+        var sami = await TodayOf(DemoHouseStory.Pro);
+        Assert.AreEqual("Day B", sami.Workouts.Single().Name);
+        var samiNumbers = await requests.AsAsync<INutritionApplicationService, OwnTargetResult>(
+            new DemoActor(house[DemoHouseStory.Pro], houseId), service => service.GetOwnTargetAsync(CancellationToken.None));
+        Assert.AreEqual((true, false), (samiNumbers.Numbers!.Target is not null, samiNumbers.Numbers.WeeklyCheckDue));
+
+        // The open ask with the money said sent is in Needs you for the house's coach, though asks read closed now and
+        // Max reads closed while Mira's runs.
+        var joelleToday = await requests.AsAsync<ICoachOverviewService, CoachTodayView>(
+            new DemoActor(joelleId, houseId), service => service.GetTodayAsync(CancellationToken.None));
+        var askedFor = DemoWorkspaceCast.Atlas.HouseTrainees.Single(trainee => trainee.Story == DemoHouseStory.AskSent);
+        Assert.AreEqual(
+            askedFor.FirstName,
+            joelleToday.Attention.Single(item => item.Kind == CoachAttentionKind.PlanAskMoneySent).Client.FirstName);
+        var joePlans = await requests.AsAsync<IHousePlanAskService, HousePlansView?>(
+            new DemoActor(house[DemoHouseStory.AskSent], houseId), service => service.GetOwnAsync(CancellationToken.None));
+        Assert.AreEqual(
+            (false, HouseTier.ProPlus, 1),
+            (joePlans!.AsksOpen, joePlans.Plans.Select(plan => plan.Tier).Distinct().Single(), joePlans.Asks.Count));
 
         using var again = new StringWriter();
         Assert.AreEqual(2, await DemoWorkspaceCommand.RunAsync(
@@ -337,13 +506,25 @@ public sealed class DemoWorkspaceTests
         Assert.Contains("already in this database", again.ToString());
 
         // The other cast built into the same database leaves the one house as it was. Lynn alone, who has no
-        // program, keeps the second build short.
+        // program, keeps the second build short. It is built the way a copy that leaves this computer is
+        // (--house closed): the house's sign-up closes, its sample WhatsApp number goes, and the admin is no admin.
         var lynnOnly = DemoWorkspaceCast.Sample.WithClients(
             [.. DemoWorkspaceCast.Sample.Clients.Where(client => client.Key == "lynn")]);
         using var second = new StringWriter();
         Assert.AreEqual(0, await DemoWorkspaceCommand.RunAsync(
-            factory.Services, DemoWorkspaceCommand.DefaultPassword, second, lynnOnly, CancellationToken.None), second.ToString());
+            factory.Services, DemoWorkspaceCommand.DefaultPassword, second, lynnOnly, CancellationToken.None, closeHouse: true),
+            second.ToString());
         Assert.Contains("This database already had a house, which is left as it was.", second.ToString());
+        Assert.Contains(
+            $"For a copy: {DemoWorkspaceCast.HouseName}'s sign-up is closed, its WhatsApp number emptied, and " +
+            $"{DemoWorkspaceCast.PlatformAdmin.Email} is no longer a platform admin.",
+            second.ToString());
+        var closed = await requests.AsAsync<ITraineeSignUpService, TraineeSignUpStatusView>(
+            DemoActor.Anonymous, service => service.GetStatusAsync(CancellationToken.None));
+        Assert.AreEqual((TraineeSignUpStatus.Closed, null), (closed.Status, closed.Contact));
+        var joeAfter = await requests.AsAsync<IHousePlanAskService, HousePlansView?>(
+            new DemoActor(house[DemoHouseStory.AskSent], houseId), service => service.GetOwnAsync(CancellationToken.None));
+        Assert.IsNull(joeAfter!.Contact);
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GymDbContext>();
@@ -352,9 +533,14 @@ public sealed class DemoWorkspaceTests
                 .Where(item => item.TenantId == houseId && item.Status == MembershipStatus.Active)
                 .GroupBy(item => item.Role)
                 .ToDictionaryAsync(group => group.Key, group => group.Count());
-            Assert.AreEqual((2, 1, 1), (houseRoles.Count, houseRoles[TenantRole.Owner], houseRoles[TenantRole.Coach]));
-            Assert.AreEqual(1, await db.CoachingProducts.IgnoreQueryFilters().CountAsync(item => item.TenantId == houseId));
+            Assert.AreEqual(
+                (3, 1, 1, houseTrainees.Count - 1),
+                (houseRoles.Count, houseRoles[TenantRole.Owner], houseRoles[TenantRole.Coach], houseRoles[TenantRole.Client]));
+            Assert.AreEqual(3, await db.CoachingProducts.IgnoreQueryFilters().CountAsync(item => item.TenantId == houseId));
+            Assert.AreEqual(houseTrainees.Count, await db.TraineeSignUps.IgnoreQueryFilters().CountAsync(item => item.TenantId == houseId));
             Assert.AreEqual(1, await db.Tenants.CountAsync(item => item.Name == lynnOnly.WorkspaceName));
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.IsEmpty(await users.GetUsersInRoleAsync(SystemRoles.PlatformAdmin));
         }
     }
 

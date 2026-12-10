@@ -17,6 +17,8 @@ param(
 # over the internet would take hours, and that container then copies it across and is removed. It is
 # built from main as GitHub has it, the code the copy runs, not from this working tree, which may
 # hold unfinished work; and nothing is copied unless both have exactly the same migrations.
+# TB Gym's own space comes closed (--house closed): no sign-up, no sample WhatsApp number, and its made-up
+# platform admin without the role, since every demo account shares the password printed below.
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'Toolchain.ps1')
@@ -81,7 +83,7 @@ try {
     Invoke-TbGymGit worktree add --detach --quiet $source origin/main
     $env:ConnectionStrings__Database = "Host=127.0.0.1;Port=$port;Database=tbgym;Username=tbgym;Password=$seedPassword"
     & dotnet run --disable-build-servers --configuration Release --project (Join-Path $source 'src\backend\TB.Gym.Api\TB.Gym.Api.csproj') `
-        --launch-profile http -- demo-workspace --password $Password
+        --launch-profile http -- demo-workspace --password $Password --house closed
     Assert-TbGymCommandSucceeded 'Demo workspace'
 
     $seedMigrations = Invoke-TbGymDocker exec $container psql --username tbgym --dbname tbgym --tuples-only --no-align --file /tmp/migrations.sql

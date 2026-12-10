@@ -3966,9 +3966,19 @@ data obeys every business rule. Sign-ins are `karim@` (owner), `lea@` and `omar@
 `atlas.example`, and clients as `first.last@mail.example`, all with the password `AtlasDemo-2026!`.
 Maya Fakhoury is the client with a workout waiting today. Beside either cast it builds TB Gym's own
 coaching space, marked as the house (notes plan N9a2), with `nadim@` (owner) and `joelle@` (coach) at
-`tbgym.example`; its settings stay empty, so its sign-up is closed until a platform admin fills them on
-the House page and (since the trainee fix plan's T4a) its exercise library holds an exercise in use, loaded by
-`house-library` or added by its staff.
+`tbgym.example`. Since the trainee fix plan's T24a it is filled as TB Gym would fill it: a made-up platform admin,
+`admin@tbgym.example`, fills its settings (sign-ups a week, then lowered so this week is full; age; routines and own
+exercises on Free; a sample WhatsApp number and hours; the coach's card, no photo; the Whish number and Max's places
+only while an ask needs them); Joelle builds its library, Full Body Starter (start here) and Strength Base 1 and 2,
+and six dishes per 100 g from Hoteit et al. 2021's Table 2, each crediting the paper; Nadim sells Pro (5 weeks,
+USD 10) and Max (5 weeks, USD 60). Trainees sign up through the public door; each with a place is past the first
+run, so opens on Today: joined today, the starter's session today, its week done today (the full ring), a rest
+day after a session (the dinner face), workouts of one's own with routines, Pro in Strength Base 1 with a target,
+Max with a meal plan, an open ask with the money said sent, one waiting on a full week, and earlier weeks' joiners
+for the first weeks' table. The command's summary prints their sign-ins (`first.last@mail.example`, the same
+password) and what each shows; a build on a Monday cannot show the full ring or the dinner face and says so. Every
+figure is a sample or the paper's, none the owner's. `--house closed` (what `test-copy-demo.ps1` passes) then closes
+the house's sign-up, empties its WhatsApp number and revokes the admin's grant, for a copy that leaves the laptop.
 
 ---
 

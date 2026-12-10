@@ -9,7 +9,7 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// Who and what the Atlas Performance demo contains. Every person is fictional; days are relative to
 /// the day the command runs (0 is today, -7 is a week ago), so the demo always looks current.
 /// </summary>
-internal static class DemoWorkspaceCast
+internal static partial class DemoWorkspaceCast
 {
     public const string WorkspaceName = "Atlas Performance";
     public const string TimeZoneId = "Asia/Beirut";
@@ -20,8 +20,9 @@ internal static class DemoWorkspaceCast
 
     /// <summary>
     /// TB Gym's own coaching space, the house (notes plan N9a2, ADR 0041), built beside either cast and the same
-    /// in both: an owner and a coach of its own, both made up. Its settings stay empty, so its sign-up is closed
-    /// until a platform admin fills them in the app (CLI-023); the demo writes no figure.
+    /// in both: an owner and a coach of its own, both made up. Since the trainee fix plan's T24a a made-up platform
+    /// admin fills its settings and its staff fill its library, programs, foods and plans, and trainees sign up on
+    /// every plan (<c>DemoWorkspaceCast.House.cs</c>); every figure is a sample, none the owner's.
     /// </summary>
     public const string HouseName = "TB Gym coaching space";
 
@@ -650,7 +651,8 @@ internal static class DemoWorkspaceCast
             new DemoStaff("omar", "Omar", "Nassar", "omar@atlas.example"),
         ],
         AtlasClients,
-        AtlasPendingInvites);
+        AtlasPendingInvites,
+        HouseTrainees);
 
     /// <summary>
     /// The same people for the pictures on the public homepage (UI plan R6.2d, <c>--cast sample</c>):
@@ -684,7 +686,8 @@ internal sealed record DemoStaff(string Key, string FirstName, string LastName, 
 
 /// <summary>
 /// The people of one demo and the business they belong to. The content (exercises, programs, products,
-/// the check-in form, the meal plan) is the same whichever cast is built; only who is there changes.
+/// the check-in form, the meal plan) is the same whichever cast is built; only who is there changes. The house's
+/// trainees ride with the cast, so the sample cast's house has first names too (T24a).
 /// </summary>
 internal sealed record DemoPeople(
     string WorkspaceName,
@@ -692,7 +695,8 @@ internal sealed record DemoPeople(
     DemoStaff Owner,
     IReadOnlyList<DemoStaff> Coaches,
     IReadOnlyList<DemoClient> Clients,
-    IReadOnlyList<DemoPendingInvite> PendingInvites)
+    IReadOnlyList<DemoPendingInvite> PendingInvites,
+    IReadOnlyList<DemoHouseTrainee> HouseTrainees)
 {
     /// <summary>A client's place in the cast, which keeps their story the same in any subset.</summary>
     public int IndexOf(DemoClient client) => Clients.ToList().IndexOf(client);
@@ -702,7 +706,8 @@ internal sealed record DemoPeople(
 
     /// <summary>
     /// The same people with every last name cut to its initial, mail at another address, and the business
-    /// renamed wherever a message says its short name ("Welcome to Atlas, Maya!").
+    /// renamed wherever a message says its short name ("Welcome to Atlas, Maya!"). The house's trainees lose their
+    /// last names the same way; the house's staff and platform admin keep theirs.
     /// </summary>
     public DemoPeople AsFirstNameCast(string workspaceName, string shortName, string staffMailDomain)
     {
@@ -727,7 +732,9 @@ internal sealed record DemoPeople(
             {
                 LastName = Initial(invite.LastName),
                 Email = $"{invite.FirstName}.{invite.LastName[0]}@mail.example".ToLowerInvariant(),
-            })]);
+            })],
+            // The house's trainees follow the cast that builds the house (T24a); its staff keep their names.
+            [.. HouseTrainees.Select(trainee => trainee with { LastName = Initial(trainee.LastName) })]);
     }
 
     private static string Initial(string lastName) => $"{char.ToUpperInvariant(lastName[0])}.";

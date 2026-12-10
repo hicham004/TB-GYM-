@@ -253,6 +253,23 @@ try {
     $hero = if ($HeroName) { $HeroName } else { 'Maya' }
     Write-Host "  The client, $hero (phone):     maya.fakhoury@mail.example    AtlasDemo-2026!"
     Write-Host '  The coach, Lea (laptop):      lea@atlas.example             AtlasDemo-2026!'
+    # TB Gym's own space, the house (trainee plan T24a), with the same password; the demo's summary above names
+    # every trainee and what each shows, and says so when a Monday's build cannot show the full ring.
+    Write-Host '  TB Gym, the house, same password:'
+    Write-Host '    Platform admin (laptop)     admin@tbgym.example           the House page'
+    Write-Host '    Its owner, Nadim (laptop)   nadim@tbgym.example           First weeks, This month'
+    Write-Host '    Its coach, Joelle (laptop)  joelle@tbgym.example          Joe''s ask in Needs you, Mira on Max'
+    Write-Host '    Trainees (phone)            lara.nehme@mail.example       Free, joined today'
+    Write-Host '                                fadi.mrad@mail.example        Free, the starter''s Day A today'
+    Write-Host '                                hiba.jaber@mail.example       Free, the starter''s week 1 done today'
+    Write-Host '                                rima.aboud@mail.example       Free, a rest day after a session'
+    Write-Host '                                wael.saab@mail.example        Free, workouts of their own and routines'
+    Write-Host '                                sami.chidiac@mail.example     Pro, Strength Base 1 and a target'
+    Write-Host '                                mira.sleiman@mail.example     Max, a coach and a meal plan'
+    Write-Host '                                joe.bitar@mail.example        Free, asked for Pro, money sent'
+    Write-Host '                                ali.hamieh@mail.example       Free, joined three weeks ago'
+    Write-Host '    Waiting for a place (phone) tala.azzi@mail.example        the waiting screen, no profile'
+    Write-Host '    On a Monday Hiba and Rima show less than this; the summary says what.'
     Write-Host ''
     Write-Host '  The phone shows a certificate warning once, because the certificate is this laptop''s own:'
     Write-Host "  tap Advanced, then Proceed to $primary. Sign in as $hero and keep the tab open."

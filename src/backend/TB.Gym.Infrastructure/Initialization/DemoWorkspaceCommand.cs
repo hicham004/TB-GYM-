@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.Identity;
+using TB.Gym.Modules.Tenancy;
 using TB.Gym.SharedKernel;
 
 namespace TB.Gym.Infrastructure.Initialization;
@@ -20,15 +21,20 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// dotnet run --project src/backend/TB.Gym.Api -- demo-workspace
 /// dotnet run --project src/backend/TB.Gym.Api -- demo-workspace --password "Another-Pass-1"
 /// dotnet run --project src/backend/TB.Gym.Api -- demo-workspace --cast sample
+/// dotnet run --project src/backend/TB.Gym.Api -- demo-workspace --house closed
 /// </code>
 /// It applies pending migrations, then refuses if the workspace already exists. Dates are relative to
 /// the day it runs, so rebuild it (drop the development database and run it again) before a demo.
 /// <c>--cast sample</c> builds the same people as a first-name cast in "Oakline Strength", for the
 /// pictures on the public homepage (UI plan R6.2d); the owner's own demo keeps its names.
 /// <para>
-/// Beside either cast it builds TB Gym's own coaching space, marked as the house with its settings empty and no
-/// exercise in its library, so its sign-up stays closed (notes plan N9a2, CLI-024 v2); a database that already has a
-/// house keeps it as it is.
+/// Beside either cast it builds TB Gym's own coaching space, marked as the house (notes plan N9a2), and since the
+/// trainee fix plan's T24a fills it as its people would: a made-up platform admin fills its settings, its staff its
+/// library, programs, foods and plans, and trainees on every plan sign up through the public door and end the first
+/// run, each with a place opening on Today. Every figure is a sample or a named source's. A database that already has
+/// a house keeps it as it is. <c>--house closed</c>, for a copy that leaves this computer (scripts/test-copy-demo.ps1),
+/// then closes the house's sign-up, empties its sample WhatsApp number and revokes the platform admin's grant, so the
+/// shared demo password opens no global role there.
 /// </para>
 /// </remarks>
 public static class DemoWorkspaceCommand
@@ -62,11 +68,11 @@ public static class DemoWorkspaceCommand
         ArgumentNullException.ThrowIfNull(output);
         if (!DemoWorkspaceOptions.TryParse(args, out var options))
         {
-            await output.WriteLineAsync($"Usage: {Name} [--password <password>] [--cast atlas|sample]");
+            await output.WriteLineAsync($"Usage: {Name} [--password <password>] [--cast atlas|sample] [--house closed]");
             return 2;
         }
 
-        return await RunAsync(services, options.Password, output, options.People, cancellationToken);
+        return await RunAsync(services, options.Password, output, options.People, cancellationToken, options.CloseHouse);
     }
 
     /// <summary>Builds the demo for the given people, which lets the integration test run with a few of its clients.</summary>
@@ -75,7 +81,8 @@ public static class DemoWorkspaceCommand
         string password,
         TextWriter output,
         DemoPeople people,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool closeHouse = false)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(output);
@@ -125,7 +132,66 @@ public static class DemoWorkspaceCommand
         }
 
         await WriteSummaryAsync(output, tally, password, people);
-        return 0;
+        return closeHouse && !await CloseHouseAsync(services, output, cancellationToken) ? 1 : 0;
+    }
+
+    /// <summary>
+    /// For a copy that leaves this computer (<c>--house closed</c>, scripts/test-copy-demo.ps1): the platform admin closes
+    /// the house's sign-up and empties its sample WhatsApp number and hours through the House page's service, then the
+    /// operator's command revokes the admin's grant. The shared password then opens no global role on the copy, and no
+    /// visitor is offered a chat with a sample number.
+    /// </summary>
+    private static async Task<bool> CloseHouseAsync(IServiceProvider services, TextWriter output, CancellationToken cancellationToken)
+    {
+        var email = DemoWorkspaceCast.PlatformAdmin.Email;
+        Guid adminId;
+        Guid houseId;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var admin = await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByEmailAsync(email);
+            var house = await scope.ServiceProvider.GetRequiredService<GymDbContext>().Tenants
+                .Where(tenant => tenant.IsHouse)
+                .Select(tenant => (Guid?)tenant.Id)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (admin is null || house is null)
+            {
+                await output.WriteLineAsync("This database has no demo platform admin, so its house was left as it was.");
+                return true;
+            }
+
+            (adminId, houseId) = (admin.Id, house.Value);
+        }
+
+        var requests = new DemoRequests(services);
+        var actor = new DemoActor(adminId, houseId);
+        foreach (var setting in new[] { HouseSetting.SignUpsPerWeek, HouseSetting.ContactWhatsApp, HouseSetting.ContactWhatsAppHours })
+        {
+            var house = await requests.AsAsync<IHouseAdminService, HouseAdminView>(actor, service => service.GetAsync(cancellationToken));
+            if (house.Settings.SingleOrDefault(item => item.Setting == setting) is not { Value: not null } current)
+            {
+                continue;
+            }
+
+            var changed = await requests.AsAsync<IHouseAdminService, HouseSettingResult>(
+                actor,
+                service => service.ChangeSettingAsync(setting, new ChangeHouseSettingRequest(null, current.Version), cancellationToken));
+            if (changed.Status != HouseSettingStatus.Changed)
+            {
+                await output.WriteLineAsync($"Closing the house failed at {setting}: {changed.Status}.");
+                return false;
+            }
+        }
+
+        using var said = new StringWriter();
+        if (await PlatformAdminCommand.RunAsync(services, [PlatformAdminCommand.Name, "revoke", email], said) != 0)
+        {
+            await output.WriteLineAsync($"Revoking {email} failed: {said.ToString().Trim()}");
+            return false;
+        }
+
+        await output.WriteLineAsync(
+            $"For a copy: {DemoWorkspaceCast.HouseName}'s sign-up is closed, its WhatsApp number emptied, and {email} is no longer a platform admin.");
+        return true;
     }
 
     private static async Task WriteSummaryAsync(
@@ -159,23 +225,47 @@ public static class DemoWorkspaceCommand
         await output.WriteLineAsync();
         if (tally.House)
         {
-            await output.WriteLineAsync(
-                $"{DemoWorkspaceCast.HouseName} is the house; its sign-up stays closed until a platform admin fills its settings and its exercise library holds an exercise in use:");
-            await output.WriteLineAsync($"  Owner   {DemoWorkspaceCast.HouseOwner.Email}");
-            await output.WriteLineAsync($"  Coach   {DemoWorkspaceCast.HouseCoach.Email}");
+            await WriteHouseSummaryAsync(output, tally, people);
         }
         else
         {
             await output.WriteLineAsync("This database already had a house, which is left as it was.");
         }
     }
+
+    /// <summary>The house's sign-ins (T24a), each with what it shows, the same password as the rest.</summary>
+    private static async Task WriteHouseSummaryAsync(TextWriter output, DemoWorkspaceTally tally, DemoPeople people)
+    {
+        await output.WriteLineAsync(
+            $"{DemoWorkspaceCast.HouseName} is the house, its sign-up open and this week full at {tally.HouseJoinedThisWeek}: " +
+            $"{tally.HouseTrainees} trainees with a place and {tally.HouseWaiting} waiting, " +
+            $"{tally.HouseWorkouts} workouts ({tally.HouseSets} sets). Each trainee with a place opens on Today:");
+        await output.WriteLineAsync($"  Admin   {DemoWorkspaceCast.PlatformAdmin.Email} (platform admin: the House page)");
+        await output.WriteLineAsync($"  Owner   {DemoWorkspaceCast.HouseOwner.Email}");
+        await output.WriteLineAsync($"  Coach   {DemoWorkspaceCast.HouseCoach.Email}");
+        var width = people.HouseTrainees.Max(trainee => trainee.Email.Length);
+        foreach (var trainee in people.HouseTrainees)
+        {
+            await output.WriteLineAsync($"  Trainee {trainee.Email.PadRight(width)}  {trainee.Shows}");
+        }
+
+        if (tally.HouseWeekFirstDay)
+        {
+            var weekDone = people.HouseTrainees.Single(trainee => trainee.Story == DemoHouseStory.WeekDone);
+            var restDay = people.HouseTrainees.Single(trainee => trainee.Story == DemoHouseStory.RestDay);
+            await output.WriteLineAsync(
+                $"  Built on the house week's first day (Monday in Beirut), which has no earlier day: {weekDone.FirstName} did " +
+                $"Day A today, not the whole week, and {restDay.FirstName}'s Day A is due today, so the full ring and " +
+                "the dinner face cannot show. Build it again from Tuesday to see them.");
+        }
+    }
 }
 
 /// <summary>What the command was asked for: the shared password and which people to build.</summary>
-internal sealed record DemoWorkspaceOptions(string Password, DemoPeople People)
+internal sealed record DemoWorkspaceOptions(string Password, DemoPeople People, bool CloseHouse = false)
 {
     /// <summary>
-    /// <c>demo-workspace [--password &lt;password&gt;] [--cast atlas|sample]</c>, in any order. Anything else
+    /// <c>demo-workspace [--password &lt;password&gt;] [--cast atlas|sample] [--house closed]</c>, in any order. Anything else
     /// is a usage error, so a mistyped option never quietly builds the wrong demo.
     /// </summary>
     public static bool TryParse(IReadOnlyList<string> args, [NotNullWhen(true)] out DemoWorkspaceOptions? options)
@@ -188,6 +278,7 @@ internal sealed record DemoWorkspaceOptions(string Password, DemoPeople People)
 
         var password = DemoWorkspaceCommand.DefaultPassword;
         var people = DemoWorkspaceCast.Atlas;
+        var closeHouse = false;
         for (var index = 1; index < args.Count; index += 2)
         {
             if (index + 1 >= args.Count || string.IsNullOrWhiteSpace(args[index + 1]))
@@ -206,12 +297,15 @@ internal sealed record DemoWorkspaceOptions(string Password, DemoPeople People)
                 case ("--cast", "sample"):
                     people = DemoWorkspaceCast.Sample;
                     break;
+                case ("--house", "closed"):
+                    closeHouse = true;
+                    break;
                 default:
                     return false;
             }
         }
 
-        options = new DemoWorkspaceOptions(password, people);
+        options = new DemoWorkspaceOptions(password, people, closeHouse);
         return true;
     }
 }

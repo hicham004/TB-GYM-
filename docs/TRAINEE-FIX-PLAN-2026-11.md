@@ -259,9 +259,10 @@ check, not a gallery for the owner: the chat looks at each one for words that ov
 weak contrast and a control under the dock, which tests miss. A screen a trainee sees: 390 px, 360 px at 200%
 text, and dark; a coach's screen: 390 px and 1440 px; each also by keyboard (the coachless plan's default 15). Axe
 clean, no sideways scroll, and at 200% no two words
-overlap (the first review's sweep passed while day names collided). The report names the stills. The demo's house
-has no trainee until T24a, so a row signs its own trainees up, as `artifacts/review-trainees/` did (its scripts are
-a model, not a dependency).
+overlap (the first review's sweep passed while day names collided). The report names the stills. Since T24a the
+demo's house has trainees on every plan, each with a place past the first run, and one waiting on a full week (the demo
+command's summary names them and what each shows); a row that needs another state still signs its own trainees up, as
+`artifacts/review-trainees/` did (its scripts are a model, not a dependency).
 
 **Choices.** A technical question is the chat's. A product choice the row does not settle is built the way
 closest to section 3 and listed there under "Waiting for the owner" (the row, the question, what was built,
@@ -9585,6 +9586,29 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   and names no motion otherwise. Built: nothing moves for anyone; Show draws the figure and the line at once, with
   neither W13's draw nor its fade. The other way: W13's 200 ms fade on the chart as it comes back. Recommendation:
   keep; a safety switch should answer at once, and a figure counting up again would put the weight back in the eye.
+- **T24a · the demo's platform admin has a space of its own.** No application service makes an account without a
+  space, so the made-up admin (`admin@tbgym.example`) signs up as a coach, as `setup.mjs` did, which opens a third space,
+  "TB Gym admin", beside Atlas and the house (Platform billing lists it), and is then granted by the platform-admin
+  command. The other way: make the account as the development seed makes its own, through Identity's user manager with
+  no space, outside the services. Recommendation: keep; every step stays on a door the product has.
+- **T24a · six of Table 2's ten dishes.** Built: Moujadara, Foul moudamas, Shawarma dajaj, Kafta wa batata, Yakhnet
+  Fassoulia and Yakhnet Bamia, per 100 g as Table 2 gives them, fibre 0 (the table has none), the paper's energy kept
+  as the provider's calories, and no allergen declared (the paper names none). Left out: Riz a dajaj, Sayadiah, Fattoush
+  and Tabboula, whose nuts, fish or wheat would need an allergen the paper does not state. The other way: all ten, with
+  the allergens a cookbook recipe implies. Recommendation: keep; an allergen guessed from a recipe is worse than none.
+- **T24a · the demo's WhatsApp and Whish numbers are samples in Lebanon's format.** Built: "+96170000000" for TB Gym's
+  WhatsApp and "+961 70 000 000" for Whish, as `setup.mjs` and the tests use, and "+961 71 1xx 2xx" for the numbers
+  trainees say they sent from. A "WhatsApp us" link tapped in a demo opens a chat with that number, which may be
+  someone's. The other way: leave the WhatsApp number empty in the demo, so no link shows. Recommendation: keep for
+  the screens, and never tap the link in a demo; CX10b puts the company's number on the real house. A copy that leaves
+  this computer (`--house closed`, which the test copy's script passes) empties the number, closes the house's sign-up
+  and takes the made-up admin's platform role away, since a copy shares one password.
+- **T24a · Max asks again what the first run asked.** Seen in this row's live pass, not built here (outside the row): a
+  trainee who gave the first run's answers on Free and then books Max finds Max's "Three quick questions" on Today
+  (T4b, CX13c), which ask the training goal and background again, because the profile stays not started. Built: the
+  demo's Max trainee answers them, as a Max trainee would on opening Today. The other way: the card starts from the
+  first run's kept answers, or Max skips it when they exist. Recommendation: the other way, in the row that next
+  touches Max's Today.
 
 ## 4. Where each finding went
 

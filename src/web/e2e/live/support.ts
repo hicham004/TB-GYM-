@@ -10,7 +10,7 @@ import { expect, test as base, type Page } from '@playwright/test';
 /** The origin under test, or undefined when the live suite should be skipped. */
 export const LIVE_URL = process.env['TB_GYM_LIVE_URL'];
 
-/** Every Atlas demo account signs in with this (DemoWorkspaceCommand.DefaultPassword). */
+/** Every demo account, Atlas's and the house's, signs in with this (DemoWorkspaceCommand.DefaultPassword). */
 export const DEMO_PASSWORD = 'AtlasDemo-2026!';
 
 export const ACCOUNTS = {
@@ -29,6 +29,19 @@ export const ACCOUNTS = {
   karl: 'karl.matar@mail.example',
   lynn: 'lynn.boukhalil@mail.example',
   tarek: 'tarek.ghanem@mail.example',
+  // TB Gym's own space, the house (trainee plan T24a): what each shows is in the demo command's summary.
+  platformAdmin: 'admin@tbgym.example',
+  houseOwner: 'nadim@tbgym.example',
+  houseCoach: 'joelle@tbgym.example',
+  houseJoinedToday: 'lara.nehme@mail.example',
+  houseStartsToday: 'fadi.mrad@mail.example',
+  houseWeekDone: 'hiba.jaber@mail.example',
+  houseRestDay: 'rima.aboud@mail.example',
+  houseLogsAlone: 'wael.saab@mail.example',
+  housePro: 'sami.chidiac@mail.example',
+  houseMax: 'mira.sleiman@mail.example',
+  houseAskSent: 'joe.bitar@mail.example',
+  houseWaiting: 'tala.azzi@mail.example',
 } as const;
 
 export const test = base;

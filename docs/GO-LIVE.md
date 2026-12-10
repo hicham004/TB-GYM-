@@ -181,6 +181,8 @@ and pages take 4-15 seconds instead of about one.
 2. With Docker running, load the demo workspace:
    `.\scripts\test-copy-demo.ps1 -DatabaseUrl '<External Database URL>'` (tb-gym-test-db > Connect >
    External). It replaces whatever the copy held, and prints the sign-in emails and their password.
+   TB Gym's own space comes with its sign-up closed and no platform admin: grant one with
+   `bash /app/start.sh platform-admin grant <email>` only for someone who runs the copy.
 3. To update the copy, push to GitHub, then Manual Deploy > Deploy latest commit, and check its
    edge with `.\scripts\edge-proof.ps1 -Url <the copy's link>`. To remove it, delete the service and
    the database in Render.

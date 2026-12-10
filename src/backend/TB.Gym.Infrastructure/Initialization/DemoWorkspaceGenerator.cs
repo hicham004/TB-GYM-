@@ -447,10 +447,11 @@ internal sealed partial class DemoWorkspaceGenerator
     }
 
     /// <summary>
-    /// The owner confirms their address as they would from the email, without a mailbox: the link's page, where the
-    /// password is chosen and the documents in force for an owner are accepted (T2c).
+    /// Someone confirms their address as they would from the email, without a mailbox: the link's page, where the
+    /// password is chosen and the documents in force for them are accepted (T2c). <paramref name="who"/> names them in
+    /// a failure.
     /// </summary>
-    private async Task<Guid> ConfirmEmailAsync(string email, IReadOnlyList<Guid> legalDocuments)
+    private async Task<Guid> ConfirmEmailAsync(string email, IReadOnlyList<Guid> legalDocuments, string who = "the owner")
     {
         Guid userId;
         string? confirmation = null;
@@ -458,7 +459,7 @@ internal sealed partial class DemoWorkspaceGenerator
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var user = await users.FindByEmailAsync(email)
-                ?? throw new DemoStepFailedException("confirm the owner's email", "The account was not created.");
+                ?? throw new DemoStepFailedException($"confirm {who}'s email", "The account was not created.");
             userId = user.Id;
             if (!user.EmailConfirmed)
             {
@@ -475,7 +476,7 @@ internal sealed partial class DemoWorkspaceGenerator
                     token));
             Require(
                 confirmed.Status == EmailConfirmationStatus.Confirmed,
-                "confirm the owner's email",
+                $"confirm {who}'s email",
                 confirmed.PasswordErrors is { Count: > 0 } errors ? string.Join(" ", errors) : (object)confirmed.Status);
         }
 
@@ -521,4 +522,19 @@ internal sealed class DemoWorkspaceTally
 
     /// <summary>Whether TB Gym's own coaching space was built this time (notes plan N9a2).</summary>
     public bool House { get; set; }
+
+    /// <summary>The house's trainees with a place (T24a), the one waiting for a place apart.</summary>
+    public int HouseTrainees { get; set; }
+
+    public int HouseWaiting { get; set; }
+
+    public int HouseWorkouts { get; set; }
+
+    public int HouseSets { get; set; }
+
+    /// <summary>This week's joiners when the house's week was made full.</summary>
+    public int HouseJoinedThisWeek { get; set; }
+
+    /// <summary>Built on a house week's first day, which has no earlier day for the full ring or the dinner face.</summary>
+    public bool HouseWeekFirstDay { get; set; }
 }
