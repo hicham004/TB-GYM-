@@ -2880,3 +2880,59 @@ test.describe('Today’s plate line (the trainee fix plan’s CX17c)', () => {
     await expect(page.locator('app-client-today')).not.toContainText('Your plate');
   });
 });
+
+test.describe('Today’s plate line while I’m fasting (the trainee fix plan’s CX38b)', () => {
+  const FASTING_LINE =
+    'Your plate while you fast: the same plate at iftar and suhoor, with protein at both. More in Food.';
+
+  for (const [width, height, look] of [
+    [390, 844, 'light'],
+    [360, 780, '200%'],
+    [390, 844, 'dark'],
+  ] as const) {
+    test(`at ${width}px${look === 'light' ? '' : `, ${look},`} a Pro trainee reads the same plate at iftar and suhoor, “More in Food” a 44 px link to Food`, async ({
+      page,
+    }) => {
+      await keepFasting(page, MAYA.id, { fasting: TODAY });
+      if (look === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+      await openTraineeToday(page, width, height, { tier: 'ProPlus' });
+      if (look === '200%') {
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      }
+      const line = page.locator('.today-below [data-plate-line]');
+      await expect(line).toHaveText(FASTING_LINE);
+      const link = line.getByRole('link', { name: 'More in Food' });
+      await expect(link).toHaveAttribute('href', '/food');
+      await link.scrollIntoViewIfNeeded();
+      const box = (await link.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(
+        await link.evaluate((element) => {
+          const { left, top, width: w, height: h } = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(left + w / 2, top + h / 2);
+          return hit !== null && element.contains(hit);
+        }),
+      ).toBe(true);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx38b-today-plate-line-${width}-${look}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('a Max trainee reads it too, and a Free trainee reads no plate line while fasting', async ({
+    page,
+  }) => {
+    await keepFasting(page, MAYA.id, { fasting: TODAY });
+    await openTraineeToday(page, 390, 844, { tier: 'Max', max: 'coached' });
+    await expect(page.locator('.today-below [data-plate-line]')).toHaveText(FASTING_LINE);
+
+    await openTraineeToday(page, 390, 844, { tier: 'Free' });
+    await expect(page.locator('.today-below')).not.toHaveClass(/today-below--waiting/);
+    await expect(page.locator('app-today-plan-line')).toBeAttached();
+    await expect(page.locator('[data-plate-line]')).toHaveCount(0);
+    await expect(page.locator('app-client-today')).not.toContainText('Your plate');
+  });
+});

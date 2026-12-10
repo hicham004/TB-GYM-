@@ -223,3 +223,16 @@ h3 {
 .cautions {
   gap: var(--space-8);
 }
+
+// While "I'm fasting" is on (CX38b): three lines above the plate, the sources under them; no number, nothing coloured.
+.fast-lines {
+  display: grid;
+  gap: var(--space-8);
+  line-height: 1.5;
+}
+.fast-lines strong {
+  font-weight: 600;
+}
+.fast .source-link {
+  overflow-wrap: anywhere;
+}

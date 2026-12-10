@@ -1,12 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Checkbox } from '../../ui/checkbox';
 import { Control } from '../../ui/field';
-import { Fasting } from './fasting';
-
-/** Aspetar's Ramadan guidelines (CC BY-NC-ND: linked, never adapted). */
-export const ASPETAR_RAMADAN = 'https://pubmed.ncbi.nlm.nih.gov/37682254/';
-/** The British Dietetic Association on sport and exercise during Ramadan. */
-export const BDA_RAMADAN = 'https://www.bda.uk.com/resource/sport-and-exercise-during-ramadan.html';
+import { ASPETAR_RAMADAN, BDA_RAMADAN, Fasting } from './fasting';
 
 let nextId = 0;
 

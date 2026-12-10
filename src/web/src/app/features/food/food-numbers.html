@@ -44,6 +44,12 @@
               <p class="muted" data-own>{{ words }}</p>
             }
           </div>
+          @if (fastingOn()) {
+            <!-- While "I'm fasting" is on (CX38b item 3, L140): the same target, split between the two meals. -->
+            <p class="line" data-fasting-split i18n>
+              While you fast, split it between iftar and suhoor, with protein at both.
+            </p>
+          }
           @for (line of shown.lines; track $index) {
             <p class="line" data-numbers-line>
               {{ line.text }}

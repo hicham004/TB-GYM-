@@ -9508,6 +9508,17 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   for people who exercise; Aspetar, 3 to 4 for athletes), so Food says "Drink water through the evening, between iftar
   and suhoor." with both linked. Protein at both meals is the coachless review's reading of the two, for the dietitian
   to confirm. The other way: one figure, named with its source. Recommendation: the dietitian picks.
+- **CX38b · where "While you fast" stands.** The row says "above the plate". Built: a panel of its own heading the
+  guide, before "Your *plate.*" (so first on Food while numbers are off), "Iftar:" and "Suhoor:" in bold as each line's
+  lead. The other way: inside the plate's panel, between the hand sentence and the drawing. Recommendation: keep; a
+  fasting reader meets it first, and the plate below reads as the one it means.
+- **CX38b · which targets the split line follows.** Built: under the target in force, a number of one's own included
+  (it is split the same way); not under a Max meal plan's own targets, where the coach's numbers win and Max reads the
+  meal plan's line instead. The other way: the worked-out target only, or the meal plan's targets too.
+  Recommendation: keep.
+- **CX38b · Max's line under the meal plan.** Built: in the meal plan's card whenever it shows to a Max reader with the
+  switch on, a paused or ended plan's card included, "Messages" named as text (the dock holds Messages). The other
+  way: "Messages" a link to `/messages`, and the line only while Nutrition is allowed. Recommendation: keep.
 - **CX30 · the privacy page and the number.** WhatsApp (Meta) is named on the privacy page as a channel the person
   chooses (the coachless plan's 3.10 and its safety review S8): the lawyer's words, which no chat writes. The setting
   takes the company's WhatsApp Business number, never a personal phone, and the hours the owner's team answers; empty

@@ -45,6 +45,8 @@ interface Answers {
   readonly plans?: () => Promise<HousePlans>;
   /** CX39a's target read behind "Your numbers." on Pro and Max (CX17b2). */
   readonly target?: () => Promise<OwnNumbersView>;
+  /** "I'm fasting" on this phone since this day, or off (CX38a; CX38b reads it on Food). */
+  readonly fasting?: string | null;
 }
 
 /** The profile the guard read, for each voice (T3's `voiceOf`). */
@@ -109,7 +111,7 @@ async function render(answers: Answers = {}) {
         provide: BodyDataConsentApi,
         useValue: { read: vi.fn(() => Promise.resolve(BODY_DATA_NOT_DUE)), accept: vi.fn() },
       },
-      fakeFasting(null).provider,
+      fakeFasting(answers.fasting ?? null).provider,
       {
         provide: ClientAccessStore,
         useValue: fakeClientAccess({
@@ -720,5 +722,90 @@ describe('Food', () => {
       voice: 'max',
     });
     expect(link(max.host).getAttribute('href')).toBe('/get-help');
+  });
+});
+
+/** The trainee fix plan's CX38b: Food while “I’m fasting” is on (Q14 (a), L140, L141). */
+describe('Food while fasting', () => {
+  const ON = '2027-02-20';
+  const MAX_LINE =
+    'Your coach doesn’t see I’m fasting. Tell them in Messages, so your meal plan fits.';
+  const PREGNANCY = 'Pregnant or breastfeeding? Don’t aim to lose fat now; ask your doctor.';
+  const words = (element: Element | null) =>
+    (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem(CHECK_KEY, 'none');
+  });
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.clear();
+    sessionStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('tells Max under the meal plan that the coach doesn’t see it, and says nothing there while it is off', async () => {
+    const max = await render({
+      day: () => Promise.resolve(maxMealPlanDay()),
+      nutrition: 'Granted',
+      voice: 'max',
+      fasting: ON,
+    });
+    const card = max.host.querySelector('[data-meal-plan]')!;
+    const line = card.querySelector('[data-meal-plan-fasting]')!;
+    expect(words(line)).toBe(MAX_LINE);
+    expect(
+      card.querySelector('a')!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The same plate at iftar and suhoor for Max too, in the guide.
+    expect(max.host.querySelector('[data-plate-fasting]')).not.toBeNull();
+    TestBed.resetTestingModule();
+
+    const off = await render({
+      day: () => Promise.resolve(maxMealPlanDay()),
+      nutrition: 'Granted',
+      voice: 'max',
+    });
+    expect(off.host.querySelector('[data-meal-plan]')).not.toBeNull();
+    expect(off.host.querySelector('[data-meal-plan-fasting]')).toBeNull();
+    expect(off.host.querySelector('[data-plate-fasting]')).toBeNull();
+  });
+
+  it('gives Pro the guide’s part and the split under the target, with no coach and no losing words but the pregnancy line', async () => {
+    const { host, text, fixture } = await render({
+      day: () => Promise.resolve(proTargetDay()),
+      fasting: ON,
+    });
+    await settle(fixture);
+    expect(host.querySelector('[data-plate-fasting]')).not.toBeNull();
+    expect(host.querySelector('[data-numbers] [data-fasting-split]')).not.toBeNull();
+    expect(host.querySelector('[data-meal-plan-fasting]')).toBeNull();
+    expect(text()).not.toMatch(/coach/i);
+    expect(text()).toContain(PREGNANCY);
+    expect(text().replace(PREGNANCY, '')).not.toMatch(/\blos(e|ing)\b/i);
+  });
+
+  it('keeps the guide’s part with numbers off, and no split while no number shows', async () => {
+    const { host } = await render({
+      day: () => Promise.resolve(proDay({ numbersOff: true })),
+      fasting: ON,
+    });
+    expect(host.querySelector('[data-numbers-off]')).not.toBeNull();
+    expect(host.querySelector('[data-plate-fasting]')).not.toBeNull();
+    expect(host.querySelector('[data-fasting-split]')).toBeNull();
+  });
+
+  it('leaves Free’s log as it is: the same page, word for word, with no iftar or suhoor', async () => {
+    const day = () => Promise.resolve(freeDay());
+    const off = await render({ day });
+    const before = off.text();
+    TestBed.resetTestingModule();
+
+    const on = await render({ day, fasting: ON });
+    expect(on.text()).toBe(before);
+    expect(on.text()).not.toMatch(/iftar|suhoor|while you fast/i);
+    expect(on.host.querySelector('[data-plate-fasting], [data-fasting-split]')).toBeNull();
   });
 });

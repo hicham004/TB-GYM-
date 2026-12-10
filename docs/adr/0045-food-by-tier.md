@@ -32,6 +32,9 @@ as today. The lawyer's note of 2 December: Food opens once it is built, with the
 - Pro's weekly moves (CX39b, 2026-12-06): a worked-out target moves each week from what the log and a Max meal plan's
   daily logs say was eaten and how the weight trend moved (NUT-018), so Pro's numbers read the log Free also keeps; a
   number of one's own never moves, and Free has no target to move.
+- Ramadan (CX38b, 2026-12-10; Q14 (a)): while "I'm fasting" is on, on the phone alone, the plate guide's iftar and
+  suhoor part is Pro's and Max's with the guide; the target keeps its number and guards, split between iftar and
+  suhoor in words only (L140); no line words losing fat; Free's log does not change. Nothing reaches the server.
 
 ## Other ways
 

@@ -528,10 +528,12 @@ export class ClientToday {
    * Today's plate line (the trainee fix plan's CX17c item 9), after the one ask: a trainee of TB Gym's own space on Pro
    * or Max by their own profile, the tier CX17a's `macrosShown` follows, so Today asks nothing more. None on Free, for a
    * coach's client, a blocked trainee or a profile not known. The same on every day, numbers on or off: it holds none.
+   * While "I'm fasting" is on it names the same plate at iftar and suhoor (CX38b item 5).
    */
-  protected readonly plateLine = computed(() => {
+  protected readonly plateLine = computed<'plate' | 'fasting' | null>(() => {
     const tier = this.ownProfile()?.houseTier;
-    return this.inHouse() && (tier === 'ProPlus' || tier === 'Max');
+    if (!this.inHouse() || (tier !== 'ProPlus' && tier !== 'Max')) return null;
+    return this.fasting.on() ? 'fasting' : 'plate';
   });
 
   /** The week and the day's card, drawn in one frame once both have answered. */

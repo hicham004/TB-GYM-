@@ -26,6 +26,7 @@ import {
   workedOutTarget,
 } from '../src/testing/trainee-food-fixtures';
 import { personFacing } from './axe-target-size';
+import { keepFasting } from './fasting';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -1310,4 +1311,131 @@ test.describe('the plate guide', () => {
     await plate.scrollIntoViewIfNeeded();
     await expect(plate).toHaveScreenshot('plate-guide-390.png');
   });
+});
+
+// ---------- while I'm fasting (CX38b) ----------
+
+const fastingPart = (page: Page) => guide(page).locator('[data-plate-fasting]');
+const FASTING_LINES = [
+  'Iftar: break your fast, then fill your plate as usual.',
+  'Suhoor: the same plate, with protein. Try not to miss it.',
+  'Drink water through the evening, between iftar and suhoor.',
+];
+const SPLIT = 'While you fast, split it between iftar and suhoor, with protein at both.';
+
+test.describe('Food while I’m fasting', () => {
+  test.beforeEach(async ({ page }) => {
+    await keepFasting(page, SIGNED_IN_USER.id, { fasting: FOOD_TODAY });
+  });
+
+  test('Pro reads the same plate at iftar and suhoor above the plate, the target the same number split between them, and no losing words', async ({
+    page,
+  }) => {
+    await openFood(page, { tier: 'ProPlus', checked: true, entries: [BANANA_ENTRY] });
+    await expect(
+      fastingPart(page).getByRole('heading', { level: 2, name: 'While you fast' }),
+    ).toBeVisible();
+    await expect(fastingPart(page).locator('[data-plate-fasting-lines] li')).toHaveText(
+      FASTING_LINES,
+    );
+    const sources = fastingPart(page).locator('[data-plate-fasting-sources] a');
+    await expect(sources).toHaveText([
+      'Aspetar’s Ramadan guidelines (opens in a new tab)',
+      'The British Dietetic Association (opens in a new tab)',
+    ]);
+    for (const link of await sources.all()) {
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    // Above the plate, and the plate, its palms and the ten dishes as they are.
+    const order = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-plate-fasting], [data-plate-guide]')].map((element) =>
+        element.hasAttribute('data-plate-fasting') ? 'fasting' : 'plate',
+      ),
+    );
+    expect(order).toEqual(['fasting', 'plate']);
+    await expect(guide(page).locator('[data-palm]')).toHaveCount(4);
+    await expect(guide(page).locator('[data-dish]')).toHaveCount(10);
+    await expect(guide(page).locator('[data-goal-line]')).toHaveText([
+      'Keep your strength this month',
+    ]);
+    await expect(guide(page).locator('[data-plate-cautions]')).toContainText(
+      'Pregnant or breastfeeding? Don’t aim to lose fat now; ask your doctor.',
+    );
+
+    await expect(numbersSection(page).locator('.figure')).toHaveText([
+      'Protein · 1 g of 131 g',
+      'Calories · 107 kcal of 2,300 kcal',
+    ]);
+    await expect(numbersSection(page).locator('[data-fasting-split]')).toHaveText(SPLIT);
+    await howFold(page).click();
+    const how = numbersSection(page).locator('[data-how]');
+    await expect(how.locator('[data-how-row="goal"]')).toContainText(
+      'Keep your strength this month',
+    );
+    await expect(how.locator('[data-how-row="target"]')).toContainText(
+      '2,300 kcal, to the nearest 50 kcal',
+    );
+    await expect(numbersSection(page)).not.toContainText(/\blos(e|ing)\b/i);
+    await expect(food(page).locator('[data-meal-plan-fasting]')).toHaveCount(0);
+    await expect(food(page)).not.toContainText(/coach/i);
+  });
+
+  test('Max reads under the meal plan that the coach doesn’t see it, and the same plate in the guide', async ({
+    page,
+  }) => {
+    await openFood(page, { tier: 'Max', checked: true, mealPlanDay: true });
+    const card = food(page).locator('[data-meal-plan]');
+    await expect(card.locator('[data-meal-plan-fasting]')).toHaveText(
+      'Your coach doesn’t see I’m fasting. Tell them in Messages, so your meal plan fits.',
+    );
+    await expect(fastingPart(page)).toBeVisible();
+    await expect(food(page).locator('[data-fasting-split]')).toHaveCount(0);
+    await axe(page);
+    await page.screenshot({ path: 'test-results/cx38b-food-max-390.png', fullPage: true });
+  });
+
+  test('Free’s log does not change: no part, no line, no iftar or suhoor', async ({ page }) => {
+    await openFood(page, { tier: 'Free', checked: true, entries: [BANANA_ENTRY] });
+    await expect(food(page).locator('[data-day]')).toBeVisible();
+    await expect(guide(page)).toHaveCount(0);
+    await expect(food(page)).not.toContainText(/iftar|suhoor|while you fast/i);
+    await expect(food(page).locator('[data-fasting-split], [data-meal-plan-fasting]')).toHaveCount(
+      0,
+    );
+  });
+
+  for (const look of [
+    { name: '390', width: 390, text: null, dark: false },
+    { name: '360-200', width: 360, text: '200%', dark: false },
+    { name: 'dark-390', width: 390, text: null, dark: true },
+  ] as const) {
+    test(`at ${look.name}: the fasting part and the split pass axe, never scroll sideways and keep inside the screen`, async ({
+      page,
+    }) => {
+      test.slow();
+      await openFood(page, {
+        tier: 'ProPlus',
+        checked: true,
+        width: look.width,
+        dark: look.dark,
+        entries: [BANANA_ENTRY],
+      });
+      if (look.text)
+        await page.addStyleTag({ content: `html { font-size: ${look.text} !important; }` });
+      await expect(numbersSection(page).locator('[data-fasting-split]')).toBeVisible();
+      await expect(fastingPart(page)).toBeVisible();
+      await fastingPart(page).scrollIntoViewIfNeeded();
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await pastTheEdge(page, ON_FOOD), 'fasting').toEqual([]);
+      await axe(page);
+      await page.screenshot({
+        path: `test-results/cx38b-food-fasting-${look.name}.png`,
+        fullPage: true,
+      });
+      await fastingPart(page).screenshot({
+        path: `test-results/cx38b-fasting-part-${look.name}.png`,
+      });
+    });
+  }
 });

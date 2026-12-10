@@ -17,6 +17,11 @@ const OFF = 'off';
 /** "Week 1 lighter" lasts the first seven house days from `since` (L96). */
 export const FASTING_WEEK_ONE_DAYS = 7;
 
+/** Aspetar's Ramadan guidelines (CC BY-NC-ND: linked, never adapted): Me's switch and Food's iftar and suhoor part. */
+export const ASPETAR_RAMADAN = 'https://pubmed.ncbi.nlm.nih.gov/37682254/';
+/** The British Dietetic Association on sport and exercise during Ramadan, linked beside Aspetar's. */
+export const BDA_RAMADAN = 'https://www.bda.uk.com/resource/sport-and-exercise-during-ramadan.html';
+
 /**
  * What Today's ask slot shows of fasting (L94): the offer in Ramadan, "I'm fasting is on" once turned on there (until
  * Today is left), and the question once the Ramadan that holds `since` has ended.

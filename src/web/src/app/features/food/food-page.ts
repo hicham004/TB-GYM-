@@ -32,6 +32,7 @@ import { Button, ButtonLink } from '../../ui/button';
 import { UiConfirm } from '../../ui/confirm';
 import { Skeleton } from '../../ui/skeleton';
 import { HousePlansApi } from '../account/house-plans-api';
+import { Fasting } from '../fasting/fasting';
 import type { HousePlans } from '../account/house-plans.models';
 import { FoodAddSheet } from './food-add-sheet';
 import { FoodApi } from './food-api';
@@ -86,6 +87,7 @@ export class FoodPage extends GuardedSheets {
   private readonly kept = inject(KeptOnThisPhone);
   private readonly selves = inject(ClientSelfStore);
   private readonly access = inject(ClientAccessStore);
+  private readonly fasting = inject(Fasting);
   private readonly housePlans = inject(HousePlansApi);
   private readonly tenants = inject(TenantStore);
   private readonly locale = inject(LOCALE_ID);
@@ -133,6 +135,13 @@ export class FoodPage extends GuardedSheets {
     const decision = this.access.decision('Nutrition');
     return decision !== null && decision.reason !== 'NoEntitlement';
   });
+  /**
+   * "I'm fasting" on this phone (CX38a): under Max's meal plan, a line that the coach does not see it (CX38b item 4),
+   * since the switch is never sent. Max's voice alone: a trainee off Max never reads "your coach".
+   */
+  protected readonly fastingMealPlan = computed(
+    () => this.fasting.on() && this.selves.voice() === 'max',
+  );
   protected readonly closedWords = computed(() => foodClosedMessage(this.selves.voice()));
   /** The house's plans, read once for the doors' price and Max (CX17b1 item 8); null when they could not be read. */
   private readonly plans = signal<HousePlans | null>(null);

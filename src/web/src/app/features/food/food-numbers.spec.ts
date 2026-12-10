@@ -7,6 +7,7 @@ import { refusedWith, renderNumbers } from '../../../testing/food-numbers';
 import {
   maxMealPlanDay,
   ownNumbers,
+  ownNumberTarget,
   proTargetDay,
   weeklyCheck,
   workedOutTarget,
@@ -355,5 +356,108 @@ describe('Your numbers', () => {
     await toggleFold(fixture, host, 'How this was worked out');
     expect(text()).not.toMatch(/coach/i);
     expect(host.querySelector('app-house-coach-card, [data-coach-card], img')).toBeNull();
+  });
+});
+
+/** The trainee fix plan's CX38b: Pro's target while “I’m fasting” is on (L140). */
+describe('Your numbers while fasting', () => {
+  const SPLIT = 'While you fast, split it between iftar and suhoor, with protein at both.';
+
+  afterEach(() => {
+    removeOverlays();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the same target and its figures, and says under it to split it between iftar and suhoor', async () => {
+    const off = await renderNumbers();
+    const figuresOff = [...off.host.querySelectorAll('[data-numbers] .figure')].map((each) =>
+      off.words(each),
+    );
+    const linesOff = lines(off.host);
+    expect(off.host.querySelector('[data-fasting-split]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const { host, words } = await renderNumbers({ fasting: '2027-02-20' });
+    const section = host.querySelector<HTMLElement>('[data-numbers]')!;
+    expect([...section.querySelectorAll('.figure')].map((each) => words(each))).toEqual(figuresOff);
+    expect(figuresOff).toEqual(['Protein · 1 g of 131 g', 'Calories · 647 kcal of 2,300 kcal']);
+    expect(lines(host)).toEqual(linesOff);
+    const split = section.querySelector('[data-fasting-split]')!;
+    expect(words(split)).toBe(SPLIT);
+    // Under the target: after the figures, before the section's own lines and the fold.
+    const calories = section.querySelector('[data-calories]')!;
+    expect(calories.compareDocumentPosition(split) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const fold = section.querySelector('[data-how]')!;
+    expect(split.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says no “lose” or “losing” anywhere in the section, the fold open, while the numbers it explains stay', async () => {
+    const off = await renderNumbers();
+    await toggleFold(off.fixture, off.host, 'How this was worked out');
+    const rowsOff = [...off.host.querySelectorAll('[data-how-row]')]
+      .filter((row) => row.getAttribute('data-how-row') !== 'goal')
+      .map((row) => rowWords(row));
+    TestBed.resetTestingModule();
+
+    const { host, fixture } = await renderNumbers({ fasting: '2027-02-20' });
+    await toggleFold(fixture, host, 'How this was worked out');
+    const section = host.querySelector<HTMLElement>('[data-numbers]')!;
+    expect((section.textContent ?? '').replace(/\s+/g, ' ')).not.toMatch(/\blos(e|ing)\b/i);
+    expect(rowWords(host.querySelector('[data-how-row="goal"]')!)).toBe(
+      'Your goal Keep your strength this month',
+    );
+    expect(
+      [...host.querySelectorAll('[data-how-row]')]
+        .filter((row) => row.getAttribute('data-how-row') !== 'goal')
+        .map((row) => rowWords(row)),
+    ).toEqual(rowsOff);
+  });
+
+  it('keeps a bound guard’s sentence as it reads off, the split standing before it', async () => {
+    const guarded = () =>
+      Promise.resolve(ownNumbers({ target: workedOutTarget({ guard: 'DeficitCap' }) }));
+    const off = await renderNumbers({ reads: [guarded] });
+    const linesOff = lines(off.host);
+    expect(linesOff).toEqual([`${PLAN_FLOOR} Get help`]);
+    TestBed.resetTestingModule();
+
+    const { host } = await renderNumbers({ fasting: '2027-02-20', reads: [guarded] });
+    expect(lines(host)).toEqual(linesOff);
+    const split = host.querySelector('[data-fasting-split]')!;
+    const guard = host.querySelector('[data-numbers-line]')!;
+    expect(split.compareDocumentPosition(guard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('splits a number of one’s own too, which keeps its number', async () => {
+    const { host, words } = await renderNumbers({
+      fasting: '2027-02-20',
+      reads: [() => Promise.resolve(ownNumbers({ target: ownNumberTarget(2000) }))],
+    });
+    const section = host.querySelector<HTMLElement>('[data-numbers]')!;
+    expect(section.querySelector('[data-own]')).not.toBeNull();
+    expect(words(section.querySelector('[data-fasting-split]'))).toBe(SPLIT);
+  });
+
+  it('adds nothing to a Max meal plan’s own targets: the coach sets those', async () => {
+    const { host, words } = await renderNumbers({
+      fasting: '2027-02-20',
+      day: maxMealPlanDay({ target: { calories: 1800, proteinGrams: 120, fromMealPlan: true } }),
+    });
+    expect(host.querySelector('[data-meal-plan-targets]')).not.toBeNull();
+    expect(host.querySelector('[data-fasting-split]')).toBeNull();
+    expect(words(host)).not.toMatch(/iftar|suhoor/i);
+  });
+
+  it('shows no split where no target is in force yet', async () => {
+    const { host } = await renderNumbers({
+      fasting: '2027-02-20',
+      reads: [
+        () =>
+          Promise.resolve(ownNumbers({ target: null, latestWeighIn: null, missing: ['WeighIn'] })),
+      ],
+    });
+    expect(host.querySelector('[data-target-setup]')).not.toBeNull();
+    expect(host.querySelector('[data-fasting-split]')).toBeNull();
   });
 });

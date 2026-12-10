@@ -117,6 +117,12 @@ export class FoodNumbers extends GuardedSheets {
       : null;
   });
 
+  /**
+   * "I'm fasting" on this phone (CX38a): the target keeps its number and guards, and a line under it splits it between
+   * iftar and suhoor (CX38b item 3, L140); the goal's words already go through `goalWords`.
+   */
+  protected readonly fastingOn = computed(() => this.fasting.on());
+
   protected readonly section = computed(() => {
     const numbers = this.numbers();
     const target = numbers?.target;

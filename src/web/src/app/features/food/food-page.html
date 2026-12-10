@@ -31,6 +31,12 @@
             <a appButton variant="outlined" size="touch" routerLink="/nutrition/today" i18n
               >Open your meal plan</a
             >
+            @if (fastingMealPlan()) {
+              <!-- While "I'm fasting" is on (CX38b item 4): it stays on this phone, so the coach is told in Messages. -->
+              <p class="muted" data-meal-plan-fasting i18n>
+                Your coach doesn’t see I’m fasting. Tell them in Messages, so your meal plan fits.
+              </p>
+            }
           </section>
         }
 

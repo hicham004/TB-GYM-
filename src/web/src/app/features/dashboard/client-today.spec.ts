@@ -53,7 +53,7 @@ import {
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans } from '../account/house-plans.models';
 import type { HousePlansView } from '../../core/api/generated';
-import { FASTING_END_KEPT, FASTING_OFFER_KEPT } from '../fasting/fasting';
+import { FASTING_END_KEPT, FASTING_OFFER_KEPT, Fasting } from '../fasting/fasting';
 import { FirstRunVisit, HANDED_OVER } from '../first-run/first-run-visit';
 import { ClientToday } from './client-today';
 import { PLAYER_PRELOAD, REVEAL_CLASS } from './open-moment';
@@ -4908,5 +4908,86 @@ describe('ClientToday: the plate line (trainee fix plan CX17c)', () => {
       }),
     });
     expect(plateLine(unknown.host)).toBeNull();
+  });
+});
+
+describe('ClientToday: the plate line while fasting (trainee fix plan CX38b)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  const PLATE_LINE =
+    'Your plate: half vegetables, a quarter protein, a quarter rice or bread. More in Food.';
+  const FASTING_LINE =
+    'Your plate while you fast: the same plate at iftar and suhoor, with protein at both. More in Food.';
+  const onTier = (houseTier: 'Free' | 'ProPlus') =>
+    trainee({
+      getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, houseTier }))),
+    });
+  const plateLine = (host: HTMLElement) => host.querySelector('.today-below [data-plate-line]');
+  const restDay = {
+    day: day(),
+    upcoming: upcoming({ nextSession: { sessionId: 'n', date: '2026-09-22', name: 'Lower B' } }),
+  };
+
+  it('says the same plate at iftar and suhoor for a Pro trainee, “More in Food” still opening Food', async () => {
+    keepFasting('maya', { since: TODAY });
+    const { host, api } = await render({ ...onTier('ProPlus') });
+    const line = plateLine(host)!;
+    expect(textOf(line)).toBe(FASTING_LINE);
+    expect(host.querySelectorAll('.today-below [data-plate-line]')).toHaveLength(1);
+    const link = line.querySelector<HTMLAnchorElement>('a')!;
+    expect(textOf(link)).toBe('More in Food');
+    expect(link.getAttribute('href')).toBe('/food');
+    expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it on a rest day, and for a Max trainee', async () => {
+    keepFasting('maya', { since: TODAY });
+    const rest = await render({ ...onTier('ProPlus'), ...restDay });
+    expect(rest.read()).toContain('Rest day');
+    expect(textOf(plateLine(rest.host))).toBe(FASTING_LINE);
+    TestBed.resetTestingModule();
+
+    const max = await render({
+      ...maxTrainee({
+        getSelfProfile: vi.fn(() =>
+          of(finishedProfile({ selfDirected: true, coachedByTheHouse: true, houseTier: 'Max' })),
+        ),
+      }),
+    });
+    expect(textOf(plateLine(max.host))).toBe(FASTING_LINE);
+  });
+
+  it('follows the switch: the plate’s line once it is off, the fasting line once it is on again', async () => {
+    keepFasting('maya', { since: TODAY });
+    const { host, fixture } = await render({ ...onTier('ProPlus') });
+    expect(textOf(plateLine(host))).toBe(FASTING_LINE);
+    const fasting = TestBed.inject(Fasting);
+    fasting.turnOff();
+    await settle(fixture);
+    expect(textOf(plateLine(host))).toBe(PLATE_LINE);
+    await fasting.turnOn(TODAY);
+    await settle(fixture);
+    expect(textOf(plateLine(host))).toBe(FASTING_LINE);
+  });
+
+  it('shows nothing there on Free while fasting, nor for a coach’s client', async () => {
+    keepFasting('maya', { since: TODAY });
+    const free = await render({ ...onTier('Free') });
+    expect(free.read()).not.toContain('Your plate');
+    expect(plateLine(free.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    const client = await render({
+      api: { getSelfProfile: vi.fn(() => of(finishedProfile({ houseTier: null }))) },
+    });
+    expect(plateLine(client.host)).toBeNull();
   });
 });

@@ -31,6 +31,33 @@
   </defs>
 </svg>
 
+@if (fasting.on()) {
+  <!-- While "I'm fasting" is on (CX38b item 1): the same plate at each meal, no number; TB Gym's words, the sources linked. -->
+  <section class="panel pad fast" data-plate-fasting aria-labelledby="plate-fasting-heading">
+    <h2 id="plate-fasting-heading" i18n>While you fast</h2>
+    <ul class="fast-lines" data-plate-fasting-lines>
+      <li i18n><strong>Iftar:</strong> break your fast, then fill your plate as usual.</li>
+      <li i18n><strong>Suhoor:</strong> the same plate, with protein. Try not to miss it.</li>
+      <li i18n>Drink water through the evening, between iftar and suhoor.</li>
+    </ul>
+    <p class="muted small" data-plate-fasting-sources>
+      <ng-container i18n>Sources:</ng-container>&ngsp;<a
+        class="source-link"
+        [href]="aspetarUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        ><ng-container i18n>Aspetar’s Ramadan guidelines</ng-container
+        ><span class="tb-visually-hidden" i18n> (opens in a new tab)</span></a
+      >
+      ·
+      <a class="source-link" [href]="bdaUrl" target="_blank" rel="noopener noreferrer"
+        ><ng-container i18n>The British Dietetic Association</ng-container
+        ><span class="tb-visually-hidden" i18n> (opens in a new tab)</span></a
+      >
+    </p>
+  </section>
+}
+
 <section class="panel pad plate" data-plate-guide aria-labelledby="plate-heading">
   <h2 id="plate-heading" i18n>Your <span class="serif">plate.</span></h2>
   <p class="muted" i18n>Use your hand to size a meal: it’s always with you.</p>

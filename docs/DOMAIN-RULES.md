@@ -2694,7 +2694,12 @@ normalized command: the same command answers its first result, any other (anothe
 reads the log: no staff route, notice or log line (ids and codes only). CX17c's plate guide follows `CaloriesAndMacros`:
 it shows where the read says `macrosShown` (Pro and Max), never on Free: Food's guide (after the day; first while
 numbers are off; under the check while it asks) and Today's plate line, which reads the own profile's `houseTier` (`ProPlus` or `Max`) the read's
-`macrosShown` follows, so Today asks nothing more. Its words quote public sources (ADR 0008); it sends nothing. Since CX39a the read also carries `numbersOff`
+`macrosShown` follows, so Today asks nothing more. Its words quote public sources (ADR 0008); it sends nothing. While
+"I'm fasting" is on (CX38a; kept on the phone, never sent) CX38b gives Pro and Max the same plate at iftar and suhoor:
+Food's guide opens with "While you fast" (no number; Aspetar and the BDA linked), Today's plate line says so, the
+target keeps its number and guards with a line splitting it between the two meals (L140), no line words losing fat
+(`goalWords`; the pregnancy line keeps its words, L141), and Max reads under the meal plan that the coach does not see
+the switch; Free's log does not change. Since CX39a the read also carries `numbersOff`
 and its row version `numbersOffVersion` on every tier (null while no row is kept), and on Pro and Max, while numbers
 are on, the day's `target` (NUT-017): the calories shown and the protein of the target in force that day (its weekly moves counted, NUT-018), or on a day a
 meal plan covers while Nutrition is allowed that plan's calculation's calories and protein (`fromMealPlan`), since the

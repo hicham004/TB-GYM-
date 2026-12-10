@@ -27,10 +27,11 @@ async function render(options: { goal?: TraineeGoal | null; fasting?: boolean } 
     houseTier: 'ProPlus',
     answers: { goal: options.goal ?? null },
   } as unknown as ClientSelfProfile;
+  const fasting = fakeFasting(options.fasting ? '2027-02-10' : null);
   await TestBed.configureTestingModule({
     imports: [Host],
     providers: [
-      fakeFasting(options.fasting ? '2027-02-10' : null).provider,
+      fasting.provider,
       { provide: ClientSelfStore, useValue: { profile: signal(profile) } },
       { provide: AuthStore, useValue: { user: signal({ id: 'account-sami' }) } },
     ],
@@ -41,7 +42,7 @@ async function render(options: { goal?: TraineeGoal | null; fasting?: boolean } 
   const text = () => (host.textContent ?? '').replace(/\s+/g, ' ').replaceAll('\u00a0', ' ');
   const goalLines = () =>
     [...host.querySelectorAll('[data-goal-line]')].map((line) => line.textContent?.trim());
-  return { fixture, host, text, goalLines };
+  return { fixture, host, text, goalLines, fasting: fasting.fake };
 }
 
 /** The trainee fix plan's CX17c: the plate guide's own words, drawings and sources. */
@@ -197,6 +198,113 @@ describe('the plate guide', () => {
     const { host, text } = await render({ goal: 'BuildMuscle' });
     expect(text()).not.toMatch(/coach|Rami/i);
     expect(host.querySelector('img')).toBeNull();
+  });
+});
+
+/** The trainee fix plan's CX38b: the plate at iftar and suhoor while “I’m fasting” is on (Q14 (a), L141). */
+describe('the plate guide while fasting', () => {
+  const SOURCES =
+    'Sources: Aspetar’s Ramadan guidelines (opens in a new tab) · The British Dietetic Association (opens in a new tab)';
+  const part = (host: HTMLElement) => host.querySelector('[data-plate-fasting]');
+  const words = (element: Element | null) =>
+    (element?.textContent ?? '').replace(/\s+/g, ' ').replaceAll('\u00a0', ' ').trim();
+
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    sessionStorage.clear();
+  });
+
+  it('heads a part “While you fast” above the plate, with its three lines and no number', async () => {
+    const { host } = await render({ goal: 'LoseFat', fasting: true });
+    const fasting = part(host)!;
+    expect(fasting).not.toBeNull();
+    expect(fasting.getAttribute('aria-labelledby')).toBe('plate-fasting-heading');
+    expect(words(fasting.querySelector('#plate-fasting-heading'))).toBe('While you fast');
+    expect(
+      [...fasting.querySelectorAll('[data-plate-fasting-lines] li')].map((line) => words(line)),
+    ).toEqual([
+      'Iftar: break your fast, then fill your plate as usual.',
+      'Suhoor: the same plate, with protein. Try not to miss it.',
+      'Drink water through the evening, between iftar and suhoor.',
+    ]);
+    expect(words(fasting)).not.toMatch(/\d/);
+    // Above the plate: the part comes before “Your plate.” in the page's order.
+    const plate = host.querySelector('[data-plate-guide]')!;
+    expect(fasting.compareDocumentPosition(plate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('links Aspetar’s guidelines and the BDA as CX38a’s switch does, outside the app', async () => {
+    const { host } = await render({ fasting: true });
+    const sources = host.querySelector('[data-plate-fasting-sources]')!;
+    expect(words(sources)).toBe(SOURCES);
+    const links = [...sources.querySelectorAll('a')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://pubmed.ncbi.nlm.nih.gov/37682254/',
+      'https://www.bda.uk.com/resource/sport-and-exercise-during-ramadan.html',
+    ]);
+    for (const link of links) {
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+  });
+
+  it('keeps the plate, its hand ranges, the palms and the ten dishes as they are', async () => {
+    const off = await render();
+    const before = {
+      labels: off.host.querySelectorAll('[data-plate-labels] li').length,
+      how: words(off.host.querySelector('[data-plate-how]')),
+      palms: off.host.querySelectorAll('app-protein-palms [data-palm]').length,
+      dishes: [...off.host.querySelectorAll('[data-dish]')].map((dish) => words(dish)),
+    };
+    TestBed.resetTestingModule();
+    const on = await render({ fasting: true });
+    expect(on.host.querySelectorAll('[data-plate-labels] li')).toHaveLength(before.labels);
+    expect(words(on.host.querySelector('[data-plate-how]'))).toBe(before.how);
+    expect(on.host.querySelectorAll('app-protein-palms [data-palm]')).toHaveLength(before.palms);
+    expect([...on.host.querySelectorAll('[data-dish]')].map((dish) => words(dish))).toEqual(
+      before.dishes,
+    );
+    expect(before.dishes).toHaveLength(10);
+  });
+
+  it('gives the goal’s lines way to “Keep your strength this month”, and keeps the pregnancy line (L141)', async () => {
+    for (const goal of ['LoseFat', 'BuildMuscle', null] as const) {
+      const { goalLines, text } = await render({ goal, fasting: true });
+      expect(goalLines()).toEqual([STRENGTH]);
+      expect(text()).not.toMatch(/Losing fat|Building muscle/i);
+      expect(text()).toContain(
+        'Pregnant or breastfeeding? Don’t aim to lose fat now; ask your doctor.',
+      );
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('shows nothing of it while the switch is off, and follows the switch at once', async () => {
+    const { fixture, host, fasting, goalLines } = await render({ goal: 'BuildMuscle' });
+    expect(part(host)).toBeNull();
+    expect((host.textContent ?? '').toLowerCase()).not.toMatch(/iftar|suhoor/);
+    await fasting.turnOn('2027-02-10');
+    await settle(fixture);
+    expect(part(host)).not.toBeNull();
+    expect(goalLines()).toEqual([STRENGTH]);
+    fasting.turnOff();
+    await settle(fixture);
+    expect(part(host)).toBeNull();
+    expect(goalLines()).toEqual([BUILDING, LOSING]);
+  });
+
+  it('stays the same with Food’s numbers off: it holds none', async () => {
+    const { fixture, host } = await render({ fasting: true });
+    const shown = words(part(host));
+    (fixture.componentInstance as Host).numbers.set(false);
+    await settle(fixture);
+    expect(words(part(host))).toBe(shown);
+  });
+
+  it('names no coach', async () => {
+    const { host } = await render({ fasting: true });
+    expect(words(part(host))).not.toMatch(/coach/i);
   });
 });
 

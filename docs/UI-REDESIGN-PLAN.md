@@ -3178,7 +3178,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
 - Trainee fix plan CX17c (2026-12-09): after the one ask, for a trainee on Pro or Max (the own profile's `houseTier`,
   no new request), one quiet line: "Your plate: half vegetables, a quarter protein, a quarter rice or bread. **More in
   Food**", its link a 44 px target to `/food`; the same on a training day and a rest day, numbers on or off. Free, a
-  coach's client and a profile not yet known show nothing there.
+  coach's client and a profile not yet known show nothing there. While "I'm fasting" is on (CX38b) it reads "Your
+  plate while you fast: the same plate at iftar and suhoor, with protein at both. **More in Food**", the same link.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3365,7 +3366,7 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   that name no coach while who reads is not known, a coach's client's as before. Since CX17b1b the card leads with
   "Open Food" (`/food`, outlined) before Back to Today; Check-ins' card keeps Back to Today alone.
 
-**Food (`/food`; trainee fix plan CX17b1, CX17b2, CX17c)**
+**Food (`/food`; trainee fix plan CX17b1, CX17b2, CX17c, CX38b)**
 - A trainee of TB Gym's own space logs what they ate here, on every tier (the owner's food ladder of 3 December
   2026): Free calories, with today's total and the house's week; Pro protein, carbs and fat too; Max the coach's meal
   plan besides. A lazy section of its own (`features/food/`), its guard letting in only such a trainee: any other
@@ -3421,6 +3422,14 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   "For an adult's day, …" while numbers are off), with "Read the guide" to FAO's page. Then the pregnancy and
   diabetes lines in a quiet panel. On Pro and Max the check's card ends "Your plate still works, and a doctor or
   dietitian can set yours."
+- While "I'm fasting" is on (CX38b; Q14 (a)), on Pro and Max: the guide opens with a panel of its own above the plate,
+  "While you fast" with "**Iftar:** break your fast, then fill your plate as usual.", "**Suhoor:** the same plate, with
+  protein. Try not to miss it." and "Drink water through the evening, between iftar and suhoor.", then CX38a's
+  sources, linked; no number, so it stays with numbers off and under the check. The plate, the palms and the dishes
+  stay as they are; the goal's lines are one "Keep your strength this month" and the pregnancy line keeps its words
+  (L141). Under Pro's target, the same number: "While you fast, split it between iftar and suhoor, with protein at
+  both." (L140; not under a Max meal plan's own targets). Max, in the meal plan's card under its link: "Your coach
+  doesn't see I'm fasting. Tell them in Messages, so your meal plan fits." Free's Food does not change.
 - The doors (CX17b1b; default 5, prices at each Free limit), after "Hide numbers" and shown whatever stands above
   them: on Free "With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your
   plate." (CX17b2, CX17c) over the shelf's price line (`priceLine`, its link named "Get
@@ -3871,6 +3880,8 @@ fasting: keep your sessions lighter than usual."; the safety lines "Have diabete
 blood pressure? Ask your doctor before training while fasting." and "Feel faint, shaky or confused? Stop training at
 once."; "Sources: Aspetar's Ramadan guidelines · The British Dietetic Association". While it is on, a line that words
 the goal reads "Keep your strength this month", never a losing-fat line; a question's own choices keep their words.
+Food's words (CX38b, Pro and Max): "While you fast", "Iftar: …" and "Suhoor: …" (the meals named as people say them,
+never "breakfast" or "pre-dawn meal"), the split under the target and Today's "Your plate while you fast: …".
 
 Critique B1 (2026-10-27): coach screens say "workout", never "session", for a day's training, and
 "% of training max"; the client's own screens keep their words until a later pass.
