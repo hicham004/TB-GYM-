@@ -23,6 +23,16 @@ import { priceLine, type PriceLine } from '../training/house-programs.models';
 export const FOOD_CHECK = 'food-check';
 export const FOOD_CHECK_NONE = 'none';
 
+/**
+ * The check's words (CX17b1 item 5). On Pro and Max, whose Food holds the plate guide, it ends with the coachless plan's
+ * "Your plate still works, and a doctor or dietitian can set yours." (CX17c item 8); Free has no plate guide.
+ */
+export function foodCheckWords(macrosShown: boolean): string {
+  return macrosShown
+    ? $localize`:Food's check on Pro and Max:Numbers aren’t right for everyone. If you’re pregnant or breastfeeding, take medicine for diabetes or another condition, or have had an eating disorder, please don’t use calorie numbers. Your plate still works, and a doctor or dietitian can set yours.`
+    : $localize`:Food's check on Free:Numbers aren’t right for everyone. If you’re pregnant or breastfeeding, take medicine for diabetes or another condition, or have had an eating disorder, please don’t use calorie numbers. A doctor or dietitian can set yours.`;
+}
+
 /** What stands where the day and the week are: the check, numbers off, or the numbers. */
 export type FoodShows = 'check' | 'off' | 'numbers';
 
@@ -277,12 +287,12 @@ export function toFoodDay(view: FoodLogDayView, locale: string): FoodDay {
 /**
  * Food's doors (CX17b1 item 8; the coachless plan's default 5, prices at each Free limit): on Free, what Pro adds, with
  * the shelf's price line; on Free and Pro, the meal plan Max holds; on Max, none. Each tier's name comes from the one
- * source. Pro's sentence names only what is built: the daily target since CX17b2; CX17c adds the plate guide.
+ * source. Pro's sentence names only what is built: the daily target since CX17b2, the plate guide since CX17c.
  */
 export interface FoodDoors {
   /**
-   * Free alone: "With Pro: protein, carbs and fat, and a daily target worked out for you." over CX16b2's price line,
-   * whose `getPro` links Membership.
+   * Free alone: "With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your
+   * plate." over CX16b2's price line, whose `getPro` links Membership.
    */
   readonly pro: { readonly line: string; readonly price: PriceLine } | null;
   /** Free and Pro: "A meal plan made for you comes with Max."; "See Max" only while the plans read lists a Max plan. */
@@ -308,7 +318,7 @@ export function foodDoors(
     pro: macrosShown
       ? null
       : {
-          line: $localize`:Food; Free's door, what Pro adds:With ${pro}:tier:: protein, carbs and fat, and a daily target worked out for you.`,
+          line: $localize`:Food; Free's door, what Pro adds:With ${pro}:tier:: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.`,
           price: priceLine(plans, locale),
         },
     max: {

@@ -9475,6 +9475,20 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   laboratory. Home cooking varies.", the Cedar guide's two leads ("For a 2,000-calorie day…", and "For an adult's
   day…" while numbers are off) and Your answers' "Used to explain your program and your plate" on Pro are the row's
   own. Built as listed; the lawyer or a dietitian adjusts them (the owner, 3 December 2026).
+- **CX17c · the guide while the check stands.** Item 1 places the guide after the numbers and the day, or first while
+  numbers are off, and names no place while the check's card asks. Built: under the check's card, with no numbers (no
+  dish's figures, the Cedar lead with no calorie figure), so the card's "Your plate still works" has the plate beside
+  it. The other way: no guide until the check is answered. Recommendation: keep.
+- **CX17c · the guide's place on the page.** Built: after "Hide numbers" (which stays with the numbers it hides) and
+  before the doors and the foot; the pregnancy and diabetes lines close the guide in a quiet panel of their own. The
+  other way: between the week and "Hide numbers". Recommendation: keep.
+- **CX17c · the dishes' note while numbers are off.** Built: "Typical numbers for one serving, …" shows only with the
+  dishes' numbers, since it speaks of them; the servings and the credit link stay. The other way: the note always.
+  Recommendation: keep.
+- **CX17c · the plate's line in dark.** Item 2 asks for a forest line in light and `--tb-ink` in dark; no token turns
+  from forest to ink. Built: `--tb-accent-ink`, forest in light and the brand's bright lime in dark (the colour of the
+  page's links there), on the page's ground. The other way: a token of its own, forest in light and ink in dark.
+  Recommendation: keep; look at the dark still in `artifacts/trainee-plan/CX17c/`.
 - **CX18 · Q4 (a)'s "before the first workout" read per house week:** the next session's letters on a rest day before
   the week's first workout, the dinner face after one, as the coachless plan's "missed week" row draws it (THU on a
   new week's Monday). The other way: after the first workout ever, the face on every rest day and the letters never
@@ -9731,7 +9745,7 @@ true for all.
 | `features/notifications/notifications.html:75` | "When your coach sets up a program, shares a week or leaves a note on a workout, it shows here." | "News about your plan and your account shows here." | as today |
 | `features/account/client-account.html:103`; `features/notifications/notification-preferences.html:56` | "Emails from your coach and quiet hours"; "Email me about my coaching plan" | For everyone: "Emails about your plan and quiet hours"; "Email me about my plan" | the same |
 | `features/account/client-account.html:191` | "Your coaches" | For everyone: "Where you train" | the same |
-| `features/account/client-account.html` (Me's Account, TB Gym's own space); `features/food/get-help.ts`; `food-page.html` (the foot and the doors) | no row; no page to get help; "General guidance, not medical advice." | CX17b1b: "Get help" / "If food or training feels out of control", opening Get help; the foot's "**Get help**"; on Free "With Pro: protein, carbs and fat." (since CX17b2 "…, and a daily target worked out for you.") with Pro's price line and "Get Pro", and "A meal plan made for you comes with Max." (Pro too) | Get help the same; no door |
+| `features/account/client-account.html` (Me's Account, TB Gym's own space); `features/food/get-help.ts`; `food-page.html` (the foot and the doors) | no row; no page to get help; "General guidance, not medical advice." | CX17b1b: "Get help" / "If food or training feels out of control", opening Get help; the foot's "**Get help**"; on Free "With Pro: protein, carbs and fat." (since CX17b2 "…, and a daily target worked out for you."; since CX17c "…, a daily target worked out for you, and a guide to filling your plate.") with Pro's price line and "Get Pro", and "A meal plan made for you comes with Max." (Pro too) | Get help the same; no door |
 | `features/profile/client-profile.html:21, 25, 32, 35, 63, 67` | "A few short questions so your coach can plan for you. …"; "What your coach knows about you. …"; "Your coach has your answers and can plan around them. …" | "A few short questions about you and your training. Your answers are saved at the end of each step."; "Your details and answers. Change your answers with Edit."; "Your answers are saved. You can change them any time from Me." (CX45b1, for everyone: "saved at the end of each step", "Change your answers with Edit."). Off Max since CX13b2, no steps and no "You're all set": "Your answers" (the tab "Your answers \| TB Gym"), "What you told TB Gym, and what each answer is used for.", and Me's row "Your answers" / "What you told TB Gym, and your details" in place of "My profile" | as today |
 | `features/intake/intake.models.ts:260, 262, 264`; `intake-fields.ts:312` | "So your coach knows who they are working with."; "What do you want out of coaching? Your coach builds your plan around it."; "So your plan fits the way you live and eat. …"; "So your coach can reach you." | "So TB Gym knows who you are."; "What do you want out of training?"; "All of this is optional."; "So TB Gym can reach you about your plan." | as today |
 | `features/progress/photo-sheets.ts:230, 395, 494`; `entry-sheets.ts:412`; `progress-entries.html:337` | "Your coach can see these photos. …"; "… your coach cannot see it."; "It leaves your coach's view. …"; "Photo removed. Your coach can no longer see it."; "Your coach cannot see these. …" | "TB Gym's coach can see these photos. …"; "… TB Gym's coach cannot see it."; "It leaves TB Gym's coach's view. …"; "Photo removed. TB Gym's coach can no longer see it."; "TB Gym's coach cannot see these. …" | as today |

@@ -334,6 +334,20 @@ describe('goalWords, the one function that words the goal (CX38a item 6, L95)', 
     expect(goalWords(null, 'reveal', true)).toBeNull();
   });
 
+  it('words the plate guide’s goal lines off, none for the other goals, and Keep your strength while on (CX17c item 3)', () => {
+    expect(goalWords('LoseFat', 'plate', false)).toBe(
+      'Losing fat? Start each meal with the vegetables and the protein.',
+    );
+    expect(goalWords('BuildMuscle', 'plate', false)).toBe(
+      'Building muscle? Have a palm or two of protein at every meal.',
+    );
+    expect(goalWords('GetStronger', 'plate', false)).toBeNull();
+    expect(goalWords('FeelFitter', 'plate', false)).toBeNull();
+    for (const goal of GOALS) {
+      expect(goalWords(goal, 'plate', true)).toBe('Keep your strength this month');
+    }
+  });
+
   it('words a daily target’s Lose, Maintain and Gain off, and Keep your strength while on (CX17b2 item 7)', () => {
     expect(goalWords('Lose', 'target', false)).toBe('Lose weight');
     expect(goalWords('Maintain', 'target', false)).toBe('Keep your weight');

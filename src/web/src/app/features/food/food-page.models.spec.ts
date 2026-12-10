@@ -16,6 +16,7 @@ import {
   addDays,
   amountProblems,
   caloriesProblems,
+  foodCheckWords,
   foodDoors,
   foodShows,
   macroProblems,
@@ -200,6 +201,21 @@ describe('the add sheet’s words and numbers', () => {
   });
 });
 
+describe('Food’s check (CX17b1 item 5, CX17c item 8)', () => {
+  const START =
+    'Numbers aren’t right for everyone. If you’re pregnant or breastfeeding, take medicine for diabetes or another condition, or have had an eating disorder, please don’t use calorie numbers.';
+
+  it('ends with “Your plate still works” on Pro and Max, whose Food holds the plate guide', () => {
+    expect(foodCheckWords(true)).toBe(
+      `${START} Your plate still works, and a doctor or dietitian can set yours.`,
+    );
+  });
+
+  it('keeps “A doctor or dietitian can set yours.” on Free, which has no plate guide', () => {
+    expect(foodCheckWords(false)).toBe(`${START} A doctor or dietitian can set yours.`);
+  });
+});
+
 describe('Food’s doors (CX17b1 item 8)', () => {
   const plans = (overrides: Parameters<typeof housePlansView>[0] = {}) =>
     toHousePlans(housePlansView(overrides));
@@ -213,7 +229,7 @@ describe('Food’s doors (CX17b1 item 8)', () => {
   it('on Free names what Pro adds, then Pro’s price line in its states, and Max’s meal plan', () => {
     const open = foodDoors('trainee', false, plans(), LOCALE);
     expect(open?.pro).toEqual({
-      line: 'With Pro: protein, carbs and fat, and a daily target worked out for you.',
+      line: 'With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.',
       price: { text: 'With Pro · USD 47.50 for 4 weeks', getPro: true },
     });
     expect(open?.max).toEqual({

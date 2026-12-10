@@ -245,6 +245,8 @@ export class YourAnswers {
     yourAnswerRows(answersOf(this.profile()), {
       placeAsked: this.firstRun()?.askPlace === true,
       unit: this.units.chosen(),
+      // Pro's Food holds the plate guide, whose goal lines read the goal (CX17c item 10); Free has none.
+      plateGuide: this.profile().houseTier === 'ProPlus' || this.profile().houseTier === 'Max',
       weekStartsOn: this.weekStartsOn(),
       locale: this.locale,
     }),

@@ -230,6 +230,17 @@ describe('YourAnswers', () => {
     expect(host.querySelectorAll('[data-change].tb-button--filled')).toHaveLength(0);
   });
 
+  it('says on Pro that the goal explains the plate too, and keeps the program alone on Free (CX17c item 10)', async () => {
+    const pro = await render({ ...trainee(), houseTier: 'ProPlus' });
+    expect(rowText(pro.host, 'goal')).toBe(
+      'You want: To lose fat. Used to explain your program and your plate',
+    );
+    TestBed.resetTestingModule();
+
+    const free = await render({ ...trainee(), houseTier: 'Free' });
+    expect(rowText(free.host, 'goal')).toBe('You want: To lose fat. Used to explain your program');
+  });
+
   it('says an answer not given is not answered yet, and the plates kept with Me’s line', async () => {
     const { host } = await render(trainee(NO_ANSWERS), { unit: 'Pound' });
 

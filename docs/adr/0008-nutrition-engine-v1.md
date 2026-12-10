@@ -44,6 +44,13 @@ Spoonacular are excluded because their persistence terms conflict with immutable
 Open Food Facts is excluded because ODbL share-alike needs a separate legal decision. Generic
 web/Google scraping is prohibited.
 
+Amended 2026-12-09 (trainee fix plan CX17c): Food's plate guide, on Pro and Max, quotes two public
+sources as guidance, each credited and linked: Lebanon's Cedar Food Guide (2013, adopted by the
+Ministry of Public Health, as FAO's page gives it) for an adult's daily servings, and Hoteit M et
+al., F1000Research 2021, 10:12 (CC BY 4.0) for ten Lebanese dishes' typical numbers per serving,
+Table 4's as printed. They are the guide's own text in the web client, not foods: TB Gym seeds none
+of them, nothing is logged from them, and a coach may still type such a dish as a food.
+
 ### Calculation policies (DOMAIN-RULES decisions 2 and 3)
 
 The default is `MifflinStJeor v1`. `KatchMcArdle v1` is available only with body-fat input;

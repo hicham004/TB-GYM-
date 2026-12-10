@@ -910,6 +910,13 @@
         />
       }
     }
+    @if (plateLine() && belowDrawn()) {
+      <!-- Food's line after the one ask (CX14d's slot; CX17c item 9), Pro's and Max's: the plate guide in one quiet line. -->
+      <p class="today-plate-line" data-plate-line i18n>
+        Your plate: half vegetables, a quarter protein, a quarter rice or bread.
+        <a routerLink="/food" data-plate-line-link>More in Food</a>.
+      </p>
+    }
     @if (planEnding()) {
       <app-today-renewal [status]="renewal()!" (statusChange)="renewal.set($event)" />
     }

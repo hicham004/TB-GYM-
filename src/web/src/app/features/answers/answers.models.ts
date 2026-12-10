@@ -255,6 +255,8 @@ export interface YourAnswerOptions {
   readonly placeAsked: boolean;
   /** The account's chosen kg or lb, or null while never chosen (CLI-017). */
   readonly unit: BodyweightUnit | null;
+  /** The reader's Food holds the plate guide (Pro and Max, CX17c), whose goal lines read the goal. */
+  readonly plateGuide?: boolean;
   readonly weekStartsOn: string | null | undefined;
   readonly locale: string;
 }
@@ -297,7 +299,9 @@ export function yourAnswerRows(
       key: 'goal',
       label: $localize`You want`,
       value: answers.goal === null ? null : goalAim(answers.goal),
-      use: $localize`Used to explain your program`,
+      use: options.plateGuide
+        ? $localize`Used to explain your program and your plate`
+        : $localize`Used to explain your program`,
       changeName: $localize`what you want`,
     },
     {

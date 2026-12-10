@@ -19,7 +19,7 @@ import { apiErrorMessage } from '../../core/api/api-error';
 import type { ClientSelfProfile, WorkspaceDetails } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { AuthStore } from '../../core/auth/auth.store';
-import { voiceOf } from '../../core/client-self/client-self.store';
+import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import type { HoldsUnsavedWork } from '../../core/forms/leave-guard';
 import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { CsrfService } from '../../core/security/csrf.service';
@@ -79,6 +79,7 @@ export class ClientProfilePage implements HoldsUnsavedWork {
   private readonly auth = inject(AuthStore);
   private readonly units = inject(AccountWeightUnit);
   private readonly answersApi = inject(AnswersApi);
+  private readonly selves = inject(ClientSelfStore);
   private readonly pageTitle = inject(Title);
   private readonly toast = inject(UiToast);
   private readonly dialogs = inject(UiDialog);
@@ -221,7 +222,7 @@ export class ClientProfilePage implements HoldsUnsavedWork {
           voiceOf(profile) === 'trainee'
             ? await owner.wait(this.answersApi.firstRun().catch(() => null))
             : null;
-        this.profile.set(profile);
+        this.keep(profile);
         this.workspace.set(workspace);
         this.firstRun.set(firstRun);
         this.state.set('ready');
@@ -238,7 +239,16 @@ export class ClientProfilePage implements HoldsUnsavedWork {
 
   /** Your answers' change, or the profile read again after a conflict. */
   protected acceptAnswers(profile: ClientSelfProfile): void {
+    this.keep(profile);
+  }
+
+  /**
+   * The profile as it now stands, here and in the store every client screen reads, so a goal changed on Your answers
+   * reaches Food's plate guide at once (CX17c item 3) without another read.
+   */
+  private keep(profile: ClientSelfProfile): void {
     this.profile.set(profile);
+    this.selves.accept(profile);
   }
 
   private async write(
@@ -253,7 +263,7 @@ export class ClientProfilePage implements HoldsUnsavedWork {
         try {
           await owner.wait(this.csrf.refresh());
           const profile = await owner.wait(firstValueFrom(request()));
-          this.profile.set(profile);
+          this.keep(profile);
           if (finishing) {
             this.stepsDirty.set(false);
             this.justFinished.set(true);
@@ -267,7 +277,7 @@ export class ClientProfilePage implements HoldsUnsavedWork {
             const fresh = await firstValueFrom(this.api.getSelfProfile()).catch(() => null);
             if (!owner.current) return { ok: false, message: '' };
             const steps = this.settingUp() && !this.ownAnswers();
-            if (fresh) this.profile.set(fresh);
+            if (fresh) this.keep(fresh);
             const message = healthClosedRefusal(this.subject());
             // Max ended under a step: the page is Your answers now and the step is gone, so the toast says why.
             if (steps && this.ownAnswers()) {

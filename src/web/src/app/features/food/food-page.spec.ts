@@ -121,6 +121,7 @@ async function render(answers: Answers = {}) {
         provide: ClientSelfStore,
         useValue: {
           voice: signal<ClientVoice>(voice),
+          profile: signal(profileOf(voice)),
           read: vi.fn(() => Promise.resolve(profileOf(voice))),
         },
       },
@@ -362,6 +363,118 @@ describe('Food', () => {
     expect(api.target).not.toHaveBeenCalled();
   });
 
+  // ---------- the plate guide (CX17c) ----------
+
+  const follows = (first: Element, second: Element) =>
+    (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it('draws the plate guide on Pro after the day and Hide numbers, with the dishes’ numbers, before the doors', async () => {
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const { host } = await render({ day: () => Promise.resolve(proDay()) });
+    const guide = host.querySelector('[data-plate-guide]')!;
+    expect(guide).not.toBeNull();
+    expect(follows(host.querySelector('[data-hide-numbers]')!, guide)).toBe(true);
+    expect(host.querySelector('[data-dish-numbers]')).not.toBeNull();
+    expect(host.querySelector('[data-cedar-lead]')?.textContent?.trim()).toBe(
+      'For a 2,000-calorie day, Lebanon’s Cedar Food Guide suggests:',
+    );
+    expect(follows(guide, host.querySelector('[data-food-doors]')!)).toBe(true);
+    expect(follows(guide, host.querySelector('[data-food-foot]')!)).toBe(true);
+    expect(host.querySelectorAll('[data-food-foot]')).toHaveLength(1);
+  });
+
+  it('draws it first while numbers are off, with no number in it', async () => {
+    const { host, text } = await render({
+      day: () => Promise.resolve(proDay({ numbersOff: true, numbersOffVersion: 3 })),
+    });
+    const guide = host.querySelector('[data-plate-guide]')!;
+    expect(follows(guide, host.querySelector('[data-numbers-off]')!)).toBe(true);
+    expect(host.querySelector('[data-dish-numbers]')).toBeNull();
+    expect(text()).not.toMatch(/kcal|calorie day/);
+    expect(host.querySelector('[data-cedar-lead]')?.textContent?.trim()).toBe(
+      'For an adult’s day, Lebanon’s Cedar Food Guide suggests:',
+    );
+  });
+
+  it('draws it after the check while the check stands, with no number, the check saying the plate still works', async () => {
+    const { host, text } = await render({ day: () => Promise.resolve(proDay()) });
+    const check = host.querySelector('[data-food-check]')!;
+    expect(check.textContent).toContain(
+      'please don’t use calorie numbers. Your plate still works, and a doctor or dietitian can set yours.',
+    );
+    const guide = host.querySelector('[data-plate-guide]')!;
+    expect(follows(check, guide)).toBe(true);
+    expect(text()).not.toMatch(/kcal/);
+  });
+
+  it('keeps the check, and the guide under it, until the server turns numbers on, and keeps the check on a refusal', async () => {
+    let answer!: (value: { numbersOff: boolean; numbersOffVersion: number }) => void;
+    const { host, fixture, click, button } = await render({
+      day: () => Promise.resolve(proDay({ numbersOff: true, numbersOffVersion: 3 })),
+      numbers: () => new Promise((resolve) => (answer = resolve)),
+    });
+    await click('Show numbers');
+    const under = () =>
+      follows(host.querySelector('[data-food-check]')!, host.querySelector('[data-plate-guide]')!);
+    expect(under()).toBe(true);
+
+    await click('None of these apply');
+    // The request is out: the check stands, busy, the guide still under it, and "Numbers are off." never comes back.
+    expect(host.querySelector('[data-numbers-off]')).toBeNull();
+    expect(under()).toBe(true);
+    expect(button('One applies')?.disabled).toBe(true);
+
+    answer({ numbersOff: false, numbersOffVersion: 4 });
+    await settle(fixture);
+    expect(host.querySelector('[data-food-check]')).toBeNull();
+    expect(
+      follows(
+        host.querySelector('[data-hide-numbers]')!,
+        host.querySelector('[data-plate-guide]')!,
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    // The answer the first half kept would skip the check: this phone holds none again.
+    sessionStorage.removeItem(CHECK_KEY);
+
+    const refused = await render({
+      day: () => Promise.resolve(proDay({ numbersOff: true, numbersOffVersion: 3 })),
+      numbers: () => refuse(500, { message: 'No.' }),
+    });
+    await refused.click('Show numbers');
+    await refused.click('None of these apply');
+    expect(refused.toast.show).toHaveBeenCalledWith(expect.any(String), { tone: 'error' });
+    expect(refused.host.querySelector('[data-food-check]')).not.toBeNull();
+    expect(refused.button('None of these apply')).not.toBeNull();
+  });
+
+  it('draws it for Max, a day the meal plan covers included', async () => {
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const { host } = await render({
+      day: () => Promise.resolve(maxMealPlanDay()),
+      nutrition: 'Granted',
+      voice: 'max',
+    });
+    expect(host.querySelector('[data-plate-guide]')).not.toBeNull();
+  });
+
+  it('never draws it on Free, whose check keeps its own words', async () => {
+    const { host } = await render();
+    expect(host.querySelector('[data-food-check]')?.textContent).toContain(
+      'please don’t use calorie numbers. A doctor or dietitian can set yours.',
+    );
+    expect(host.querySelector('app-plate-guide, [data-plate-guide]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    sessionStorage.setItem(CHECK_KEY, 'none');
+    const numbers = await render();
+    expect(numbers.host.querySelector('app-plate-guide, [data-plate-guide]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const off = await render({ day: () => Promise.resolve(freeDay({ numbersOff: true })) });
+    expect(off.host.querySelector('app-plate-guide, [data-plate-guide]')).toBeNull();
+  });
+
   it('draws the week as seven days, today marked, read only', async () => {
     sessionStorage.setItem(CHECK_KEY, 'none');
     const { host } = await render();
@@ -504,7 +617,7 @@ describe('Food', () => {
     expect(housePlans.plans).toHaveBeenCalledTimes(1);
     const pro = host.querySelector('[data-door-pro]')!;
     expect(Array.from(pro.querySelectorAll('p'), words)).toEqual([
-      'With Pro: protein, carbs and fat, and a daily target worked out for you.',
+      'With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.',
       'With Pro · USD 47.50 for 4 weeks',
     ]);
     const getPro = pro.querySelector<HTMLAnchorElement>('a[data-get-pro]')!;

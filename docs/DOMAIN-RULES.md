@@ -317,8 +317,9 @@ the spent link's notice and no form, and a check that cannot reach the server of
 The phone rule (CX08b): a page keeps something about a person in the browser only through `KeptOnThisPhone`, under
 the account's id, in local storage while the browser holds the mark and in session storage otherwise, so an unticked
 sign-in keeps nothing past the browser (first run's "Not now", the health self-check's date, CLI-031, the rest
-lengths of a workout of one's own, TRN-033, "I'm fasting", CX38a, and Food's check answered "None of these apply",
-CX17b1, are the only such things; that "Not now" is
+lengths of a workout of one's own, TRN-033, "I'm fasting", CX38a, Food's check answered "None of these apply",
+CX17b1, and the plate guide's palm ticks, CX17c (`food-palms`: the house day from Food's read and a count of 0 to 4,
+so a new house day starts at none), are the only such things; that "Not now" is
 T4b's card's, a Max trainee's alone since CX13c1, and the first run at `/start` keeps nothing on the phone). A page
 drops one name of its own with `forget(accountId, name)`, which removes it for that account from both storages and
 nothing else: Food's "One applies" drops the check's answer as it turns numbers off (NUT-016).
@@ -2691,7 +2692,9 @@ daily log (its `Selected*`) to its totals; a removal stays open. Each write carr
 normalized command: the same command answers its first result, any other (another kind, another trainee) 409
 `idempotency_key_reused`, showing nothing; one trainee's writes run one at a time under an advisory lock. Nobody else
 reads the log: no staff route, notice or log line (ids and codes only). CX17c's plate guide follows `CaloriesAndMacros`:
-it shows where the read says `macrosShown` (Pro and Max), never on Free. Since CX39a the read also carries `numbersOff`
+it shows where the read says `macrosShown` (Pro and Max), never on Free: Food's guide (after the day; first while
+numbers are off; under the check while it asks) and Today's plate line, which reads the own profile's `houseTier` (`ProPlus` or `Max`) the read's
+`macrosShown` follows, so Today asks nothing more. Its words quote public sources (ADR 0008); it sends nothing. Since CX39a the read also carries `numbersOff`
 and its row version `numbersOffVersion` on every tier (null while no row is kept), and on Pro and Max, while numbers
 are on, the day's `target` (NUT-017): the calories shown and the protein of the target in force that day (its weekly moves counted, NUT-018), or on a day a
 meal plan covers while Nutrition is allowed that plan's calculation's calories and protein (`fromMealPlan`), since the

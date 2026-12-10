@@ -217,6 +217,30 @@ h1:focus {
   display: none;
 }
 
+// Food's line after the one ask (CX17c): quiet words, "More in Food" a 44px target without moving the line.
+.today-plate-line {
+  color: var(--tb-muted);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.today-plate-line a {
+  color: var(--tb-accent-ink);
+  display: inline-block;
+  font-weight: var(--font-weight-strong);
+  margin-block: calc((var(--text-compact-line-height) - 44px) / 2);
+  padding-block: calc((44px - var(--text-compact-line-height)) / 2);
+  text-underline-offset: 3px;
+}
+
+.today-plate-line a:focus-visible {
+  border-radius: var(--radius-4);
+  outline: var(--focus-ring-width) solid var(--tb-focus);
+  outline-offset: var(--focus-separation-gap);
+}
+
 @keyframes today-shimmer {
   to {
     opacity: 0.55;

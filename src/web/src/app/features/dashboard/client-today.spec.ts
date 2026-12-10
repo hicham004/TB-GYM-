@@ -4834,3 +4834,78 @@ describe('ClientToday: “I’m fasting” (the trainee fix plan’s CX38a items
     expect(lines(host)).toEqual([TIMING]);
   });
 });
+
+describe('ClientToday: the plate line (trainee fix plan CX17c)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const PLATE_LINE =
+    'Your plate: half vegetables, a quarter protein, a quarter rice or bread. More in Food.';
+  const onTier = (houseTier: 'Free' | 'ProPlus') =>
+    trainee({
+      getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, houseTier }))),
+    });
+  const plateLine = (host: HTMLElement) => host.querySelector('.today-below [data-plate-line]');
+  const restDay = {
+    day: day(),
+    upcoming: upcoming({ nextSession: { sessionId: 'n', date: '2026-09-22', name: 'Lower B' } }),
+  };
+
+  it('says the plate in one quiet line under the day for a Pro trainee, “More in Food” opening Food', async () => {
+    const { host, api } = await render({ ...onTier('ProPlus') });
+    const line = plateLine(host)!;
+    expect(textOf(line)).toBe(PLATE_LINE);
+    const link = line.querySelector<HTMLAnchorElement>('a')!;
+    expect(textOf(link)).toBe('More in Food');
+    expect(link.getAttribute('href')).toBe('/food');
+    // It reads the profile Today already reads: no request is added.
+    expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('comes after the one ask, and before Also today', async () => {
+    const { host } = await render({ ...onTier('ProPlus') });
+    const line = plateLine(host)!;
+    const ask = host.querySelector('.today-below app-install-card');
+    expect(ask).not.toBeNull();
+    expect(ask!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      line.compareDocumentPosition(host.querySelector('app-today-also')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('says the same on a rest day, and for a Max trainee', async () => {
+    const rest = await render({ ...onTier('ProPlus'), ...restDay });
+    expect(rest.read()).toContain('Rest day');
+    expect(textOf(plateLine(rest.host))).toBe(PLATE_LINE);
+    TestBed.resetTestingModule();
+
+    const max = await render({
+      ...maxTrainee({
+        getSelfProfile: vi.fn(() =>
+          of(finishedProfile({ selfDirected: true, coachedByTheHouse: true, houseTier: 'Max' })),
+        ),
+      }),
+    });
+    expect(textOf(plateLine(max.host))).toBe(PLATE_LINE);
+  });
+
+  it('shows nothing there on Free, for a coach’s client, or while the profile is not known', async () => {
+    const free = await render({ ...onTier('Free') });
+    expect(free.read()).not.toContain('Your plate');
+    expect(plateLine(free.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    const client = await render({
+      api: { getSelfProfile: vi.fn(() => of(finishedProfile({ houseTier: null }))) },
+    });
+    expect(plateLine(client.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    const unknown = await render({
+      ...trainee({
+        getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+      }),
+    });
+    expect(plateLine(unknown.host)).toBeNull();
+  });
+});

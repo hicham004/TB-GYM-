@@ -1,0 +1,225 @@
+// The plate guide on Food (the trainee fix plan's CX17c): its own panels, its drawings inline SVG in the page's tokens,
+// never a hex. In light a cream face with a forest line (`--tb-accent-ink` is `--tb-brand` there); in dark the dark face
+// with a light line. The labels are real text beside or under the plate, so they grow with the text. Nothing is red.
+:host {
+  display: grid;
+  gap: var(--space-16);
+}
+* {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+ul {
+  list-style: none;
+  padding: 0;
+}
+p,
+li {
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.serif {
+  font-family: var(--tb-font-serif);
+  font-size: 1.12em;
+  font-style: italic;
+  font-weight: 400;
+}
+.muted {
+  color: var(--tb-muted);
+}
+.small {
+  font-size: 0.875rem;
+}
+.panel {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card);
+  box-shadow: var(--tb-shadow-card);
+}
+.pad {
+  display: grid;
+  gap: var(--space-12);
+  padding: 1.25rem;
+}
+.how {
+  line-height: 1.5;
+}
+.goal-line {
+  font-weight: 600;
+}
+
+// ---------- the plate ----------
+
+.defs {
+  block-size: 0;
+  inline-size: 0;
+  overflow: hidden;
+  position: absolute;
+}
+.figure {
+  container-type: inline-size;
+}
+// A phone: the plate, then its four labels two by two (one a row where the words are larger than the column).
+.figure-inner {
+  display: grid;
+  gap: var(--space-16);
+  justify-items: center;
+}
+.drawing {
+  display: block;
+  inline-size: min(100%, 13rem);
+}
+.labels {
+  display: grid;
+  gap: var(--space-8) var(--space-16);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  inline-size: 100%;
+}
+.label {
+  align-items: center;
+  display: flex;
+  gap: var(--space-8);
+  line-height: 1.35;
+}
+.swatch {
+  block-size: 1.75rem;
+  flex: none;
+  inline-size: 1.75rem;
+}
+// Room enough: the labels stand beside the plate.
+@container (min-width: 30rem) {
+  .figure-inner {
+    align-items: center;
+    grid-template-columns: auto 1fr;
+  }
+  .labels {
+    grid-template-columns: 1fr;
+  }
+}
+.face,
+.bowl {
+  fill: var(--tb-bg);
+  stroke: var(--tb-accent-ink);
+  stroke-width: 2;
+}
+.well,
+.divide {
+  fill: none;
+  stroke: var(--tb-accent-ink);
+  stroke-width: 1.25;
+}
+.veg {
+  fill: var(--tb-success-soft);
+  stroke: var(--tb-success);
+  stroke-width: 1.5;
+}
+.vein {
+  stroke: var(--tb-success);
+  stroke-width: 1;
+}
+.protein,
+.nut {
+  fill: var(--tb-warm);
+  stroke: var(--tb-warm-ink);
+  stroke-width: 1.5;
+}
+.grill {
+  stroke: var(--tb-on-accent);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+.carbs {
+  fill: var(--tb-surface);
+  stroke: var(--tb-line-strong);
+  stroke-width: 1.5;
+}
+.grain {
+  stroke: var(--tb-line-strong);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+.oil {
+  fill: var(--tb-accent);
+  stroke: var(--tb-accent-ink);
+  stroke-width: 1;
+}
+@media (forced-colors: active) {
+  .face,
+  .bowl,
+  .carbs {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .well,
+  .divide {
+    stroke: CanvasText;
+  }
+  .veg,
+  .protein,
+  .nut,
+  .oil {
+    fill: Canvas;
+    stroke: GrayText;
+  }
+  .vein,
+  .grill,
+  .grain {
+    stroke: GrayText;
+  }
+}
+
+// ---------- the dishes and the guide ----------
+
+.dish-list {
+  display: grid;
+  gap: var(--space-8);
+  // One a row on a phone; two where the panel is wide.
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+.dish {
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card-small);
+  display: grid;
+  gap: 0.125rem;
+  padding: var(--space-12);
+}
+.dish-name {
+  font-weight: 600;
+}
+.figures {
+  font-variant-numeric: tabular-nums;
+}
+.cedar-lines {
+  display: grid;
+  gap: var(--space-4);
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+}
+.source-link {
+  color: var(--tb-ink);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.source-link:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid var(--tb-focus);
+  outline-offset: 2px;
+}
+.cautions {
+  gap: var(--space-8);
+}

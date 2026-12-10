@@ -524,6 +524,16 @@ export class ClientToday {
     return this.fastingOnHere() ? 'on' : this.fasting.ask(this.localDate());
   });
 
+  /**
+   * Today's plate line (the trainee fix plan's CX17c item 9), after the one ask: a trainee of TB Gym's own space on Pro
+   * or Max by their own profile, the tier CX17a's `macrosShown` follows, so Today asks nothing more. None on Free, for a
+   * coach's client, a blocked trainee or a profile not known. The same on every day, numbers on or off: it holds none.
+   */
+  protected readonly plateLine = computed(() => {
+    const tier = this.ownProfile()?.houseTier;
+    return this.inHouse() && (tier === 'ProPlus' || tier === 'Max');
+  });
+
   /** The week and the day's card, drawn in one frame once both have answered. */
   protected readonly coreDrawn = drawnTogether(
     () => this.trainingAnswered() && !this.handingOver(),

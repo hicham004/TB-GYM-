@@ -417,9 +417,12 @@ async function axe(page: Page) {
   ).toEqual([]);
 }
 
-/** Every number Food could show: kcal, grams, or a figure in the week. */
+/**
+ * Every number Food could show: kcal, grams, or a figure in the week. The plate guide's servings ("A serving: 1/2 cup
+ * (100 g)") are a dish's size, kept while numbers are off (CX17c), so they are not counted.
+ */
 async function numbersOnScreen(scope: Locator): Promise<string[]> {
-  const text = (await scope.innerText()).replace(/\s+/g, ' ');
+  const text = (await scope.innerText()).replace(/\s+/g, ' ').replace(/A serving: [^)]*\)/g, '');
   return text.match(/\d[\d,.]*\s*(kcal|g\b)|P \d+/g) ?? [];
 }
 
@@ -949,7 +952,7 @@ test.describe('Food’s doors and Get help', () => {
     await openFood(page, { checked: true, plans: housePlansView() });
     const pro = food(page).locator('[data-door-pro]');
     await expect(pro.locator('p')).toHaveText([
-      'With Pro: protein, carbs and fat, and a daily target worked out for you.',
+      'With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.',
       'With Pro · USD 47.50 for 4 weeks',
     ]);
     await expect(food(page).locator('[data-door-max] p')).toHaveText(
@@ -1101,4 +1104,210 @@ test.describe('Food’s doors and Get help', () => {
       });
     });
   }
+});
+
+// ---------- the plate guide (CX17c) ----------
+
+/** Where this phone keeps the protein palms for the signed-in account. */
+const PALMS_KEY = `tb.me:${SIGNED_IN_USER.id}:food-palms`;
+const guide = (page: Page) => food(page).locator('app-plate-guide');
+const palmsStatus = (page: Page) => guide(page).locator('[data-palms-count]');
+const palm = (page: Page, n: number) =>
+  guide(page).getByRole('button', { name: `Palm ${n}`, exact: true });
+
+/** The boxes of the plate's labels and drawing that cross one another: none, at any text size. */
+async function plateOverlaps(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const boxes = [
+      ...document.querySelectorAll<Element>(
+        'app-plate-guide [data-plate], app-plate-guide .label span',
+      ),
+    ].map((element) => ({
+      name: element.textContent?.trim() || 'the plate',
+      box: element.getBoundingClientRect(),
+    }));
+    const crossing: string[] = [];
+    boxes.forEach((first, index) => {
+      for (const second of boxes.slice(index + 1)) {
+        const a = first.box;
+        const b = second.box;
+        if (
+          a.left < b.right - 1 &&
+          b.left < a.right - 1 &&
+          a.top < b.bottom - 1 &&
+          b.top < a.bottom - 1
+        ) {
+          crossing.push(`${first.name} × ${second.name}`);
+        }
+      }
+    });
+    return crossing;
+  });
+}
+
+test.describe('the plate guide', () => {
+  test('Pro and Max read the guide after the day, and Free never does', async ({ page }) => {
+    await openFood(page, { tier: 'ProPlus', checked: true, entries: [BANANA_ENTRY] });
+    await expect(guide(page).getByRole('heading', { level: 2, name: 'Your plate.' })).toBeVisible();
+    await expect(guide(page)).toContainText('Use your hand to size a meal: it’s always with you.');
+    await expect(guide(page).locator('[data-goal-line]')).toHaveText([
+      'Losing fat? Start each meal with the vegetables and the protein.',
+      'Building muscle? Have a palm or two of protein at every meal.',
+    ]);
+    await expect(guide(page).locator('[data-dish]')).toHaveCount(10);
+    await expect(guide(page).locator('[data-dish-numbers]').first()).toHaveText(
+      '113 kcal · protein 5.4 g · carbs 21.8 g · fat 0.5 g',
+    );
+    await expect(guide(page).locator('[data-cedar-lead]')).toHaveText(
+      'For a 2,000-calorie day, Lebanon’s Cedar Food Guide suggests:',
+    );
+    await expect(guide(page).getByRole('link', { name: 'Read the guide' })).toHaveAttribute(
+      'href',
+      'https://www.fao.org/nutrition/education/dietary-guidelines/regions/countries/lebanon/en/',
+    );
+    await expect(guide(page)).not.toContainText(/coach/i);
+    // After the day and Hide numbers, before the doors.
+    const order = await page.evaluate(() => {
+      const names = ['data-day', 'data-hide-numbers', 'data-plate-guide', 'data-food-doors'];
+      return [...document.querySelectorAll(names.map((name) => `[${name}]`).join(', '))].map(
+        (element) => names.find((name) => element.hasAttribute(name)),
+      );
+    });
+    expect(order).toEqual(['data-day', 'data-hide-numbers', 'data-plate-guide', 'data-food-doors']);
+
+    await openFood(page, { tier: 'Max', checked: true, mealPlanDay: true });
+    await expect(guide(page).locator('[data-plate-guide]')).toBeVisible();
+
+    await openFood(page, { tier: 'Free', checked: true, entries: [BANANA_ENTRY] });
+    await expect(food(page).locator('[data-day]')).toBeVisible();
+    await expect(food(page).locator('[data-food-doors]')).toContainText(
+      'With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.',
+    );
+    await expect(guide(page)).toHaveCount(0);
+    await expect(food(page)).not.toContainText('Your plate');
+  });
+
+  test('stands first with no number while numbers are off, and after the check while it stands', async ({
+    page,
+  }) => {
+    await openFood(page, { tier: 'ProPlus', numbersOff: true, entries: [BANANA_ENTRY] });
+    await expect(guide(page).locator('[data-plate-guide]')).toBeVisible();
+    const first = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-plate-guide], [data-numbers-off]')].map((element) =>
+        element.hasAttribute('data-plate-guide') ? 'guide' : 'off',
+      ),
+    );
+    expect(first).toEqual(['guide', 'off']);
+    await expect(guide(page).locator('[data-dish-numbers]')).toHaveCount(0);
+    await expect(guide(page).locator('[data-cedar-lead]')).toHaveText(
+      'For an adult’s day, Lebanon’s Cedar Food Guide suggests:',
+    );
+    expect(await numbersOnScreen(food(page))).toEqual([]);
+
+    await openFood(page, { tier: 'ProPlus', entries: [BANANA_ENTRY] });
+    await expect(food(page).locator('[data-food-check]')).toContainText(
+      'Your plate still works, and a doctor or dietitian can set yours.',
+    );
+    await expect(guide(page).locator('[data-plate-guide]')).toBeVisible();
+    expect(await numbersOnScreen(food(page))).toEqual([]);
+  });
+
+  test('ticks the palms by keyboard, keeps them on this phone for the house’s day, through a reload', async ({
+    page,
+  }) => {
+    await openFood(page, { tier: 'ProPlus', checked: true });
+    await expect(palmsStatus(page)).toHaveText('Protein today · 0 of 4');
+    await palm(page, 2).focus();
+    await page.keyboard.press('Enter');
+    await expect(palmsStatus(page)).toHaveText('Protein today · 2 of 4');
+    await expect(palm(page, 2)).toHaveAttribute('aria-pressed', 'true');
+    await expect(palm(page, 3)).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(palm(page, 4)).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(palmsStatus(page)).toHaveText('Protein today · 4 of 4');
+    await page.keyboard.press('Space');
+    await expect(palmsStatus(page)).toHaveText('Protein today · 3 of 4');
+    expect(
+      await page.evaluate(
+        (key) => localStorage.getItem(key) ?? sessionStorage.getItem(key),
+        PALMS_KEY,
+      ),
+    ).toBe(`${FOOD_TODAY}|3`);
+
+    await page.reload();
+    await expect(palmsStatus(page)).toHaveText('Protein today · 3 of 4');
+    await expect(guide(page)).toContainText(
+      'Your palm ticks stay only on this phone. Signing out wipes them.',
+    );
+  });
+
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true });
+
+    test('a tap ticks up to a palm, and a tap on the last one takes it back', async ({ page }) => {
+      await openFood(page, { tier: 'ProPlus', checked: true });
+      await palm(page, 3).tap();
+      await expect(palmsStatus(page)).toHaveText('Protein today · 3 of 4');
+      await palm(page, 3).tap();
+      await expect(palmsStatus(page)).toHaveText('Protein today · 2 of 4');
+      await palm(page, 1).tap();
+      await expect(palmsStatus(page)).toHaveText('Protein today · 1 of 4');
+      // Each palm is a 44 px target at the least.
+      for (const n of [1, 2, 3, 4]) {
+        const box = (await palm(page, n).boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+    });
+  });
+
+  for (const look of [
+    { name: '390', width: 390, text: null, dark: false },
+    { name: '360-200', width: 360, text: '200%', dark: false },
+    { name: 'dark-390', width: 390, text: null, dark: true },
+    { name: '320', width: 320, text: null, dark: false },
+  ] as const) {
+    test(`at ${look.name}: the guide passes axe, never scrolls sideways, keeps inside the screen and no label crosses another`, async ({
+      page,
+    }) => {
+      test.slow();
+      await openFood(page, {
+        tier: 'ProPlus',
+        checked: true,
+        width: look.width,
+        dark: look.dark,
+        entries: [BANANA_ENTRY],
+      });
+      if (look.text)
+        await page.addStyleTag({ content: `html { font-size: ${look.text} !important; }` });
+      await expect(guide(page).locator('[data-plate-guide]')).toBeVisible();
+      await guide(page).locator('[data-plate-guide]').scrollIntoViewIfNeeded();
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await pastTheEdge(page, ON_FOOD), 'guide').toEqual([]);
+      expect(await plateOverlaps(page)).toEqual([]);
+      // Two palms a row once the text is twice the size, four in one row otherwise: never three and one.
+      const tops = await guide(page)
+        .locator('[data-palm]')
+        .evaluateAll((palms) => palms.map((each) => Math.round(each.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(look.text ? 2 : 1);
+      await axe(page);
+      await page.screenshot({
+        path: `test-results/cx17c-plate-guide-${look.name}.png`,
+        fullPage: true,
+      });
+      await guide(page)
+        .locator('[data-plate-guide]')
+        .screenshot({
+          path: `test-results/cx17c-plate-${look.name}.png`,
+        });
+    });
+  }
+
+  test('the plate at 390 px, light', async ({ page }) => {
+    await openFood(page, { tier: 'ProPlus', checked: true });
+    const plate = guide(page).locator('[data-plate-guide] .figure');
+    await plate.scrollIntoViewIfNeeded();
+    await expect(plate).toHaveScreenshot('plate-guide-390.png');
+  });
 });

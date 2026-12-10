@@ -43,10 +43,12 @@ import {
   FOOD_CHECK_NONE,
   type FoodDay,
   type FoodEntryRow,
+  foodCheckWords,
   foodDoors,
   foodShows,
   toFoodDay,
 } from './food-page.models';
+import { PlateGuide } from './plate-guide';
 
 /** A page away for a minute or more reads its day again when it is shown (CX17b1 item 11). */
 const AWAY_MS = 60_000;
@@ -56,13 +58,23 @@ type FoodLoad = 'loading' | 'ready' | 'failed' | 'closed';
 /**
  * Food (`/food`; the trainee fix plan's CX17b1, NUT-016): a trainee of TB Gym's own space logs what they ate, under the
  * owner's food ladder of 3 December 2026: calories on every tier, protein, carbs and fat on Pro and Max with a daily
- * target of the app's own (CX17b2's `FoodNumbers`), and on Max the meal plan beside it. No number shows before this phone holds an answer to the check, nor while numbers are off
+ * target of the app's own (CX17b2's `FoodNumbers`) and the plate guide (CX17c's `PlateGuide`, deferred), and on Max the
+ * meal plan beside it. No number shows before this phone holds an answer to the check, nor while numbers are off
  * (NUT-017). Nothing on it is ever red, and nothing from it reaches a log, analytics or a notice. Presentation only:
  * the server decides who may read and write, and every number is its own.
  */
 @Component({
   selector: 'app-food-page',
-  imports: [Button, ButtonLink, FoodAddSheet, FoodNumbers, RouterLink, Skeleton, UiConfirm],
+  imports: [
+    Button,
+    ButtonLink,
+    FoodAddSheet,
+    FoodNumbers,
+    PlateGuide,
+    RouterLink,
+    Skeleton,
+    UiConfirm,
+  ],
   templateUrl: './food-page.html',
   styleUrl: './food-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -103,6 +115,16 @@ export class FoodPage extends GuardedSheets {
   protected readonly showing = computed(() =>
     foodShows(this.day()?.numbersOff === true, this.checked(), this.checking()),
   );
+  /** The check ends with "Your plate still works" where Food holds the plate guide (CX17c item 8). */
+  protected readonly checkWords = computed(() => foodCheckWords(this.day()?.macrosShown === true));
+  /**
+   * Where the plate guide stands (CX17c item 1), for a reader whose log holds protein, carbs and fat (Pro and Max): first
+   * while numbers are off, else after the day or after the check; never on Free.
+   */
+  protected readonly guideAt = computed<'first' | 'after' | null>(() => {
+    if (this.day()?.macrosShown !== true) return null;
+    return this.showing() === 'off' ? 'first' : 'after';
+  });
   /**
    * Max's card (CX17b1 item 9): the reader's plan holds Nutrition, so its meal plan opens from here. A plan that holds
    * it paused or ended keeps the card, and Meals says why; one that never held it has none.
@@ -133,6 +155,7 @@ export class FoodPage extends GuardedSheets {
     this.checked.set(this.kept.read(this.accountId(), FOOD_CHECK) === FOOD_CHECK_NONE);
     void this.load();
     void this.readPlans();
+    void this.fetchGuide();
     afterNextRender(() => {
       const view = this.document.defaultView;
       let hiddenAt: number | null = null;
@@ -201,14 +224,30 @@ export class FoodPage extends GuardedSheets {
     });
   }
 
+  /**
+   * The plate guide's file is fetched while the day is read, for a profile on Pro or Max (CX17c), so the deferred guide
+   * lands with the page rather than pushing it down; the read's `macrosShown` still decides whether it is drawn.
+   */
+  private async fetchGuide(): Promise<void> {
+    const profile = await this.selves.read().catch(() => null);
+    if (profile?.houseTier === 'ProPlus' || profile?.houseTier === 'Max') {
+      await import('./plate-guide').catch(() => undefined);
+    }
+  }
+
   // ---------- the check and numbers off ----------
 
   protected noneApply(): void {
     this.kept.keep(this.accountId(), FOOD_CHECK, FOOD_CHECK_NONE);
     this.checked.set(true);
+    // With numbers off the check stands, its button busy, until the server turns them on (setNumbers), so "Numbers are
+    // off." never flashes between and the plate guide does not jump to the top and back (CX17c); a refusal keeps it.
+    if (this.day()?.numbersOff === true) {
+      void this.setNumbers(false);
+      return;
+    }
     this.checking.set(false);
-    if (this.day()?.numbersOff === true) void this.setNumbers(false);
-    else this.focus('#food-day-heading');
+    this.focus('#food-day-heading');
   }
 
   protected oneApplies(): void {
@@ -241,6 +280,7 @@ export class FoodPage extends GuardedSheets {
       try {
         await owner.wait(this.csrf.refresh());
         const answer = await owner.wait(this.api.numbers(numbersOff, day.numbersOffVersion));
+        this.checking.set(false);
         const current = this.day();
         if (current !== null) {
           this.day.set({

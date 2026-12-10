@@ -203,6 +203,13 @@ describe('Your answers (CX13b2)', () => {
     ]);
   });
 
+  it('says the goal explains the plate too where Food holds the plate guide (CX17c item 10)', () => {
+    const goal = (plateGuide: boolean) =>
+      yourAnswerRows(KEPT, { ...OPTIONS, plateGuide }).find((row) => row.key === 'goal')?.use;
+    expect(goal(true)).toBe('Used to explain your program and your plate');
+    expect(goal(false)).toBe('Used to explain your program');
+  });
+
   it('leaves what is not given empty, and says the plates are asked at the first weighted set', () => {
     const rows = yourAnswerRows(NONE, OPTIONS);
     expect(rows.map((row) => [row.key, row.value])).toEqual([

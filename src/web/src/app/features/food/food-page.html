@@ -34,15 +34,18 @@
           </section>
         }
 
+        @if (guideAt() === 'first') {
+          <!-- The plate guide (CX17c) comes first while numbers are off, with no number in it. -->
+          @defer (on immediate) {
+            <app-plate-guide [today]="today.today" [numbers]="false" />
+          }
+        }
+
         @switch (showing()) {
           @case ('check') {
             <!-- The check before the first number (CX17b1 item 5): its answer is kept on this phone alone. -->
             <section class="panel pad check" data-food-check aria-labelledby="food-check-words">
-              <p id="food-check-words" class="check-words" tabindex="-1" i18n>
-                Numbers aren’t right for everyone. If you’re pregnant or breastfeeding, take
-                medicine for diabetes or another condition, or have had an eating disorder, please
-                don’t use calorie numbers. A doctor or dietitian can set yours.
-              </p>
+              <p id="food-check-words" class="check-words" tabindex="-1">{{ checkWords() }}</p>
               <div class="stack">
                 <button
                   appButton
@@ -191,6 +194,13 @@
             >
               Hide numbers
             </button>
+          }
+        }
+
+        @if (guideAt() === 'after') {
+          <!-- The plate guide (CX17c), Pro's and Max's, after the day, or after the check while it stands. -->
+          @defer (on immediate) {
+            <app-plate-guide [today]="today.today" [numbers]="showing() === 'numbers'" />
           }
         }
 

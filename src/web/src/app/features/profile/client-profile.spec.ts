@@ -1,19 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
+import { By, Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { BodyweightUnit, ClientSelfProfile } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { field, fill, formSummary, press, settle, type } from '../../../testing/dom';
 import { AnswersApi } from '../answers/answers-api';
 import type { FirstRun } from '../answers/answers.models';
+import { YourAnswers } from '../answers/your-answers';
 import {
   finishedProfile,
   halfwayProfile,
@@ -614,6 +616,32 @@ describe('ClientProfilePage', () => {
         fixture.destroy();
         TestBed.resetTestingModule();
       }
+    });
+
+    it('hands a goal changed on Your answers to the store every client screen reads, so Food’s plate guide reads it (CX17c)', async () => {
+      const { fixture } = await render(finishedProfile(TRAINEE));
+      const selves = TestBed.inject(ClientSelfStore);
+      const changed: ClientSelfProfile = {
+        ...finishedProfile(TRAINEE),
+        answers: {
+          experience: 'UnderAYear',
+          place: null,
+          days: ['Monday', 'Thursday'],
+          daysPerWeek: 2,
+          daysPerWeekNotSure: false,
+          goal: 'BuildMuscle',
+        },
+      };
+
+      fixture.debugElement
+        .query(By.directive(YourAnswers))
+        .componentInstance.profileChange.emit(changed);
+      await settle(fixture);
+
+      expect(selves.status()).toBe('loaded');
+      expect(selves.profile()?.answers?.goal).toBe('BuildMuscle');
+      // Nothing more is asked of the server: the change's answer is the profile as it stands.
+      expect(TestBed.inject(ApiClient).getSelfProfile).toHaveBeenCalledTimes(1);
     });
 
     it('speaks to a trainee in TB Gym’s words in their sheets, and lets a name be fixed with no height', async () => {

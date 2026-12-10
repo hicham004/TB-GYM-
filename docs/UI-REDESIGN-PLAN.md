@@ -3152,6 +3152,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   Today is left. On, once the Ramadan holding its first day has ended: "Ramadan has ended. Still fasting?" with "Turn it
   off" and "Keep it on". An answered ask hands the focus to the day card's heading; a browser without that calendar is
   offered nothing. TB Gym's own space alone: a coach's client's Today is as before.
+- Trainee fix plan CX17c (2026-12-09): after the one ask, for a trainee on Pro or Max (the own profile's `houseTier`,
+  no new request), one quiet line: "Your plate: half vegetables, a quarter protein, a quarter rice or bread. **More in
+  Food**", its link a 44 px target to `/food`; the same on a training day and a rest day, numbers on or off. Free, a
+  coach's client and a profile not yet known show nothing there.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3379,8 +3383,24 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   replaces your own number." (the way back). On a day Max's meal plan covers, "Your meal plan's targets" (protein
   first, the plan's own numbers) alone: no app target, set-up or own number. The body-data yes opens over either
   sheet on the server's 409.
+- The plate guide (CX17c), on Pro and Max (where the read says `macrosShown`): after "Hide numbers" and before the
+  doors while numbers show; first, above "Numbers are off.", while numbers are off; under the check's card, with no
+  numbers, while the check asks (it stands, busy, until the server turns numbers on). A lazy part of
+  `features/food/` with no coach on it. "Your *plate.*" with "Use your hand to size a meal: it's always with you.", a drawn plate
+  seen from above (inline SVG in the page's tokens, hidden from screen readers) beside or above its four labels as
+  text ("Vegetables · half", "Protein · a quarter", "Rice, bread or potato · a quarter", "Oil, nuts or cheese · a
+  little"), the hand sentence, and the goal's two lines, the reader's own first (`goalWords`; one "Keep your
+  strength this month" while fasting). "Protein today": four drawn palms to tick, each a 44 px button with
+  `aria-pressed`, "Protein today · 2 of 4" as a polite status and "Your palm ticks stay only on this phone. Signing
+  out wipes them." (CLI-019). "Ten Lebanese dishes": a card each with "A serving: 1/2 cup (100 g)" and, while numbers
+  show, "113 kcal · protein 5.4 g · carbs 21.8 g · fat 0.5 g" with the note on typical numbers; the credit link to
+  Hoteit et al. "Lebanon's food guide": the Cedar Food Guide's seven lines under "For a 2,000-calorie day, …" (or
+  "For an adult's day, …" while numbers are off), with "Read the guide" to FAO's page. Then the pregnancy and
+  diabetes lines in a quiet panel. On Pro and Max the check's card ends "Your plate still works, and a doctor or
+  dietitian can set yours."
 - The doors (CX17b1b; default 5, prices at each Free limit), after "Hide numbers" and shown whatever stands above
-  them: on Free "With Pro: protein, carbs and fat, and a daily target worked out for you." (CX17b2) over the shelf's price line (`priceLine`, its link named "Get
+  them: on Free "With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your
+  plate." (CX17b2, CX17c) over the shelf's price line (`priceLine`, its link named "Get
   Pro"); on Free and Pro "A meal plan made for you comes with Max.", with "See Max" to Membership only while the
   plans read lists a Max plan; on Max none. Words and text links in one quiet card: "Add food" stays the one filled
   button. The foot reads "General guidance, not medical advice. **Get help**" on every tier.
@@ -3543,7 +3563,9 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   now. Save sends the answers as they stand under the profile's version (a conflict re-reads and sends once more;
   a refusal stays in the sheet); the plates save on the account. About you follows with its Edit (no height box
   while none is kept and the profile is not Completed); Your goal and Your day and food show only holding an answer.
-  A Max trainee and a coach's client keep My profile and its steps.
+  A Max trainee and a coach's client keep My profile and its steps. Since CX17c, on Pro the goal's use line reads
+  "Used to explain your program and your plate" (Food's plate guide reads the goal); Free keeps "Used to explain
+  your program".
 - Trainee fix plan CX38a (2026-12-05): a trainee of TB Gym's own space, Max included, has under Weights the kit's
   checkbox "I'm fasting", its hint tied to it: "Today suggests when to train around iftar, and to keep your first week
   lighter. Kept only on this phone: signing out turns it off." It saves at once on this phone (CLI-019's phone rule),
@@ -3733,6 +3755,7 @@ appendix A.
 | `SelfServeTarget`, `OwnNutritionTarget` *(CX39a)*; the coach's "About {name}" | Your numbers, How this was worked out, Change your answers, Your daily target, Work out my target; Sex used by the formula, Your kind of day ("On your feet"), Steps a day, on average, Workouts a week, Your goal, Your pace *(Food; CX17b2)* |
 | `PersonChosenTarget` *(CX39a)* | Use my own number, Your own number, Use this number *(Food; CX17b2)* |
 | Back to Today *(Meals' closed card)*; Meal plans come with Max *(Progress's foot)* | Open Food first, then Back to Today; "… coached by TB Gym. Open Food" *(a trainee on Free or Pro; CX17b1b)* |
+| The plate guide, hand portions, food exchange *(the coachless plan; Hoteit et al.; the Cedar Food Guide)* | Your plate, Protein today, Ten Lebanese dishes, Lebanon's food guide *(Food on Pro and Max)*; More in Food *(Today's plate line; CX17c)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a
 trainee as one (`trainee`, on Max too), with the tier's name from `core/i18n/house-tier-names.ts` (Q3); a Max

@@ -1,0 +1,158 @@
+<!-- Leaf, piece and scoop drawn once and used by the plate and the labels' swatches; TB Gym's own drawing, in tokens. -->
+<svg class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="plate-leaf">
+      <path class="veg" d="M0-10C6-6 6 6 0 10C-6 6-6-6 0-10Z" />
+      <path class="vein" d="M0-7.5V7.5" />
+    </g>
+    <g id="plate-piece">
+      <path
+        class="protein"
+        d="M96 50C98 42 112 40 118 46C124 52 121 62 112 64C102 66 94 58 96 50Z"
+      />
+      <path class="grill" d="M101 47.5l10 10M106.5 44.5l10.5 10.5M99 54.5l7 7" />
+    </g>
+    <g id="plate-scoop">
+      <path
+        class="carbs"
+        d="M88 108C88 96 100 90 110 91C121 92 126 101 124 110C122 119 94 122 88 108Z"
+      />
+      <path
+        class="grain"
+        d="M95 106l3.5-1.5M102 101l3.5 1M108 106l3.5-1.5M114 100l3.5 1.5M99 113l3.5-1M106 112l3.5 1M115 109l3.5-1.5"
+      />
+    </g>
+    <g id="plate-dish">
+      <circle class="bowl" cx="166" cy="146" r="14" />
+      <ellipse class="nut" cx="161" cy="143" rx="4" ry="2.6" transform="rotate(-20 161 143)" />
+      <ellipse class="nut" cx="170" cy="150" rx="4" ry="2.6" transform="rotate(25 170 150)" />
+      <path class="oil" d="M168 136.5c2 2.6 3 4.2 3 5.5a3 3 0 0 1-6 0c0-1.3 1-2.9 3-5.5Z" />
+    </g>
+  </defs>
+</svg>
+
+<section class="panel pad plate" data-plate-guide aria-labelledby="plate-heading">
+  <h2 id="plate-heading" i18n>Your <span class="serif">plate.</span></h2>
+  <p class="muted" i18n>Use your hand to size a meal: it’s always with you.</p>
+
+  <div class="figure">
+    <div class="figure-inner">
+      <!-- Seen from above: half vegetables, a quarter protein, a quarter rice, bread or potato, a little in a dish. -->
+      <svg class="drawing" viewBox="0 0 184 164" aria-hidden="true" focusable="false" data-plate>
+        <circle class="face" cx="80" cy="80" r="76" />
+        <circle class="well" cx="80" cy="80" r="60" />
+        <path class="divide" d="M80 20V140M80 80H140" />
+        <use href="#plate-leaf" transform="translate(50 50) rotate(-30)" />
+        <use href="#plate-leaf" transform="translate(68 38) rotate(15)" />
+        <use href="#plate-leaf" transform="translate(36 74) rotate(-70)" />
+        <use href="#plate-leaf" transform="translate(62 72) rotate(25)" />
+        <use href="#plate-leaf" transform="translate(46 100) rotate(-50)" />
+        <use href="#plate-leaf" transform="translate(64 114) rotate(35)" />
+        <use href="#plate-piece" />
+        <use href="#plate-scoop" />
+        <use href="#plate-dish" />
+      </svg>
+      <ul class="labels" data-plate-labels>
+        <li class="label">
+          <svg class="swatch" viewBox="-12 -12 24 24" aria-hidden="true" focusable="false">
+            <use href="#plate-leaf" transform="rotate(30)" />
+          </svg>
+          <span i18n>Vegetables · half</span>
+        </li>
+        <li class="label">
+          <svg class="swatch" viewBox="92 38 32 30" aria-hidden="true" focusable="false">
+            <use href="#plate-piece" />
+          </svg>
+          <span i18n>Protein · a quarter</span>
+        </li>
+        <li class="label">
+          <svg class="swatch" viewBox="85 86 42 38" aria-hidden="true" focusable="false">
+            <use href="#plate-scoop" />
+          </svg>
+          <span i18n>Rice, bread or potato · a quarter</span>
+        </li>
+        <li class="label">
+          <svg class="swatch" viewBox="150 130 32 32" aria-hidden="true" focusable="false">
+            <use href="#plate-dish" />
+          </svg>
+          <span i18n>Oil, nuts or cheese · a little</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="how" data-plate-how i18n>
+    Fill half your plate with vegetables, a quarter with protein (a palm or two), a quarter with
+    rice, bread or potato (a cupped hand or two), and add a little oil, nuts or cheese (a thumb or
+    two). Eat until you’re comfortably full. Don’t skip meals.
+  </p>
+  @for (line of goalLines(); track line) {
+    <p class="goal-line" data-goal-line>{{ line }}</p>
+  }
+</section>
+
+<section class="panel pad" data-protein-palms>
+  <app-protein-palms [day]="today()" />
+</section>
+
+<section class="panel pad dishes" data-dishes aria-labelledby="dishes-heading">
+  <h3 id="dishes-heading" i18n>Ten Lebanese dishes</h3>
+  <ul class="dish-list">
+    @for (dish of dishes(); track dish.name) {
+      <li class="dish" data-dish>
+        <p class="dish-name">{{ dish.name }}</p>
+        <p class="muted">{{ dish.serving }}</p>
+        @if (dish.numbers; as numbers) {
+          <p class="figures" data-dish-numbers>{{ numbers }}</p>
+        }
+      </li>
+    }
+  </ul>
+  @if (numbers()) {
+    <p class="muted small" data-dishes-note i18n>
+      Typical numbers for one serving, from dishes made in a Beirut kitchen and analysed in a
+      laboratory. Home cooking varies.
+    </p>
+  }
+  <p class="small">
+    <a
+      class="source-link"
+      [href]="hoteitUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+      data-dishes-source
+      i18n
+      >From Hoteit M et al., F1000Research 2021, 10:12 (CC BY 4.0)</a
+    >
+  </p>
+</section>
+
+<section class="panel pad cedar" data-cedar aria-labelledby="cedar-heading">
+  <h3 id="cedar-heading" i18n>Lebanon’s food guide</h3>
+  <p data-cedar-lead>{{ cedarLead() }}</p>
+  <ul class="cedar-lines" data-cedar-lines>
+    <li i18n>Low-fat milk and dairy: 3 servings</li>
+    <li i18n>Lean meats, eggs, legumes and unsalted nuts and seeds: 5 to 6.5 servings</li>
+    <li i18n>Fruit: 2 servings</li>
+    <li i18n>Vegetables: 2 to 3 servings</li>
+    <li i18n>Cereals: at least 6 servings, at least half of them whole grain</li>
+    <li i18n>Solid fats, oils, sugar and salt: limit them</li>
+    <li i18n>Safe water: around 8 to 12 cups a day</li>
+  </ul>
+  <p class="muted small" i18n>
+    From the Lebanese Cedar Food Guide (2013), adopted by the Ministry of Public Health.
+    <a
+      class="source-link"
+      [href]="cedarUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+      data-cedar-source
+      >Read the guide</a
+    >
+  </p>
+</section>
+
+<section class="panel pad cautions" data-plate-cautions>
+  <p i18n>Pregnant or breastfeeding? Don’t aim to lose fat now; ask your doctor.</p>
+  <p i18n>Have diabetes? Ask your doctor or dietitian how this plate fits your treatment.</p>
+</section>

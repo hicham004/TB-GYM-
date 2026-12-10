@@ -2829,3 +2829,54 @@ test.describe('“I’m fasting” on a trainee’s Today (the trainee fix plan�
     });
   }
 });
+
+test.describe('Today’s plate line (the trainee fix plan’s CX17c)', () => {
+  const PLATE_LINE =
+    'Your plate: half vegetables, a quarter protein, a quarter rice or bread. More in Food.';
+
+  for (const [width, height, look] of [
+    [390, 844, 'light'],
+    [360, 780, '200%'],
+    [390, 844, 'dark'],
+  ] as const) {
+    test(`at ${width}px${look === 'light' ? '' : `, ${look},`} a Pro trainee reads the plate in one quiet line, its “More in Food” a 44 px link to Food clear of the dock`, async ({
+      page,
+    }) => {
+      if (look === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+      await openTraineeToday(page, width, height, { tier: 'ProPlus' });
+      if (look === '200%') {
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      }
+      const line = page.locator('.today-below [data-plate-line]');
+      await expect(line).toHaveText(PLATE_LINE);
+      const link = line.getByRole('link', { name: 'More in Food' });
+      await expect(link).toHaveAttribute('href', '/food');
+      await link.scrollIntoViewIfNeeded();
+      const box = (await link.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      // Nothing is drawn over it: the dock takes the page's ground (CX09).
+      expect(
+        await link.evaluate((element) => {
+          const { left, top, width: w, height: h } = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(left + w / 2, top + h / 2);
+          return hit !== null && element.contains(hit);
+        }),
+      ).toBe(true);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx17c-today-plate-line-${width}-${look}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('a Free trainee reads no plate line', async ({ page }) => {
+    await openTraineeToday(page, 390, 844, { tier: 'Free' });
+    // Today has drawn what goes under the day (where Pro's line stands), so the line's absence is an answer.
+    await expect(page.locator('.today-below')).not.toHaveClass(/today-below--waiting/);
+    await expect(page.locator('app-today-plan-line')).toBeAttached();
+    await expect(page.locator('[data-plate-line]')).toHaveCount(0);
+    await expect(page.locator('app-client-today')).not.toContainText('Your plate');
+  });
+});
