@@ -5,7 +5,7 @@ import { button } from '../../../testing/dom';
 import { ApiClient } from '../../core/api/api-client';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { RestClock, type RestOwner } from './rest-clock';
-import { RestTimer } from './rest-timer';
+import { REST_CARD_ROOM, RestTimer } from './rest-timer';
 
 const LOWER_A: RestOwner = {
   sessionId: 'session-1',
@@ -134,6 +134,44 @@ describe('RestTimer', () => {
 
     pass(6_000);
     expect(root.style.scrollPaddingBlockEnd).toBe('');
+  });
+
+  /** Enlarged text wraps the card's buttons onto a line of their own: the room follows its height. */
+  it('asks for more room at the foot when the card grows taller, and gives it back as it goes', () => {
+    const root = document.documentElement;
+    const watched: { card: Element; heard: () => void }[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly heard: () => void) {}
+        observe(card: Element): void {
+          watched.push({ card, heard: this.heard });
+        }
+        disconnect(): void {
+          watched.splice(0);
+        }
+      },
+    );
+    try {
+      open();
+      clock.start(10, LOWER_A);
+      fixture.detectChanges();
+      const card = timer() as HTMLElement;
+      expect(watched.map((entry) => entry.card)).toEqual([card]);
+      Object.defineProperty(card, 'offsetHeight', { value: 180, configurable: true });
+      card.style.bottom = '16px';
+      watched[0].heard();
+      fixture.detectChanges();
+      expect(root.style.getPropertyValue(REST_CARD_ROOM)).toBe('196px');
+      expect(root.style.scrollPaddingBlockEnd).toBe('max(8rem, 212px)');
+
+      pass(16_000);
+      expect(timer()).toBeNull();
+      expect(root.style.getPropertyValue(REST_CARD_ROOM)).toBe('');
+      expect(root.style.scrollPaddingBlockEnd).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('goes quietly when the player stops the rest, as at the end of the workout', () => {

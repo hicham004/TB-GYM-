@@ -731,6 +731,9 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
 
     const section = host.querySelector('[data-plans-to-add]')!;
     expect(text(section.querySelector('h2')!)).toBe('Plans you can add');
+    // Nothing can be paid yet, so no "Pay by Whish" under the heading (T24b1).
+    expect(section.querySelector('.house-head .quiet')).toBeNull();
+    expect(text(host)).not.toContain('Pay by Whish');
     const offers = [...section.querySelectorAll('article.offer')];
     expect(offers.map((offer) => text(offer.querySelector('h3')!))).toEqual(['Pro+']);
     const options = [...offers[0].querySelectorAll('li.option')];

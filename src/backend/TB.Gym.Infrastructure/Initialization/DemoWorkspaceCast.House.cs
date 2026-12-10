@@ -35,7 +35,8 @@ internal static partial class DemoWorkspaceCast
         (HouseSetting.OwnExercisesPerTrainee, "7"),
         (HouseSetting.ContactWhatsApp, "+96170000000"),
         (HouseSetting.ContactWhatsAppHours, "Every day, 9:00 to 21:00"),
-        (HouseSetting.CoachCardName, HouseCoach.DisplayName),
+        // The card shows a first name (CoachCardName): "Joelle, TB Gym’s coach".
+        (HouseSetting.CoachCardName, HouseCoach.FirstName),
         (HouseSetting.CoachCardLineOne, "Writes every TB Gym program, from the first session to the barbell."),
         (HouseSetting.CoachCardLineTwo, "Coaches the people on Max one to one."),
     ];
@@ -228,7 +229,7 @@ internal static partial class DemoWorkspaceCast
     public static readonly IReadOnlyList<DemoHousePlan> HousePlans =
     [
         new(HouseTier.ProPlus, HouseTierNames.Pro,
-            "TB Gym's programs, one block at a time, and your numbers on Food.",
+            "TB Gym’s programs, one block at a time, and your numbers on Food.",
             "5 weeks", 5, 10m, [CoachingFeature.Training]),
         new(HouseTier.Max, HouseTierNames.Max,
             "TB Gym coaches you: a program and a meal plan picked for you, check-ins and messages.",

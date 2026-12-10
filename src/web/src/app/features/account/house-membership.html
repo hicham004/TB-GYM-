@@ -134,11 +134,14 @@
     <section class="house" aria-labelledby="add-heading" data-plans-to-add>
       <div class="house-head">
         <h2 id="add-heading" i18n>Plans you can add</h2>
-        <!-- Booked from today, or from the day after a paid plan still running ends (N9c1). -->
-        <p class="quiet" i18n>
-          Pay by Whish. A plan starts once TB Gym has your money, or when your current plan ends if
-          that is later. {{ freeName }} keeps running underneath.
-        </p>
+        <!-- Booked from today, or from the day after a paid plan still running ends (N9c1). Said only while asks
+             are open: while closed every option reads "Paying opens soon" (default 5), and nothing is paid yet. -->
+        @if (asksOpen()) {
+          <p class="quiet" i18n>
+            Pay by Whish. A plan starts once TB Gym has your money, or when your current plan ends
+            if that is later. {{ freeName }} keeps running underneath.
+          </p>
+        }
       </div>
       @for (group of groups(); track group.productId) {
         <article class="offer" [attr.aria-labelledby]="'offer-' + group.productId">

@@ -148,7 +148,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX30 | A person on WhatsApp: TB Gym's number on `/train`, Check your email, Membership, the plan sheets, Me and Get help | Q2 (a), 3 Dec: TB Gym's WhatsApp for joining and paying on `/train`, the pay sheet and Me, with its hours; D11 widened. L142 to L145. Left out: the pay sheet's other lines and Membership's honest lines (CX27, CX28), Messages, and About TB Gym with the terms and privacy from Me (the owner's and the lawyer's texts). | Done · 2026-12-10 · 1231a5d; three lines added to Waiting for the owner; CX12's two rest-timer specs fixed first in dbc4286 |
 | CX10b | The house set up for real · the owner's step | Q2 (a), 3 Dec: the card's settings once {Coach} agrees to a public photo; D9 and D4: the numbers; defaults 5 and 20. Left out: nothing; Pro's plan goes through the API until CX27 (Waiting for the owner). Status: Waits · {Coach}'s content, after the owner's look at phase B (registered just before T24a). | Waits · {Coach}'s content, after the owner's look at phase B |
 | T24a | The whole journey again · the demo's house: settings, programs, foods and trainees on every plan | No decision asked: every figure a sample or a named source's, none the owner's; asks and Max closed again after the demo's bookings (defaults 5 and 20); every trainee it writes has ended the first run, so each opens on Today. Left out: nothing. | Done · 2026-12-10 · 7d346a9; four lines added to Waiting for the owner |
-| T24b | The whole journey again · phases A and B walked live at 360 × 800 | D12. Left out: journeys of rows not built or not open by phase B (CX27, CX40, CX41, T22); real phones are the owner's at CXB.g. | Open |
+| T24b1 | The whole journey again · phases A and B walked live at 360 × 800: the door to a first finish, coming back, the gym floor, programs and paying | Split from T24b by its chat (2026-12-10): journeys 1 to 4. D12. Left out: journeys 5 to 7 (T24b2); journeys of rows not built or not open by phase B (CX27, CX40, CX41, T22); real phones are the owner's at CXB.g. | Open |
+| T24b2 | The whole journey again · phases A and B walked live at 360 × 800: words, Food and Me, the staff, the older journeys | Split from T24b by its chat (2026-12-10): journeys 5 to 7, on T24b1's helpers. D12. Left out: journeys of rows not built or not open by phase B (CX27, CX40, CX41, T22); real phones are the owner's at CXB.g. | Open |
 | T24c | The whole journey again · the trainee sweep, the mocked suite whole and the docs read against the code | D12. Section 3's six lines naming T24 are reported, not built. Left out: a second browser engine. | Open |
 | CXB.g | 🚦 **The owner judges phase B on a phone and a laptop** (the list is section 2's CXB.g) | D12: the owner judges the built screens after T24a to T24c; a change the owner names becomes a row before it is built. Left out: nothing. | Open |
 | | **Before any money is taken** | | |
@@ -7400,6 +7401,17 @@ foot's Get help link waits for CX17b1b. The tests below fall to the part that bu
 
 **Split, if the session runs short.** Journeys 1 to 4, then 5 to 7.
 
+**Split.** Its chat split it so (2026-12-10), as the line above allows: T24b1 builds journeys 1 to 4, each a live spec in
+`e2e/live/` (`journey-door`, `journey-coming-back`, `journey-gym-floor`, `journey-programs-and-paying`), on helpers of
+its own in `journey-support.ts`: the phone at 360 × 800, `checkPage` (axe as the mocked suite reads it, nothing
+sideways, no word cut at its card's edge, no two words of one layer overlapping, and window-sized stills when
+`TB_GYM_LIVE_STILLS` names a folder), `biggerText`, the platform admin, and `newTrainee` through the real door's API.
+T24b2 builds journeys 5 to 7 on the same helpers. Both are rows of section 0. What T24b1 fixed and the lines it left are
+in section 3 under T24b1. Two things a run needs: the house sign-up allowance is 20 an hour per address and is kept in
+the API process, so a run of more sign-ups restarts the API first; and a spec that makes a place this week puts the
+week's figure back in a `finally` (`fullAgain`, `putBack`), or the Worker lets the waiting sign-up in and the next spec
+finds the week open.
+
 **Rules and docs.** None, unless a journey finds the code breaking a rule; then the fix and that rule's line.
 
 **Tests.** The new live specs, each run twice on two fresh demos; the existing live specs they touch run whole.
@@ -9609,6 +9621,31 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   demo's Max trainee answers them, as a Max trainee would on opening Today. The other way: the card starts from the
   first run's kept answers, or Max skips it when they exist. Recommendation: the other way, in the row that next
   touches Max's Today.
+- **T24b1 · the rest card at large text.** Found by journey 3 at 200% text: the card's "+15 s" lay over "Rest 1:29"
+  and Skip ran past the card's edge. Built: once enlarged text no longer fits the two buttons beside the clock (from
+  about 112% on a 360 px phone) they take a line of their own at the card's end, and the room kept at the page's foot
+  and under the player's last row follows the card's measured height, so Next exercise and Finish workout scroll clear
+  of it. It is the player's card for every reader, a coach's clients included. The other way: a smaller clock and
+  smaller buttons that stay on one line at every size. Recommendation: keep; a thumb at the gym needs the buttons'
+  full size more than a short card.
+- **T24b1 · Membership says nothing of Whish while paying is closed.** Seen in journey 4: with asks closed every option
+  reads "Paying opens soon" (default 5), yet the sentence over them said "Pay by Whish. A plan starts once TB Gym has
+  your money…". Built: that sentence shows only while asks are open. The other way: keep it, with "once paying opens"
+  added. Recommendation: keep; nothing can be paid yet, and the option's own words already say so.
+- **T24b1 · the way-back mark goes on a page that is not pre-rendered.** Seen in journey 2, not built (outside the
+  row): once the 30 days run out, a trainee who opens any address but `/`, `/train` or `/auth/sign-in` (a saved
+  `/training/today`, a tab left open) gets the app's shell, whose session check hears "nobody" and wipes what the phone
+  kept, the mark included (CX08b, `AuthStore.loadSession`), so CX08b2's bar never shows on that phone again; the
+  journey opens only the pre-rendered addresses. The same check is how Sign out everywhere wipes a phone, and the app
+  cannot tell an expired cookie from a revoked one. The other way: the session read says which it was (no cookie sent,
+  or one refused), and only a refused one wipes. Recommendation: the other way, in the row that next touches signing
+  in; until then the sign-in page still works, with the box unticked.
+- **T24b1 · a logged set's row at 200% text.** Seen in journey 1 at 200% text, not built (its still is
+  `artifacts/trainee-plan/T24b1/stills/final/door-200-17-rest.png`): the row keeps its number, its words, Edit set and ✓ on one line, so "8 kg × 8"
+  breaks into one word a line in a narrow column; nothing overlaps or is cut, so the checks pass. It is the player's
+  row for every reader, a coach's clients included. The other way: at large text the row's two buttons take a line of
+  their own under the set's words, as the rest card's now do. Recommendation: the other way, in the next row that
+  touches the player.
 
 ## 4. Where each finding went
 

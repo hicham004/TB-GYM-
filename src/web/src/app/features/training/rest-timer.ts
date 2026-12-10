@@ -25,6 +25,9 @@ import {
   type Sweep,
 } from './rest-moment';
 
+/** The rest card's height and its gap to the window's foot while it shows; the player keeps it clear. */
+export const REST_CARD_ROOM = '--tb-rest-card-room';
+
 /**
  * The workout player's rest card (plan §4 `RestTimer`, M2). The rest itself is the clock's
  * (rest-clock.ts, UI plan R7.3), which outlives the player: the card draws from it, picks a running
@@ -66,8 +69,10 @@ import {
         <div class="time">
           <small i18n>Rest</small><strong>{{ clock() }}</strong>
         </div>
-        <button type="button" (click)="add()" i18n>+15 s</button>
-        <button type="button" (click)="skip()" i18n>Skip</button>
+        <div class="actions">
+          <button type="button" (click)="add()" i18n>+15 s</button>
+          <button type="button" (click)="skip()" i18n>Skip</button>
+        </div>
       </div>
     } @else if (over()) {
       <div #overCard class="rest over" [class.leaving]="leaving()">
@@ -87,6 +92,9 @@ import {
       box-sizing: border-box;
       color: #fff;
       display: flex;
+      /* Once enlarged text no longer fits the buttons beside the clock (from about 112% on a 360 px
+         phone) they take a line of their own, never one over the clock; the room at the foot follows. */
+      flex-wrap: wrap;
       gap: 0.8rem;
       inset-block-end: calc(var(--tb-client-tabs-block-size, env(safe-area-inset-bottom)) + 1rem);
       inset-inline: 1rem;
@@ -137,8 +145,16 @@ import {
       min-block-size: 2.75rem;
       padding: 0.6rem 0.9rem;
       touch-action: manipulation;
+      white-space: nowrap;
     }
-    button:first-of-type {
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      justify-content: flex-end;
+      margin-inline-start: auto;
+    }
+    .over button {
       margin-inline-start: auto;
     }
     button:focus-visible {
@@ -192,6 +208,8 @@ export class RestTimer {
   /** Ends the slide out in flight; `flip` is what runs once the slide has ended. */
   private leaveEarly: Stop | null = null;
   private flip: (() => void) | null = null;
+  /** The card's height plus its gap to the window's foot, in px, once measured; 0 before or without one. */
+  private readonly room = signal(0);
   /** What a card on its way out keeps showing: the clock has already moved on. */
   private readonly kept = signal<RestFace | null>(null);
   private readonly face = computed<RestFace>(
@@ -216,9 +234,34 @@ export class RestTimer {
   });
 
   constructor() {
+    const shown = computed(() => this.remaining() > 0 || this.over());
     effect(() => {
-      // Room for the card at the foot of the page, so focus never lands underneath it.
-      this.root.style.scrollPaddingBlockEnd = this.remaining() > 0 || this.over() ? '8rem' : '';
+      // Room for the card at the foot of the page, so focus never lands underneath it; a card that
+      // enlarged text has made taller asks for more, and the player's foot reads the same figure.
+      const room = shown() ? this.room() : 0;
+      this.root.style.scrollPaddingBlockEnd = !shown()
+        ? ''
+        : room > 0
+          ? `max(8rem, ${room + 16}px)`
+          : '8rem';
+      if (room > 0) this.root.style.setProperty(REST_CARD_ROOM, `${room}px`);
+      else this.root.style.removeProperty(REST_CARD_ROOM);
+    });
+    effect((onCleanup) => {
+      const card = (this.running() ?? this.overCard())?.nativeElement;
+      if (!card || typeof ResizeObserver === 'undefined') {
+        this.room.set(0);
+        return;
+      }
+      const view = this.document.defaultView;
+      const observer = new ResizeObserver(() =>
+        // The card's own height and its bottom inset, never its box: the slide and the pulse move it.
+        this.room.set(
+          card.offsetHeight + (parseFloat(view?.getComputedStyle(card).bottom ?? '') || 0),
+        ),
+      );
+      observer.observe(card);
+      onCleanup(() => observer.disconnect());
     });
     const detach = this.rests.attach();
     const unlisten = this.rests.listen((event) => this.hear(event));
@@ -230,6 +273,7 @@ export class RestTimer {
       this.endMoves();
       this.leaveEarly?.();
       this.root.style.scrollPaddingBlockEnd = '';
+      this.root.style.removeProperty(REST_CARD_ROOM);
     });
   }
 

@@ -12,7 +12,8 @@
   min-block-size: 100dvh;
   margin-inline: auto;
   padding: 1rem;
-  padding-block-end: 7rem;
+  // Room for the rest card under the last row; enlarged text makes the card taller (rest-timer.ts).
+  padding-block-end: max(7rem, calc(var(--tb-rest-card-room, 0px) + 1rem));
 }
 // The ×, the name, then the clock and a workout of one's own's menu (T9c) in columns of their own.
 .player-top {
@@ -401,8 +402,9 @@ textarea:focus-visible {
   max-block-size: 80vh;
 }
 @media (max-width: 620px) {
+  // Only the sides: the foot keeps the rest card's room from the rule above.
   .player {
-    padding: 1rem 0.75rem 7rem;
+    padding-inline: 0.75rem;
   }
   .previous-performance {
     font-size: 0.8rem;

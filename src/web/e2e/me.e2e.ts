@@ -2148,6 +2148,8 @@ test.describe('a self-directed trainee’s Membership (notes plan N9c2, CX02b)',
       await expect(add.getByRole('button')).toHaveCount(0);
       await expect(page.getByText(/Ask for/)).toHaveCount(0);
       await expect(page.getByText(WHISH)).toHaveCount(0);
+      // Nothing can be paid yet, so the heading has no "Pay by Whish" under it (T24b1).
+      await expect(add.getByText('Pay by Whish.', { exact: false })).toHaveCount(0);
       await expect(offer.getByRole('link', { name: 'See the programs' })).toHaveAttribute(
         'href',
         '/training/house-programs',
