@@ -123,6 +123,20 @@ describe('Fasting, the switch kept on this phone (the trainee fix plan’s CX38a
     }
   });
 
+  it('is off when the same account signs in again in this app load, though nothing read it while signed out', async () => {
+    const { fasting, kept, user } = setUp();
+    kept.signedIn(MAYA, true);
+    await fasting.turnOn(IN_RAMADAN);
+    expect(fasting.on()).toBe(true);
+
+    // Signed out (the phone wiped) and in again as the same person, with no page reading the switch between.
+    kept.wipe();
+    user.set(null);
+    user.set({ id: MAYA });
+    expect(fasting.on()).toBe(false);
+    expect(fasting.since()).toBeNull();
+  });
+
   it('is off for another account’s sign-in, and gone once they sign in on this phone', async () => {
     const { fasting, kept, user } = setUp();
     await fasting.turnOn(IN_RAMADAN);

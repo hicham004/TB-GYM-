@@ -122,7 +122,9 @@ export class Fasting {
 
   private readonly keptNow = computed<KeptFasting>(() => {
     this.changes();
-    const account = this.account();
+    // On the user itself, not its id: the same person signing out (the phone wiped) and in again in one app load keeps
+    // the same id, so a read keyed on the id alone kept the switch on when nothing read it while signed out.
+    const account = this.auth.user()?.id ?? null;
     if (account === null) return NOTHING_KEPT;
     return {
       since: keptDay(this.kept.read(account, FASTING_KEPT)),
