@@ -72,8 +72,35 @@ export async function checkPage(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(sideways, `nothing scrolls sideways on ${label}`).toBeLessThanOrEqual(0);
-  // The words themselves, not scrollWidth: a control's wider tap area or a drawn mark past a box is no cut word.
-  const cut = await page.evaluate(
+  const cut = await cutWords(page, options.knownCut);
+  const known = cut.filter((line) => line.startsWith('known '));
+  if (known.length > 0) {
+    test.info().annotations.push({
+      type: 'known-cut',
+      description: `${label}: ${known.map((line) => line.slice(6)).join('; ')}`,
+    });
+  }
+  expect(
+    cut.filter((line) => !line.startsWith('known ')),
+    `no card's words run past its edge on ${label}`,
+  ).toEqual([]);
+
+  if (!options.skipOverlap) {
+    const overlaps = await overlappingWords(page);
+    if (overlaps.length > 0) {
+      await page.locator('[data-overlap]').first().scrollIntoViewIfNeeded();
+      await still(page, `${label}-overlap`);
+    }
+    expect(overlaps, `no two words overlap on ${label}`).toEqual([]);
+  }
+}
+
+/**
+ * The cards whose words run past their edge, one line each; a card matching `knownCut` is marked "known ". The
+ * words themselves are measured, not scrollWidth: a control's wider tap area or a drawn mark past a box is no cut word.
+ */
+export async function cutWords(page: Page, knownCut = ''): Promise<string[]> {
+  return page.evaluate(
     (knownCut) =>
       [
         ...document.querySelectorAll(
@@ -105,28 +132,8 @@ export async function checkPage(
           (card) =>
             `${knownCut && card.matches(knownCut) ? 'known ' : ''}${card.tagName.toLowerCase()}.${card.className} ${card.scrollWidth}/${card.clientWidth}: ${(card.textContent ?? '').trim().slice(0, 40)}`,
         ),
-    options.knownCut ?? '',
+    knownCut,
   );
-  const known = cut.filter((line) => line.startsWith('known '));
-  if (known.length > 0) {
-    test.info().annotations.push({
-      type: 'known-cut',
-      description: `${label}: ${known.map((line) => line.slice(6)).join('; ')}`,
-    });
-  }
-  expect(
-    cut.filter((line) => !line.startsWith('known ')),
-    `no card's words run past its edge on ${label}`,
-  ).toEqual([]);
-
-  if (!options.skipOverlap) {
-    const overlaps = await overlappingWords(page);
-    if (overlaps.length > 0) {
-      await page.locator('[data-overlap]').first().scrollIntoViewIfNeeded();
-      await still(page, `${label}-overlap`);
-    }
-    expect(overlaps, `no two words overlap on ${label}`).toEqual([]);
-  }
 }
 
 /**
@@ -165,10 +172,14 @@ export async function still(page: Page, label: string): Promise<void> {
  * dialog when one is open, else in the page's main column (the dock and the bar stand apart from it). The first
  * pair's words are marked `data-overlap`, so a failing check can show where.
  */
-async function overlappingWords(page: Page): Promise<string[]> {
+export async function overlappingWords(page: Page): Promise<string[]> {
   return page.evaluate(() => {
+    // A dialog a person sees: the coach's phone dock keeps its folded More sheet in the page, hidden but laid out
+    // (offsetParent set), and taking it as the open dialog would compare no words at all.
     const dialog = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].find(
-      (element) => (element as HTMLElement).offsetParent !== null,
+      (element) =>
+        element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        !element.closest('[inert]'),
     );
     const root: Node = dialog ?? document.querySelector('main') ?? document.body;
     const boxes: {

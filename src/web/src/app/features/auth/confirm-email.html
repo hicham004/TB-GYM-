@@ -1,4 +1,5 @@
-<app-auth-frame>
+<!-- A trainee's password page leaves out the frame's line for coaches (trainee plan T24c). -->
+<app-auth-frame [forTrainees]="traineeSignUp()">
   <p class="auth-eyebrow" i18n>Email verification</p>
   <h1 class="auth-title" #heading tabindex="-1" i18n>Confirm your <em>account.</em></h1>
 

@@ -495,6 +495,26 @@ describe('ConfirmEmail', () => {
     });
   });
 
+  /** The frame's line names meals, check-ins and messages for coaches' clients: a trainee's door leaves it out (T24c). */
+  describe('the frame’s line for coaches', () => {
+    const summary = (host: HTMLElement) => host.querySelector('.auth__summary');
+
+    it('leaves it out on a trainee’s password page', async () => {
+      const { host } = await render();
+
+      expect(query(host, '#confirm-email-password')).toBeTruthy();
+      expect(summary(host)).toBeNull();
+    });
+
+    it('keeps it on a coach’s registration', async () => {
+      const { host } = await render({ check: () => of(COACH_SIGN_UP) });
+
+      expect(textOf(summary(host))).toBe(
+        'Training, meals, check-ins and messages for every client, in one place.',
+      );
+    });
+  });
+
   describe('a link that needs no password', () => {
     it('confirms with one tap and goes on to sign in, with no session read', async () => {
       const { fixture, host, api, auth } = await render({ check: () => of(COACH) });

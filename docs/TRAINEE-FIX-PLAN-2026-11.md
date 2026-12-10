@@ -150,7 +150,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | T24a | The whole journey again · the demo's house: settings, programs, foods and trainees on every plan | No decision asked: every figure a sample or a named source's, none the owner's; asks and Max closed again after the demo's bookings (defaults 5 and 20); every trainee it writes has ended the first run, so each opens on Today. Left out: nothing. | Done · 2026-12-10 · 7d346a9; four lines added to Waiting for the owner |
 | T24b1 | The whole journey again · phases A and B walked live at 360 × 800: the door to a first finish, coming back, the gym floor, programs and paying | Split from T24b by its chat (2026-12-10): journeys 1 to 4. D12. Left out: journeys 5 to 7 (T24b2); journeys of rows not built or not open by phase B (CX27, CX40, CX41, T22); real phones are the owner's at CXB.g. | Done · 2026-12-10 · f041a67; four lines added to Waiting for the owner |
 | T24b2 | The whole journey again · phases A and B walked live at 360 × 800: words, Food and Me, the staff, the older journeys | Split from T24b by its chat (2026-12-10): journeys 5 to 7, on T24b1's helpers. D12. Left out: journeys of rows not built or not open by phase B (CX27, CX40, CX41, T22); real phones are the owner's at CXB.g. | Done · 2026-12-10 · 84828de; six lines added to Waiting for the owner |
-| T24c | The whole journey again · the trainee sweep, the mocked suite whole and the docs read against the code | D12. Section 3's six lines naming T24 are reported, not built. Left out: a second browser engine. | Open |
+| T24c1 | The whole journey again · the trainee sweep and the mocked suite whole | Split from T24c by its chat (2026-12-10): items 1 and 2. D12. Left out: a second browser engine; items 3 to 5 (T24c2). | Open |
+| T24c2 | The whole journey again · the docs read against the code, section 3's six lines naming T24, CXB.g's list | Split from T24c by its chat (2026-12-10): items 3 to 5. D12. Section 3's six lines naming T24 are reported, not built. | Open |
 | CXB.g | 🚦 **The owner judges phase B on a phone and a laptop** (the list is section 2's CXB.g) | D12: the owner judges the built screens after T24a to T24c; a change the owner names becomes a row before it is built. Left out: nothing. | Open |
 | | **Before any money is taken** | | |
 | T13a | Telling the trainee · the server | D11: a WhatsApp number the admin sets shows while an ask is open or a paid plan runs. | Waits · built as CX02a1 and CX02a2 (phase A) |
@@ -7451,6 +7452,18 @@ again in its `afterAll`. Its lines are in section 3 under T24b2.
 
 **Split, if the session runs short.** Items 1 and 2, then 3 to 5.
 
+**Split.** Its chat split it so (2026-12-10), as the line above allows: T24c1 builds items 1 and 2, T24c2 items 3 to 5.
+Both are rows of section 0. T24c1's sweep is `e2e/live/trainee-sweep.e2e.ts`, run with `--workers 4` (each person's
+tests in order in one worker, the people side by side). It reuses journey-support's word checks (`cutWords` and
+`overlappingWords`, now exported) and the mocked dock check of CX09, and looks at the player and its finish through a
+workout of one's own, the one workout every tier can start and finish without spoiling another screen's state; the
+finish is the player's state, so one workout on a phone is looked at in the four phone sizes and one on a laptop,
+each removed once looked at, so the sweep runs again on the same demo. On the day T24a's demo is built it shows no Pro
+rest day and no Max training or rest day (Sami's Day B is due, Mira has no program yet), so the sweep cannot show them
+(section 3); it checks each person's plate, so a demo built on another day fails instead of reading other states.
+The mocked suite's `chromium` project now leaves out `e2e/private/`, as `far-zone` does; `npm run e2e:private` runs
+those five.
+
 **Rules and docs.** As item 3 finds.
 
 **Tests.** The new sweep, twice; the mocked suite whole and `npm run e2e:private`; `format:check`, `lint`, the production build and Vitest of every file changed; the backend's tests of any server fix.
@@ -9701,6 +9714,34 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   words). The other way: the ask's outcome carries the cancel, and the row reads "Booked Thu 10 Dec · TB Gym cancelled
   it on Thu 10 Dec.". Recommendation: the other way, with CX27 (phase D), which reworks the staff's booking and
   cancelling.
+- **T24c1 · States the demo does not hold on the day it is built.** The trainee sweep (`e2e/live/trainee-sweep.e2e.ts`)
+  reads the states T24a's demo leaves on its build day: Fadi's Day A due and Hiba's week done (Free), Rima's rest day
+  (Free), Sami's Day B due in Strength Base 1 (Pro), Mira on Max with a meal plan and no program, and Wael's and the
+  others' own workouts for the player and its finish. A Pro trainee's rest day and a Max trainee's training day or rest
+  day with a program are not in the demo, so the sweep never looks at them. Built: the sweep over what the demo holds,
+  each person's plate (and Sami's Membership) checked, so a demo built another day says so instead of passing on other
+  states. The other way: the demo adds a Pro trainee whose days skip the build day, and Joelle gives Mira a short
+  program with a training day and a rest day, and the sweep adds the three. Recommendation: the other way, in the next
+  row that changes the demo.
+- **T24c1 · The program builder's drag test fails in the mocked suite.** `e2e/program-builder.e2e.ts`'s "the builder
+  takes drags, keeps them as the coach's draft, and publishes it" fails in chromium and far-zone: after the drag, Lower
+  A reads Back squat, Romanian deadlift, Goblet squat where the test expects Goblet squat before Romanian deadlift. This
+  row changed nothing it reads (the mocked suite's other failures were fixed in their own commit). The builder is every
+  coach's screen, outside a trainee row, so nothing was changed. Built: nothing. The other way: find whether the drag
+  or the test's pointer path is wrong and fix that one. Recommendation: the other way, as a small fix row of its own
+  before the next row that touches the builder.
+- **T24c1 · The profile's steps break their names inside a word at 200% text.** Seen in the sweep's still
+  `artifacts/trainee-plan/T24c/stills/final/max-mira/my-profile/360-200-light.png`: at 360 × 800 with 200% text the
+  five even columns of `intake-steps` (`.name`, `overflow-wrap: anywhere`) leave each step's name too little room, so
+  "About you" reads "Abo / ut / you". The steps are the profile every coached client fills in, not a trainee's screen
+  alone, so it is listed, not changed. Built: nothing. The other way: at large text the steps show the current step's
+  name alone under the bars ("Step 1 of 5 · About you"), the bars kept. Recommendation: the other way, in the next row
+  that touches the profile.
+- **T24c1 · Food's calories can leave "kcal" alone on a line.** `kcalWords` (`food-page.models.ts`) joins the number
+  and "kcal" with a plain space, where `gramWords` beside it uses a no-break space, so a narrow line can end on the
+  number and start the next with "kcal". Found by the review, by reading; the sweep measured no word past a card's
+  edge there. Built: nothing. The other way: a no-break space in `kcalWords`, which changes the words' translation
+  unit. Recommendation: the other way, in the next row that touches Food's words.
 
 ## 4. Where each finding went
 
