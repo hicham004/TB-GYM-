@@ -67,6 +67,7 @@ describe('ClientDayStore', () => {
       nextOn: null,
       weekDoneToday: false,
       trainedBefore: false,
+      stillHere: false,
     });
     const done = trainingCard(
       starterDayRead({ doneToday: starterSession(), firstDoneOn: TODAY }),
@@ -128,8 +129,9 @@ describe('ClientDayStore', () => {
       nextOn: '2026-11-26',
       weekDoneToday: true,
       trainedBefore: true,
+      stillHere: false,
     });
-    // A rest day with a session of this week still here keeps no next day: that session is the day's to do.
+    // A rest day with a session of this week still here keeps no next day, and says so for the dinner face (CX18): that session is the day's to do.
     const stillHere = mapUpcomingTraining({
       ...upcomingView(),
       nextSession: next,
@@ -142,7 +144,7 @@ describe('ClientDayStore', () => {
         false,
         dayFactsOf(read, stillHere),
       ),
-    ).toMatchObject({ kind: 'rest-day', nextOn: null });
+    ).toMatchObject({ kind: 'rest-day', nextOn: null, stillHere: true });
     // No facts handed over: none kept.
     expect(keptDayOf(card, '2026-11-24', false)).toMatchObject({
       markedDone: false,
@@ -453,6 +455,30 @@ describe('ClientDayStore', () => {
     context.invalidate();
     TestBed.tick();
     expect(store.day()).toBeNull();
+  });
+
+  it('remembers the day the dinner face was first drawn, in memory, until the space changes (CX18)', () => {
+    const { store, tenant } = setup(() => of(scheduledDay()));
+    const card = trainingCard(restDay(), mapUpcomingTraining(upcomingView()), false);
+    store.fromToday(card, '2026-11-24', false);
+    expect(store.faceDrawn('2026-11-24')).toBe(false);
+    expect(store.firstFace('2026-11-24')).toBe(true);
+    expect(store.firstFace('2026-11-24')).toBe(false);
+    expect(store.faceDrawn('2026-11-24')).toBe(true);
+    // A write in the space (a program started) reads the day again and keeps the face it drew.
+    store.changed();
+    expect(store.faceDrawn('2026-11-24')).toBe(true);
+    // The next morning turns it over again.
+    expect(store.firstFace('2026-11-25')).toBe(true);
+    expect(store.firstFace('2026-11-25')).toBe(false);
+    expect(store.faceDrawn('2026-11-24')).toBe(false);
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+    // Another space forgets it.
+    tenant.set('tenant-2');
+    TestBed.tick();
+    expect(store.faceDrawn('2026-11-25')).toBe(false);
+    store.fromToday(card, '2026-11-25', false);
+    expect(store.firstFace('2026-11-25')).toBe(true);
   });
 
   it('reads the pair once after a move from Today before its card drew', async () => {

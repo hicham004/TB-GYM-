@@ -1017,7 +1017,7 @@ describe('the plate in the dock', () => {
     }).compileComponents();
   }
 
-  it('fits the build’s ten rim words, the seven day words among them, so the plate is round (CX14c)', () => {
+  it('fits the build’s eleven rim words, the seven day words and SAHTEIN among them, so the plate is round (CX14c, CX18)', () => {
     expect(Object.keys(RIM_WORDS)).toEqual([
       'start',
       'today',
@@ -1029,6 +1029,7 @@ describe('the plate in the dock', () => {
       'fri',
       'sat',
       'sun',
+      'sahtein',
     ]);
     expect(RIM_WORDS_FIT).toBe(true);
   });
@@ -1614,5 +1615,233 @@ describe('the plate during a rest', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     fixture.detectChanges();
     expect(time()).toBe('0:20');
+  });
+});
+
+/**
+ * The trainee fix plan's CX18 (the owner's Q4 (a)): the dinner face for a reader whose dock holds Food, and its turn once
+ * an app load and day (the lead's call L139).
+ */
+describe('the dinner face', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.removeItem('tb-motion-off');
+    document.documentElement.removeAttribute('data-tb-motion');
+    vi.unstubAllGlobals();
+  });
+
+  /** What a trainee on Free or Pro has in their plan: Training alone. */
+  const TRAINING_ALONE = { Nutrition: 'NoEntitlement', Messaging: 'NoEntitlement' } as const;
+  /** A trainee's rest day after a workout on an earlier day of this house week. */
+  const rest = (overrides: Partial<KeptDay> = {}) =>
+    keptDay({
+      kind: 'starter-rest',
+      sessionId: null,
+      name: null,
+      trainedBefore: true,
+      ...overrides,
+    });
+
+  /** A trainee's dock (Training, Programs · plate · Food, Progress) on `url`, its plate's pieces. */
+  async function trainee(
+    day: ReturnType<typeof fakeClientDay>,
+    url = '/',
+    self = fakeClientSelf(TRAINEE_PROFILE),
+  ) {
+    const dock = await render(fakeClientAccess(TRAINING_ALONE), 0, url, { self, day });
+    const group = () => dock.host.querySelector<SVGGElement>('app-today-plate g.turn')!;
+    const move = () =>
+      [...group().classList].find((name) => name.startsWith('m-'))?.slice(2) ?? 'still';
+    const leaving = () => dock.host.querySelector('app-today-plate .round.leaving');
+    const know = async (next: KeptDay | null) => {
+      day.know(next);
+      await settle(dock.fixture);
+    };
+    return { ...dock, group, move, leaving, know };
+  }
+
+  it('passes Food’s place to the plate: SAHTEIN on Today opens Food, TODAY elsewhere leads to Today', async () => {
+    const today = await trainee(fakeClientDay(rest()));
+    expect(today.place('/food')).not.toBeNull();
+    expect(today.plate()?.getAttribute('data-look')).toBe('dinner');
+    expect(today.plate()?.getAttribute('aria-label')).toBe('Sahtein: open Food');
+    expect(today.plate()?.getAttribute('href')).toBe('/food');
+    expect(today.plate()?.getAttribute('aria-current')).toBeNull();
+    expect(today.host.querySelector('app-today-plate textPath')?.textContent).toBe('Sahtein');
+
+    await TestBed.inject(Router).navigateByUrl('/training/program');
+    await settle(today.fixture);
+    expect(today.plate()?.getAttribute('aria-label')).toBe('Today: rest day');
+    expect(today.plate()?.getAttribute('href')).toBe('/');
+    expect(today.plate()?.getAttribute('aria-current')).toBeNull();
+    expect(today.host.querySelector('app-today-plate textPath')?.textContent).toBe('Today');
+    // A move between pages swaps the two words by the fade, never a turn.
+    expect(today.move()).toBe('fade');
+    expect(today.leaving()).toBeNull();
+    TestBed.resetTestingModule();
+
+    // Max's trainee has Food too.
+    const max = await trainee(fakeClientDay(rest()), '/', fakeClientSelf(MAX_TRAINEE_PROFILE));
+    expect(max.plate()?.getAttribute('data-look')).toBe('dinner');
+  });
+
+  it('never shows to a coach’s client, whose dock holds Nutrition, nor where the profile could not be read', async () => {
+    const client = await trainee(fakeClientDay(rest()), '/', fakeClientSelf());
+    expect(client.place('/food')).toBeNull();
+    expect(client.plate()?.getAttribute('data-look')).toBe('quiet');
+    TestBed.resetTestingModule();
+
+    const failed = await trainee(fakeClientDay(rest()), '/', fakeClientSelf(null, 'failed'));
+    expect(failed.plate()?.getAttribute('data-look')).toBe('quiet');
+  });
+
+  it('holds a face’s day bare until the places are drawn, then turns over the bare plate once', async () => {
+    // The profile still out: the places wait for it (CX16b).
+    const self = fakeClientSelf(null, 'loading');
+    const day = fakeClientDay(rest());
+    const dock = await trainee(day, '/', self);
+    expect(dock.plate()?.getAttribute('data-look')).toBe('bare');
+    expect(day.firstFace).not.toHaveBeenCalled();
+
+    self.answer(TRAINEE_PROFILE);
+    await settle(dock.fixture);
+    expect(dock.plate()?.getAttribute('data-look')).toBe('dinner');
+    expect(dock.move()).toBe('over');
+    expect(dock.leaving()?.querySelector('circle.p-bare')).not.toBeNull();
+    expect(day.firstFace).toHaveBeenCalledExactlyOnceWith('2026-09-20');
+    // Nothing of it is kept on the device.
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('turns over once an app load and day: a dock drawn again later that day shows the face still', async () => {
+    const day = fakeClientDay();
+    const first = await trainee(day);
+    await first.know(rest());
+    expect(first.move()).toBe('over');
+    // The quiet read answers the same day again: nothing turns.
+    await first.know(rest());
+    expect(first.move()).toBe('over');
+    first.group().dispatchEvent(new Event('animationend', { bubbles: true }));
+    await settle(first.fixture);
+    expect(first.move()).toBe('still');
+    await first.know(rest());
+    expect(first.move()).toBe('still');
+    TestBed.resetTestingModule();
+
+    // The dock drawn again in the same app load (after the player, say): the store remembers the day.
+    const again = await trainee(day);
+    expect(again.plate()?.getAttribute('data-look')).toBe('dinner');
+    expect(again.move()).toBe('still');
+    await again.know(null);
+    await again.know(rest());
+    expect(again.move()).toBe('still');
+    expect(again.leaving()).toBeNull();
+  });
+
+  it('turns over a look shown before when the day changes with the app open, and back when a look replaces the face', async () => {
+    const day = fakeClientDay();
+    const dock = await trainee(day);
+    // Yesterday's tick, then this morning's rest day after it.
+    await dock.know(rest({ localDate: '2026-09-19', kind: 'starter-done' }));
+    expect(dock.plate()?.getAttribute('data-look')).toBe('done');
+    await dock.know(rest({ localDate: '2026-09-20' }));
+    expect(dock.move()).toBe('over');
+    expect(dock.leaving()?.querySelector('circle.p-done')).not.toBeNull();
+    // The next morning, a session due: START, the face on the front as it turns back.
+    await dock.know(keptDay({ localDate: '2026-09-21', trainedBefore: true }));
+    expect(dock.plate()?.getAttribute('data-look')).toBe('start');
+    expect(dock.move()).toBe('back');
+    expect(dock.leaving()?.querySelector('circle.p-face')).not.toBeNull();
+  });
+
+  it('turns a new day’s face over again when the face stays from one day to the next', async () => {
+    const day = fakeClientDay();
+    const dock = await trainee(day);
+    await dock.know(rest());
+    expect(dock.move()).toBe('over');
+    await dock.know(rest({ localDate: '2026-09-21' }));
+    expect(dock.move()).toBe('over');
+    expect(day.firstFace).toHaveBeenLastCalledWith('2026-09-21');
+  });
+
+  it('keeps the face while a write in the space has the day read again, and turns back to the look that replaces it', async () => {
+    const day = fakeClientDay();
+    const dock = await trainee(day, '/training/program');
+    await dock.know(rest());
+    dock.group().dispatchEvent(new Event('animationend', { bubbles: true }));
+    await settle(dock.fixture);
+    // A program started on Programs: the store forgets the day and reads it again.
+    day.reading();
+    await settle(dock.fixture);
+    expect(dock.plate()?.getAttribute('data-look')).toBe('dinner');
+    expect(dock.plate()?.getAttribute('aria-label')).toBe('Today: rest day');
+    expect(dock.move()).toBe('still');
+    // Its session due today: TODAY, the face on the front as it turns back.
+    await dock.know(keptDay({ trainedBefore: true }));
+    expect(dock.plate()?.getAttribute('data-look')).toBe('today');
+    expect(dock.move()).toBe('back');
+    expect(dock.leaving()?.querySelector('circle.p-face')).not.toBeNull();
+  });
+
+  it('lets the face go to the bare plate when the read after a write fails, or the space changes', async () => {
+    const day = fakeClientDay();
+    const dock = await trainee(day);
+    await dock.know(rest());
+    day.reading();
+    await settle(dock.fixture);
+    expect(dock.plate()?.getAttribute('data-look')).toBe('dinner');
+    await dock.know(null);
+    expect(dock.plate()?.getAttribute('data-look')).toBe('bare');
+    expect(dock.move()).toBe('fade');
+    TestBed.resetTestingModule();
+
+    const other = fakeClientDay();
+    const moved = await trainee(other);
+    await moved.know(rest());
+    other.cleared();
+    await settle(moved.fixture);
+    expect(moved.plate()?.getAttribute('data-look')).toBe('bare');
+  });
+
+  it('fades the face to the bare plate when the day cannot be read, never turning to it', async () => {
+    const day = fakeClientDay();
+    const dock = await trainee(day);
+    await dock.know(rest());
+    dock.group().dispatchEvent(new Event('animationend', { bubbles: true }));
+    await settle(dock.fixture);
+    // The day cannot be read: the bare plate fades in, as any change does.
+    await dock.know(null);
+    expect(dock.plate()?.getAttribute('data-look')).toBe('bare');
+    expect(dock.move()).toBe('fade');
+    expect(dock.leaving()).toBeNull();
+  });
+
+  it('draws the turn’s front with reduced motion, where the stylesheet makes it a cross-fade', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: media.includes('reduce'),
+      media,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const dock = await trainee(fakeClientDay());
+    await dock.know(rest());
+    expect(dock.move()).toBe('over');
+    expect(dock.leaving()).not.toBeNull();
+  });
+
+  it('draws no front where nothing moves: tb-motion-off naming R7.2, or the app’s motion off', async () => {
+    localStorage.setItem('tb-motion-off', 'R7.2');
+    const off = await trainee(fakeClientDay());
+    await off.know(rest());
+    expect(off.plate()?.classList).not.toContain('moves');
+    expect(off.plate()?.getAttribute('data-look')).toBe('dinner');
+    expect(off.leaving()).toBeNull();
+    TestBed.resetTestingModule();
+    localStorage.removeItem('tb-motion-off');
+
+    document.documentElement.setAttribute('data-tb-motion', 'off');
+    const still = await trainee(fakeClientDay());
+    await still.know(rest());
+    expect(still.leaving()).toBeNull();
   });
 });

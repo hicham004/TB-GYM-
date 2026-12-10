@@ -160,6 +160,10 @@ describe('revealTarget (W7, R7.2c)', () => {
     expect(revealTarget(clicked(other), document, motion)).toBeNull();
     // The plate leading to Today (TODAY, the tick, the quiet plate) is an ordinary link.
     expect(revealTarget(clicked(plateLink('/').link), document, motion)).toBeNull();
+    // So is the dinner face opening Food on Today (the trainee fix plan's CX18).
+    const dinner = plateLink('/food');
+    dinner.link.setAttribute('data-look', 'dinner');
+    expect(revealTarget(clicked(dinner.link), document, motion)).toBeNull();
     // So is the plate during a rest (UI plan R7.3): it opens the player by a plain link.
     const resting = plateLink(
       '/training/today?sessionId=session-1&exercise=exercise-performance-2',

@@ -1619,7 +1619,9 @@ Semantic success, warning, danger and info colours are re-tuned to sit on cream 
     the card, or the plate's box when no part of the card shows), and the plate moves in its own
     stylesheet behind the switch `R7.2` (`tb-motion-off = R7.2`): the press (0.97, 120 ms), a new look
     fading in (200 ms), and after the player the tick drawn (320 ms) with one turn (600 ms) or the arc grown
-    from the last count drawn (600 ms).
+    from the last count drawn (600 ms); since the trainee fix plan's CX18 the rest day's dinner face turns over
+    (600 ms) the first time it is drawn in an app load on its day and back when a look replaces it, a 200 ms
+    cross-fade with reduced motion.
     Messages that move (W8): a bubble that lands live (sent from here, or a socket frame after the thread's
     first page) rises or slides in 12 px over 200 ms, the inbox row whose last line changed rises with it,
     Today's coach card rises 8 px with its Unread dot pulsing when a quiet read brings the coach's newer
@@ -2744,7 +2746,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   radius 9, 1.6 wide; bare, a rim of radius 42, 1 wide. The flat plate's drawings, on a 24 grid: the
   plate a ring of radius 10.4, 2.3 wide, and a dot of radius 3; done a ring of radius 10.4, 2 wide, and
   the tick `M7.4 12.5l3.1 3.1 6.1-6.4`, 2.3 wide; quiet a ring of radius 10.4, 1.6 wide, dashed
-  `2.2 2.47`, and a ring of radius 2.6, 1.6 wide; bare a ring of radius 10.4, 1 wide.
+  `2.2 2.47`, and a ring of radius 2.6, 1.6 wide; bare a ring of radius 10.4, 1 wide. The dinner face (trainee fix
+  plan CX18): a disc of radius 43 with a 2-unit rim, a well of radius 24, 1.2 wide at half strength, and in it two
+  leaves, a piece of protein and a scoop of rice (an ellipse 9 by 7.5 at 36.5, 36), each outlined 1.4 wide; flat,
+  a ring of radius 10.4, 1.6 wide, the well of radius 6.2, 1.2 wide, a leaf and a dot of radius 1.8.
 - **Where the build differs from the frame the owner pressed.** (1) The frame's second rim line (the
   workout's name and sets, at 6.6 px) is not built: nobody can read it, and a person's words are never set
   on a curve. (2) On the frame the dock stays over the player and counts the rest. In the app the player
@@ -2891,20 +2896,26 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   C 642, D 689, E 600, F 577, G 712, H 719, I 423, J 545, K 678, L 521, M 816, N 719, O 712, P 641, Q 712,
   R 664, S 611, T 580, U 690, V 638, W 949, X 655, Y 632, Z 599. A word holding any other character (an
   accent, a space, a script without capitals: Safari cannot join Arabic on a path) does not fit. The rule
-  is applied to the build's ten words together (START, TODAY, CONTINUE and, since the trainee fix plan's
-  CX14c, the seven day words MON to SUN; MON, the longest, runs 32.6): if one does not fit, the plate is
+  is applied to the build's eleven words together (START, TODAY, CONTINUE, since the trainee fix plan's
+  CX14c the seven day words MON to SUN, MON the longest at 32.6, and since CX18 the dinner face's SAHTEIN,
+  66.4): if one does not fit, the plate is
   drawn flat for every look, never for one look, so the dock's height never changes with the day; the day
   words stay Latin in an Arabic build (the coachless plan's default 15). Each rim word is a
   translation unit of its own, in sentence case, with its limit in the note
   (`$localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters:Start``; a day's
-  `$localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Thu``). Colours: the
+  `$localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Thu``; SAHTEIN's
+  `$localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters. The Lebanese 'enjoy your meal'.:Sahtein``).
+  SAHTEIN in Arabic script would draw every look flat, as any word that does not fit does. Colours: the
   disc `--tb-accent`; the word, the fine rings and the sets arc `--tb-on-accent`; the arc's track
   `--tb-on-accent` at 16 % (3.4:1 under the arc at worst; past 22 % it falls under 3:1); the hub
   `--tb-night`; on the night disc the ring and the tick `--tb-accent`, the quiet plate's dashes, its small
-  centre ring and its word `--tb-on-brand-muted`. Nothing on the plate is `--tb-brand`: a coach's accent
+  centre ring and its word `--tb-on-brand-muted`; the dinner face's disc `--tb-on-brand-soft`, its rim, well,
+  word and the food's outlines `--tb-night` (12.9:1 on the disc), the greens `--tb-accent`, the protein
+  `--tb-on-brand` and the rice `--tb-on-brand-muted` (CX18); its edge is its cream against the dock and a dark
+  page, its rim against a light page, 3:1 or more either way. Nothing on the plate is `--tb-brand`: a coach's accent
   can fall to 1.9:1 against it. The focus ring has two tones (`--tb-on-brand` with a `--tb-night` ring
   outside it), since half the plate lies on the page. Under forced colours the plate is redrawn in
-  system colours.
+  system colours (the dinner face in Canvas and CanvasText, its food in GrayText).
 - **The plate drawn flat.** The round plate is drawn where the dock is at least 20rem wide inside and the
   window is taller than 32rem: a screen of 358 px or more at ordinary text, 391 px at 110 %. The query container is the host (`container: dock /
   inline-size`), not the dock: a container query cannot restyle its own container or anything above it,
@@ -2939,6 +2950,7 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   | Finished: every session of today done, a starter session done today (`starter-done`), or, with no session today, a workout of one's own finished today | a night disc with a ring and a tick in the accent | Today's own tab: it is the page, so the tap does nothing, as a tap on the current place does today | goes to Today |
   | The week done: finished on the day a trainee of TB Gym's own space reached their week (the day read's `week.weekDoneOn` is today; the trainee fix plan's CX14c, the owner's Q4 (a)) | `week`: the night disc and the tick, its accent ring drawn full at radius 39 and 10 wide, reaching the plate's edge; named "Today: week done"; flat, the done drawing with its ring 3.2 wide, "Done". The next day the plate is the day's again | Today's own tab | goes to Today |
   | A trainee's day with nothing due and a next session one to six days ahead: the starter's rest day (`starter-rest`), a program's rest day with no session still here, between programs (CX14c, the lead's call L90) | `next`: the quiet plate's night disc and centre ring with a solid rim (1.6 wide, `--tb-on-brand-muted`), and on every page the next session's weekday in capitals on the rim, in `--tb-on-brand` ("THU"); named "{Thursday}: your next session"; flat, the quiet drawing with a solid ring, labelled with the day's short name in the app's locale. The weekday is the date's own (at UTC noon), never the device's today | Today's own tab | goes to Today |
+  | A trainee's rest day after a workout this week, with Food in the dock (the trainee fix plan's CX18, the owner's Q4 (a), the lead's calls L136 to L138): `starter-rest`, a program's rest day with no session still here, between programs or nothing assigned (a logger's day), the day read's `week.trainedBeforeToday` true, nothing marked done today and the week not done today; never a coach's client, whose dock has no Food | `dinner`: the dinner face, a cream plate seen from above with a night rim and well and a dish drawn in the well (greens, a piece of protein, a scoop of rice), one picture on every tier with no amounts; SAHTEIN on its rim in `--tb-night` on Today, TODAY elsewhere; named "Sahtein: open Food" on Today and "Today: rest day" elsewhere; flat, a ring with the well, a leaf and a dot, labelled "Sahtein" on Today and "Today" elsewhere. Never marked current; before the week's first workout the letters stay | opens Food (`/food`), and never logs anything; Today's reveal leaves it out | goes to Today |
   | Anything else: a rest day (a program's session still here included, CX14b), a starter's day with nothing due (`starter-rest`, which takes a workout of one's own finished as a rest day does), a week not shared, between programs, nothing assigned, a trainee's start card, Training closed or outside the plan, an ended plan, a kind a later row adds; a coach's client, a logger's start card and a next session a week or more away included | the quiet plate: a night disc with a dashed rim; no word on Today, and on another page TODAY on its rim in `--tb-on-brand-muted` | Today's own tab | goes to Today |
   | Not known yet, or the day cannot be read | the bare plate: the night disc with a 1 px rim in `--tb-on-brand-muted` (7.6:1 at worst; the dock's 28 % hairline would be under 2.1:1 on the disc, and this look lasts while the day cannot be read), no dashes, no word, nothing in the accent | Today's own tab | goes to Today |
 
@@ -2954,10 +2966,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   card's own plural ("1 of 1 set logged"), or "Continue workout: {name}" where no arc is drawn (a workout
   of one's own, or no set logged yet), and "Continue your workout" for a workout of one's own still named
   "Workout"; "Today: {name}, in progress" (a workout begun, on another page); "Today: workout done";
-  "Today: week done"; "{Thursday}: your next session"; and "Today" for the quiet and the bare plate. The
+  "Today: week done"; "{Thursday}: your next session"; "Sahtein: open Food" and "Today: rest day" (CX18); and "Today" for the quiet and the bare plate. The
   look, the name and the address change together, so all three are held while the plate is pressed or
   holds focus. The name is never a live region: a change of look is not announced. Where the plate leads
-  to Today and Today is the page, it carries `aria-current="page"`; where it opens the workout, no place
+  to Today and Today is the page, it carries `aria-current="page"`; where it opens the workout or Food, no place
   is marked. A finished workout of one's own is known from the player in the same visit, from the week's
   read on Today, and for a trainee of TB Gym's own space from the day read's `week.trainedToday` (the
   trainee fix plan's CX14c), so after a cold start on another page their plate shows the tick; a coach's
@@ -3038,7 +3050,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   ground grows once, when the places arrive. No place already drawn moves except in the one late change
   of (2). Whatever is drawn with the dock or arrives later is drawn still: a look, its arc and its tick at
   their final state, the unread dot without its pop. The only exceptions are after the player closes
-  (Motion).
+  and the dinner face's turn (CX18; Motion). On a cold start a dinner day stays bare until the places are
+  drawn, since the face needs Food's place, so the face turns over the bare plate.
 - **Motion (R7.2c).** The plate's moves are its own stylesheet (transform, opacity and stroke only), under
   no-preference and `html:not([data-tb-motion=off])`, behind a class the component leaves off when
   `tb-motion-off` names `R7.2` (`rowSwitchedOff`, as the unread mark reads W8); the dock never imports
@@ -3055,9 +3068,19 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   plate last drew. When that look is the week done (CX14c) and the player said the same: the full ring
   closes from the top over 600 ms while the tick draws over 320 ms, with no turn. Any other look that
   arrives, a reload and a day found finished are drawn still, the arc
-  and the tick simply there: the plate has no first-paint draw-in such as the week's rings have. Every
-  move eases on `--tb-ease`. The shadow does not turn. With reduced motion or either switch every look is
-  there at once.
+  and the tick simply there: the plate has no first-paint draw-in such as the week's rings have. The one
+  other arrival that moves is the dinner face (CX18, the lead's call L139): the first time it is drawn in an
+  app load on its day (over the bare plate on a cold start, or over another look when the day changes with
+  the app open) the plate turns over on its vertical axis, half a turn over 600 ms, drawn as a squeeze of
+  the picture's inner group about its centre line (`scaleX` 1 to -1; SVG takes no 3D turn in every
+  engine): the look before shows until the edge (13.1 % of the time on `--tb-ease`), the face after it, and
+  both are drawn only for the turn. When a look replaces a face drawn earlier in the same app load (the
+  next morning's START, or a program's session after a program is started) it turns back: after a write in the
+  space the face stays while the day is read again, and goes to the bare plate only if that read fails. The day is remembered in `ClientDayStore` (`firstFace`), in memory
+  only, so the next app load or the next day turns again; a move between pages swaps SAHTEIN and TODAY by
+  the fade. Every move eases on `--tb-ease`. The shadow and the link never turn. With reduced motion every
+  look is there at once, except the face's turn, which becomes a 200 ms cross-fade; with either switch
+  nothing moves.
 - **The rest on the plate (R7.3, optional).** Today a rest ends silently when the client leaves the
   player. The row moves the whole clock out of the player's card into a service that outlives the player
   and loads with it: the end time, the tick, the end itself (the buzz, the tone prepared in the ✓ tap,

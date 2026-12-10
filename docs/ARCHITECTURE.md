@@ -910,7 +910,11 @@ read (`dayFactsOf`: upcoming's next session's day, the week done today, a workou
 day's mark from a workout finished today), handed over with Today's card and taken from its own read off Today, so the
 plate can name the next session's weekday and draw the week's full ring, and a reload off Today keeps the tick; a
 coach's client's day read carries no `week`, so nothing changes for them, and a cold start off Today still adds only
-the day's two reads. Today's reveal (`features/dashboard/open-moment.ts`)
+the day's two reads. Since CX18, for a dock holding Food's place, a rest day after a workout earlier this house week is
+the dinner face (`dinnerDay` in `shell/today-plate.ts`), whose tap on Today opens `/food` (a look
+elsewhere still leads to Today); the dock holds a dinner day bare until its places are drawn and keeps a face drawn
+while a write in the space has the day read again, and the store remembers in memory which day's face has turned over
+in this app load (`firstFace`, `faceDrawn`). Today's reveal (`features/dashboard/open-moment.ts`)
 listens on the document while Today is on screen, so START and CONTINUE grow the day's card (marked
 `data-day-card`), or the plate's own box when no part of the card is in the window, into the player; the
 dock holds no reveal code. The plate's moves (the press, a new look fading in, and after the player the

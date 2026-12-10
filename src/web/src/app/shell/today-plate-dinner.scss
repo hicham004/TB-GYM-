@@ -1,0 +1,194 @@
+// The dinner face (the trainee fix plan's CX18; UI plan §5 M0 "Its looks", "Motion"), beside today-plate.scss in a
+// stylesheet of its own: a cream dinner plate seen from above, in the coaching space's own tones like the dock's.
+// Nothing on it is --tb-brand.
+
+// The turn's front lies over the plate for the turn alone, and only on the round plate.
+.plate {
+  position: relative;
+}
+
+.flat.leaving {
+  display: none;
+}
+
+@container dock not (inline-size < calc(20rem + 14px)) {
+  @media not (max-height: 32rem) {
+    :host(:not(.flat-only)) .round.leaving {
+      inset: 0;
+      pointer-events: none;
+      position: absolute;
+    }
+  }
+}
+
+// The disc in the soft tone with a 2-unit rim in the night tone (12.9:1 between them); over the dock the disc is
+// the face's edge, and on a light page the rim is.
+.p-face {
+  fill: var(--tb-on-brand-soft);
+  stroke: var(--tb-night);
+  stroke-width: 2;
+}
+
+.p-well {
+  fill: none;
+  stroke: var(--tb-night);
+  stroke-opacity: 0.5;
+  stroke-width: 1.2;
+}
+
+// Greens, a piece of protein and a scoop of rice: pale fills, each outlined in the night tone, which carries them.
+.p-food {
+  stroke: var(--tb-night);
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+
+.p-greens {
+  fill: var(--tb-accent);
+}
+
+.p-protein {
+  fill: var(--tb-on-brand);
+}
+
+.p-rice {
+  fill: var(--tb-on-brand-muted);
+}
+
+.p-vein {
+  fill: none;
+  stroke: var(--tb-night);
+  stroke-linecap: round;
+  stroke-width: 1;
+}
+
+// SAHTEIN on Today and TODAY elsewhere, in the night tone on the cream face.
+.p-word.p-dish {
+  fill: var(--tb-night);
+}
+
+// The flat drawing's leaf.
+.acc-fill {
+  fill: var(--tb-accent);
+}
+
+// The turn (the lead's call L139): half a turn about the plate's vertical centre line over 600 ms on --tb-ease, drawn
+// as a squeeze of the picture's inner group (scaleX 1 to -1), since SVG content takes no 3D turn or back face in every
+// engine. The look before is on the front until the edge, the face (or the look after it) on the back from there:
+// --tb-ease reaches half of the turn at 13.1 % of its time. Transform and opacity only; the link never moves.
+@media (prefers-reduced-motion: no-preference) {
+  :host-context(html:not([data-tb-motion='off'])) {
+    .plate.moves .m-over,
+    .plate.moves .m-back {
+      animation:
+        tb-plate-over 600ms var(--tb-ease) both,
+        tb-plate-reveal 600ms linear both;
+    }
+
+    .plate.moves .m-leave {
+      animation:
+        tb-plate-under 600ms var(--tb-ease) both,
+        tb-plate-conceal 600ms linear both;
+    }
+
+    // Drawn flat, the face fades in as any look does.
+    .plate.moves .flat.m-turn {
+      animation: tb-plate-blendin var(--tb-duration) var(--tb-ease) backwards;
+    }
+  }
+
+  @keyframes tb-plate-over {
+    from {
+      transform: scaleX(-1);
+    }
+
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes tb-plate-under {
+    from {
+      transform: scaleX(1);
+    }
+
+    to {
+      transform: scaleX(-1);
+    }
+  }
+
+  @keyframes tb-plate-reveal {
+    from,
+    13.1% {
+      opacity: 0;
+    }
+
+    13.2%,
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes tb-plate-conceal {
+    from,
+    13.1% {
+      opacity: 1;
+    }
+
+    13.2%,
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+// With reduced motion the turn is a cross-fade over 200 ms: the look before fades out as the next fades in.
+@media (prefers-reduced-motion: reduce) {
+  :host-context(html:not([data-tb-motion='off'])) {
+    .plate.moves .m-over,
+    .plate.moves .m-back,
+    .plate.moves .flat.m-turn {
+      animation: tb-plate-blendin var(--tb-duration) var(--tb-ease) backwards;
+    }
+
+    .plate.moves .m-leave {
+      animation: tb-plate-blendout var(--tb-duration) var(--tb-ease) forwards;
+    }
+  }
+
+  @keyframes tb-plate-blendout {
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+@keyframes tb-plate-blendin {
+  from {
+    opacity: 0;
+  }
+}
+
+// Redrawn in system colours: the face in Canvas and CanvasText, the food in GrayText.
+@media (forced-colors: active) {
+  .p-face {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .p-well,
+  .p-vein,
+  .p-food {
+    stroke: CanvasText;
+    stroke-opacity: 1;
+  }
+
+  .p-food,
+  .acc-fill {
+    fill: GrayText;
+  }
+
+  .p-word.p-dish {
+    fill: CanvasText;
+  }
+}

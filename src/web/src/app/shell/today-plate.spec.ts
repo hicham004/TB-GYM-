@@ -9,6 +9,7 @@ import { settle } from '../../testing/dom';
 import {
   ARC_LENGTH,
   dayRimWordOf,
+  dinnerDay,
   type PlateArrival,
   plateDayName,
   plateForm,
@@ -459,6 +460,137 @@ describe('the plate’s day letters and the week’s ring (CX14c)', () => {
   });
 });
 
+/** The trainee fix plan's CX18 (the owner's Q4 (a)): the dinner face on a rest day after a workout earlier this week. */
+describe('the dinner face (CX18)', () => {
+  const DINNER_KINDS = [
+    'starter-rest',
+    'rest-day',
+    'between-programs',
+    'nothing-assigned',
+  ] as const;
+  /** A trainee's rest day after a workout on an earlier day of this house week. */
+  const rest = (overrides: Partial<KeptDay> = {}) =>
+    keptDay({
+      kind: 'starter-rest',
+      sessionId: null,
+      name: null,
+      trainedBefore: true,
+      ...overrides,
+    });
+
+  it('shows on each quiet kind of a trainee’s day after a workout earlier this week, a logger’s included, for a dock with Food', () => {
+    for (const kind of DINNER_KINDS) {
+      const kept = rest({ kind });
+      expect(dinnerDay(kept), kind).toBe(true);
+      expect(plateOf(kept, true, null, 'en-US', true), kind).toEqual({
+        look: 'dinner',
+        word: 'sahtein',
+        arc: null,
+        name: 'Sahtein: open Food',
+        link: '/food',
+        sessionId: null,
+        exercise: null,
+        current: false,
+        day: '2026-09-20',
+      });
+      expect(plateOf(kept, false, null, 'en-US', true), kind).toEqual({
+        look: 'dinner',
+        word: 'today',
+        arc: null,
+        name: 'Today: rest day',
+        link: '/',
+        sessionId: null,
+        exercise: null,
+        current: false,
+        day: '2026-09-20',
+      });
+    }
+  });
+
+  it('takes the place of the next session’s letters once the week has a workout, and never shows without Food', () => {
+    const letters = rest({ nextOn: '2026-09-23' });
+    expect(plateOf(letters, true, null, 'en-US', true).look).toBe('dinner');
+    // No Food place in the dock (a coach's client's dock, or the places not drawn): the letters or the quiet plate.
+    expect(plateOf(letters, true)).toMatchObject({ look: 'next', word: 'wed' });
+    expect(plateOf(rest(), true, null, 'en-US', false).look).toBe('quiet');
+    // Before the week's first workout the letters stay.
+    expect(
+      plateOf(rest({ trainedBefore: false, nextOn: '2026-09-23' }), true, null, 'en-US', true),
+    ).toMatchObject({ look: 'next', word: 'wed' });
+    expect(plateOf(rest({ trainedBefore: false }), true, null, 'en-US', true).look).toBe('quiet');
+  });
+
+  it('never shows on a day with something due, begun, open or finished today, on the week’s day, or with a rest counting', () => {
+    const food = (kept: KeptDay, onToday = true) => plateOf(kept, onToday, null, 'en-US', true);
+    // START on a training day, TODAY elsewhere.
+    expect(food(keptDay({ trainedBefore: true })).look).toBe('start');
+    expect(food(keptDay({ trainedBefore: true }), false).look).toBe('today');
+    expect(
+      food(keptDay({ kind: 'starter-due', sessionId: 'day-b', trainedBefore: true })).look,
+    ).toBe('start');
+    // A workout begun, a program's or one's own.
+    expect(food(keptDay({ kind: 'in-progress', setsLogged: 3, trainedBefore: true })).look).toBe(
+      'continue',
+    );
+    expect(food(keptDay({ kind: 'own-in-progress', trainedBefore: true })).look).toBe('continue');
+    // Finished today, by a session or a workout of one's own on a rest day: the tick; the week done: the ring.
+    expect(food(keptDay({ kind: 'completed', trainedBefore: true })).look).toBe('done');
+    expect(food(rest({ kind: 'starter-done' })).look).toBe('done');
+    expect(food(rest({ markedDone: true })).look).toBe('done');
+    expect(food(rest({ kind: 'rest-day', markedDone: true, weekDoneToday: true })).look).toBe(
+      'week',
+    );
+    // A program's rest day with a session still here: its card asks for that session.
+    expect(food(rest({ kind: 'rest-day', stillHere: true })).look).toBe('quiet');
+    // A week not shared, Training hidden or closed, a kind a later row adds: the quiet plate.
+    for (const kind of ['week-not-shared', 'hidden', 'access-closed', 'a later kind'] as const) {
+      expect(food(rest({ kind: kind as KeptDay['kind'] })).look, kind).toBe('quiet');
+    }
+    // A rest counting comes first.
+    const counting: PlateRest = {
+      endsAt: Date.now() + 60_000,
+      total: 90,
+      sessionId: 'own-1',
+      name: 'Workout',
+      exercise: null,
+      own: true,
+    };
+    expect(plateOf(rest(), true, counting, 'en-US', true).look).toBe('resting');
+  });
+
+  it('reads the day’s two reads: a trainee’s rest day after training shows it, a session still here and a coach’s client do not', () => {
+    const trainee = {
+      ...day(),
+      week: { trainedToday: 0, trainedBeforeToday: true, weekDoneOn: null },
+    };
+    const later = upcoming({
+      nextSession: { sessionId: 'lower-b', date: '2026-09-22', name: 'Lower B' },
+    });
+    const kept = (read: typeof trainee, next: typeof later) =>
+      keptDayOf(trainingCard(read, next, false), '2026-09-20', false, dayFactsOf(read, next));
+    const restDay = kept(trainee, later);
+    expect(restDay).toMatchObject({ kind: 'rest-day', trainedBefore: true, stillHere: false });
+    expect(plateOf(restDay, true, null, 'en-US', true).look).toBe('dinner');
+    // A session of this week still here: the card asks for it, so the plate stays quiet.
+    const stillHere = upcoming({
+      nextSession: { sessionId: 'lower-b', date: '2026-09-22', name: 'Lower B' },
+      stillHere: { sessionId: 'upper-b', date: '2026-09-17', name: 'Upper B' },
+    });
+    const asked = kept(trainee, stillHere);
+    expect(asked.stillHere).toBe(true);
+    expect(plateOf(asked, true, null, 'en-US', true).look).toBe('quiet');
+    // A coach's client: the day read carries no week, so nothing says they trained this week.
+    const client = keptDayOf(
+      trainingCard(day(), later, false),
+      '2026-09-20',
+      false,
+      dayFactsOf(day(), later),
+    );
+    expect(client.trainedBefore).toBe(false);
+    expect(plateOf(client, true, null, 'en-US', true).look).toBe('quiet');
+  });
+});
+
 describe('the rim’s word (§5 M0, "The plate")', () => {
   it('measures START, TODAY and CONTINUE by the face’s advances, and all three fit', () => {
     expect(rimLength('Start')).toBe(47.6);
@@ -476,15 +608,23 @@ describe('the rim’s word (§5 M0, "The plate")', () => {
     expect(rimFits('')).toBe(false);
   });
 
-  it('measures the seven day words, MON the longest, and all ten of the build’s words fit (CX14c)', () => {
+  it('measures the seven day words, MON the longest, and all eleven of the build’s words fit (CX14c, CX18)', () => {
     const words = Object.values(RIM_WORDS);
-    expect(words).toHaveLength(10);
-    expect(words.slice(3)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(words).toHaveLength(11);
+    expect(words.slice(3, 10)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
     expect(rimLength('Mon')).toBe(32.6);
-    expect(Math.max(...words.slice(3).map((word) => rimLength(word)!))).toBe(32.6);
+    expect(Math.max(...words.slice(3, 10).map((word) => rimLength(word)!))).toBe(32.6);
     expect(plateForm(words)).toBe('round');
     // One day word in Arabic draws every look flat, as any word that does not fit does.
     expect(plateForm(words.map((word) => (word === 'Thu' ? 'الخميس' : word)))).toBe('flat');
+  });
+
+  it('measures the dinner face’s SAHTEIN, the longest after CONTINUE, and fits it; in Arabic every look is flat (CX18)', () => {
+    expect(RIM_WORDS.sahtein).toBe('Sahtein');
+    expect(rimLength('Sahtein')).toBe(66.4);
+    expect(rimFits('Sahtein')).toBe(true);
+    const words = Object.values(RIM_WORDS);
+    expect(plateForm(words.map((word) => (word === 'Sahtein' ? 'صحتين' : word)))).toBe('flat');
   });
 
   it('is round with the build’s words, and flat for every look when one of them does not fit', () => {
@@ -645,6 +785,52 @@ describe('TodayPlate', () => {
     expect(host.querySelector('.flat .label')?.textContent?.trim()).toBe('Done');
   });
 
+  it('draws the dinner face: a cream plate with a night rim, a well and three foods, SAHTEIN on Today opening Food (CX18)', async () => {
+    const kept = keptDay({
+      kind: 'starter-rest',
+      sessionId: null,
+      name: null,
+      trainedBefore: true,
+    });
+    const { host, link } = await render(plateOf(kept, true, null, 'en-US', true));
+    expect(link().getAttribute('data-look')).toBe('dinner');
+    expect(link().classList).not.toContain('accent');
+    expect(link().getAttribute('aria-label')).toBe('Sahtein: open Food');
+    expect(link().getAttribute('href')).toBe('/food');
+    expect(link().getAttribute('aria-current')).toBeNull();
+    expect(host.querySelector('circle.p-face')?.getAttribute('r')).toBe('43');
+    expect(host.querySelector('circle.p-well')?.getAttribute('r')).toBe('24');
+    expect(host.querySelectorAll('.p-food.p-greens')).toHaveLength(1);
+    expect(host.querySelectorAll('.p-food.p-protein')).toHaveLength(1);
+    expect(host.querySelectorAll('.p-food.p-rice')).toHaveLength(1);
+    // No accent disc, hub, night disc or dashes.
+    expect(host.querySelector('.p-disc, .p-hub, .p-night, .p-quiet, .p-next')).toBeNull();
+    const word = host.querySelector('text.p-word')!;
+    expect(word.classList).toContain('p-dish');
+    expect(word.classList).not.toContain('p-mute');
+    expect(word.querySelector('textPath')?.textContent).toBe('Sahtein');
+    expect(word.querySelector('tspan')?.textContent).toBe('n');
+    // Flat: a small dinner plate, its ring, the well and two food marks, as an ordinary place labelled Sahtein.
+    const drawing = host.querySelector('.flat .drawing')!;
+    expect(drawing.querySelectorAll('circle')).toHaveLength(3);
+    expect(drawing.querySelectorAll('path.acc-fill')).toHaveLength(1);
+    expect(host.querySelector('.flat .label')?.textContent?.trim()).toBe('Sahtein');
+    // Colours only through the stylesheet's tokens.
+    expect(host.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+    expect(host.innerHTML).not.toMatch(/tb-brand\b/);
+  });
+
+  it('reads TODAY on the dinner face on another page, leading to Today, labelled Today flat (CX18)', async () => {
+    const kept = keptDay({ kind: 'rest-day', sessionId: null, name: null, trainedBefore: true });
+    const { host, link } = await render(plateOf(kept, false, null, 'en-US', true));
+    expect(link().getAttribute('aria-label')).toBe('Today: rest day');
+    expect(link().getAttribute('href')).toBe('/');
+    expect(link().getAttribute('aria-current')).toBeNull();
+    expect(host.querySelector('circle.p-face')).not.toBeNull();
+    expect(host.querySelector('text.p-word.p-dish textPath')?.textContent).toBe('Today');
+    expect(host.querySelector('.flat .label')?.textContent?.trim()).toBe('Today');
+  });
+
   it('is drawn flat for every look where the build’s words do not fit the rim', async () => {
     const { host } = await render(plateOf(keptDay(), true), true);
     expect(host.classList).toContain('flat-only');
@@ -725,6 +911,132 @@ describe('TodayPlate, its moves', () => {
     expect(plateMoveOf('start', null)).toBe('fade');
     // An arrival is only ever over the bare plate: over another look it is a change.
     expect(plateMoveOf('today', { move: 'finish' })).toBe('fade');
+  });
+
+  it('turns over to the dinner face or back from it over any look but the first picture, which is still (CX18)', () => {
+    expect(plateMoveOf('bare', { move: 'over' })).toBe('over');
+    expect(plateMoveOf('next', { move: 'over' })).toBe('over');
+    expect(plateMoveOf('done', { move: 'over' })).toBe('over');
+    expect(plateMoveOf('dinner', { move: 'back' })).toBe('back');
+    expect(plateMoveOf(null, { move: 'over' })).toBe('still');
+    expect(plateMoveOf(null, { move: 'back' })).toBe('still');
+    // The face's two words between pages only fade.
+    expect(plateMoveOf('dinner', null)).toBe('fade');
+  });
+
+  /** The trainee's rest day after a workout earlier this week, on Today, with Food in the dock. */
+  const dinner = (onToday = true) =>
+    plateOf(
+      keptDay({ kind: 'starter-rest', sessionId: null, name: null, trainedBefore: true }),
+      onToday,
+      null,
+      'en-US',
+      true,
+    );
+
+  it('turns the plate over to the dinner face, the look before on its front for the turn alone (CX18)', async () => {
+    const { fixture, host, group, flat, move, set } = await render(plateOf(null, true));
+    await set(dinner(), { move: 'over' });
+    // The face on the shown picture, first in the plate, turning over; the bare plate after it, leaving.
+    expect(move()).toBe('over');
+    expect(group().querySelector('circle.p-face')).not.toBeNull();
+    const leaving = host.querySelector('.round.leaving')!;
+    expect(leaving.querySelector('g.turn')?.classList).toContain('m-leave');
+    expect(leaving.querySelector('circle.p-bare')).not.toBeNull();
+    expect(host.querySelectorAll('.round')).toHaveLength(2);
+    // Drawn flat the face fades in; the front is never drawn flat.
+    expect(move(flat())).toBe('turn');
+    expect(host.querySelector('.flat.leaving')).not.toBeNull();
+    // The front's own end says nothing; the face's ends the turn, and the front goes.
+    leaving.querySelector('g.turn')!.dispatchEvent(new Event('animationend', { bubbles: true }));
+    await settle(fixture);
+    expect(move()).toBe('over');
+    expect(host.querySelectorAll('.round')).toHaveLength(2);
+    group().dispatchEvent(new Event('animationend', { bubbles: true }));
+    await settle(fixture);
+    expect(move()).toBe('still');
+    expect(host.querySelectorAll('.round')).toHaveLength(1);
+    expect(host.querySelector('.leaving')).toBeNull();
+  });
+
+  it('keeps the front’s rim word on a path of its own, so the face’s SAHTEIN and the look before never share one (CX18)', async () => {
+    const letters = plateOf(
+      keptDay({ kind: 'starter-rest', sessionId: null, name: null, nextOn: '2026-09-24' }),
+      true,
+    );
+    const { host, set } = await render(letters);
+    await set(dinner(), { move: 'over' });
+    const ids = [...host.querySelectorAll('defs path')].map((path) => path.id);
+    expect(new Set(ids).size).toBe(2);
+    const words = [...host.querySelectorAll('textPath')].map((path) => [
+      path.getAttribute('href'),
+      path.textContent,
+    ]);
+    expect(words).toEqual([
+      [`#${ids[0]}`, 'Sahtein'],
+      [`#${ids[1]}`, 'Thu'],
+    ]);
+  });
+
+  it('turns back when another look replaces the face, the face on the front (CX18)', async () => {
+    const { host, move, set } = await render(dinner());
+    expect(move()).toBe('still');
+    expect(host.querySelector('.leaving')).toBeNull();
+    await set(plateOf(keptDay(), true), { move: 'back' });
+    expect(move()).toBe('back');
+    expect(host.querySelector('.round.leaving circle.p-face')).not.toBeNull();
+  });
+
+  it('ends the turn when it is cut short, as when the plate is drawn flat mid-turn (CX18)', async () => {
+    const { fixture, host, group, move, set } = await render(plateOf(null, true));
+    await set(dinner(), { move: 'over' });
+    group().dispatchEvent(new Event('animationcancel', { bubbles: true }));
+    await settle(fixture);
+    expect(move()).toBe('still');
+    expect(host.querySelector('.leaving')).toBeNull();
+  });
+
+  it('draws no front where nothing moves: tb-motion-off naming R7.2, or the app’s motion switched off (CX18)', async () => {
+    localStorage.setItem('tb-motion-off', 'R7.2');
+    const off = await render(plateOf(null, true));
+    await off.set(dinner(), { move: 'over' });
+    expect(off.host.querySelector('.leaving')).toBeNull();
+    expect(off.host.querySelectorAll('.round')).toHaveLength(1);
+    TestBed.resetTestingModule();
+    localStorage.removeItem('tb-motion-off');
+
+    document.documentElement.setAttribute('data-tb-motion', 'off');
+    try {
+      const still = await render(plateOf(null, true));
+      await still.set(dinner(), { move: 'over' });
+      expect(still.host.querySelector('.leaving')).toBeNull();
+    } finally {
+      document.documentElement.removeAttribute('data-tb-motion');
+    }
+  });
+
+  it('swaps SAHTEIN and TODAY by the fade on a move between pages, and turns a new day’s face over again (CX18)', async () => {
+    const { move, set } = await render(dinner());
+    await set(dinner(false));
+    expect(move()).toBe('fade');
+    // The next morning's face, the app left open: a new picture, which the dock turns over.
+    await set(
+      plateOf(
+        keptDay({
+          localDate: '2026-09-21',
+          kind: 'starter-rest',
+          sessionId: null,
+          name: null,
+          trainedBefore: true,
+        }),
+        false,
+        null,
+        'en-US',
+        true,
+      ),
+      { move: 'over' },
+    );
+    expect(move()).toBe('over');
   });
 
   it('carries the moves’ class, and leaves it off when tb-motion-off names R7.2', async () => {

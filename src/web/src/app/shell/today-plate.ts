@@ -19,10 +19,20 @@ import { rowSwitchedOff } from '../core/motion/motion-switch';
  * the finished tick on the night disc, the quiet dashed plate, and the bare plate while the day is not
  * known. Since R7.3 also the rest's time left, on the accent disc, while a rest runs off the player. Since the
  * trainee fix plan's CX14c, for a trainee of TB Gym's own space, the next session's weekday on the quiet plate's
- * solid rim (`next`) and the finished plate's ring drawn full on the day their week is done (`week`).
+ * solid rim (`next`) and the finished plate's ring drawn full on the day their week is done (`week`). Since CX18, the dinner
+ * face (`dinner`): a cream dinner plate with food on it, on a trainee's rest day after a workout earlier this house week.
  */
 export type PlateLook =
-  'start' | 'today' | 'continue' | 'done' | 'week' | 'quiet' | 'next' | 'bare' | 'resting';
+  | 'start'
+  | 'today'
+  | 'continue'
+  | 'done'
+  | 'week'
+  | 'quiet'
+  | 'next'
+  | 'dinner'
+  | 'bare'
+  | 'resting';
 
 /** The rest's seconds left of its whole length, as the dock counts them on its own tick (R7.3). */
 export interface PlateRestLeft {
@@ -33,8 +43,8 @@ export interface PlateRestLeft {
 /** A day of the week on the rim (CX14c), Sunday first as `getUTCDay` counts. */
 export type DayRimWord = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
 
-/** The rim's word, by key; the words themselves are `RIM_WORDS`. */
-export type RimWord = 'start' | 'today' | 'continue' | DayRimWord;
+/** The rim's word, by key; the words themselves are `RIM_WORDS`. SAHTEIN is the dinner face's on Today (CX18). */
+export type RimWord = 'start' | 'today' | 'continue' | DayRimWord | 'sahtein';
 
 /** What the plate draws, its name for a screen reader and where it leads: all three change together. */
 export interface PlateView {
@@ -47,21 +57,26 @@ export interface PlateView {
   readonly name: string;
   /**
    * Today (`/`), or the workout's address on Today for START and CONTINUE; for TB Gym's starter's session due, START
-   * opens its page before it starts (the trainee fix plan's CX14b), which never starts it.
+   * opens its page before it starts (the trainee fix plan's CX14b), which never starts it. On Today the dinner face
+   * opens Food (`/food`, CX18).
    */
-  readonly link: '/' | '/training/today' | `/training/house-sessions/${string}`;
+  readonly link: '/' | '/training/today' | `/training/house-sessions/${string}` | '/food';
   readonly sessionId: string | null;
   /** The exercise the player opens on: during a rest, the one it was left on (R7.3). */
   readonly exercise: string | null;
   /** `aria-current="page"`: the plate leads to Today and Today is the page. */
   readonly current: boolean;
-  /** The next session's day on the `next` look (its weekday on the rim and the flat label); null otherwise. */
+  /**
+   * The next session's day on the `next` look (its weekday on the rim and the flat label); on the dinner face its own
+   * house day (CX18), so the next morning's face is a new picture that turns over again; null otherwise.
+   */
   readonly day: string | null;
 }
 
 /**
- * The rim's ten words, each a translation unit with its limit in the note: the three looks' and, since CX14c, the
- * seven days the next session's look names (they stay Latin in an Arabic build, the coachless plan's default 15).
+ * The rim's eleven words, each a translation unit with its limit in the note: the three looks' and, since CX14c, the
+ * seven days the next session's look names (they stay Latin in an Arabic build, the coachless plan's default 15), and
+ * since CX18 the dinner face's SAHTEIN on Today, the Lebanese "enjoy your meal".
  */
 export const RIM_WORDS: Readonly<Record<RimWord, string>> = {
   start: $localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters:Start`,
@@ -74,6 +89,7 @@ export const RIM_WORDS: Readonly<Record<RimWord, string>> = {
   fri: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Fri`,
   sat: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Sat`,
   sun: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Sun`,
+  sahtein: $localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters. The Lebanese 'enjoy your meal'.:Sahtein`,
 };
 
 /** The days by `getUTCDay`'s count, Sunday first. */
@@ -83,7 +99,7 @@ const DAY_WORDS: readonly DayRimWord[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fr
  * The plate drawn flat: its label, like any place's (hidden from screen readers; the link is named).
  * While a rest runs the label is its time left instead (R7.3).
  */
-const FLAT_LABELS: Readonly<Record<Exclude<PlateLook, 'resting' | 'next'>, string>> = {
+const FLAT_LABELS: Readonly<Record<Exclude<PlateLook, 'resting' | 'next' | 'dinner'>, string>> = {
   start: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Start`,
   today: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Today`,
   continue: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Continue`,
@@ -92,6 +108,9 @@ const FLAT_LABELS: Readonly<Record<Exclude<PlateLook, 'resting' | 'next'>, strin
   quiet: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Today`,
   bare: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Today`,
 };
+
+/** The dinner face drawn flat on Today (CX18), an ordinary place's label; elsewhere it reads Today. */
+const FLAT_SAHTEIN = $localize`:The client dock's plate drawn flat on Today on a rest day, as a place's label; the Lebanese 'enjoy your meal'; about 8 characters:Sahtein`;
 
 /**
  * The advances of the capitals A to Z in the weight-600 face (IBM Plex Sans), in thousandths of the
@@ -145,14 +164,14 @@ export function rimLength(word: string): number | null {
   return Math.round(length * 10) / 10;
 }
 
-/** A word fits the rim when it runs 88.6 units or less (START 47.6, TODAY 49.5, CONTINUE 77.4, MON 32.6). */
+/** A word fits the rim when it runs 88.6 units or less (START 47.6, TODAY 49.5, CONTINUE 77.4, MON 32.6, SAHTEIN 66.4). */
 export function rimFits(word: string): boolean {
   const length = rimLength(word);
   return length !== null && length <= RIM_ROOM;
 }
 
 /**
- * Round only when every one of the build's words fits (its ten since CX14c): one that does not draws the plate
+ * Round only when every one of the build's words fits (its eleven since CX18): one that does not draws the plate
  * flat for every look, so the dock's height never changes with the day.
  */
 export function plateForm(words: readonly string[]): 'round' | 'flat' {
@@ -177,6 +196,36 @@ const NEXT_KINDS: readonly string[] = ['starter-rest', 'rest-day', 'between-prog
 
 /** The day letters name a session one to six days ahead (the lead's call L90), so "THU" never points at the wrong week. */
 const NEXT_WITHIN_DAYS = 6;
+
+/**
+ * The kinds on which the dinner face may show (CX18): the starter's rest day, a program's rest day, between programs,
+ * and a logger's day (`nothing-assigned`, the lead's call L137). Never a kind whose card asks for something: a session
+ * due, a workout begun, a week not shared, Training closed or hidden.
+ */
+const DINNER_KINDS: readonly string[] = [
+  'starter-rest',
+  'rest-day',
+  'between-programs',
+  'nothing-assigned',
+];
+
+/**
+ * The day is the dinner face's (the trainee fix plan's CX18, the owner's Q4 (a)), whatever the dock holds: a day with
+ * nothing due and nothing begun, open or finished today, after a workout finished on an earlier day of this house week
+ * (the lead's call L136 reads "after the first workout" per week), and not a program's rest day with a session still
+ * here, whose card asks for that session. Only a trainee of TB Gym's own space has `trainedBefore`; the dock adds its
+ * Food place (`plateOf`'s `food`).
+ */
+export function dinnerDay(day: KeptDay | null): boolean {
+  return (
+    day !== null &&
+    day.trainedBefore &&
+    !day.markedDone &&
+    !day.weekDoneToday &&
+    !day.stillHere &&
+    DINNER_KINDS.includes(day.kind)
+  );
+}
 
 /** A house day (`YYYY-MM-DD`) at UTC noon, so its weekday is the date's own whatever the device's zone; null when not one. */
 function noonOf(date: string): number | null {
@@ -223,12 +272,15 @@ const OWN_WORKOUT_NAME = 'Workout';
  * other look, and every look on another page, leads to Today. A rest still counting (`rest`, R7.3) comes
  * first, on every page: its look opens the player on the exercise it was left on, and its name holds no
  * seconds, so it never changes while the rest counts. `locale` writes the next session's weekday in its name (CX14c).
+ * `food`: the dock holds the Food place (CX17b1), so a day that is the dinner face's shows it (CX18); on Today it opens
+ * Food, elsewhere it leads to Today, and it is never marked current.
  */
 export function plateOf(
   day: KeptDay | null,
   todayIsThePage: boolean,
   rest: PlateRest | null = null,
   locale = 'en-US',
+  food = false,
 ): PlateView {
   if (rest !== null) {
     return {
@@ -341,6 +393,8 @@ export function plateOf(
       return finished(day);
     default: {
       if (day.markedDone && MARKED_DONE_KINDS.includes(day.kind)) return finished(day);
+      // A rest day after a workout earlier this week, for a reader whose dock holds Food (CX18): the dinner face.
+      if (food && dinnerDay(day)) return dinnerOf(todayIsThePage, day.localDate);
       // A trainee's day with nothing due (CX14c): the next session's weekday, on every page.
       const next = nextDayOf(day);
       if (next !== null) {
@@ -358,6 +412,23 @@ export function plateOf(
       return toToday('quiet', todayIsThePage ? null : 'today', today, null);
     }
   }
+}
+
+/** The dinner face (CX18): SAHTEIN opening Food on Today, TODAY leading to Today elsewhere; never marked current. */
+function dinnerOf(todayIsThePage: boolean, localDate: string): PlateView {
+  return {
+    look: 'dinner',
+    word: todayIsThePage ? 'sahtein' : 'today',
+    arc: null,
+    name: todayIsThePage
+      ? $localize`:The client dock's plate on Today on a rest day, opening Food; begins with the rim's word:Sahtein: open Food`
+      : $localize`:The client dock's plate on another page on a rest day after a workout earlier this week:Today: rest day`,
+    link: todayIsThePage ? '/food' : '/',
+    sessionId: null,
+    exercise: null,
+    current: false,
+    day: localDate,
+  };
 }
 
 function doneName(): string {
@@ -405,16 +476,22 @@ export const PLATE_MOVES = 'R7.2';
 /**
  * How the plate's look arrives in the frame it is first known again after the workout player closes
  * (UI plan R7.2c, §5 M0 "Motion"): the tick drawn with one turn, the week's full ring closed from the top as
- * the tick draws (CX14c), or the arc grown from the count the plate last drew. The dock decides it; any
- * other arrival is drawn still.
+ * the tick draws (CX14c), or the arc grown from the count the plate last drew. Since CX18 also the dinner face's
+ * turn (L139), in any frame: over, the first time the face is drawn in an app load on its day, and back, when a look
+ * replaces a face drawn before it. The dock decides it; any other arrival is drawn still.
  */
 export type PlateArrival =
   | { readonly move: 'finish' }
   | { readonly move: 'close' }
-  | { readonly move: 'sweep'; readonly from: number };
+  | { readonly move: 'sweep'; readonly from: number }
+  | { readonly move: 'over' }
+  | { readonly move: 'back' };
 
-/** How a picture is drawn as it comes: still, faded in over the last one, finished, closed, or swept. */
-export type PlateMove = 'still' | 'fade' | 'finish' | 'close' | 'sweep';
+/**
+ * How a picture is drawn as it comes: still, faded in over the last one, finished, closed, swept, or turned over to the
+ * dinner face or back from it (CX18), the look before on the plate's front for the turn alone.
+ */
+export type PlateMove = 'still' | 'fade' | 'finish' | 'close' | 'sweep' | 'over' | 'back';
 
 /** One picture of the plate: drawn afresh, and moved once, each time what it shows changes. */
 interface PlatePicture {
@@ -424,19 +501,35 @@ interface PlatePicture {
   /** Where the arc's sweep starts, in the plate's units of its circumference. */
   readonly from: number | null;
   readonly serial: number;
+  /** The picture on the plate's front while it turns over or back (CX18): drawn for the turn alone. */
+  readonly front: PlatePicture | null;
 }
 
-/** What a picture shows: its look, its word and its arc. The name and the address are not drawn. */
+/** A picture as the template draws it: the one shown, or the turn's front, which leaves as the turn passes its edge. */
+interface DrawnPicture {
+  readonly picture: PlatePicture;
+  readonly leaving: boolean;
+}
+
+/**
+ * What a picture shows: its look, its word and its arc, and the dinner face's day (CX18). The name and the address are
+ * not drawn.
+ */
 function pictureKey(view: PlateView): string {
-  return `${view.look}|${view.word ?? ''}|${view.arc ? `${view.arc.logged}/${view.arc.sets}` : ''}`;
+  const face = view.look === 'dinner' ? `|${view.day ?? ''}` : '';
+  return `${view.look}|${view.word ?? ''}|${view.arc ? `${view.arc.logged}/${view.arc.sets}` : ''}${face}`;
 }
 
 /**
  * The move of a picture that replaces `before` (§5 M0, "How it arrives", "Motion"): the first picture and
  * any look that arrives over the bare plate are drawn still, unless it is the arrival after the player
- * the dock names; a look that changes while the dock is on screen fades in.
+ * the dock names; a look that changes while the dock is on screen fades in. The dinner face's turn, over or back
+ * (CX18), plays over any look but the first picture, which has nothing to turn from and is drawn still.
  */
 export function plateMoveOf(before: PlateLook | null, arrival: PlateArrival | null): PlateMove {
+  if (arrival?.move === 'over' || arrival?.move === 'back') {
+    return before === null ? 'still' : arrival.move;
+  }
   if (before === null || before === 'bare') return arrival?.move ?? 'still';
   return 'fade';
 }
@@ -455,7 +548,8 @@ let nextRim = 0;
   selector: 'app-today-plate',
   imports: [RouterLink],
   templateUrl: './today-plate.html',
-  styleUrl: './today-plate.scss',
+  // The dinner face's drawing and turn (CX18) in a stylesheet of their own, each under the component budget.
+  styleUrls: ['./today-plate.scss', './today-plate-dinner.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.flat-only]': 'flatOnly()' },
 })
@@ -484,6 +578,7 @@ export class TodayPlate {
   });
   /** The moves' class, left off when `tb-motion-off` names R7.2; the stylesheet asks the rest. */
   protected readonly moves = !rowSwitchedOff(inject(DOCUMENT).defaultView, PLATE_MOVES);
+  private readonly root = inject(DOCUMENT).documentElement;
   private readonly locale = inject(LOCALE_ID);
 
   private readonly held = signal<PlateView | null>(null);
@@ -513,6 +608,7 @@ export class TodayPlate {
       const key = pictureKey(view);
       if (before !== undefined && before.key === key) return before;
       const move = plateMoveOf(before?.view.look ?? null, arrival);
+      const turns = move === 'over' || move === 'back';
       return {
         key,
         view,
@@ -522,29 +618,42 @@ export class TodayPlate {
             ? this.sweepFrom(view, arrival.from)
             : null,
         serial: (before?.serial ?? 0) + 1,
+        // The look before stays on the front for the turn, and only where a move can play.
+        front:
+          turns && before !== undefined && this.turnsShow() ? { ...before, front: null } : null,
       };
     },
   });
-  /** One picture at a time, keyed by its serial so a new one is drawn afresh. */
-  protected readonly pictures = computed(() => [this.picture()]);
+  /**
+   * One picture at a time, keyed by its serial so a new one is drawn afresh; while the dinner face turns (CX18), the look
+   * before it as well, after it in the plate, until the turn has ended.
+   */
+  protected readonly pictures = computed<readonly DrawnPicture[]>(() => {
+    const picture = this.picture();
+    const shown = { picture, leaving: false };
+    return picture.front === null || this.rested() === picture.serial
+      ? [shown]
+      : [shown, { picture: picture.front, leaving: true }];
+  });
   /** The picture whose move has ended: it rests, so showing it again (a turn of the phone) replays nothing. */
   private readonly rested = signal(0);
-  /** The rim's word split before its last letter, which carries no tracking after it. */
-  protected readonly rim = computed(() => {
-    const view = this.picture().view;
+
+  /** The rim's word of a picture, split before its last letter, which carries no tracking after it. */
+  protected rimOf(view: PlateView): { head: string; last: string } | null {
     if (view.word === null) return null;
     const word = this.words[view.word];
     return { head: word.slice(0, -1), last: word.slice(-1) };
-  });
+  }
 
   /**
    * The flat plate's label: the look's word, the time left while a rest counts (R7.3), or the next session's
-   * weekday, short, in the app's locale (CX14c).
+   * weekday, short, in the app's locale (CX14c); the dinner face's "Sahtein" on Today and "Today" elsewhere (CX18).
    */
   protected flatLabel(view: PlateView): string {
     if (view.look === 'resting') return this.restTime();
     if (view.look === 'next')
       return view.day === null ? '' : plateDayName(view.day, this.locale, true);
+    if (view.look === 'dinner') return view.word === 'sahtein' ? FLAT_SAHTEIN : FLAT_LABELS.today;
     return FLAT_LABELS[view.look];
   }
 
@@ -553,11 +662,15 @@ export class TodayPlate {
     return this.rested() === picture.serial ? 'still' : picture.move;
   }
 
-  /** A move has ended: the group's turn or fade, the arc's sweep, the week's ring closing or the flat place's fade. */
+  /**
+   * A move has ended, or was cut short (the plate drawn flat mid-turn): the group's turn or fade, the arc's sweep, the
+   * week's ring closing or the flat place's fade. The turn's front ends with it and says nothing.
+   */
   protected ended(event: AnimationEvent, serial: number): void {
     const target = event.target;
     if (
       target instanceof Element &&
+      target.closest('.leaving') === null &&
       (target.classList.contains('turn') ||
         target.classList.contains('p-arc') ||
         target.classList.contains('p-week') ||
@@ -565,6 +678,14 @@ export class TodayPlate {
     ) {
       this.rested.set(serial);
     }
+  }
+
+  /**
+   * The turn's front is drawn only where a move can play: the row's switch on and the app's motion switch not off. Under
+   * reduced motion it plays as a cross-fade, so it is drawn then too, and the stylesheet decides the rest.
+   */
+  private turnsShow(): boolean {
+    return this.moves && this.root?.getAttribute('data-tb-motion') !== 'off';
   }
 
   /** The dash offset the arc's sweep starts from: the arc drawn at `from` of its sets. */

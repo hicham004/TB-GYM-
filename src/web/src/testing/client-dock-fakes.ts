@@ -84,6 +84,7 @@ export function fakeClientDay(day: KeptDay | null = null) {
   const answers = signal(0);
   let finishedOn: string | null = null;
   let drawn: DrawnCount | null = null;
+  let faceOn: string | null = null;
   return {
     day: dayState,
     /** The rest the clock told of (R7.3): a test sets it as the rest's clock would. */
@@ -95,6 +96,14 @@ export function fakeClientDay(day: KeptDay | null = null) {
       drawn = count;
     }),
     lastDrawn: () => drawn,
+    /** The dinner face drawn on this day for the first time in the app load (CX18), as the store keeps it. */
+    firstFace: vi.fn((localDate: string) => {
+      if (faceOn === localDate) return false;
+      faceOn = localDate;
+      return true;
+    }),
+    /** Whether the dinner face was drawn on this day in the app load, as the store keeps it (CX18). */
+    faceDrawn: (localDate: string) => faceOn === localDate,
     takeFinished: vi.fn((localDate: string | null) => {
       const finished = localDate !== null && finishedOn === localDate;
       finishedOn = null;
@@ -105,6 +114,17 @@ export function fakeClientDay(day: KeptDay | null = null) {
       dayState.set(next);
       statusState.set(next === null ? 'failed' : 'known');
       answers.update((count) => count + 1);
+    },
+    /** A write in the space made it read the day again (`changed()`): nothing kept, its read out (CX18). */
+    reading() {
+      dayState.set(null);
+      statusState.set('loading');
+    },
+    /** Another space or a sign-out: nothing kept, the face it drew forgotten (CX18). */
+    cleared() {
+      dayState.set(null);
+      statusState.set('idle');
+      faceOn = null;
     },
     /** The player said the workout it showed finished on this date (R7.2c). */
     finished(localDate: string) {
@@ -126,6 +146,7 @@ export function keptDay(overrides: Partial<KeptDay> = {}): KeptDay {
     nextOn: null,
     weekDoneToday: false,
     trainedBefore: false,
+    stillHere: false,
     ...overrides,
   };
 }

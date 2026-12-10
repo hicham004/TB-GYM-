@@ -3530,6 +3530,7 @@ describe('ClientToday hands its day to the day’s store (UI plan R7.2a)', () =>
       nextOn: null,
       weekDoneToday: false,
       trainedBefore: false,
+      stillHere: false,
     });
   });
 

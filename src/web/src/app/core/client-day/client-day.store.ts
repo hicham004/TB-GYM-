@@ -41,6 +41,11 @@ export interface KeptDay {
   readonly weekDoneToday: boolean;
   /** A workout was finished on an earlier day of this house week (for CX18's dinner face). */
   readonly trainedBefore: boolean;
+  /**
+   * A program's rest day with a session of this house week still here (CX14b), whose card asks for that session: the
+   * dinner face never shows on it (CX18).
+   */
+  readonly stillHere: boolean;
 }
 
 /** `failed`: the day could not be read and nothing is kept; the plate is then bare (§5 M0, "Its looks"). */
@@ -111,6 +116,7 @@ export function keptDayOf(
     nextOn: card.kind === 'rest-day' && card.stillHere !== null ? null : facts.nextOn,
     weekDoneToday: facts.weekDoneToday,
     trainedBefore: facts.trainedBefore,
+    stillHere: card.kind === 'rest-day' && card.stillHere !== null,
   };
   switch (card.kind) {
     case 'scheduled':
@@ -194,6 +200,8 @@ export class ClientDayStore {
   /** The player's word that the workout it showed finished, with the day's date; taken once (R7.2c). */
   private finishedOn: string | null = null;
   private drawn: DrawnCount | null = null;
+  /** The house day the dinner face was first drawn on in this app load (CX18): its turn plays once a day. */
+  private faceOn: string | null = null;
   private everyTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly answersState = signal(0);
   private readonly restState = signal<PlateRest | null>(null);
@@ -336,6 +344,21 @@ export class ClientDayStore {
   }
 
   /**
+   * The dock draws the dinner face on this house day (the trainee fix plan's CX18, the lead's call L139): true the first
+   * time in this app load and space, when the plate turns over to it, and false after, in memory only.
+   */
+  firstFace(localDate: string): boolean {
+    if (this.faceOn === localDate) return false;
+    this.faceOn = localDate;
+    return true;
+  }
+
+  /** Whether the dock drew the dinner face on this house day in this app load and space (CX18). */
+  faceDrawn(localDate: string): boolean {
+    return this.faceOn === localDate;
+  }
+
+  /**
    * The rest's clock tells the store of its rest (R7.3): its end time, the workout and the exercise,
    * or null once it was stopped or its "Rest is over" has gone. The store never imports the clock; a
    * rest told for no space is dropped, and the space's or the session's end forgets it.
@@ -452,6 +475,7 @@ export class ClientDayStore {
     this.ownFinishedOn = null;
     this.finishedOn = null;
     this.drawn = null;
+    this.faceOn = null;
     this.readAt = 0;
     this.stopEvery();
     this.dayState.set(null);

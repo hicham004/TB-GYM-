@@ -550,6 +550,41 @@ body {
   fill: var(--tb-night);
   stroke: var(--tb-on-brand-muted); /* a 1 px rim at full strength, not the dock's 28 % hairline */
 }
+/* The dinner face (trainee fix plan CX18): a cream plate seen from above with a dish in its well. */
+.p-face {
+  fill: var(--tb-on-brand-soft);
+  stroke: var(--tb-night);
+  stroke-width: 2;
+}
+.p-well {
+  fill: none;
+  stroke: var(--tb-night);
+  stroke-opacity: 0.5;
+  stroke-width: 1.2;
+}
+.p-food {
+  stroke: var(--tb-night);
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+.p-greens {
+  fill: var(--tb-accent);
+}
+.p-protein {
+  fill: var(--tb-on-brand);
+}
+.p-rice {
+  fill: var(--tb-on-brand-muted);
+}
+.p-vein {
+  fill: none;
+  stroke: var(--tb-night);
+  stroke-linecap: round;
+  stroke-width: 1;
+}
+.p-word.p-dish {
+  fill: var(--tb-night); /* SAHTEIN on the cream face, 12.9:1 */
+}
 
 /* The press (R7.2c): 0.97 over 120 ms on the inner element; the link itself never moves. */
 @media (prefers-reduced-motion: no-preference) {
@@ -611,9 +646,19 @@ body {
   .p-night,
   .p-quiet,
   .p-next,
-  .p-bare {
+  .p-bare,
+  .p-face {
     fill: Canvas;
     stroke: CanvasText;
+  }
+  .p-well,
+  .p-vein,
+  .p-food {
+    stroke: CanvasText;
+    stroke-opacity: 1;
+  }
+  .p-food {
+    fill: GrayText;
   }
   .p-disc {
     stroke-width: 2;
@@ -1340,6 +1385,13 @@ html.only .shown {
     <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
     <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
   </symbol>
+  <!-- Trainee fix plan CX18: the dinner face flat, a ringed plate with its well, a leaf in the accent and a dot. -->
+  <symbol id="p-dinner" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <path class="acc-fill" d="M8.2 13.9c.5-2.4 2.6-3.4 4.6-2.7-.6 2.3-2.6 3.4-4.6 2.7z"/>
+    <circle cx="14.3" cy="10.9" r="1.8" fill="currentColor"/>
+  </symbol>
 </svg>
 <div class="sheet">
 <header>
@@ -1478,6 +1530,8 @@ html.only .shown {
 <div class="look"><div class="spec" id="look-quiet"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today" aria-current="page"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today" aria-current="page"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a></nav></div></div></div><dl><dt>The quiet plate on Today: anything else</dt><dd>A rest day, a week not shared, between programs, nothing assigned, a trainee’s start card, Training closed or outside the plan, an ended plan, a kind a later row adds. A night disc with a dashed rim and a hub ring in <code>--tb-on-brand-muted</code>; on Today no word. Flat on Today: the current place’s look, “Today” in <code>--tb-on-brand</code> at 600 over the bar.</dd><dd>It is the page, so a tap does nothing.</dd><dd>Screen reader: “Today”.</dd></dl></div>
 <div class="look"><div class="spec" id="look-quiet-away"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-16" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/><text class="p-word p-mute" text-anchor="middle"><textPath href="#rim-16" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-17" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/><text class="p-word p-mute" text-anchor="middle"><textPath href="#rim-17" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a></nav></div></div></div><dl><dt>The quiet plate on another page</dt><dd>The same plate with TODAY on its rim in <code>--tb-on-brand-muted</code>. Flat: “Today” on the ground, an ordinary place.</dd><dd>A tap goes to Today.</dd><dd>Screen reader: “Today”.</dd></dl></div>
 <div class="look"><div class="spec" id="look-next"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Thursday: your next session"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-next-1" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-next" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/><text class="p-word p-day" text-anchor="middle"><textPath href="#rim-next-1" startOffset="50%">Th<tspan>u</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-next"/></svg><span class="label">Thu</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Thursday: your next session"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-next-2" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-next" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/><text class="p-word p-day" text-anchor="middle"><textPath href="#rim-next-2" startOffset="50%">Th<tspan>u</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-next"/></svg><span class="label">Thu</span></span></a></nav></div></div></div><dl><dt>The next session’s day (trainee fix plan CX14c)</dt><dd>A trainee’s day with nothing due (the starter’s rest day, a program’s rest day with no session still here, between programs) whose next session falls one to six days ahead: the quiet plate’s night disc and centre ring with a solid rim in <code>--tb-on-brand-muted</code>, and on every page the weekday on the rim in <code>--tb-on-brand</code> (4.5:1 on the disc). Flat: the quiet drawing with a solid ring, labelled with the day’s short name. Further off, a coach’s client and a logger keep the quiet plate.</dd><dd>On Today it is the page; elsewhere it goes to Today.</dd><dd>Screen reader: “Thursday: your next session”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-dinner"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/food" aria-label="Sahtein: open Food"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-dinner-1" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-face" cx="44" cy="44" r="43"/><circle class="p-well" cx="44" cy="44" r="24"/><path class="p-food p-greens" d="M27.5 50c1.5-6.5 8-8.5 14-6-2 6.5-8 9-14 6zM33 58.5c2.5-6 9-7.5 14-4-3 5.5-9 7-14 4z"/><path class="p-vein" d="M29.6 49.3l10-4.1M35 57.7l10-3.1"/><path class="p-food p-protein" d="M47 35.5c6-2.5 14 1 14.5 7.5s-5.5 10-11.5 8.5c-4.5-1-6-5-5-9.5.6-2.8.4-5.5 2-6.5z"/><ellipse class="p-food p-rice" cx="36.5" cy="36" rx="9" ry="7.5"/><text class="p-word p-dish" text-anchor="middle"><textPath href="#rim-dinner-1" startOffset="50%">Sahtei<tspan>n</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-dinner"/></svg><span class="label">Sahtein</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/food" aria-label="Sahtein: open Food"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-dinner-2" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-face" cx="44" cy="44" r="43"/><circle class="p-well" cx="44" cy="44" r="24"/><path class="p-food p-greens" d="M27.5 50c1.5-6.5 8-8.5 14-6-2 6.5-8 9-14 6zM33 58.5c2.5-6 9-7.5 14-4-3 5.5-9 7-14 4z"/><path class="p-vein" d="M29.6 49.3l10-4.1M35 57.7l10-3.1"/><path class="p-food p-protein" d="M47 35.5c6-2.5 14 1 14.5 7.5s-5.5 10-11.5 8.5c-4.5-1-6-5-5-9.5.6-2.8.4-5.5 2-6.5z"/><ellipse class="p-food p-rice" cx="36.5" cy="36" rx="9" ry="7.5"/><text class="p-word p-dish" text-anchor="middle"><textPath href="#rim-dinner-2" startOffset="50%">Sahtei<tspan>n</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-dinner"/></svg><span class="label">Sahtein</span></span></a></nav></div></div></div><dl><dt>The dinner face on Today (trainee fix plan CX18)</dt><dd>A trainee’s rest day after a workout this week, with Food in the dock (the starter’s rest day, a program’s rest day with no session still here, between programs, nothing assigned): a cream plate seen from above in <code>--tb-on-brand-soft</code> with a 2-unit rim and a well in <code>--tb-night</code>, and a dish in the well, greens in <code>--tb-accent</code>, a piece of protein in <code>--tb-on-brand</code> and a scoop of rice in <code>--tb-on-brand-muted</code>, each outlined in <code>--tb-night</code>. SAHTEIN on the rim in <code>--tb-night</code> (12.9:1 on the face). One picture on every tier, with no amounts. Flat: the ringed plate with its well, a leaf and a dot, labelled “Sahtein”, never marked current.</dd><dd>A tap opens Food, and logs nothing.</dd><dd>The first time it is drawn in an app load on its day the plate turns over, half a turn over 600 ms drawn as a squeeze about its centre line, the look before on its front; it turns back when a look replaces it. With reduced motion a 200 ms cross-fade.</dd><dd>Screen reader: “Sahtein: open Food”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-dinner-away"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today: rest day"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-dinner-3" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-face" cx="44" cy="44" r="43"/><circle class="p-well" cx="44" cy="44" r="24"/><path class="p-food p-greens" d="M27.5 50c1.5-6.5 8-8.5 14-6-2 6.5-8 9-14 6zM33 58.5c2.5-6 9-7.5 14-4-3 5.5-9 7-14 4z"/><path class="p-vein" d="M29.6 49.3l10-4.1M35 57.7l10-3.1"/><path class="p-food p-protein" d="M47 35.5c6-2.5 14 1 14.5 7.5s-5.5 10-11.5 8.5c-4.5-1-6-5-5-9.5.6-2.8.4-5.5 2-6.5z"/><ellipse class="p-food p-rice" cx="36.5" cy="36" rx="9" ry="7.5"/><text class="p-word p-dish" text-anchor="middle"><textPath href="#rim-dinner-3" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-dinner"/></svg><span class="label">Today</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today: rest day"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-dinner-4" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-face" cx="44" cy="44" r="43"/><circle class="p-well" cx="44" cy="44" r="24"/><path class="p-food p-greens" d="M27.5 50c1.5-6.5 8-8.5 14-6-2 6.5-8 9-14 6zM33 58.5c2.5-6 9-7.5 14-4-3 5.5-9 7-14 4z"/><path class="p-vein" d="M29.6 49.3l10-4.1M35 57.7l10-3.1"/><path class="p-food p-protein" d="M47 35.5c6-2.5 14 1 14.5 7.5s-5.5 10-11.5 8.5c-4.5-1-6-5-5-9.5.6-2.8.4-5.5 2-6.5z"/><ellipse class="p-food p-rice" cx="36.5" cy="36" rx="9" ry="7.5"/><text class="p-word p-dish" text-anchor="middle"><textPath href="#rim-dinner-4" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-dinner"/></svg><span class="label">Today</span></span></a></nav></div></div></div><dl><dt>The dinner face on another page</dt><dd>The same face with TODAY on its rim in <code>--tb-night</code>. Flat: the same drawing, “Today” on the ground, an ordinary place.</dd><dd>A tap goes to Today; a move between pages swaps the words by the fade and turns nothing.</dd><dd>Screen reader: “Today: rest day”.</dd></dl></div>
 <div class="look"><div class="spec" id="look-bare"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-bare" cx="44" cy="44" r="42"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-bare"/></svg><span class="label">Today</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-bare" cx="44" cy="44" r="42"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-bare"/></svg><span class="label">Today</span></span></a></nav></div></div></div><dl><dt>The bare plate: not known yet</dt><dd>Also when the day cannot be read, and in the launch frame. The night disc with a 1 px rim in <code>--tb-on-brand-muted</code> at full strength: no dashes, no word, nothing in the accent. Flat: “Today” on the ground.</dd><dd>On Today it is the page, so a tap does nothing. Elsewhere it goes to Today.</dd><dd>Screen reader: “Today”.</dd></dl></div>
 </div>
 
@@ -1543,16 +1597,17 @@ html.only .shown {
 <tr><th>Its shadow</th><td><code>drop-shadow(0 8px 14px rgb(0 0 0 / 40%))</code>, on the link</td><td></td></tr>
 <tr><th>The rim’s path</th><td><code>M 14 44 A 30 30 0 0 1 74 44</code> on the 88-unit grid: the top half-circle at radius 30, 94.2 units long</td><td></td></tr>
 <tr><th>The word</th><td>10.5 units at weight 600, 3 of tracking (none after the last letter), capitals from the stylesheet; <code>text-anchor="middle"</code>, <code>startOffset="50%"</code></td><td><code>--tb-on-accent</code>; the quiet plate’s TODAY <code>--tb-on-brand-muted</code></td></tr>
-<tr><th>The fit rule</th><td>a word fits when its capitals’ advances plus 3 a letter come to 88.6 units or less: START 47.6, TODAY 49.5, CONTINUE 77.4</td><td>a longer word draws the plate flat</td></tr>
+<tr><th>The fit rule</th><td>a word fits when its capitals’ advances plus 3 a letter come to 88.6 units or less: START 47.6, TODAY 49.5, CONTINUE 77.4, the day words (MON the longest, 32.6), SAHTEIN 66.4 (CX18)</td><td>a longer word draws the plate flat</td></tr>
 <tr><th>The sets arc</th><td>radius 40.5, 3.5 wide, round ends, from the top; its dash is 254.5 × sets logged ÷ sets; CONTINUE on Today, TODAY elsewhere</td><td>arc <code>--tb-on-accent</code>; track the same at 16 %</td></tr>
 <tr><th>Resting (R7.3, optional)</th><td>ring radius 36, 6 wide, round ends, from the top; the time left at 20 units, weight 600, its baseline at 51</td><td>ring and time <code>--tb-on-accent</code>; track the same at 16 %</td></tr>
 <tr><th>Finished</th><td>disc radius 41 with a 5-unit ring; tick 6 wide, <code>M29 45.5l10.5 10.5L60 34</code></td><td>disc <code>--tb-night</code>; ring and tick <code>--tb-accent</code></td></tr>
 <tr><th>The quiet plate</th><td>disc radius 42; rim 1.6 wide, dashes 3 on 4 off; hub ring radius 9, 1.6 wide; on another page TODAY on the rim, as the word above</td><td>disc <code>--tb-night</code>; rim, ring and word <code>--tb-on-brand-muted</code></td></tr>
+<tr><th>The dinner face (CX18)</th><td>disc radius 43 with a 2-unit rim; well radius 24, 1.2 wide at 50 %; two leaves, a piece of protein and a scoop of rice (an ellipse 9 × 7.5 at 36.5, 36) outlined 1.4 wide, the leaves’ veins 1 wide; SAHTEIN on Today, TODAY elsewhere, as the word above</td><td>disc <code>--tb-on-brand-soft</code>; rim, well, outlines and word <code>--tb-night</code>; greens <code>--tb-accent</code>, protein <code>--tb-on-brand</code>, rice <code>--tb-on-brand-muted</code></td></tr>
 <tr><th>The bare plate</th><td>disc radius 42; rim 1 wide</td><td>disc <code>--tb-night</code>; rim <code>--tb-on-brand-muted</code> at full strength</td></tr>
 <tr><th>The flat plate</th><td>a place: at least 48 × 52 px, 2 px 8 px inside; the fill 2 px in, 16 px corners; small drawing 24 px; on Today, off the accent, the current place’s bar</td><td>fill <code>--tb-accent</code>, its drawing, label (600) and focus ring <code>--tb-on-accent</code>; on the ground <code>--tb-on-brand-muted</code>, on Today <code>--tb-on-brand</code> at 600</td></tr>
 <tr><th>Round or flat</th><td>round where the dock is at least 20rem wide inside (the host 20rem + 14 px) and the window is taller than 32rem: a 358 px screen at ordinary text, 391 px at 110 %</td><td><code>@container dock not (inline-size &lt; calc(20rem + 14px))</code>, with <code>@media not (max-height: 32rem)</code> inside it</td></tr>
 <tr><th>The height published</th><td>80 px for the dock (66 + 14); 6rem + 15 px (111 px) with the round plate</td><td><code>--tb-client-tabs-block-size</code></td></tr>
-<tr><th>Motion (R7.2c)</th><td>the press 0.97 over 120 ms, on the inner element; a change of look, opacity over 200 ms; the sets arc sweeps over 600 ms; the tick draws over 320 ms, its dash longer than the tick; the turn, one full turn of the inner group about <code>44px 44px</code> over 600 ms, once</td><td>only the press is in this file; with reduced motion every look is there at once</td></tr>
+<tr><th>Motion (R7.2c)</th><td>the press 0.97 over 120 ms, on the inner element; a change of look, opacity over 200 ms; the sets arc sweeps over 600 ms; the tick draws over 320 ms, its dash longer than the tick; the turn, one full turn of the inner group about <code>44px 44px</code> over 600 ms, once; the dinner face’s turn over (CX18), the inner group’s <code>scaleX</code> from −1 to 1 over 600 ms on <code>--tb-ease</code>, the look before shown until the edge at 13.1 %, a 200 ms cross-fade with reduced motion</td><td>only the press is in this file; with reduced motion every look is there at once</td></tr>
 </table>
 </section>
 </div>

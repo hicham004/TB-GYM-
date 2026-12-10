@@ -15,7 +15,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ClientAccessStore } from '../core/access/client-access.store';
-import { ClientDayStore } from '../core/client-day/client-day.store';
+import { ClientDayStore, ClientDayStatus, KeptDay } from '../core/client-day/client-day.store';
 import { ClientCoachStore } from '../core/client-self/client-coach.store';
 import { ClientSelfStore, voiceOf } from '../core/client-self/client-self.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
@@ -26,6 +26,7 @@ import { CLIENT_TABS, ClientTab, clientTabState, visibleClientTabs } from './cli
 import { ClientTabsBlockSize } from './client-tabs-block-size';
 import { initialsOf } from './initials';
 import {
+  dinnerDay,
   type PlateArrival,
   plateForm,
   plateOf,
@@ -78,8 +79,8 @@ export function dockSides(places: readonly ClientTab[]): [ClientTab[], ClientTab
 }
 
 /**
- * The build's ten rim words fit the plate's rim, or it is drawn flat for every look (§5 M0): START, TODAY, CONTINUE and,
- * since the trainee fix plan's CX14c, the seven days the next session's look names.
+ * The build's eleven rim words fit the plate's rim, or it is drawn flat for every look (§5 M0): START, TODAY, CONTINUE,
+ * since the trainee fix plan's CX14c the seven days the next session's look names, and since CX18 the dinner face's SAHTEIN.
  */
 export const RIM_WORDS_FIT = plateForm(Object.values(RIM_WORDS)) === 'round';
 
@@ -167,6 +168,28 @@ export class ClientTabs {
     !this.returning() && this.days.status() === 'known' ? this.days.day() : null,
   );
   /**
+   * The day the plate's look is drawn from: the shown day, and, since CX18, a dinner face's day kept while the store
+   * reads the day again after a write in this space (`changed()`: a program started, a workout removed), so the look
+   * that replaces the face turns back rather than the face fading to the bare plate first. Never once the read has
+   * failed, nor across a space change or a sign-out, where the store forgets the face it drew.
+   */
+  private readonly drawnDay = linkedSignal<
+    { day: KeptDay | null; status: ClientDayStatus },
+    KeptDay | null
+  >({
+    source: () => ({ day: this.shownDay(), status: this.days.status() }),
+    computation: ({ day, status }, previous) => {
+      if (day !== null) return day;
+      const before = previous?.value ?? null;
+      return before !== null &&
+        (status === 'idle' || status === 'loading') &&
+        dinnerDay(before) &&
+        this.days.faceDrawn(before.localDate)
+        ? before
+        : null;
+    },
+  });
+  /**
    * The dock's own tick for a rest (UI plan R7.3, §5 M0 "The rest on the plate"): it counts down from the
    * end time the rest's clock gave the day's store, so neither the dock nor the store imports the clock.
    */
@@ -191,28 +214,33 @@ export class ClientTabs {
   private restSaidTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * The plate's look, name and address, from the day's store, on Today or off it (§5 M0, "Its looks"); a
-   * rest still counting comes first (R7.3), and at zero the begun workout's look is back.
+   * rest still counting comes first (R7.3), and at zero the begun workout's look is back. The dinner face (CX18) is
+   * for a reader whose dock holds Food: a day that would be the face's stays bare until the places are drawn, so on a
+   * cold start the face turns over the bare plate, never over a look shown while Food was not yet known.
    */
-  protected readonly plate = computed(() =>
-    plateOf(
-      this.shownDay(),
-      this.todayIsThePage(),
-      this.restRunning() ? this.days.rest() : null,
-      this.locale,
-    ),
-  );
+  protected readonly plate = computed(() => {
+    const rest = this.restRunning() ? this.days.rest() : null;
+    const day = this.drawnDay();
+    const held = rest === null && !this.placesDrawn() && dinnerDay(day);
+    return plateOf(held ? null : day, this.todayIsThePage(), rest, this.locale, this.foodPlace());
+  });
   /**
-   * How the look arrives in the frame it is first known again after the player (§5 M0, "Motion"), and
-   * null in every other frame. The player's word that this workout finished is taken by that look,
-   * whatever it is: the tick turns once, never after the first of two sessions.
+   * How the look arrives (§5 M0, "Motion"): in the frame it is first known again after the player, and, since CX18, the
+   * dinner face's turn in any frame; null otherwise. The player's word that this workout finished is taken by that
+   * look, whatever it is: the tick turns once, never after the first of two sessions.
    */
   protected readonly arrival = linkedSignal<
     { returning: boolean; view: PlateView },
     PlateArrival | null
   >({
     source: () => ({ returning: this.returning(), view: this.plate() }),
-    computation: (source, previous) =>
-      previous?.source.returning === true && !source.returning ? this.arrivalOf(source.view) : null,
+    computation: (source, previous) => {
+      if (previous?.source.returning === true && !source.returning) {
+        const after = this.arrivalOf(source.view);
+        if (after !== null) return after;
+      }
+      return this.turnOf(previous?.source.view ?? null, source.view);
+    },
   });
 
   /** The plan's read has begun: the space is known, and the dock reads the profile for it. */
@@ -253,6 +281,8 @@ export class ClientTabs {
       ? visibleClientTabs((feature) => this.access.notInPlan(feature), this.voice())
       : [],
   );
+  /** The dock holds the Food place (CX17b1), Free, Pro and Max alike: the plate may draw the dinner face (CX18). */
+  private readonly foodPlace = computed(() => this.places().some((tab) => tab.key === 'food'));
   /** The places either side of the plate, each a list of its own: Today is the plate. */
   protected readonly sides = computed(() =>
     dockSides(this.places().filter((tab) => tab.key !== 'today')),
@@ -457,6 +487,20 @@ export class ClientTabs {
       drawn.logged < view.arc.logged
       ? { move: 'sweep', from: drawn.logged }
       : null;
+  }
+
+  /**
+   * The dinner face's turn (the trainee fix plan's CX18, the lead's call L139): over, the first time the face is drawn
+   * in this app load on its house day (over the bare plate on a cold start, or over another look when the day changes
+   * with the app open); back, when another look replaces a face drawn before it (the next morning's START). A move
+   * between pages swaps SAHTEIN and TODAY on the same face, which only fades; the bare plate is not turned to.
+   */
+  private turnOf(before: PlateView | null, view: PlateView): PlateArrival | null {
+    if (view.look === 'dinner') {
+      const day = this.shownDay();
+      return day !== null && this.days.firstFace(day.localDate) ? { move: 'over' } : null;
+    }
+    return before?.look === 'dinner' && view.look !== 'bare' ? { move: 'back' } : null;
   }
 
   /**

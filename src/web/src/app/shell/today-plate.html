@@ -22,17 +22,22 @@
 >
   <!-- Each picture is drawn afresh when what it shows changes, so its move (R7.2c, §5 M0 "Motion")
        plays once, in the frame it arrives: still, faded in, the tick drawn with one turn, the week's
-       ring closed from the top as the tick draws (CX14c), or the arc grown from the count the plate
-       last drew. -->
-  @for (picture of pictures(); track picture.serial) {
+       ring closed from the top as the tick draws (CX14c), the arc grown from the count the plate
+       last drew, or the dinner face turned over or back (CX18), the look before it on the front for the
+       turn alone ("leaving"). -->
+  @for (drawn of pictures(); track drawn.picture.serial) {
+    @let picture = drawn.picture;
+    @let leaving = drawn.leaving;
     @let shows = picture.view;
-    @let move = moveOf(picture);
+    @let move = leaving ? 'still' : moveOf(picture);
+    @let rim = rimOf(shows);
+    @let pathId = leaving ? rimId + '-front' : rimId;
     <!-- Round: one picture on an 88-unit grid, word and marks included (§5 M0, "The plate"). The
          press dips this inner element; the link itself never moves. -->
-    <span class="round">
+    <span class="round" [class.leaving]="leaving">
       <svg viewBox="0 0 88 88" aria-hidden="true" focusable="false">
-        @if (rim() !== null) {
-          <defs><path [attr.id]="rimId" d="M 14 44 A 30 30 0 0 1 74 44" /></defs>
+        @if (rim !== null) {
+          <defs><path [attr.id]="pathId" d="M 14 44 A 30 30 0 0 1 74 44" /></defs>
         }
         <g
           class="turn"
@@ -40,7 +45,11 @@
           [class.m-finish]="move === 'finish'"
           [class.m-close]="move === 'close'"
           [class.m-sweep]="move === 'sweep'"
+          [class.m-over]="move === 'over'"
+          [class.m-back]="move === 'back'"
+          [class.m-leave]="leaving"
           (animationend)="ended($event, picture.serial)"
+          (animationcancel)="ended($event, picture.serial)"
         >
           @switch (shows.look) {
             @case ('done') {
@@ -62,6 +71,23 @@
               <!-- The next session's day (CX14c): the quiet plate with a solid rim; its weekday on the rim. -->
               <circle class="p-next" cx="44" cy="44" r="42" />
               <circle class="p-ring" cx="44" cy="44" r="9" />
+            }
+            @case ('dinner') {
+              <!-- The dinner face (CX18, the owner's Q4 (a)): a cream dinner plate seen from above, its rim in the
+                   night tone, a well, and greens, a piece of protein and a scoop of rice drawn in it. One picture
+                   on every tier, with no words, amounts or proportions (L138). -->
+              <circle class="p-face" cx="44" cy="44" r="43" />
+              <circle class="p-well" cx="44" cy="44" r="24" />
+              <path
+                class="p-food p-greens"
+                d="M27.5 50c1.5-6.5 8-8.5 14-6-2 6.5-8 9-14 6zM33 58.5c2.5-6 9-7.5 14-4-3 5.5-9 7-14 4z"
+              />
+              <path class="p-vein" d="M29.6 49.3l10-4.1M35 57.7l10-3.1" />
+              <path
+                class="p-food p-protein"
+                d="M47 35.5c6-2.5 14 1 14.5 7.5s-5.5 10-11.5 8.5c-4.5-1-6-5-5-9.5.6-2.8.4-5.5 2-6.5z"
+              />
+              <ellipse class="p-food p-rice" cx="36.5" cy="36" rx="9" ry="7.5" />
             }
             @case ('bare') {
               <circle class="p-bare" cx="44" cy="44" r="42" />
@@ -105,17 +131,18 @@
               <circle class="p-hub" cx="44" cy="44" r="9" />
             }
           }
-          @if (rim(); as word) {
+          @if (rim; as word) {
             <!-- Live text on the top half-circle; the last letter carries no tracking after it, so
                  every engine centres the word. Capitals come from the stylesheet. -->
             <text
               class="p-word"
               [class.p-mute]="shows.look === 'quiet'"
               [class.p-day]="shows.look === 'next'"
+              [class.p-dish]="shows.look === 'dinner'"
               text-anchor="middle"
             >
               <!-- prettier-ignore -->
-              <textPath [attr.href]="'#' + rimId" startOffset="50%">{{ word.head }}<tspan>{{ word.last }}</tspan></textPath>
+              <textPath [attr.href]="'#' + pathId" startOffset="50%">{{ word.head }}<tspan>{{ word.last }}</tspan></textPath>
             </text>
           }
         </g>
@@ -124,8 +151,11 @@
     <!-- Flat: a place in the dock's row, with a small plate as its drawing and a label. -->
     <span
       class="flat"
+      [class.leaving]="leaving"
       [class.m-fade]="move === 'fade'"
+      [class.m-turn]="move === 'over' || move === 'back'"
       (animationend)="ended($event, picture.serial)"
+      (animationcancel)="ended($event, picture.serial)"
     >
       <svg class="drawing" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         @switch (shows.look) {
@@ -168,6 +198,13 @@
             <!-- The quiet drawing with a solid ring (CX14c); the label is the day's short name. -->
             <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.6" />
             <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6" />
+          }
+          @case ('dinner') {
+            <!-- A small dinner plate (CX18): its ring, the well and two food marks, a leaf in the accent. -->
+            <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.2" />
+            <path class="acc-fill" d="M8.2 13.9c.5-2.4 2.6-3.4 4.6-2.7-.6 2.3-2.6 3.4-4.6 2.7z" />
+            <circle cx="14.3" cy="10.9" r="1.8" fill="currentColor" />
           }
           @case ('bare') {
             <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" />

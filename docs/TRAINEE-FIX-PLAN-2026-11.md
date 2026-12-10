@@ -9498,6 +9498,12 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
 - **CX18 · one dinner face on every tier, food drawn on it with no proportions, since the plate guide is Pro's (the
   food ladder, 3 December).** The other way: the guide's half and quarters on Pro and Max. Recommendation: keep.
 - **CX18** · SAHTEIN on the rim as the coachless plan spells it, for Lebanese readers to check.
+- **CX18 · SAHTEIN in an Arabic build.** The rim's word is its own translation unit, noted "A to Z only"; written in
+  Arabic script it would fail the fit rule and draw every look flat, as any word that does not fit does. Built: the
+  rule as it stands, the flat label ("Sahtein") a unit of its own that may take Arabic script. The other way: the face's
+  rim word drawn in Arabic, which needs a rim that joins Arabic in every engine (Safari does not on a path).
+  Recommendation: keep SAHTEIN Latin on the rim in an Arabic build, as the day words are (the coachless plan's default
+  15), and write the flat label in Arabic.
 - **CX38b · how much to drink.** Left out: the sources differ (the British Dietetic Association, 2 to 3 litres a day
   for people who exercise; Aspetar, 3 to 4 for athletes), so Food says "Drink water through the evening, between iftar
   and suhoor." with both linked. Protein at both meals is the coachless review's reading of the two, for the dietitian

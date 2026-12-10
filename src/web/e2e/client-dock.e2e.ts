@@ -98,16 +98,38 @@ const DAYS = {
     heading: 'Today · Day A',
   },
   /**
-   * A trainee's rest day on the starter (the trainee fix plan's CX14c): week 1 done yesterday, Day A of week 2 placed on
-   * Thursday 24 Sep, four days on, so the plate names THU.
+   * A trainee's rest day on the starter (the trainee fix plan's CX14c): Day A of week 2 placed on Thursday 24 Sep, four
+   * days on, so the plate names THU. The day read's `week` says no workout earlier this house week: once one is, the
+   * dinner face takes the letters' place (CX18).
    */
   'starter-next': {
+    day: {
+      ...starterDay({ weekDoneCount: 2, doneCount: 2, firstDoneOn: '2026-09-17', next: WEEK_2_A }),
+      week: { trainedToday: 0, trainedBeforeToday: false, weekDoneOn: null },
+    },
+    upcoming: STARTER_NEXT_UPCOMING,
+    heading: 'Rest day',
+  },
+  /**
+   * The same rest day after week 1 was done yesterday (the trainee fix plan's CX18): a workout earlier this house week,
+   * so a trainee whose dock holds Food reads the dinner face.
+   */
+  'starter-dinner': {
     day: {
       ...starterDay({ weekDoneCount: 2, doneCount: 2, firstDoneOn: '2026-09-17', next: WEEK_2_A }),
       week: { trainedToday: 0, trainedBeforeToday: true, weekDoneOn: '2026-09-19' },
     },
     upcoming: STARTER_NEXT_UPCOMING,
     heading: 'Rest day',
+  },
+  /** A logger's day with nothing planned after a workout of their own on Thursday (CX18, the lead's call L137). */
+  'logger-rest': {
+    day: {
+      ...STATES['nothing assigned'].day,
+      week: { trainedToday: 0, trainedBeforeToday: true, weekDoneOn: null },
+    },
+    upcoming: STATES['nothing assigned'].upcoming,
+    heading: 'Nothing assigned yet',
   },
   /** The day a trainee's week is done (CX14c): Day B finished this morning, after Day A on Thursday 17. */
   'starter-week': {
@@ -2036,6 +2058,515 @@ test.describe('the plate’s day letters and the week’s ring (the trainee fix 
       expect(
         (await personFacing(page, result.violations)).map((violation) => violation.id),
         day,
+      ).toEqual([]);
+    }
+  });
+});
+
+// ---------- The dinner face (the trainee fix plan's CX18) ----------
+
+test.describe('the dinner face (the trainee fix plan’s CX18)', () => {
+  /** A trainee of TB Gym's own space on Free, whose dock is Training, Programs · plate · Food, Progress. */
+  const TRAINEE = { membership: HOUSE, extra: { ...ON_FREE, ...SHELF } };
+  const PROGRAMS = '/training/house-programs';
+  const TRAINING = {
+    'GET /api/training/me/program': (route: Route) => json(route, 200, programView()),
+    'GET /api/training/me/history': (route: Route) => json(route, 200, historyPage()),
+  };
+  /** The turn's front has gone: the face alone is drawn. */
+  const turned = (page: Page) =>
+    expect(page.locator('app-client-tabs app-today-plate .leaving')).toHaveCount(0);
+  /** The plate's running animations: their names, without the component's scoping. */
+  const plateMoves = (page: Page) =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return target instanceof Element && target.closest('app-today-plate') !== null;
+        })
+        .map((animation) =>
+          animation instanceof CSSAnimation
+            ? animation.animationName.replace(/^.*?(tb-plate-\w+)$/, '$1')
+            : 'transition',
+        ),
+    );
+  /** Holds every move of the plate at its start, so it is seen to run. */
+  const holdMoves = (page: Page) =>
+    page.evaluate(() => {
+      document.addEventListener(
+        'animationstart',
+        (event) => {
+          const target = event.target as Element;
+          if (target.closest('app-today-plate')) {
+            for (const animation of target.getAnimations()) animation.pause();
+          }
+        },
+        true,
+      );
+    });
+
+  const SCENES = [
+    {
+      name: 'dinner',
+      day: 'starter-dinner',
+      at: '/',
+      extra: TRAINEE.extra,
+      title: 'Sahtein: open Food',
+      href: '/food',
+      word: 'Sahtein',
+      flat: 'Sahtein',
+    },
+    {
+      name: 'dinner-elsewhere',
+      day: 'starter-dinner',
+      at: PROGRAMS,
+      extra: TRAINEE.extra,
+      title: 'Today: rest day',
+      href: '/',
+      word: 'Today',
+      flat: 'Today',
+    },
+    {
+      // Max's dock: Training, Food · plate · Progress, Messages.
+      name: 'dinner-max',
+      day: 'starter-dinner',
+      at: '/',
+      extra: { ...ON_MAX },
+      title: 'Sahtein: open Food',
+      href: '/food',
+      word: 'Sahtein',
+      flat: 'Sahtein',
+    },
+    {
+      // A logger's day after a workout of their own earlier this week (L137).
+      name: 'dinner-logger',
+      day: 'logger-rest',
+      at: '/training/program',
+      extra: { ...TRAINEE.extra, ...TRAINING },
+      title: 'Today: rest day',
+      href: '/',
+      word: 'Today',
+      flat: 'Today',
+    },
+  ] as const;
+
+  for (const mode of ['light', 'dark'] as const) {
+    for (const scene of SCENES) {
+      test(`${mode}: the ${scene.name} face at 390 px, then flat at 320 px, at 200 % text and at 844 × 390, both directions`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const address = `${scene.at}?mode=${mode}`;
+        await openAsClient(page, address, {
+          membership: HOUSE,
+          day: scene.day,
+          extra: scene.extra,
+        });
+        await settled(page, address, 'dinner');
+        await turned(page);
+        expect(await plateNow(page)).toMatchObject({
+          name: scene.title,
+          href: scene.href,
+          current: null,
+          round: true,
+          word: scene.word,
+          arc: false,
+        });
+        await expect(dock(page).getByRole('link', { name: 'Food', exact: true })).toBeVisible();
+        await waitForFonts(page);
+        expect.soft(await measure(page)).toEqual([]);
+        await page.screenshot({
+          path: test.info().outputPath(`plate-${scene.name}-${mode}-390.png`),
+          clip: { x: 0, y: 844 - 220, width: 390, height: 220 },
+        });
+        for (const [width, height, text] of [
+          [320, 844, 100],
+          [390, 844, 200],
+          [844, 390, 100],
+        ] as const) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate((size) => {
+            document.documentElement.style.fontSize = size === 100 ? '' : `${size}%`;
+          }, text);
+          for (const direction of ['ltr', 'rtl'] as const) {
+            await page.evaluate((dir) => (document.documentElement.dir = dir), direction);
+            const where = `${width} × ${height} at ${text} %, ${direction}`;
+            await expect.poll(async () => (await plateNow(page)).round, where).toBe(false);
+            const flat = await plate(page).evaluate((link) => ({
+              label: link.querySelector('.flat .label')?.textContent?.trim(),
+              filled: getComputedStyle(link.querySelector('.flat')!, '::before').content !== 'none',
+              current: link.getAttribute('aria-current'),
+              marks: link.querySelectorAll('.flat .drawing circle, .flat .drawing path').length,
+            }));
+            expect
+              .soft(flat, where)
+              .toEqual({ label: scene.flat, filled: false, current: null, marks: 4 });
+            expect.soft(await measure(page), where).toEqual([]);
+            await expectNoHorizontalOverflow(page);
+          }
+          await page.screenshot({
+            path: test
+              .info()
+              .outputPath(`plate-${scene.name}-${mode}-${width}x${height}-${text}.png`),
+          });
+          await page.evaluate(() => (document.documentElement.dir = 'ltr'));
+        }
+      });
+    }
+  }
+
+  test('the dinner face at 390 px matches its baseline', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', { ...TRAINEE, day: 'starter-dinner' });
+    await settled(page, '/', 'dinner');
+    await turned(page);
+    await waitForFonts(page);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator('app-client-tabs')).toHaveScreenshot('plate-dinner-390.png');
+  });
+
+  test('every letter of SAHTEIN, and of TODAY off Today, has a place on the face’s rim, both directions, also at 1440 px with 200 % text', async ({
+    page,
+  }) => {
+    for (const [at, word] of [
+      ['/', 'Sahtein'],
+      [PROGRAMS, 'Today'],
+    ] as const) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openAsClient(page, at, { ...TRAINEE, day: 'starter-dinner' });
+      await settled(page, at, 'dinner');
+      await turned(page);
+      await waitForFonts(page);
+      for (const direction of ['ltr', 'rtl'] as const) {
+        await page.evaluate((dir) => (document.documentElement.dir = dir), direction);
+        for (const [width, height, text] of [
+          [390, 844, 100],
+          [1440, 900, 200],
+        ] as const) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate((size) => {
+            document.documentElement.style.fontSize = size === 100 ? '' : `${size}%`;
+          }, text);
+          const letters = await rimLetters(page);
+          const where = `${word} ${direction} ${width} px ${text} %`;
+          expect.soft(letters.word, where).toBe(word);
+          expect.soft(letters.capitals, where).toBe('uppercase');
+          expect.soft(letters.count, where).toBe(word.length);
+          expect.soft(letters.placed, where).toEqual(Array(word.length).fill(true));
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+      }
+      await page.evaluate(() => (document.documentElement.dir = 'ltr'));
+    }
+  });
+
+  for (const brand of BRANDS) {
+    for (const mode of ['light', 'dark'] as const) {
+      test(`${brand.name} ${mode}: SAHTEIN 4.5:1 on the face, its edge 3:1 against the dock and the page, the food’s outlines 3:1`, async ({
+        page,
+      }) => {
+        const query = new URLSearchParams({ mode });
+        if (brand.query) query.set('brand', brand.query);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openAsClient(page, `/?${query}`, {
+          membership: brand.brandColor
+            ? { ...HOUSE, brandColor: brand.brandColor, accentColor: brand.accentColor }
+            : HOUSE,
+          day: 'starter-dinner',
+          extra: TRAINEE.extra,
+        });
+        await settled(page, '/', 'dinner');
+        await turned(page);
+        const colours = await page.evaluate(() => {
+          const canvas = document.createElement('canvas').getContext('2d')!;
+          const toHex = (value: string) => {
+            canvas.fillStyle = '#000000';
+            canvas.fillStyle = value;
+            return canvas.fillStyle;
+          };
+          const link = document.querySelector<HTMLElement>('app-client-tabs a.plate')!;
+          const style = (selector: string) => getComputedStyle(link.querySelector(selector)!);
+          return {
+            word: toHex(style('text.p-word').fill),
+            face: toHex(style('.p-face').fill),
+            rim: toHex(style('.p-face').stroke),
+            outlines: [...link.querySelectorAll('.round .p-food')].map((food) =>
+              toHex(getComputedStyle(food).stroke),
+            ),
+            dock: toHex(
+              getComputedStyle(document.querySelector('app-client-tabs nav.client-tabs')!)
+                .backgroundColor,
+            ),
+            page: toHex(
+              getComputedStyle(document.querySelector('main')!)
+                .getPropertyValue('--tb-bg')
+                .trim() || getComputedStyle(document.body).backgroundColor,
+            ),
+          };
+        });
+        expect.soft(contrast(colours.face, colours.word), 'SAHTEIN').toBeGreaterThanOrEqual(4.5);
+        // The face's edge: its rim where the rim stands apart from the ground, its cream where the rim does not.
+        expect
+          .soft(
+            Math.max(contrast(colours.rim, colours.dock), contrast(colours.face, colours.dock)),
+            'edge on the dock',
+          )
+          .toBeGreaterThanOrEqual(3);
+        expect
+          .soft(
+            Math.max(contrast(colours.rim, colours.page), contrast(colours.face, colours.page)),
+            'edge on the page',
+          )
+          .toBeGreaterThanOrEqual(3);
+        expect(colours.outlines).toHaveLength(3);
+        for (const outline of colours.outlines) {
+          expect.soft(contrast(colours.face, outline), 'food outline').toBeGreaterThanOrEqual(3);
+        }
+        // The focus ring's two tones: one of them 3:1 against the page and the dock.
+        await plate(page).focus();
+        const ring = await plate(page).evaluate((link) => {
+          const canvas = document.createElement('canvas').getContext('2d')!;
+          const toHex = (value: string) => {
+            canvas.fillStyle = '#000000';
+            canvas.fillStyle = value;
+            return canvas.fillStyle;
+          };
+          const style = getComputedStyle(link);
+          return {
+            outline: toHex(style.outlineColor),
+            shadow: toHex(style.boxShadow.replace(/\s*-?\d+(\.\d+)?px/g, '').trim()),
+          };
+        });
+        for (const [ground, value] of [
+          ['page', colours.page],
+          ['dock', colours.dock],
+        ] as const) {
+          expect
+            .soft(
+              Math.max(contrast(ring.outline, value), contrast(ring.shadow, value)),
+              `focus ring on the ${ground}`,
+            )
+            .toBeGreaterThanOrEqual(3);
+        }
+      });
+    }
+  }
+
+  test('a tap on the face on Today opens Food and logs nothing; on Training it leads to Today', async ({
+    page,
+  }) => {
+    const calls: string[] = [];
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', {
+      ...TRAINEE,
+      day: 'starter-dinner',
+      calls,
+      extra: { ...TRAINEE.extra, ...FOOD_READS, ...TRAINING },
+    });
+    await settled(page, '/', 'dinner');
+    await turned(page);
+    await plate(page).click();
+    await expect(page).toHaveURL('/food');
+    await expect(page.getByRole('heading', { level: 1, name: 'Food' })).toBeVisible();
+    // The face opens Food: nothing is written.
+    expect(calls.filter((path) => path.includes('food-log/'))).toEqual([]);
+    expect(await plateNow(page)).toMatchObject({
+      look: 'dinner',
+      name: 'Today: rest day',
+      href: '/',
+    });
+
+    await dock(page).getByRole('link', { name: 'Training', exact: true }).click();
+    await expect(page).toHaveURL('/training/program');
+    await plate(page).click();
+    await expect(page).toHaveURL('/');
+    await settled(page, '/', 'dinner');
+    expect(await plateNow(page)).toMatchObject({ name: 'Sahtein: open Food', href: '/food' });
+  });
+
+  test('a coach’s client’s dock holds Nutrition and never the face; before the week’s first workout the letters stay', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', { day: 'starter-dinner' });
+    await settled(page, '/', 'next');
+    await expect(dock(page).getByRole('link', { name: 'Nutrition', exact: true })).toBeVisible();
+    await expect(dock(page).getByRole('link', { name: 'Food', exact: true })).toHaveCount(0);
+
+    await openAsClient(page, '/', { ...TRAINEE, day: 'starter-next' });
+    await settled(page, '/', 'next');
+    expect(await plateNow(page)).toMatchObject({ word: 'Thu', href: '/' });
+  });
+
+  test('with motion, the face turns over the bare plate once on a cold start, centred, the bare plate on its front until the edge', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await openAsClient(page, PROGRAMS, { ...TRAINEE, day: 'starter-dinner', holdDay: held });
+    await expect(plate(page)).toHaveAttribute('data-look', 'bare');
+    const before = await geometry(page);
+    await holdMoves(page);
+    release();
+    await expect(plate(page)).toHaveAttribute('data-look', 'dinner');
+    await expect
+      .poll(async () => (await plateMoves(page)).sort())
+      .toEqual(['tb-plate-conceal', 'tb-plate-over', 'tb-plate-reveal', 'tb-plate-under']);
+
+    const at = (time: number) =>
+      page.evaluate((ms) => {
+        const plateLink = document.querySelector<HTMLElement>('app-client-tabs a.plate')!;
+        for (const animation of document.getAnimations()) {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          if (target instanceof Element && plateLink.contains(target)) animation.currentTime = ms;
+        }
+        const shown = plateLink.querySelector('.round:not(.leaving) g.turn')!;
+        const front = plateLink.querySelector('.round.leaving g.turn')!;
+        const scale = (element: Element) => new DOMMatrix(getComputedStyle(element).transform).a;
+        const box = shown.getBoundingClientRect();
+        return {
+          shown: { scale: scale(shown), opacity: Number(getComputedStyle(shown).opacity) },
+          front: {
+            scale: scale(front),
+            opacity: Number(getComputedStyle(front).opacity),
+            bare: front.querySelector('.p-bare') !== null,
+          },
+          centre: box.x + box.width / 2,
+        };
+      }, time);
+    // Before the edge (50 ms): the bare plate on the front, squeezing; the face not yet drawn.
+    const early = await at(50);
+    expect(early.front).toMatchObject({ opacity: 1, bare: true });
+    expect(early.front.scale).toBeGreaterThan(0);
+    expect(early.front.scale).toBeLessThan(1);
+    expect(early.shown.opacity).toBe(0);
+    // Past the edge (300 ms): the face landing on the back, about the plate's centre; the front gone.
+    const mid = await at(300);
+    expect(mid.front.opacity).toBe(0);
+    expect(mid.shown.opacity).toBe(1);
+    expect(mid.shown.scale).toBeGreaterThan(0);
+    expect(mid.shown.scale).toBeLessThan(1);
+    expect(Math.abs(mid.centre - before.dock.centre)).toBeLessThanOrEqual(1);
+    const turning = await geometry(page);
+    expect(turning.plate).toEqual(before.plate);
+
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.finish();
+    });
+    await turned(page);
+    await expect.poll(() => plateMoves(page)).toEqual([]);
+
+    // A move between pages swaps TODAY for SAHTEIN by the fade, never a turn.
+    await plate(page).click();
+    await expect(page).toHaveURL('/');
+    await settled(page, '/', 'dinner');
+    await expect.poll(() => plateMoves(page)).toEqual(['tb-plate-fade']);
+    await expect(page.locator('app-client-tabs app-today-plate .leaving')).toHaveCount(0);
+  });
+
+  test('with reduced motion, the face arrives by a 200 ms cross-fade; a move between pages moves nothing', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await openAsClient(page, PROGRAMS, { ...TRAINEE, day: 'starter-dinner', holdDay: held });
+    await expect(plate(page)).toHaveAttribute('data-look', 'bare');
+    await holdMoves(page);
+    release();
+    await expect(plate(page)).toHaveAttribute('data-look', 'dinner');
+    await expect
+      .poll(async () => (await plateMoves(page)).sort())
+      .toEqual(['tb-plate-blendin', 'tb-plate-blendout']);
+    const durations = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return target instanceof Element && target.closest('app-today-plate') !== null;
+        })
+        .map((animation) => (animation.effect as KeyframeEffect).getTiming().duration),
+    );
+    expect(durations).toEqual([200, 200]);
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.finish();
+    });
+    await turned(page);
+
+    await plate(page).click();
+    await expect(page).toHaveURL('/');
+    await settled(page, '/', 'dinner');
+    expect(await plateMoves(page)).toEqual([]);
+  });
+
+  test('with tb-motion-off naming R7.2 the face is simply there, with no front and no move', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(() => localStorage.setItem('tb-motion-off', 'R7.2'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await openAsClient(page, PROGRAMS, { ...TRAINEE, day: 'starter-dinner', holdDay: held });
+    await expect(plate(page)).toHaveAttribute('data-look', 'bare');
+    release();
+    await expect(plate(page)).toHaveAttribute('data-look', 'dinner');
+    await expect(plate(page)).not.toHaveClass(/moves/);
+    expect(await plateMoves(page)).toEqual([]);
+    await expect(page.locator('app-client-tabs app-today-plate .leaving')).toHaveCount(0);
+  });
+
+  test('under forced colours the face is Canvas and CanvasText, the food GrayText', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', { ...TRAINEE, day: 'starter-dinner' });
+    await settled(page, '/', 'dinner');
+    await turned(page);
+    const drawn = await page.evaluate(() => {
+      const system = (keyword: string) => {
+        const probe = document.createElement('span');
+        probe.style.color = keyword;
+        document.body.append(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      };
+      const link = document.querySelector('app-client-tabs a.plate')!;
+      const style = (selector: string) => getComputedStyle(link.querySelector(selector)!);
+      return {
+        face: style('.p-face').fill === system('Canvas'),
+        rim: style('.p-face').stroke === system('CanvasText'),
+        word: style('text.p-word').fill === system('CanvasText'),
+        food: [...link.querySelectorAll('.round .p-food')].every(
+          (food) => getComputedStyle(food).fill === system('GrayText'),
+        ),
+      };
+    });
+    expect(drawn).toEqual({ face: true, rim: true, word: true, food: true });
+  });
+
+  test('axe and the target-size check pass on the face at 390 px, on Today and off it', async ({
+    page,
+  }) => {
+    for (const at of ['/', PROGRAMS]) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openAsClient(page, at, { ...TRAINEE, day: 'starter-dinner' });
+      await settled(page, at, 'dinner');
+      await turned(page);
+      await waitForFonts(page);
+      const result = await new AxeBuilder({ page })
+        .include('app-client-tabs')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(
+        (await personFacing(page, result.violations)).map((violation) => violation.id),
+        at,
       ).toEqual([]);
     }
   });
