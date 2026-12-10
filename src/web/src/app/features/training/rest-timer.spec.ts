@@ -11,6 +11,7 @@ const LOWER_A: RestOwner = {
   sessionId: 'session-1',
   name: 'Lower A',
   exercise: 'exercise-performance-1',
+  own: false,
 };
 
 /**

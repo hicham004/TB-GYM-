@@ -51,7 +51,12 @@ class FakeAnimation {
   }
 }
 
-const LOWER_A: RestOwner = { sessionId: 'session-1', name: 'Lower A', exercise: null };
+const LOWER_A: RestOwner = {
+  sessionId: 'session-1',
+  name: 'Lower A',
+  exercise: null,
+  own: false,
+};
 
 describe('RestTimer with motion', () => {
   let fixture: ComponentFixture<RestTimer>;
