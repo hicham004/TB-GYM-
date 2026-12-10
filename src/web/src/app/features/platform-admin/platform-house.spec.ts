@@ -854,7 +854,7 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
     });
 
     describe('the WhatsApp number trainees see and its hours (the trainee fix plan’s CX02b, D11)', () => {
-      const NUMBER_LABEL = 'WhatsApp number for trainees';
+      const NUMBER_LABEL = 'TB Gym’s WhatsApp number';
       const HOURS_LABEL = 'WhatsApp hours';
       /** The server keeps the number with every space dropped, and the hours trimmed, as typed. */
       const storing = () =>
@@ -881,7 +881,7 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
             NUMBER_LABEL,
             HOUSE_WHATSAPP_NUMBER,
             'Changed by Samir Aoun on Thu 12 Nov',
-            'Change the WhatsApp number for trainees',
+            'Change TB Gym’s WhatsApp number',
           ],
           [
             'ContactWhatsAppHours',
@@ -917,7 +917,7 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
             NUMBER_LABEL,
             'Empty',
             'Never set',
-            'Change the WhatsApp number for trainees',
+            'Change TB Gym’s WhatsApp number',
           ],
           ['ContactWhatsAppHours', HOURS_LABEL, 'Empty', 'Never set', 'Change the WhatsApp hours'],
         ]);
@@ -935,7 +935,7 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
         );
 
         const sheet = await openChange(fixture, host, 'ContactWhatsApp');
-        expect(titleOf(sheet)).toBe('Change the WhatsApp number for trainees');
+        expect(titleOf(sheet)).toBe('Change TB Gym’s WhatsApp number');
         fill(sheet, NUMBER_LABEL, '+961 71 234 567');
         api.getHouse.mockReturnValue(of(toHouseAdmin(houseWithContact('+96171234567'))));
         await settle(fixture);
@@ -944,13 +944,13 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
 
         expect(api.changeSetting).toHaveBeenCalledWith('ContactWhatsApp', '+961 71 234 567', 1);
         expect(overlays()).toEqual([]);
-        expect(toast()).toContain('WhatsApp number for trainees is now +96171234567.');
+        expect(toast()).toContain('TB Gym’s WhatsApp number is now +96171234567.');
         expect(textOf(query(host, 'li[data-setting="ContactWhatsApp"] [data-value]'))).toBe(
           '+96171234567',
         );
       });
 
-      it('says trainees see no number when the number is emptied', async () => {
+      it('says the number shows nowhere when it is emptied (CX30)', async () => {
         const { fixture, host, api } = await render({}, () => houseWithContact());
 
         const sheet = await openChange(fixture, host, 'ContactWhatsApp');
@@ -961,12 +961,10 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
         await settle(fixture);
 
         expect(api.changeSetting).toHaveBeenCalledWith('ContactWhatsApp', null, 1);
-        expect(toast()).toContain(
-          'WhatsApp number for trainees is now empty, so trainees see no WhatsApp number.',
-        );
+        expect(toast()).toContain('TB Gym’s WhatsApp number is now empty, so it shows nowhere.');
       });
 
-      it('says trainees see the number alone when the hours are emptied', async () => {
+      it('says the number shows alone when the hours are emptied (CX30)', async () => {
         const { fixture, host, api } = await render({}, () => houseWithContact());
 
         const sheet = await openChange(fixture, host, 'ContactWhatsAppHours');
@@ -980,7 +978,7 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
         await settle(fixture);
 
         expect(api.changeSetting).toHaveBeenCalledWith('ContactWhatsAppHours', null, 1);
-        expect(toast()).toContain('WhatsApp hours is now empty, so trainees see the number alone.');
+        expect(toast()).toContain('WhatsApp hours is now empty, so the number shows alone.');
       });
     });
 

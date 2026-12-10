@@ -1798,6 +1798,81 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static (string Status, N9a1CoachCard? Coach) N9a1StatusCard(N9a1Status status) => (status.Status, status.Coach);
 
+    /// <summary>
+    /// The trainee fix plan's CX30 (the owner's Q2 (a), CLI-024): the public read names TB Gym's WhatsApp and its hours
+    /// while sign-up is open or full and the number is set, to a stranger and to someone signed in alike, and nothing of
+    /// it while closed, whoever asks (ADR 0041).
+    /// </summary>
+    [TestMethod]
+    public async Task CX30TheStatusReadNamesTbGymsWhatsAppWhileOpenOrFullAndNeverWhileClosed()
+    {
+        N9b1FStartAtMidday();
+        const string waitingEmail = "n9a1-cx30-wa-tarek@example.test";
+        using var house = await N9a1OpenHouseAsync("cx30-wa", signUpsPerWeek: "1");
+        using var visitor = CreateClient();
+        using var waiter = CreateClient();
+        var contact = new N9a1Contact("+96170123456", "Mon to Sat, 9:00 to 18:00");
+
+        // Open, with the number empty, then with the hours alone: no contact.
+        Assert.AreEqual(("Open", (N9a1Contact?)null), N9a1StatusContact(await N9a1StatusAsync(visitor)));
+        await N9a1SettingAsync(house.Admin, "ContactWhatsAppHours", contact.Hours);
+        Assert.AreEqual(("Open", (N9a1Contact?)null), N9a1StatusContact(await N9a1StatusAsync(visitor)));
+
+        // The number filled: the number and its hours, to a stranger, whatever workspace their header names.
+        await N9a1SettingAsync(house.Admin, "ContactWhatsApp", "+961 70 123 456");
+        Assert.AreEqual(("Open", (N9a1Contact?)contact), N9a1StatusContact(await N9a1StatusAsync(visitor)));
+        using var elsewhere = CreateClient();
+        SetTenant(elsewhere, Guid.NewGuid());
+        Assert.AreEqual(("Open", (N9a1Contact?)contact), N9a1StatusContact(await N9a1StatusAsync(elsewhere)));
+
+        // One person sends the form while the week's one place is free; another joins first and takes the place.
+        var waiting = await N9a1SignUpAsync(waiter, waitingEmail, "Tarek", "Abboud");
+        await AssertStatusAsync(waiting, HttpStatusCode.Accepted);
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "n9a1-cx30-wa-talia@example.test", "Talia", "Wexford");
+
+        // Full: still the contact, to the stranger and to the trainee signed in.
+        Assert.AreEqual(("Full", (N9a1Contact?)contact), N9a1StatusContact(await N9a1StatusAsync(visitor)));
+        var joined = await N9a1StatusAsync(trainee.Client);
+        Assert.AreEqual(("Full", (N9a1Contact?)contact, "Joined"), (joined.Status, joined.Contact, joined.CallerSignUp));
+
+        // The late confirmation waits for a place, and the page they read while full names the contact too.
+        await AssertStatusAsync(
+            await N9a1ConfirmAsync(waiter, (await RequiredJsonAsync<N9a1Answer>(waiting)).DevelopmentConfirmationUrl!),
+            HttpStatusCode.NoContent);
+        await N9a1SignInAsync(waiter, waitingEmail);
+        var told = await N9a1StatusAsync(waiter);
+        Assert.AreEqual(("Full", (N9a1Contact?)contact, "Waiting"), (told.Status, told.Contact, told.CallerSignUp));
+
+        // The hours emptied: the number alone.
+        await N9a1SettingAsync(house.Admin, "ContactWhatsAppHours", null);
+        Assert.AreEqual(
+            ("Full", (N9a1Contact?)(contact with { Hours = null })),
+            N9a1StatusContact(await N9a1StatusAsync(visitor)));
+
+        // Closed: nothing of the house, the contact included, to a stranger or to the person whose sign-up waits.
+        await N9a1SettingAsync(house.Admin, N9a1PlacesSetting, "0");
+        foreach (var (client, who) in new[] { (visitor, "a stranger"), (waiter, "the person whose sign-up waits") })
+        {
+            var closed = await N9a1StatusAsync(client);
+            Assert.AreEqual(
+                ("Closed", (string?)null, (N9a1Contact?)null),
+                (closed.Status, closed.WorkspaceName, closed.Contact),
+                who);
+            var raw = await (await client.GetAsync(N9a1SignUpUrl)).Content.ReadAsStringAsync();
+            Assert.DoesNotContain("70123456", raw, StringComparison.Ordinal, who);
+        }
+
+        Assert.AreEqual("Waiting", (await N9a1StatusAsync(waiter)).CallerSignUp, "Closed still tells them their sign-up waits.");
+
+        // Open again with the number emptied: no contact.
+        await N9a1SettingAsync(house.Admin, N9a1PlacesSetting, "5");
+        await N9a1SettingAsync(house.Admin, "ContactWhatsApp", null);
+        Assert.AreEqual(("Open", (N9a1Contact?)null), N9a1StatusContact(await N9a1StatusAsync(visitor)));
+    }
+
+    private static (string Status, N9a1Contact? Contact) N9a1StatusContact(N9a1Status status) =>
+        (status.Status, status.Contact);
+
     // ---------- helpers the next rows reuse ----------
 
     /// <summary>
@@ -2256,6 +2331,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     /// <param name="CallerSignUp">For someone signed in: "Joined", "Waiting", or nothing to say.</param>
     /// <param name="WaitingUntil">With "Waiting": the last house day the waiting sign-up is kept (T1a).</param>
     /// <param name="Coach">TB Gym's coach card, while open or full with its name filled (CX19c).</param>
+    /// <param name="Contact">TB Gym's WhatsApp, while open or full with its number filled (CX30).</param>
     private sealed record N9a1Status(
         string Status,
         string? WorkspaceName,
@@ -2265,9 +2341,12 @@ public sealed partial class Phase3TrainingWorkflowTests
         string? FormStamp,
         string? CallerSignUp,
         DateOnly? WaitingUntil = null,
-        N9a1CoachCard? Coach = null);
+        N9a1CoachCard? Coach = null,
+        N9a1Contact? Contact = null);
 
     private sealed record N9a1CoachCard(string FirstName, string? LineOne, string? LineTwo);
+
+    private sealed record N9a1Contact(string WhatsAppNumber, string? Hours);
 
     /// <summary>Any answer of the sign-up route: the accepted body, or a refusal's code with what it carries.</summary>
     private sealed record N9a1Answer(

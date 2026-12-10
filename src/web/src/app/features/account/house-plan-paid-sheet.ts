@@ -32,6 +32,7 @@ import {
   type HouseAsk,
   type OpenAskCard,
 } from './house-plans.models';
+import { HouseWhatsApp, type SheetWhatsApp } from './house-whatsapp';
 
 interface ServerErrors {
   readonly whishName: string | null;
@@ -48,7 +49,7 @@ const NO_SERVER_ERRORS: ServerErrors = { whishName: null, whishNumber: null };
  */
 @Component({
   selector: 'app-house-plan-paid-sheet',
-  imports: [Control, EntryActions, Field, FormSummary],
+  imports: [Control, EntryActions, Field, FormSummary, HouseWhatsApp],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [id]="formId" class="body" novalidate (submit)="$event.preventDefault(); submit()">
@@ -84,6 +85,10 @@ const NO_SERVER_ERRORS: ServerErrors = { whishName: null, whishNumber: null };
         />
       </app-field>
       <p class="muted" i18n>You can say this once for this ask.</p>
+      <!-- TB Gym's WhatsApp, above the buttons, while the house sends it (CX30). -->
+      @if (whatsApp(); as line) {
+        <app-house-whatsapp kind="paid" [contact]="line.contact" [message]="line.message" />
+      }
       <app-form-summary>
         @if (error(); as message) {
           {{ message }}
@@ -112,6 +117,8 @@ export class HousePlanPaidSheet {
   private readonly summary = viewChild.required(FormSummary);
 
   readonly ask = input.required<OpenAskCard>();
+  /** TB Gym's WhatsApp and the paying message, while the house sends a contact (CX30); none otherwise. */
+  readonly whatsApp = input<SheetWhatsApp | null>(null);
   /** The ask as the server keeps it now, or null when the sheet was left without saying anything. */
   readonly closed = output<HouseAsk | null>();
   /** The server's answer means the page's ask is out of date. */

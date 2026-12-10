@@ -5708,6 +5708,11 @@ export type TraineeRegistrationResponse = {
   joined: boolean;
 };
 
+export type TraineeSignUpContactView = {
+  whatsAppNumber: string;
+  hours: null | string;
+};
+
 export type TraineeSignUpStatus = 'Closed' | 'Full' | 'Open';
 
 export type TraineeSignUpStatusView = {
@@ -5720,6 +5725,7 @@ export type TraineeSignUpStatusView = {
   callerSignUp?: null | TraineeCallerSignUp;
   waitingUntil?: null | string;
   coach?: null | HouseCoachCardView;
+  contact?: null | TraineeSignUpContactView;
 };
 
 export type TraineeTier = 'Free' | 'ProPlus' | 'Max';

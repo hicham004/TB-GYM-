@@ -93,24 +93,15 @@ internal sealed class HousePlanAskService(
             open ? settings.WhishNumber : null,
             plans,
             asks,
-            await ContactAsync(settings, trainee, asks, calendar.Today, cancellationToken));
+            Contact(settings, trainee));
     }
 
     /// <summary>
-    /// TB Gym's WhatsApp (SUB-020, decision D11), whatever the Whish number: only while the number is set, the trainee
-    /// is not blocked, and they have an open ask or a Pro+ or Max plan still to end. The plan is read only when no ask
-    /// is open.
+    /// TB Gym's WhatsApp (SUB-020), whatever the Whish number, an ask or a plan: whenever the number is set and the
+    /// trainee is not blocked (decision D11, widened by the owner's Q2 (a) of 3 December 2026, trainee plan CX30).
     /// </summary>
-    private async Task<HouseContactView?> ContactAsync(
-        HouseSettings settings,
-        ClientProfile trainee,
-        IReadOnlyList<HousePlanAskView> asks,
-        DateOnly today,
-        CancellationToken cancellationToken) =>
-        settings.ContactWhatsApp is { } number &&
-        !trainee.IsCoachBlocked &&
-        (asks.Any(ask => ask.Outcome is null) ||
-         await TieredPlansStillToEnd(trainee.Id, today).AnyAsync(cancellationToken))
+    private static HouseContactView? Contact(HouseSettings settings, ClientProfile trainee) =>
+        settings.ContactWhatsApp is { } number && !trainee.IsCoachBlocked
             ? new HouseContactView(number, settings.ContactWhatsAppHours)
             : null;
 

@@ -61,9 +61,9 @@ const WHATSAPP = toHouseSetting(
     changedAtUtc: '2026-11-12T08:00:00Z',
   }),
 );
-const WHATSAPP_LABEL = 'WhatsApp number for trainees';
+const WHATSAPP_LABEL = 'TB Gym’s WhatsApp number';
 const WHATSAPP_REASON =
-  'Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.';
+  'Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows it nowhere.';
 
 /** When TB Gym answers there: "Mon to Sat, 9:00 to 18:00" at version 1, set on Thu 12 Nov (CX02a). */
 const HOURS = toHouseSetting(
@@ -877,7 +877,7 @@ describe('Changing one of the house’s settings (notes plan N9a2)', () => {
       expect(input.getAttribute('dir')).toBe('ltr');
       expect(input.getAttribute('maxlength')).toBe('24');
       expect(support(host)).toBe(
-        'The number trainees see on Membership while they have an ask open or a paid plan running, in international form, such as +96170123456. Empty shows them none.',
+        'The number people see on /train while sign-up is open or full, and every trainee sees on Membership, the plan sheets, Me and Get help, for questions about joining and paying. Use TB Gym’s WhatsApp Business number, never a personal phone, in international form, such as +96170123456. Empty shows it nowhere.',
       );
       expect(dirty.at(-1)).toBe(false);
     });
@@ -941,7 +941,7 @@ describe('Changing one of the house’s settings (notes plan N9a2)', () => {
       expect(input.getAttribute('dir')).toBe('auto');
       expect(input.getAttribute('maxlength')).toBe('80');
       expect(support(host)).toBe(
-        'When TB Gym answers there, as trainees read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.',
+        'When TB Gym answers there, as people read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.',
       );
     });
 

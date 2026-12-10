@@ -37,7 +37,7 @@ public sealed class N9a1HouseSignUpDomainTests
     private const string UnknownSettingSentence = "Choose one of the house's settings.";
 
     private const string ContactWhatsAppSentence =
-        "Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.";
+        "Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows it nowhere.";
 
     private const string ContactWhatsAppHoursSentence =
         "Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.";
@@ -497,6 +497,27 @@ public sealed class N9a1HouseSignUpDomainTests
         Assert.AreEqual(
             (null, null, null),
             (HouseSettings.Empty.CoachCardName, HouseSettings.Empty.CoachCardLineOne, HouseSettings.Empty.CoachCardLineTwo));
+    }
+
+    [TestMethod]
+    public void CX30TbGymsWhatsAppOnTrainShowsOnlyOnceItsNumberIsFilledWithItsHoursWhenSet()
+    {
+        Assert.IsNull(TraineeSignUpContactView.From(HouseSettings.Empty), "Every setting empty: no contact.");
+        Assert.IsNull(
+            TraineeSignUpContactView.From(HouseSettings.From(
+                [new(HouseSetting.ContactWhatsAppHours, "Mon to Sat, 9:00 to 18:00")])),
+            "The hours alone make no contact: the number is what shows it.");
+        Assert.AreEqual(
+            new TraineeSignUpContactView("+96170123456", null),
+            TraineeSignUpContactView.From(HouseSettings.From([new(HouseSetting.ContactWhatsApp, "+96170123456")])));
+        Assert.AreEqual(
+            new TraineeSignUpContactView("+96170123456", "Mon to Sat, 9:00 to 18:00"),
+            TraineeSignUpContactView.From(HouseSettings.From(
+            [
+                new(HouseSetting.ContactWhatsApp, "+96170123456"),
+                new(HouseSetting.ContactWhatsAppHours, "Mon to Sat, 9:00 to 18:00"),
+                new(HouseSetting.CoachCardName, "Hadi"),
+            ])));
     }
 
     [TestMethod]

@@ -5,7 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../api/api-client';
 import { AuthStore } from '../auth/auth.store';
 import { WebsiteAnalytics } from './website-analytics';
-import { mapWebsiteSettings, WebsiteSettingsStore, whatsAppLink } from './website-settings';
+import {
+  mapWebsiteSettings,
+  WebsiteSettingsStore,
+  whatsAppChat,
+  whatsAppLink,
+} from './website-settings';
 
 /** A visitor unless `signedIn`: analytics is theirs alone. */
 function setUp(api: Partial<ApiClient>, signedIn = false) {
@@ -138,5 +143,17 @@ describe('WebsiteSettingsStore', () => {
     expect(whatsAppLink('+961 70 123 456')).toBe('https://wa.me/96170123456');
     expect(whatsAppLink('123')).toBeNull();
     expect(whatsAppLink(null)).toBeNull();
+  });
+
+  // Trainee fix plan CX30: a chat that opens with a ready message.
+  it('opens a chat on the digits alone with the message encoded, its blank line kept', () => {
+    const message =
+      "Hi TB Gym, I have a question about joining.\n\nPlease don't send health details on WhatsApp.";
+    expect(whatsAppChat('+961 70 123 456', message)).toBe(
+      'https://wa.me/96170123456?text=Hi%20TB%20Gym%2C%20I%20have%20a%20question%20about%20joining.' +
+        "%0A%0APlease%20don't%20send%20health%20details%20on%20WhatsApp.",
+    );
+    expect(whatsAppChat('+123456', message)).toBeNull();
+    expect(whatsAppChat(null, message)).toBeNull();
   });
 });

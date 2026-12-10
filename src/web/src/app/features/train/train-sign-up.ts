@@ -31,6 +31,7 @@ import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { Button, ButtonLink } from '../../ui/button';
 import { type DateInputMissing, type DateInputStatus, DateInput } from '../../ui/date-input';
 import { Control, Field } from '../../ui/field';
+import { HouseWhatsApp, whatsAppMessages } from '../account/house-whatsapp';
 import { AuthFrame } from '../auth/auth-frame';
 import { newEmailAddress, newEmailReasons } from '../auth/auth-reasons';
 import { ConfirmationLinkResend } from '../auth/confirmation-link-resend';
@@ -66,7 +67,8 @@ class SignUpNoLongerOpen extends Error {}
  * N9a1's API is said in words, and one that closes or fills sign-up turns the page into what `/train`
  * says then. Once sent, "Check your email." says where the link went and for how long it works, lets a wrong address
  * be fixed and rests "Send it again" two minutes; the page's address gains `?sent=1`, which holds no address, so a
- * reload still says a link was sent (CX07b).
+ * reload still says a link was sent (CX07b). Last on it, once the status read names TB Gym's WhatsApp, "Still nothing
+ * after 5 minutes? WhatsApp us at …" (CX30).
  */
 @Component({
   selector: 'app-train-sign-up',
@@ -78,6 +80,7 @@ class SignUpNoLongerOpen extends Error {}
     Control,
     DateInput,
     Field,
+    HouseWhatsApp,
     LegalAcceptance,
     NgTemplateOutlet,
     ReactiveFormsModule,
@@ -121,6 +124,13 @@ export class TrainSignUpPage {
    * an address the page no longer holds, since nothing is kept in the browser.
    */
   protected readonly sentEarlier = signal(this.route.snapshot.queryParamMap.get('sent') === '1');
+  /**
+   * TB Gym's WhatsApp on "Check your email." (CX30, L145), from the status read the form already makes: while
+   * sign-up is open or full and the number is set; none while closed or when the read failed.
+   */
+  protected readonly contact = computed(() => this.signUp()?.contact ?? null);
+  /** The chat opens on the link that hasn't come (CX30). */
+  protected readonly noEmailMessage = whatsAppMessages.noEmail();
   /** "Check your email.": the answer to this page's own form, or the same after a reload. A visitor's alone. */
   protected readonly checkEmail = computed(
     () =>

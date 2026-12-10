@@ -787,7 +787,7 @@ export function houseWithEverySetting(): HouseAdminView {
   };
 }
 
-/** The WhatsApp number trainees see (the trainee fix plan's CX02a, D11) as the server keeps it; made up. */
+/** TB Gym's WhatsApp number (the trainee fix plan's CX02a, CX30) as the server keeps it; made up. */
 export const HOUSE_WHATSAPP_NUMBER = '+96170123456';
 
 /** When TB Gym answers on WhatsApp, one line as the admin typed it (CX02a). */

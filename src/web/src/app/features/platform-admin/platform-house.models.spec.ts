@@ -357,11 +357,11 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
       expect(words.ContactWhatsApp).toEqual({
         kind: 'text',
         form: 'whatsApp',
-        label: 'WhatsApp number for trainees',
-        inSentence: 'the WhatsApp number for trainees',
-        help: 'The number trainees see on Membership while they have an ask open or a paid plan running, in international form, such as +96170123456. Empty shows them none.',
+        label: 'TB Gym’s WhatsApp number',
+        inSentence: 'TB Gym’s WhatsApp number',
+        help: 'The number people see on /train while sign-up is open or full, and every trainee sees on Membership, the plan sheets, Me and Get help, for questions about joining and paying. Use TB Gym’s WhatsApp Business number, never a personal phone, in international form, such as +96170123456. Empty shows it nowhere.',
         reason:
-          'Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.',
+          'Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows it nowhere.',
         maxLength: 24,
       });
       expect(words.ContactWhatsAppHours).toEqual({
@@ -369,7 +369,7 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
         form: 'line',
         label: 'WhatsApp hours',
         inSentence: 'the WhatsApp hours',
-        help: 'When TB Gym answers there, as trainees read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.',
+        help: 'When TB Gym answers there, as people read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.',
         reason:
           'Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.',
         maxLength: 80,

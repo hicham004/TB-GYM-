@@ -80,9 +80,9 @@ public sealed record CloseHousePlanAskRequest(string? Reason);
 /// </param>
 /// <param name="Asks">Every ask of the trainee's, newest first.</param>
 /// <param name="Contact">
-/// How to reach TB Gym (SUB-020, decision D11): sent only while the house's WhatsApp number is set, the trainee is not
-/// blocked, and they have an open ask or a Pro+ or Max plan, not cancelled, that ends after <paramref name="Today"/>
-/// (waiting for payment, running, paused or to come). Null otherwise.
+/// How to reach TB Gym (SUB-020): sent whenever the house's WhatsApp number is set and the trainee is not blocked,
+/// on Free, Pro+ or Max, with or without an ask (decision D11, widened by the owner's Q2 (a) of 3 December 2026,
+/// trainee plan CX30). Null otherwise.
 /// </param>
 public sealed record HousePlansView(
     DateOnly Today,

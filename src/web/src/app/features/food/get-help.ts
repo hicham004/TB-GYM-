@@ -5,18 +5,20 @@ import { TenantStore } from '../../core/tenancy/tenant.store';
 import { ButtonLink } from '../../ui/button';
 import { HousePlansApi } from '../account/house-plans-api';
 import type { HouseContact } from '../account/house-plans.models';
+import { HouseWhatsApp, whatsAppMessages } from '../account/house-whatsapp';
 
 /**
  * Get help (`/get-help`; the trainee fix plan's CX17b1 item 7, the coachless plan's 3.6 and 3.10): where to turn when
  * food or training feels out of control. Any client may open it; Food's foot links it on every tier, and Me in TB
  * Gym's own space. It reassures, so it follows the person's light or dark and draws no serif word. In TB Gym's own
- * space alone it asks the house's plans read, and shows Membership's WhatsApp sentence where that read sends a contact
- * (D11): WhatsApp answers questions about joining and paying (Q2 (a)), so the page sends no health question there.
+ * space alone it asks the house's plans read, and shows Membership's third WhatsApp sentence where that read sends a
+ * contact (every trainee who is not blocked, CX30): WhatsApp answers questions about joining and paying (Q2 (a)), so
+ * the page sends no health question there.
  * Nothing on it is kept, logged or counted.
  */
 @Component({
   selector: 'app-get-help',
-  imports: [ButtonLink],
+  imports: [ButtonLink, HouseWhatsApp],
   template: `
     <div class="help tb-theme">
       <header class="page-head">
@@ -46,39 +48,8 @@ import type { HouseContact } from '../account/house-plans.models';
       </section>
 
       @if (contact(); as line) {
-        <!-- TB Gym's WhatsApp (D11, Q2 (a)), Membership's sentence: the number is text and a wa.me link. -->
-        <div class="contact" data-contact>
-          <p>
-            @if (line.hours; as hours) {
-              <ng-container i18n
-                >Questions about your plan? Message TB Gym on WhatsApp at
-                <a
-                  class="contact-number"
-                  [href]="line.href"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  ><span dir="ltr" translate="no">{{ line.number }}</span
-                  ><span class="tb-visually-hidden"> (opens in a new tab)</span></a
-                >
-                · <bdi dir="auto">{{ hours }}</bdi
-                >.</ng-container
-              >
-            } @else {
-              <ng-container i18n
-                >Questions about your plan? Message TB Gym on WhatsApp at
-                <a
-                  class="contact-number"
-                  [href]="line.href"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  ><span dir="ltr" translate="no">{{ line.number }}</span
-                  ><span class="tb-visually-hidden"> (opens in a new tab)</span></a
-                >.</ng-container
-              >
-            }
-          </p>
-          <p i18n>Please don’t send health details on WhatsApp.</p>
-        </div>
+        <!-- TB Gym's WhatsApp (Q2 (a), CX30): Membership's third sentence, through the shared line. -->
+        <app-house-whatsapp kind="plans" [contact]="line" [message]="plansMessage" />
       }
     </div>
   `,
@@ -151,29 +122,6 @@ import type { HouseContact } from '../account/house-plans.models';
     .call {
       inline-size: 100%;
     }
-    .contact {
-      color: var(--tb-muted);
-      display: grid;
-      font-size: 0.9375rem;
-      gap: var(--space-4);
-    }
-    .contact-number {
-      color: var(--tb-accent-ink);
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      // A 44 px target where the line allows it, without moving the words around it.
-      padding-block: 0.6rem;
-      text-underline-offset: 3px;
-    }
-    // Whole where it fits, broken anywhere rather than cut off at 200% text on a phone.
-    .contact-number span[dir='ltr'] {
-      display: inline-block;
-      overflow-wrap: anywhere;
-    }
-    .contact-number:focus-visible {
-      border-radius: 4px;
-      outline: 3px solid var(--tb-focus);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -184,6 +132,8 @@ export class GetHelpPage {
 
   /** TB Gym's WhatsApp, where the house's plans read sends it; none elsewhere, or when the read fails. */
   protected readonly contact = signal<HouseContact | null>(null);
+  /** The chat opens on a question about TB Gym's plans (CX30). */
+  protected readonly plansMessage = whatsAppMessages.plans();
 
   constructor() {
     void this.readContact();

@@ -94,6 +94,15 @@
           <app-icon name="chevron-right" class="row-chevron" />
         </a>
       </li>
+      <!-- TB Gym's WhatsApp (CX30), for a trainee of TB Gym's own space, Max included: its own lazy part,
+           which reads the house's plans read; the item stays hidden until it holds a row. -->
+      @if (whatsAppAsked()) {
+        <li [hidden]="!whatsAppShown()" data-whatsapp-item>
+          @defer (on immediate) {
+            <app-me-whatsapp (shown)="whatsAppShown.set($event)" />
+          }
+        </li>
+      }
       <li>
         <a class="row" routerLink="/profile">
           <span class="row-icon"><app-icon name="user" /></span>

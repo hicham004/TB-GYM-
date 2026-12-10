@@ -34,9 +34,9 @@ N9b5 added how far back a Free trainee's Progress reaches (empty: no limit, PRG-
 storage (empty: the platform's allowance, MED-019); sign-up reads its own two alone. The trainee fix plan's T10a adds
 how many routines a Free trainee keeps (1 to 50; empty keeps routines switched off, TRN-036). T11a adds how many
 exercises of their own a trainee keeps, the same on every plan (1 to 50; empty keeps them switched off, LIB-008).
-CX02a adds TB Gym's WhatsApp number and its hours (decision D11; empty shows no contact, or the number alone): the
-house's own, not the website's deployment setting, whose rule `HouseSettingRule` writes again since Tenancy cannot
-reach Infrastructure.
+CX02a adds TB Gym's WhatsApp number and its hours (decision D11; empty shows it nowhere since CX30, or the number
+alone): the house's own, not the website's deployment setting, whose rule `HouseSettingRule` writes again since
+Tenancy cannot reach Infrastructure.
 
 **Sign-up** (CLI-024) is `POST /api/auth/register/trainee`, anonymous, with Talk to us's honeypot and a
 stamp of its own purpose, a rate limit of its own (20 an hour by address) and the age check before any
@@ -117,7 +117,7 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   (SUB-020): the Subscriptions module's records, routes and rule, composed in Infrastructure by `HousePlanAskService`,
   which reads the mark and the Whish number from Tenancy and books through the commercial records; a trigger keeps
   the asks in the house alone. Since the trainee fix plan's CX02a the trainee's read lists Pro+ before Max and carries
-  TB Gym's WhatsApp from Tenancy while an ask is open or a Pro+ or Max plan is still to end, and Coach Today, the
+  TB Gym's WhatsApp from Tenancy (since CX30 to every trainee who is not blocked), and Coach Today, the
   client list and a client's page read the house's open asks once for Needs you (Coach attention v10). A coach's Ask to renew is never a trainee's (SUB-014). N9c3 adds the house's programs
   for trainees (TRN-034): the Training module's list entries and started-program records, kept in the house alone by
   triggers and composed in Infrastructure with the Pro+ pass read from the commercial records; Start makes the same
@@ -166,6 +166,10 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   Infrastructure from Tenancy's settings and the caller's current profile, gives it to any current client of the
   house. The photo ships as a static file of the web build, never a media asset. No migration: settings are stored by
   name.
+- TB Gym's WhatsApp is for anyone joining or paying (the owner's Q2 (a) of 3 Dec 2026, the trainee fix plan's CX30,
+  widening D11): the public status read carries it (`contact`, a Tenancy record of its own, `TraineeSignUpContactView`,
+  since Tenancy cannot name Subscriptions' `HouseContactView`) while sign-up is open or full, from the settings it
+  already reads and never while closed, and the trainee's plans read carries it to every trainee who is not blocked.
 - Decision D1 (one starter program on Free) is built as the coachless plan's default 2 (4 Dec 2026, the trainee fix
   plan's CX11a1 to CX11b2, in place of T17's Free enrollment; TRN-038). The offered program the staff mark Start here
   is TB Gym's starter: any self-directed trainee follows it free, on Free, Pro+ or Max, and its sessions run as

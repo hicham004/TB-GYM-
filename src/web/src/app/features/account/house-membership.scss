@@ -65,53 +65,6 @@
   border-inline-start: 4px solid var(--tb-warning);
 }
 
-// TB Gym's WhatsApp (D11): under a plan on the page, or on the open ask's brand card.
-.contact {
-  color: var(--tb-muted);
-  display: grid;
-  font-size: 0.9375rem;
-  gap: var(--space-4);
-  max-inline-size: 34rem;
-}
-
-.contact p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.contact-number {
-  color: var(--tb-accent-ink);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  text-underline-offset: 3px;
-  // A 44 px target where the line allows it, without moving the words around it.
-  padding-block: 0.6rem;
-}
-
-// Whole where it fits, broken anywhere rather than cut off at 200% text on a phone.
-.contact-number span[dir='ltr'] {
-  display: inline-block;
-  overflow-wrap: anywhere;
-}
-
-.contact-number:focus-visible {
-  border-radius: 4px;
-  outline: 3px solid var(--tb-focus);
-}
-
-.contact--brand {
-  color: var(--tb-on-brand);
-  margin-block-start: var(--space-4);
-}
-
-.contact--brand .contact-number {
-  color: var(--tb-on-brand);
-}
-
-.contact--brand .contact-number:focus-visible {
-  outline-color: var(--tb-accent);
-}
-
 // The plans TB Gym sells: a heading, then a card per plan with its options.
 .house {
   display: grid;

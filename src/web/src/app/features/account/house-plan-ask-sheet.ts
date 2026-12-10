@@ -17,6 +17,7 @@ import { modalFormId } from '../../ui/modal-footer';
 import { EntryActions, SHEET_STYLES } from '../../ui/sheet-parts';
 import { HousePlansApi } from './house-plans-api';
 import { houseRefusal, type HouseAsk, type HouseAskChoice } from './house-plans.models';
+import { HouseWhatsApp, type SheetWhatsApp } from './house-whatsapp';
 
 /**
  * "Ask for" a plan of the house's, confirmed (notes plan N9c2, SUB-020): the option, its length and its
@@ -27,7 +28,7 @@ import { houseRefusal, type HouseAsk, type HouseAskChoice } from './house-plans.
  */
 @Component({
   selector: 'app-house-plan-ask-sheet',
-  imports: [EntryActions, FormSummary],
+  imports: [EntryActions, FormSummary, HouseWhatsApp],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let picked = choice().option;
@@ -74,6 +75,10 @@ import { houseRefusal, type HouseAsk, type HouseAskChoice } from './house-plans.
           You can ask for something else once TB Gym books or closes this ask.
         </p>
       </div>
+      <!-- TB Gym's WhatsApp, above the buttons, while the house sends it (CX30). -->
+      @if (whatsApp(); as line) {
+        <app-house-whatsapp kind="ask" [contact]="line.contact" [message]="line.message" />
+      }
       <app-form-summary>
         @if (error(); as message) {
           {{ message }}
@@ -113,6 +118,8 @@ export class HousePlanAskSheet {
   private readonly summary = viewChild.required(FormSummary);
 
   readonly choice = input.required<HouseAskChoice>();
+  /** TB Gym's WhatsApp and the paying message, while the house sends a contact (CX30); none otherwise. */
+  readonly whatsApp = input<SheetWhatsApp | null>(null);
   /** The ask the server made, or null when the sheet was left without one. */
   readonly closed = output<HouseAsk | null>();
   /** The server's answer means the page's plans and asks are out of date. */

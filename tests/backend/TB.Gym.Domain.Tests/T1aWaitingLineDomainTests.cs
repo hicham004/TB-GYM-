@@ -393,10 +393,12 @@ public sealed class T1aWaitingLineDomainTests
     [TestMethod]
     public void TheStatusReadsLastDayIsAddedLastAndSaysNothingUnlessTold()
     {
-        // Added after every older one, and followed only by TB Gym's coach card (the trainee fix plan's CX19c).
+        // Added after every older one, and followed only by TB Gym's coach card (the trainee fix plan's CX19c) and
+        // TB Gym's WhatsApp (CX30).
         var parameters = typeof(TraineeSignUpStatusView).GetConstructors().Single().GetParameters();
-        var day = parameters[^2];
-        var coach = parameters[^1];
+        var day = parameters[^3];
+        var coach = parameters[^2];
+        var contact = parameters[^1];
 
         Assert.AreEqual(nameof(TraineeSignUpStatusView.WaitingUntil), day.Name);
         Assert.AreEqual(typeof(DateOnly?), day.ParameterType);
@@ -406,9 +408,14 @@ public sealed class T1aWaitingLineDomainTests
         Assert.AreEqual(typeof(HouseCoachCardView), coach.ParameterType);
         Assert.IsTrue(coach.HasDefaultValue);
         Assert.IsNull(coach.DefaultValue);
+        Assert.AreEqual(nameof(TraineeSignUpStatusView.Contact), contact.Name);
+        Assert.AreEqual(typeof(TraineeSignUpContactView), contact.ParameterType);
+        Assert.IsTrue(contact.HasDefaultValue);
+        Assert.IsNull(contact.DefaultValue);
         var closed = new TraineeSignUpStatusView(TraineeSignUpStatus.Closed);
         Assert.IsNull(closed.WaitingUntil);
         Assert.IsNull(closed.Coach);
+        Assert.IsNull(closed.Contact);
     }
 
     // ---- the date of birth stays (CLI-024) ----

@@ -508,7 +508,7 @@ Asking for one of the house's plans (SUB-020, notes plan N9c1) is the Subscripti
 (`HousePlanAsk`, `HousePlanTransfer` for the trainee's word on the money, `HousePlanAskOutcome`), its rule and its routes
 (`/api/house-plans/me` for the trainee, `/api/commercial/clients/{clientProfileId}/house-plan-asks` for the house's staff).
 `HousePlanAskService` in Infrastructure composes them with the house's mark, Whish number and WhatsApp contact (Tenancy;
-the contact is sent only while an ask is open or a Pro+ or Max plan is still to end, trainee plan CX02a), the trainee's
+trainee plan CX02a, sent since CX30 to every trainee who is not blocked), the trainee's
 `CurrentFor` profile (Clients) and the staff notices (Notifications); every write takes the trainee's profile row lock
 first, and a booking writes the enrollment, its receipt and the outcome in one transaction, never through the
 two-step staff routes. The account closing erases the Whish details through the same DbContext. Max's places

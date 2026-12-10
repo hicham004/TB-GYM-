@@ -92,9 +92,10 @@ public enum HouseSetting
     OwnExercisesPerTrainee = 8,
 
     /// <summary>
-    /// The WhatsApp number a trainee reaches TB Gym on (SUB-020, the trainee fix plan's CX02a, decision D11), in
-    /// international form. It shows only while the trainee has an open ask or a Pro+ or Max plan still to end. Empty
-    /// shows trainees no contact.
+    /// TB Gym's WhatsApp number (SUB-020, CLI-023, the trainee fix plan's CX02a and CX30), in international form, for
+    /// questions about joining and paying: on `/train` while sign-up is open or full, and to every trainee of the
+    /// house who is not blocked (decision D11, widened by the owner's Q2 (a) of 3 December 2026). Empty shows it
+    /// nowhere; `/train` keeps the website's own number while closed.
     /// </summary>
     ContactWhatsApp = 9,
 
@@ -204,7 +205,7 @@ public static partial class HouseSettingRule
     public const int ContactWhatsAppMaximumDigits = 15;
 
     public const string ContactWhatsAppRefusal =
-        "Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.";
+        "Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows it nowhere.";
 
     /// <summary>The longest the contact's hours may be, so they read on one line beside the number.</summary>
     public const int ContactWhatsAppHoursMaximumLength = 80;

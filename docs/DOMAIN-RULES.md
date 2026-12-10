@@ -443,9 +443,11 @@ trainees Max coaches at a time, the trainer partner's hours (0 to 1,000; empty o
 Since the trainee fix plan's T10a: how many routines a Free trainee keeps (1 to 50; empty keeps routines switched
 off, TRN-036). Since T11a: how many exercises of their own a trainee keeps, the same on every plan (1 to 50; empty
 keeps them switched off, LIB-008). Since CX02a (decision D11): TB Gym's WhatsApp number, in the website's own form (a +
-and 7 to 15 digits, the first not 0, kept with nothing between them; spaces typed between groups are dropped; empty
-shows trainees no contact, SUB-020), and when TB Gym answers there (kept as typed once trimmed, one line of 80
-characters at most; empty shows the number alone). Since CX19c (the owner's Q2 (a)): TB Gym's coach card, a first name
+and 7 to 15 digits, the first not 0, kept with nothing between them; spaces typed between groups are dropped), and when
+TB Gym answers there (kept as typed once trimmed, one line of 80 characters at most; empty shows the number alone).
+Since CX30 (the owner's Q2 (a)) the number shows on `/train` while sign-up is open or full (CLI-024) and to every
+trainee of the house who is not blocked (SUB-020); empty shows it nowhere (`/train` keeps the website's own number
+while closed). Since CX19c (the owner's Q2 (a)): TB Gym's coach card, a first name
 (1 to 40 characters) and two lines (up to 120 characters each), each kept as typed once trimmed, on one line, the lines
 refusing ADR 0039's words as a coach's certificate line does (CLI-021); an empty name shows no card, no "by {name}" and
 no photo anywhere, and an empty line is left out (CLI-026). Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
@@ -461,7 +463,8 @@ how many exercises are in use and how many documents a person who signs up is as
 sign-up stays closed (T4b); `GET` on the same address
 tells the public page open, full for the week or closed, and for a closed sign-up nothing of the house (while open or
 full it also carries TB Gym's coach card, `coach`, once CLI-023's settings hold the coach's name, from the settings it
-already reads; the trainee fix plan's CX19c); sign-in draws
+already reads; the trainee fix plan's CX19c; and TB Gym's WhatsApp, `contact`, the number and its hours, once CLI-023
+holds the number, to a visitor and to someone signed in alike, never while closed; CX30); sign-in draws
 its one link to `/train` from it once the app has started, only while it is not closed (T4b, D7), and the homepage
 draws three for a visitor (a line under the hero, the phone Menu's last item and the facts) in the HTML the build
 writes, whatever sign-up's state, and asks nothing (the trainee fix plan's CX06b, Q5);
@@ -1006,10 +1009,10 @@ they sent its money by Whish, from a name and number they type (`.../asks/{askId
 is asked for the same way while its places are filled, and keeps to them (SUB-021). While the house's Whish number (CLI-023) is empty the
 read still lists the plans on sale, with asks closed and no number (trainee plan CX16a; the coachless plan's default 5);
 while the trainee is blocked it offers nothing; either way an ask is refused (409 `house_plan_asks_closed`, `client_blocked`).
-The read carries TB Gym's WhatsApp (`contact`: the number and its hours, CLI-023; decision D11, trainee plan CX02a)
-only while the number is set, the trainee is not blocked, and they have an open ask or a Pro+ or Max plan, not
-cancelled, that ends after the house's today (waiting for payment, running, paused or to come); otherwise none. The
-Whish number does not decide it.
+The read carries TB Gym's WhatsApp (`contact`: the number and its hours, CLI-023; trainee plan CX02a) whenever the
+house's WhatsApp number is set and the trainee is not blocked (decision D11, widened by the owner's Q2 (a) of 3 December
+2026, trainee plan CX30): Free, Pro+ or Max, whatever they asked for or run; otherwise none. Neither the Whish number
+nor an ask or a plan decides it.
 An ask books nothing: Free runs on, no paid day passes, and nothing a trainee taps ends, locks or shortens what they
 have. One ask is open at a time: the same option asked again answers the open ask; any other option, of that plan or
 another, is refused (409 `house_plan_ask_open`, naming the plan and option asked for) until the staff book or close it. Asks never lapse. Each ask and each "money sent" tells the

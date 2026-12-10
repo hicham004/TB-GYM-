@@ -28,6 +28,7 @@ const WAITING_FULL: TrainSignUp = {
   caller: 'Waiting',
   waitingUntil: '2026-12-20',
   coach: null,
+  contact: null,
 };
 
 const HOUSE = {

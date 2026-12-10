@@ -7,6 +7,7 @@ import type {
   TraineeSignUpStatusView,
 } from '../../core/api/generated';
 import { type HouseCoach, toHouseCoach } from '../../core/house/house-coach';
+import type { WhatsAppContact } from '../account/house-whatsapp';
 import { deviceTimeZoneId, timeZoneOption } from '../../core/i18n/time-zones';
 import type { DateInputMissing, DateInputStatus } from '../../ui/date-input';
 
@@ -29,6 +30,11 @@ export interface TrainSignUp {
   readonly waitingUntil: string | null;
   /** TB Gym's coach card (CX19c): only while open or full, and only once the admin has filled the name. */
   readonly coach: HouseCoach | null;
+  /**
+   * TB Gym's WhatsApp and its hours (CX30, CLI-024): only while open or full, and only once the admin has filled
+   * the number. While closed the page keeps the website's own link.
+   */
+  readonly contact: WhatsAppContact | null;
 }
 
 export function toTrainSignUp(view: TraineeSignUpStatusView): TrainSignUp {
@@ -44,7 +50,15 @@ export function toTrainSignUp(view: TraineeSignUpStatusView): TrainSignUp {
     caller: view.callerSignUp ?? null,
     waitingUntil: view.waitingUntil ?? null,
     coach: view.status === 'Closed' ? null : toHouseCoach(view.coach),
+    contact: view.status === 'Closed' ? null : toTrainContact(view.contact),
   };
+}
+
+/** The number trimmed, kept only with the 7 digits a wa.me address needs; the hours trimmed, or none. */
+function toTrainContact(view: TraineeSignUpStatusView['contact']): WhatsAppContact | null {
+  const number = view?.whatsAppNumber?.trim();
+  if (!number || number.replace(/\D/g, '').length < 7) return null;
+  return { number, hours: view?.hours?.trim() || null };
 }
 
 /** What the page shows after a refusal said sign-up closed meanwhile: nothing about the house. */
@@ -58,6 +72,7 @@ export const CLOSED_SIGN_UP: TrainSignUp = {
   caller: null,
   waitingUntil: null,
   coach: null,
+  contact: null,
 };
 
 /**

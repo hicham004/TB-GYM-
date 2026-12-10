@@ -26,6 +26,15 @@ export function whatsAppLink(number: string | null): string | null {
 }
 
 /**
+ * The wa.me address that opens a chat with a ready message (trainee fix plan CX30): the number's
+ * digits alone, the message encoded with its line breaks. Null where `whatsAppLink` is.
+ */
+export function whatsAppChat(number: string | null, message: string): string | null {
+  const link = whatsAppLink(number);
+  return link === null ? null : `${link}?text=${encodeURIComponent(message)}`;
+}
+
+/**
  * The public website's settings (UI plan R6.2g), asked for once per visit in the browser. The
  * build-time render asks for nothing, so the page arrives without the WhatsApp link and without
  * analytics, and gains them once it is live. A failed request leaves both off: the page works

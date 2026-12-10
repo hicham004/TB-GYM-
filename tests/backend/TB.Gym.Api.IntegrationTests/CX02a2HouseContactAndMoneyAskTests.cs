@@ -9,8 +9,8 @@ namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
 /// The trainee fix plan's CX02a2 (CX02a items 6 to 8): TB Gym's WhatsApp, two house settings the platform admin alone
-/// fills, sent on the trainee's plans read only while an ask is open or a Pro+ or Max plan is still to end (decision
-/// D11); the facts CX02b's screens read (the own profile's tier, each plan's own, Pro+ before Max); and the house's money
+/// fills, sent on the trainee's plans read to every trainee of the house who is not blocked (decision D11, widened by
+/// the owner's Q2 (a) of 3 December 2026, trainee plan CX30); the facts CX02b's screens read (the own profile's tier, each plan's own, Pro+ before Max); and the house's money
 /// asks under Needs you, Coach attention v10 (decision D14), read once in the house and never in a coach's space.
 /// </summary>
 public sealed partial class Phase3TrainingWorkflowTests
@@ -92,10 +92,12 @@ public sealed partial class Phase3TrainingWorkflowTests
     // ---------- 2. the contact on the trainee's plans read ----------
 
     [TestMethod]
-    public async Task CX02a2BTheContactShowsOnlyWhileAnAskIsOpenOrAProPlusOrMaxPlanIsStillToEnd()
+    public async Task CX02a2BTheContactShowsToEveryTraineeOfTheHouseWhoIsNotBlockedWhateverTheirAskOrPlan()
     {
+        // Trainee plan CX30 widened decision D11 (the owner's Q2 (a) of 3 December 2026): no ask or plan decides it.
         var today = N9b1FStartAtMidday();
-        using var space = await N9c1OpenAsync("cx02a2-contact");
+        using var max = await N9c5MaxSpaceAsync("cx02a2-contact");
+        var space = max.Space;
         var house = space.House;
         using var amal = await N9a1TraineeAsync(house.TenantId, "cx02a2-contact-amal@example.test", "Amal", "Haddad");
         using var bilal = await N9a1TraineeAsync(house.TenantId, "cx02a2-contact-bilal@example.test", "Bilal", "Nassar");
@@ -104,24 +106,26 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var elie = await N9a1TraineeAsync(house.TenantId, "cx02a2-contact-elie@example.test", "Elie", "Saab");
         using var fadi = await N9a1TraineeAsync(house.TenantId, "cx02a2-contact-fadi@example.test", "Fadi", "Karam");
         using var ghada = await N9a1TraineeAsync(house.TenantId, "cx02a2-contact-ghada@example.test", "Ghada", "Rizk");
+        using var hala = await N9a1TraineeAsync(house.TenantId, "cx02a2-contact-hala@example.test", "Hala", "Moussa");
 
         // The number empty, as the house starts: nobody reads a contact, an open ask or not.
         var amalsAsk = await N9c1AskedAsync(amal.Client, space.OfferId);
         Assert.IsNull((await N9c1OwnAsync(amal.Client)).Contact, "No number, no contact.");
+        Assert.IsNull((await N9c1OwnAsync(ghada.Client)).Contact, "No number, no contact on Free.");
 
         await N9a1SettingAsync(house.Admin, CX02a2ContactSetting, "+961 3 123 456");
         Assert.AreEqual(new HouseContactView("+9613123456", null), (await N9c1OwnAsync(amal.Client)).Contact, "The number alone.");
         await N9a1SettingAsync(house.Admin, CX02a2HoursSetting, CX02a2Hours);
         var contact = new HouseContactView("+9613123456", CX02a2Hours);
         Assert.AreEqual(contact, (await N9c1OwnAsync(amal.Client)).Contact, "An open ask.");
-        Assert.IsNull((await N9c1OwnAsync(ghada.Client)).Contact, "Free alone has none.");
+        Assert.AreEqual(contact, (await N9c1OwnAsync(ghada.Client)).Contact, "Free, with nothing open.");
 
         await AssertStatusAsync(await N9c1SayMoneySentAsync(amal.Client, amalsAsk.Id), HttpStatusCode.OK);
         Assert.AreEqual(contact, (await N9c1OwnAsync(amal.Client)).Contact, "The money said sent.");
         await AssertStatusAsync(
             await N9c1CloseAsync(house.Owner, amal.ProfileId, amalsAsk.Id, "No transfer reached TB Gym this week."),
             HttpStatusCode.OK);
-        Assert.IsNull((await N9c1OwnAsync(amal.Client)).Contact, "Closed, with no plan.");
+        Assert.AreEqual(contact, (await N9c1OwnAsync(amal.Client)).Contact, "Closed, with no plan.");
 
         // The staff's ordinary route: a Pro+ plan waiting for its money.
         await AssertStatusAsync(
@@ -135,7 +139,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         await N9c3SStatusAsync(house.Owner, carla.ProfileId, carlasPlan, "pause");
         Assert.AreEqual(contact, (await N9c1OwnAsync(carla.Client)).Contact, "Paused.");
         await N9c3SStatusAsync(house.Owner, carla.ProfileId, carlasPlan, "cancel");
-        Assert.IsNull((await N9c1OwnAsync(carla.Client)).Contact, "Cancelled.");
+        Assert.AreEqual(contact, (await N9c1OwnAsync(carla.Client)).Contact, "Cancelled.");
 
         // Paid in full today, and still to come.
         var toCome = await N9c1EnrollAsync(house.Owner, dina.ProfileId, space.OfferId, today.AddDays(10), Guid.NewGuid());
@@ -150,6 +154,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(contact, (await N9c1OwnAsync(dina.Client)).Contact, "To come.");
         await N9c1AskAndBookAsync(space, elie);
 
+        // On Max, as on Pro+.
+        await N9c5OnMaxAsync(max, hala);
+        Assert.AreEqual(contact, (await N9c1OwnAsync(hala.Client)).Contact, "On Max.");
+
         // Blocked by the house: nothing, though an ask is open; again once unblocked.
         await N9c1AskedAsync(fadi.Client, space.OfferId);
         await N9c1RelationshipAsync(house.Owner, fadi.ProfileId, "block");
@@ -158,23 +166,27 @@ public sealed partial class Phase3TrainingWorkflowTests
         await N9c1RelationshipAsync(house.Owner, fadi.ProfileId, "unblock");
         Assert.AreEqual(contact, (await N9c1OwnAsync(fadi.Client)).Contact, "Unblocked.");
 
-        // The contact is a setting of its own: with the Whish number emptied asks close, and a plan to come keeps it.
+        // The contact is a setting of its own: with the Whish number emptied asks close, and every trainee keeps it.
         await N9a1SettingAsync(house.Admin, N9c1WhishSetting, "");
         var noWhish = await N9c1OwnAsync(dina.Client);
         Assert.AreEqual((false, (string?)null, contact), (noWhish.AsksOpen, noWhish.WhishNumber, noWhish.Contact));
+        Assert.AreEqual(contact, (await N9c1OwnAsync(ghada.Client)).Contact, "Free, with asks closed.");
 
-        // A plan's last day keeps it; from its exclusive end it goes, while a plan still to run keeps its own.
+        // A plan's end changes nothing.
         N9b1FSetHouseDay(today.AddDays(27));
         Assert.AreEqual(contact, (await N9c1OwnAsync(elie.Client)).Contact, "The plan's last day.");
         N9b1FSetHouseDay(today.AddDays(28));
-        Assert.IsNull((await N9c1OwnAsync(elie.Client)).Contact, "Ended.");
-        Assert.IsNull((await N9c1OwnAsync(bilal.Client)).Contact, "The unpaid plan's days are over too.");
-        Assert.AreEqual(contact, (await N9c1OwnAsync(dina.Client)).Contact, "Still to run.");
+        Assert.AreEqual(contact, (await N9c1OwnAsync(elie.Client)).Contact, "Ended.");
+        Assert.AreEqual(contact, (await N9c1OwnAsync(bilal.Client)).Contact, "The unpaid plan's days are over too.");
 
-        // Emptied, nobody reads one.
+        // The hours emptied: the number alone. The number emptied: nobody reads one.
+        await N9a1SettingAsync(house.Admin, CX02a2HoursSetting, "");
+        Assert.AreEqual(new HouseContactView("+9613123456", null), (await N9c1OwnAsync(ghada.Client)).Contact, "No hours.");
         await N9a1SettingAsync(house.Admin, CX02a2ContactSetting, "");
-        Assert.IsNull((await N9c1OwnAsync(dina.Client)).Contact, "No number again.");
-        Assert.IsNull((await N9c1OwnAsync(fadi.Client)).Contact);
+        foreach (var trainee in new[] { amal, ghada, dina, hala, fadi })
+        {
+            Assert.IsNull((await N9c1OwnAsync(trainee.Client)).Contact, "No number again.");
+        }
     }
 
     // ---------- 3. the tier on the own profile and on each plan; Pro+ before Max ----------

@@ -1696,12 +1696,8 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
   });
 
   it('never leaves "send the money" on an ask whose Max place went before I’ve paid', async () => {
-    // As it opens, once asked (the place open), and once I've paid is refused (the place gone).
-    const reads = [
-      withMax(),
-      withMax({ asks: [maxAskView({ placeOpen: true })] }),
-      withMax({ asks: [maxAskView()] }),
-    ];
+    // As it opens, and once I've paid is refused (the place gone): asking reads nothing again (CX30).
+    const reads = [withMax(), withMax({ asks: [maxAskView()] })];
     const { fixture, host, housePlans } = await renderTrainee({
       plans: vi.fn(() => of(reads.shift()!)),
       // A place was open when the trainee asked.
@@ -1739,7 +1735,7 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
     press(sheet()!, 'Not now');
     await settle(fixture);
 
-    expect(housePlans.plans).toHaveBeenCalledTimes(3);
+    expect(housePlans.plans).toHaveBeenCalledTimes(2);
     const news = card().querySelector<HTMLElement>('.ask-news')!;
     expect(text(news)).toBe(NOT_OPEN);
     expect(text(card())).not.toContain('Send the money');
@@ -1763,6 +1759,16 @@ describe('ClientPlanPage as Membership (trainee fix plan CX02b)', () => {
     houseTier: 'Max',
   });
   const contact = (hours: string | null = null) => ({ whatsAppNumber: '+96170123456', hours });
+  // The chats TB Gym's WhatsApp opens (CX30): each place's ready message, the health line after a blank line.
+  const HEALTH = '\n\nPlease don’t send health details on WhatsApp.';
+  const chat = (message: string) =>
+    `https://wa.me/96170123456?text=${encodeURIComponent(message + HEALTH)}`;
+  const PAYING_PRO = 'Hi TB Gym, I have a question about paying for Pro.';
+  const SENT_PRO = 'Hi TB Gym, I sent the money for Pro, and I have a question.';
+  const MEMBERSHIP = 'Hi TB Gym, I have a question about my membership.';
+  const PLANS = 'Hi TB Gym, I have a question about TB Gym’s plans.';
+  const PLANS_LINE =
+    'Questions about TB Gym’s plans or paying? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab).';
   const PRO_RUNNING = plan({
     id: 'pro',
     name: 'Pro+ Programs',
@@ -1898,7 +1904,8 @@ describe('ClientPlanPage as Membership (trainee fix plan CX02b)', () => {
       'Please don’t send health details on WhatsApp.',
     ]);
     const link = line.querySelector<HTMLAnchorElement>('a.contact-number')!;
-    expect(link.getAttribute('href')).toBe('https://wa.me/96170123456');
+    // The chat opens on paying for the plan asked for, named by its tier (CX30).
+    expect(link.getAttribute('href')).toBe(chat(PAYING_PRO));
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     const number = link.querySelector('span[dir="ltr"]')!;
@@ -1928,6 +1935,7 @@ describe('ClientPlanPage as Membership (trainee fix plan CX02b)', () => {
       'Something wrong, or it’s taking long? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab) · Mon to Sat, 9:00 to 18:00.',
     );
     expect(line.querySelector('bdi')!.getAttribute('dir')).toBe('auto');
+    expect(line.querySelector('a')!.getAttribute('href')).toBe(chat(SENT_PRO));
     expect(text(host.querySelector('[data-after-paid]')!)).toBe(
       'TB Gym checks its Whish account by hand and books your plan once the money is there. You’ll get a notification when it does.',
     );
@@ -1952,7 +1960,58 @@ describe('ClientPlanPage as Membership (trainee fix plan CX02b)', () => {
     // Right under the running plan's card, not the ended one's.
     expect(line.previousElementSibling?.querySelector('h2')?.id).toBe('plan-pro');
     expect(text(line.querySelector('p')!)).toContain('Questions about your plan?');
+    expect(line.querySelector('a')!.getAttribute('href')).toBe(chat(MEMBERSHIP));
     expect(host.querySelectorAll('[data-contact]')).toHaveLength(1);
+  });
+
+  it('says the third sentence at the foot of the plans to add with nothing running, whatever was asked before (CX30)', async () => {
+    const { host } = await renderMembership(
+      { kept: traineeProfile },
+      { asks: [CLOSED], contact: contact() },
+    );
+
+    const lines = host.querySelectorAll('[data-contact]');
+    expect(lines).toHaveLength(1);
+    const line = lines[0];
+    const toAdd = host.querySelector('section[data-plans-to-add]')!;
+    expect(line.parentElement).toBe(toAdd);
+    expect(line.nextElementSibling).toBeNull();
+    expect([...line.querySelectorAll('p')].map(text)).toEqual([
+      PLANS_LINE,
+      'Please don’t send health details on WhatsApp.',
+    ]);
+    expect(line.querySelector('a')!.getAttribute('href')).toBe(chat(PLANS));
+    // Quiet text in the page's colours, not the brand card's.
+    expect(line.classList).not.toContain('on-brand');
+  });
+
+  it('says the third sentence under Free when nothing is on sale, and the hours when set (CX30)', async () => {
+    const { host } = await renderMembership(
+      { kept: traineeProfile },
+      {
+        asksOpen: false,
+        whishNumber: null,
+        plans: [],
+        contact: contact('Mon to Sat, 9:00 to 18:00'),
+      },
+    );
+
+    const line = host.querySelector('[data-contact]')!;
+    expect(line.previousElementSibling?.hasAttribute('data-free')).toBe(true);
+    expect(text(line.querySelector('p')!)).toBe(
+      'Questions about TB Gym’s plans or paying? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab) · Mon to Sat, 9:00 to 18:00.',
+    );
+    expect(line.querySelector('a')!.getAttribute('href')).toBe(chat(PLANS));
+    expect(host.querySelector('[data-plans-to-add]')).toBeNull();
+  });
+
+  it('draws the open ask’s line on the brand card’s colours (CX30)', async () => {
+    const { host } = await renderMembership(
+      { kept: traineeProfile },
+      { asks: [askView()], contact: contact() },
+    );
+
+    expect(host.querySelector('[data-open-ask] [data-contact]')!.classList).toContain('on-brand');
   });
 
   it('shows no WhatsApp while the read sends none', async () => {
@@ -2085,16 +2144,12 @@ describe('ClientPlanPage as Membership (trainee fix plan CX02b)', () => {
     expect(host.querySelector('[data-plans-to-add]')).not.toBeNull();
   });
 
-  it('brings TB Gym’s WhatsApp onto the new ask, which the read sends once an ask is open', async () => {
-    const asks: HousePlanAskView[] = [];
+  it('moves TB Gym’s WhatsApp onto the new ask with no read again, since the read sends it before any ask (CX30)', async () => {
     const { fixture, host, housePlans } = await renderTrainee({
-      plans: vi.fn(() => of(houseRead(asks.length ? { asks, contact: contact() } : {}))),
-      ask: vi.fn(() => {
-        asks.push(askView());
-        return of(toHouseAsk(askView()));
-      }),
+      plans: vi.fn(() => of(houseRead({ contact: contact() }))),
+      ask: vi.fn(() => of(toHouseAsk(askView()))),
     });
-    expect(host.querySelector('[data-contact]')).toBeNull();
+    expect(text(host.querySelector('[data-plans-to-add] [data-contact] p')!)).toBe(PLANS_LINE);
 
     press(host, 'Ask for Two blocks');
     await settle(fixture);
@@ -2102,14 +2157,69 @@ describe('ClientPlanPage as Membership (trainee fix plan CX02b)', () => {
     await settle(fixture);
     await settle(fixture);
 
-    expect(housePlans.plans).toHaveBeenCalledTimes(2);
-    expect(text(host.querySelector('[data-open-ask] [data-contact]')!)).toContain(
+    expect(housePlans.plans).toHaveBeenCalledTimes(1);
+    expect(host.querySelectorAll('[data-contact]')).toHaveLength(1);
+    const line = host.querySelector('[data-open-ask] [data-contact]')!;
+    expect(text(line)).toContain(
       'Questions about your plan? Message TB Gym on WhatsApp at +96170123456',
     );
+    expect(line.querySelector('a')!.getAttribute('href')).toBe(chat(PAYING_PRO));
     // The quiet read keeps what was said of the ask, and its focus.
     const news = host.querySelector<HTMLElement>('[data-open-ask] .ask-news')!;
     expect(text(news)).toBe('Asked. Send the money by Whish, then tell TB Gym here.');
     expect(document.activeElement).toBe(news);
+  });
+
+  it('names TB Gym’s WhatsApp in the ask sheet, after its words and before its button, about paying for the plan (CX30)', async () => {
+    const { fixture, host } = await renderTrainee({
+      plans: vi.fn(() => of(houseRead({ contact: contact('Mon to Sat, 9:00 to 18:00') }))),
+    });
+
+    press(host, 'Ask for Two blocks');
+    await settle(fixture);
+    const line = sheet()!.querySelector('[data-contact]')!;
+    expect([...line.querySelectorAll('p')].map(text)).toEqual([
+      'Questions first? Ask us on WhatsApp at +96170123456 (opens in a new tab) · Mon to Sat, 9:00 to 18:00.',
+      'Please don’t send health details on WhatsApp.',
+    ]);
+    expect(line.querySelector('a')!.getAttribute('href')).toBe(chat(PAYING_PRO));
+    expect(line.previousElementSibling?.classList).toContain('words');
+    // Before the sheet's buttons, never one of them.
+    expect(
+      line.compareDocumentPosition(sheet()!.querySelector('button[type="submit"]')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(line.querySelector('button')).toBeNull();
+  });
+
+  it('names TB Gym’s WhatsApp in the I’ve paid sheet, and in neither sheet while the read sends none (CX30)', async () => {
+    const { fixture, host } = await renderTrainee({
+      plans: vi.fn(() => of(houseRead({ asks: [askView()], contact: contact() }))),
+    });
+
+    press(host, 'I’ve paid');
+    await settle(fixture);
+    const line = sheet()!.querySelector('[data-contact]')!;
+    expect(text(line.querySelector('p')!)).toBe(
+      'Questions? Ask us on WhatsApp at +96170123456 (opens in a new tab).',
+    );
+    expect(line.querySelector('a')!.getAttribute('href')).toBe(chat(PAYING_PRO));
+    expect(line.previousElementSibling?.classList).toContain('muted');
+    document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+    TestBed.resetTestingModule();
+
+    const paid = await renderTrainee({ plans: vi.fn(() => of(houseRead({ asks: [askView()] }))) });
+    press(paid.host, 'I’ve paid');
+    await settle(paid.fixture);
+    expect(sheet()!.querySelector('[data-contact]')).toBeNull();
+    expect(text(sheet()!)).not.toContain('WhatsApp');
+    document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+    TestBed.resetTestingModule();
+
+    const asking = await renderTrainee();
+    press(asking.host, 'Ask for Two blocks');
+    await settle(asking.fixture);
+    expect(sheet()!.querySelector('[data-contact]')).toBeNull();
   });
 
   it('keeps "Asked" with focus when a read held back while the ask sheet was open answers', async () => {

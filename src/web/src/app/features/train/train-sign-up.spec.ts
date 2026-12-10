@@ -33,6 +33,7 @@ const OPEN: TrainSignUp = {
   caller: null,
   waitingUntil: null,
   coach: null,
+  contact: null,
 };
 
 const FULL: TrainSignUp = { ...OPEN, status: 'Full', opensAgainOn: '2026-11-23', formStamp: null };
@@ -1191,6 +1192,91 @@ describe('TrainSignUpPage', () => {
       expect(links(query(host, '[data-registered]'))).toEqual([
         ['Open development confirmation', link],
       ]);
+    });
+
+    // Trainee fix plan CX30 (the owner's Q2 (a), L145): TB Gym's WhatsApp, last, from the status read the form made.
+    describe('TB Gym’s WhatsApp', () => {
+      const CONTACT = { number: '+96170123456', hours: 'Mon to Sat, 9:00 to 18:00' };
+      const NO_EMAIL =
+        'Hi TB Gym, I signed up, but the email with my link hasn’t come.\n\nPlease don’t send health details on WhatsApp.';
+      const CHAT = `https://wa.me/96170123456?text=${encodeURIComponent(NO_EMAIL)}`;
+
+      it('comes last on Check your email, after Send it again, with the message that the link hasn’t come', async () => {
+        const { fixture, host } = await render({ status: () => of({ ...OPEN, contact: CONTACT }) });
+        await fillVisitor(fixture, host);
+
+        press(host, VISITOR_BUTTON);
+        await settle(fixture);
+
+        const answer = query(host, '[data-registered]');
+        const line = query(answer, 'app-house-whatsapp');
+        expect(line.previousElementSibling?.tagName).toBe('APP-CONFIRMATION-LINK-RESEND');
+        expect(line.nextElementSibling).toBeNull();
+        expect(textOf(line.querySelector('p'))).toBe(
+          `Still nothing after 5 minutes? WhatsApp us at ${CONTACT.number} (opens in a new tab) · ${CONTACT.hours}.`,
+        );
+        expect(textOf(line.querySelectorAll('p')[1])).toBe(
+          'Please don’t send health details on WhatsApp.',
+        );
+        expect(links(answer)).toEqual([[`${CONTACT.number} (opens in a new tab)`, CHAT]]);
+        // Outside the answer's status line, so it is not read out with it.
+        expect(line.closest('[role="status"]')).toBeNull();
+      });
+
+      it('says the number alone when no hours are set, and stays before the development link', async () => {
+        const link = '/auth/confirm-email?userId=user-9&token=dev-token';
+        const { fixture, host } = await render({
+          status: () => of({ ...OPEN, contact: { ...CONTACT, hours: null } }),
+          register: () => of({ ...REGISTERED, developmentConfirmationUrl: link }),
+        });
+        await fillVisitor(fixture, host);
+
+        press(host, VISITOR_BUTTON);
+        await settle(fixture);
+
+        const line = query(host, '[data-registered] app-house-whatsapp');
+        expect(textOf(line.querySelector('p'))).toBe(
+          `Still nothing after 5 minutes? WhatsApp us at ${CONTACT.number} (opens in a new tab).`,
+        );
+        expect(textOf(line.nextElementSibling)).toBe('Open development confirmation');
+      });
+
+      it('comes last after a reload too, once the read names it, and never when the read fails', async () => {
+        const sent = await render({
+          url: '/?sent=1',
+          status: () => of({ ...OPEN, contact: CONTACT }),
+        });
+        const answer = query(sent.host, '[data-sent-earlier]');
+        const line = query(answer, 'app-house-whatsapp');
+        expect(line.previousElementSibling?.matches('[data-resend-page]')).toBe(true);
+        expect(line.nextElementSibling).toBeNull();
+        expect(links(answer)).toEqual([
+          ['Send it again', '/auth/confirmation-link'],
+          [`${CONTACT.number} (opens in a new tab)`, CHAT],
+        ]);
+        TestBed.resetTestingModule();
+
+        const failed = await render({
+          url: '/?sent=1',
+          status: () => throwError(() => new HttpErrorResponse({ status: 0 })),
+        });
+        expect(textOf(query(failed.host, 'h1'))).toBe('Check your email.');
+        expect(failed.host.querySelector('app-house-whatsapp')).toBeNull();
+      });
+
+      it('is nowhere on the form itself, nor when the number is empty', async () => {
+        const withNumber = await render({ status: () => of({ ...OPEN, contact: CONTACT }) });
+        expect(withNumber.host.querySelector('app-house-whatsapp')).toBeNull();
+        expect(withNumber.host.textContent).not.toContain('WhatsApp');
+        TestBed.resetTestingModule();
+
+        const { fixture, host } = await render();
+        await fillVisitor(fixture, host);
+        press(host, VISITOR_BUTTON);
+        await settle(fixture);
+        expect(query(host, '[data-registered]').querySelector('app-house-whatsapp')).toBeNull();
+        expect(host.textContent).not.toContain('WhatsApp');
+      });
     });
 
     it('opens Today in the house the account just joined, as the server marks it among the new memberships', async () => {

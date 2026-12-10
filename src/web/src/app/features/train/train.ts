@@ -24,6 +24,7 @@ import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { Button, ButtonLink } from '../../ui/button';
 import { WeekBar } from '../../ui/week-bar';
 import { AuthFrame } from '../auth/auth-frame';
+import { HouseWhatsApp, whatsAppMessages } from '../account/house-whatsapp';
 import { HouseCoachCard } from '../house/house-coach-card';
 import { TrainApi } from './train-api';
 import { writeTrainHead } from './train-head';
@@ -43,14 +44,16 @@ const BACK_HERE: Params = { returnUrl: '/train' };
  * `/api/` still finds it. Once live it reads where sign-up stands (CLI-024) and settles: full
  * or closed changes the pill's place alone, and a read that fails leaves the page as drawn. Someone
  * signed in gets the app's shell, waits for the read, and signs up with the account they have. Once the
- * read names TB Gym's coach (open or full, CX19c), their card stands above "Who sees what".
+ * read names TB Gym's coach (open or full, CX19c), their card stands above "Who sees what". Once it names TB
+ * Gym's WhatsApp (open or full, CX30), one line says "Questions first? WhatsApp us at …": while full where the
+ * website's link stood, otherwise just before the clock.
  * Search engines are told to leave it out while sign-up is closed. A visitor's visit is counted once the
  * page is live and the session has answered, as What changed's is (CX23b, WEB-003): its path and campaign
  * tags alone, never at build time and never for someone signed in.
  */
 @Component({
   selector: 'app-train',
-  imports: [AuthFrame, Button, ButtonLink, HouseCoachCard, RouterLink, WeekBar],
+  imports: [AuthFrame, Button, ButtonLink, HouseCoachCard, HouseWhatsApp, RouterLink, WeekBar],
   templateUrl: './train.html',
   styleUrls: ['../auth/auth.scss', './train.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,10 +82,22 @@ export class Train {
   /** Who at TB Gym can see what a trainee logs (D6), under its own heading. */
   protected readonly coachSees = TB_GYM_COACH_SEES;
   /**
-   * The website's WhatsApp link, none while no number is set; shown only while full or closed, when it is
-   * asked for whoever reads (a visitor's count reads the same settings anyway).
+   * The website's WhatsApp link, none while no number is set; shown only while closed, or full with TB Gym's own
+   * number empty, when it is asked for whoever reads (a visitor's count reads the same settings anyway).
    */
   protected readonly whatsAppLink = this.website.whatsAppLink;
+  /** TB Gym's WhatsApp while full (CX30), in the place of the website's link. */
+  protected readonly contactInFull = computed(() => {
+    const view = this.signUp();
+    return view?.status === 'Full' && view.caller !== 'Joined' ? view.contact : null;
+  });
+  /** TB Gym's WhatsApp otherwise, while open or for someone already training here: just before the clock. */
+  protected readonly contactBelow = computed(() => {
+    const view = this.signUp();
+    return view && this.contactInFull() === null ? view.contact : null;
+  });
+  /** The chat opens on a question about joining (CX30). */
+  protected readonly joiningMessage = whatsAppMessages.joining();
   /** A session that ended by itself is a visitor's to the server, so the page treats it as one. */
   protected readonly signedIn = computed(() => this.auth.user() !== null && !this.auth.ended());
   /** The visitor's two Sign in links (the header's and "Already training with us?"); none signed in. */
@@ -137,7 +152,10 @@ export class Train {
         afterNextRender(() => this.notice()?.nativeElement.focus(), { injector: this.injector });
       }
       if (signUp.status === 'Closed') this.leaveOutOfSearch();
-      if (signUp.status !== 'Open') void this.website.read();
+      // The website's link stands in while closed, or full with TB Gym's own number empty (CX30, L143).
+      if (signUp.status === 'Closed' || (signUp.status === 'Full' && signUp.contact === null)) {
+        void this.website.read();
+      }
     } catch {
       if (this.destroyRef.destroyed) return;
       // No tag either way: the page stays listed, and the form reads the status again.

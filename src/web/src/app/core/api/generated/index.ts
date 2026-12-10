@@ -2257,6 +2257,7 @@ export type {
   TraineeGoal,
   TraineePlace,
   TraineeRegistrationResponse,
+  TraineeSignUpContactView,
   TraineeSignUpStatus,
   TraineeSignUpStatusView,
   TraineeTier,

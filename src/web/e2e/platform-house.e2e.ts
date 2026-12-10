@@ -626,7 +626,7 @@ function allSettings(): SettingView[] {
       changedByUserId: null,
       changedByName: null,
     },
-    // The trainee fix plan's CX02a: the WhatsApp number and its hours, last, never set, so trainees see none.
+    // The trainee fix plan's CX02a: the WhatsApp number and its hours, last, never set, so it shows nowhere (CX30).
     {
       setting: 'ContactWhatsApp',
       value: null,
@@ -1095,22 +1095,22 @@ test('exercises of one’s own and its sheet reflow at 200% text on a phone (T11
 });
 
 // The trainee fix plan's CX02b (D11): how a trainee waiting on money or holding a paid plan reaches TB Gym.
-const WHATSAPP_LABEL = 'WhatsApp number for trainees';
-const WHATSAPP_CHANGE = 'Change the WhatsApp number for trainees';
+const WHATSAPP_LABEL = 'TB Gym’s WhatsApp number';
+const WHATSAPP_CHANGE = 'Change TB Gym’s WhatsApp number';
 const WHATSAPP_HELP =
-  'The number trainees see on Membership while they have an ask open or a paid plan running, in international form, such as +96170123456. Empty shows them none.';
+  'The number people see on /train while sign-up is open or full, and every trainee sees on Membership, the plan sheets, Me and Get help, for questions about joining and paying. Use TB Gym’s WhatsApp Business number, never a personal phone, in international form, such as +96170123456. Empty shows it nowhere.';
 const WHATSAPP_REASON =
-  'Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.';
+  'Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows it nowhere.';
 const HOURS_LABEL = 'WhatsApp hours';
 const HOURS_CHANGE = 'Change the WhatsApp hours';
 const HOURS_HELP =
-  'When TB Gym answers there, as trainees read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.';
+  'When TB Gym answers there, as people read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.';
 const whatsAppSheet = (page: Page) =>
   page.getByRole('dialog', { name: WHATSAPP_CHANGE, exact: true });
 const hoursSheet = (page: Page) => page.getByRole('dialog', { name: HOURS_CHANGE, exact: true });
 
 for (const width of [390, 1440]) {
-  test(`the WhatsApp number and its hours at ${width}px are set in their sheets, the number in international form, and emptied with what trainees then see (CX02b)`, async ({
+  test(`the WhatsApp number and its hours at ${width}px are set in their sheets, the number in international form, and emptied with what then shows (CX02b, CX30)`, async ({
     page,
   }) => {
     const record = await openHouse(page, width, {
@@ -1154,7 +1154,7 @@ for (const width of [390, 1440]) {
     await expect(sheet.getByText(WHATSAPP_REASON)).toHaveCount(0);
     await sheet.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('WhatsApp number for trainees is now +96170123456.')).toBeVisible();
+    await expect(page.getByText('TB Gym’s WhatsApp number is now +96170123456.')).toBeVisible();
     await expect(number).toHaveText('+96170123456');
     await expect(number).toHaveAttribute('dir', 'ltr');
     await expect(number).toHaveAttribute('translate', 'no');
@@ -1182,13 +1182,13 @@ for (const width of [390, 1440]) {
     await expectNoHorizontalOverflow(page);
     await axe(page);
 
-    // Emptied, each says what trainees then see.
+    // Emptied, each says what then shows (CX30).
     await hours.getByRole('button', { name: HOURS_CHANGE }).click();
     await hoursSheet(page).getByLabel(HOURS_LABEL).fill('');
     await hoursSheet(page).getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(
-      page.getByText('WhatsApp hours is now empty, so trainees see the number alone.'),
+      page.getByText('WhatsApp hours is now empty, so the number shows alone.'),
     ).toBeVisible();
     await expect(when).toHaveText('Empty');
     await expect(when).not.toHaveAttribute('dir');
@@ -1199,9 +1199,7 @@ for (const width of [390, 1440]) {
     await whatsAppSheet(page).getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(
-      page.getByText(
-        'WhatsApp number for trainees is now empty, so trainees see no WhatsApp number.',
-      ),
+      page.getByText('TB Gym’s WhatsApp number is now empty, so it shows nowhere.'),
     ).toBeVisible();
     await expect(number).toHaveText('Empty');
     await expect(number).not.toHaveAttribute('dir');

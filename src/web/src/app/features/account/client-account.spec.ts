@@ -21,6 +21,8 @@ import { finishedProfile } from '../../../testing/intake-fixtures';
 import { HOUSE_NAME } from '../../../testing/platform-admin-fixtures';
 import { fakeClientAccess } from '../../../testing/today-fixtures';
 import { ClientAccount } from './client-account';
+import { HousePlansApi } from './house-plans-api';
+import type { HouseContact, HousePlans } from './house-plans.models';
 
 // `/api/tenants` orders by workspace name, so the selected workspace is deliberately not the first.
 const ALPHA = {
@@ -77,6 +79,11 @@ async function render(
     chosenUnit?: CurrentUser['preferredWeightUnit'];
     /** The account's name; Maya Rahman unless a test says otherwise. */
     displayName?: string;
+    /**
+     * TB Gym's WhatsApp as the house's plans read sends it to Me's row (CX30): none unless a test says so,
+     * 'fails' a read that fails, or a read a test answers itself.
+     */
+    houseContact?: HouseContact | null | 'fails' | Subject<HousePlans>;
   } = {},
 ) {
   const user = signal<CurrentUser>({
@@ -146,10 +153,19 @@ async function render(
             }),
     ),
   };
+  const housePlans = {
+    plans: vi.fn((): Observable<HousePlans> => {
+      const contact = options.houseContact;
+      if (contact instanceof Subject) return contact;
+      if (contact === 'fails') return throwError(() => new HttpErrorResponse({ status: 0 }));
+      return of({ contact: contact ?? null } as HousePlans);
+    }),
+  };
   await TestBed.configureTestingModule({
     imports: [ClientAccount],
     providers: [
       provideRouter([]),
+      { provide: HousePlansApi, useValue: housePlans },
       { provide: SessionActions, useValue: session },
       { provide: AuthStore, useValue: auth },
       { provide: ApiClient, useValue: api },
@@ -182,6 +198,7 @@ async function render(
     session,
     auth,
     api,
+    housePlans,
     selectedTenantId,
   };
 }
@@ -1452,5 +1469,114 @@ describe('ClientAccount: “I’m fasting” (the trainee fix plan’s CX38a ite
 
     expect(box(host)!.checked).toBe(true);
     expect(host.querySelector('[data-fasting-lines]')).not.toBeNull();
+  });
+});
+
+describe('ClientAccount: TB Gym’s WhatsApp (the trainee fix plan’s CX30)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const inHouse = { memberships: [HOUSE], selected: HOUSE.tenantId };
+  const textOf = (element: Element | null | undefined) =>
+    (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const HOURS = 'Mon to Sat, 9:00 to 18:00';
+  const CONTACT: HouseContact = {
+    number: '+96170123456',
+    href: 'https://wa.me/96170123456',
+    hours: HOURS,
+  };
+  const MEMBERSHIP =
+    'Hi TB Gym, I have a question about my membership.\n\nPlease don’t send health details on WhatsApp.';
+  const item = (host: HTMLElement) => host.querySelector<HTMLLIElement>('li[data-whatsapp-item]');
+
+  it('gives a trainee of TB Gym’s own space, Max included, a row under Membership that opens a chat', async () => {
+    for (const self of ['trainee', 'max'] as const) {
+      const { fixture, host, housePlans } = await render({
+        ...inHouse,
+        self,
+        houseContact: CONTACT,
+      });
+      // The row is a lazy part of its own, drawn once its read answers.
+      await settle(fixture);
+
+      const li = item(host)!;
+      expect(li.hidden, self).toBe(false);
+      // Right under Membership, in Account's list.
+      expect(li.previousElementSibling?.querySelector('a[href="/plan"]')).not.toBeNull();
+      expect(li.closest('section[aria-labelledby="me-account"]')).not.toBeNull();
+      const row = li.querySelector<HTMLAnchorElement>('a.row[data-whatsapp-row]')!;
+      expect(textOf(row.querySelector('strong'))).toBe('Questions about your plan or paying?');
+      expect(textOf(row.querySelector('small'))).toBe(`WhatsApp TB Gym at +96170123456 · ${HOURS}`);
+      // Its name says it all, the new tab too.
+      expect(textOf(row)).toBe(
+        `Questions about your plan or paying?, WhatsApp TB Gym at +96170123456 · ${HOURS} (opens in a new tab)`,
+      );
+      expect(row.getAttribute('href')).toBe(
+        `https://wa.me/96170123456?text=${encodeURIComponent(MEMBERSHIP)}`,
+      );
+      expect(row.getAttribute('target')).toBe('_blank');
+      expect(row.getAttribute('rel')).toBe('noopener noreferrer');
+      const number = row.querySelector('.number')!;
+      expect(number.getAttribute('dir')).toBe('ltr');
+      expect(number.getAttribute('translate')).toBe('no');
+      expect(row.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
+      // Outside the link, under the row: words, not an alert.
+      expect(textOf(li.querySelector('p.row-note'))).toBe(
+        'Please don’t send health details on WhatsApp.',
+      );
+      expect(row.contains(li.querySelector('p.row-note'))).toBe(false);
+      expect(li.querySelector('[role], [aria-live]')).toBeNull();
+      expect(housePlans.plans).toHaveBeenCalledTimes(1);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('says the number alone when no hours are set', async () => {
+    const { fixture, host } = await render({
+      ...inHouse,
+      self: 'trainee',
+      houseContact: { ...CONTACT, hours: null },
+    });
+    await settle(fixture);
+
+    expect(textOf(item(host)!.querySelector('small'))).toBe('WhatsApp TB Gym at +96170123456');
+  });
+
+  it('keeps the item hidden while the read is out, and with no contact or a failed read', async () => {
+    const reading = new Subject<HousePlans>();
+    const out = await render({ ...inHouse, self: 'trainee', houseContact: reading });
+    expect(item(out.host)!.hidden).toBe(true);
+    reading.next({ contact: CONTACT } as HousePlans);
+    reading.complete();
+    await settle(out.fixture);
+    expect(item(out.host)!.hidden).toBe(false);
+    TestBed.resetTestingModule();
+
+    for (const houseContact of [null, 'fails'] as const) {
+      const { fixture, host, housePlans } = await render({
+        ...inHouse,
+        self: 'trainee',
+        houseContact,
+      });
+      await settle(fixture);
+      expect(item(host)!.hidden, String(houseContact)).toBe(true);
+      expect(item(host)!.querySelector('a, p'), String(houseContact)).toBeNull();
+      expect(housePlans.plans).toHaveBeenCalledTimes(1);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('reads nothing for a coach’s client, outside TB Gym’s own space, or while the profile cannot be read', async () => {
+    for (const visit of [
+      { ...inHouse, houseContact: CONTACT },
+      { self: 'trainee' as const, houseContact: CONTACT },
+      { ...inHouse, self: 'unreadable' as const, houseContact: CONTACT },
+    ]) {
+      const { fixture, host, housePlans } = await render(visit);
+      await settle(fixture);
+      expect(item(host)).toBeNull();
+      expect(host.textContent).not.toContain('WhatsApp');
+      expect(housePlans.plans).not.toHaveBeenCalled();
+      TestBed.resetTestingModule();
+    }
   });
 });

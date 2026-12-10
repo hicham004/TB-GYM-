@@ -1612,6 +1612,153 @@ test('/train names TB Gym’s coach first under the first screen once read, open
   });
 });
 
+/** TB Gym's own WhatsApp, as the status read names it while sign-up is open or full (CX30, CLI-024). */
+const HOUSE_CONTACT = { whatsAppNumber: '+96170123456', hours: 'Mon to Sat, 9:00 to 18:00' };
+/** The chat a line opens: its ready message, then the health line after a blank line (CX30). */
+const houseChat = (message: string) =>
+  `https://wa.me/96170123456?text=${encodeURIComponent(
+    `${message}\n\nPlease don’t send health details on WhatsApp.`,
+  )}`;
+const JOIN_LINE =
+  'Questions first? WhatsApp us at +96170123456 (opens in a new tab) · Mon to Sat, 9:00 to 18:00.';
+
+test('/train says TB Gym’s WhatsApp just before the clock while open, in the website link’s place while full, and the website’s link while closed, at 390px, at 200% text on 360px and on a dark phone (CX30)', async ({
+  page,
+}) => {
+  let status: object = openStatus({ contact: HOUSE_CONTACT });
+  await asVisitor(page, () => status, [], {
+    'GET /api/website/settings': (route) => json(route, 200, WEBSITE_WITH_WHATSAPP),
+  });
+  await open(page, '/train', 390);
+
+  const line = page.locator('app-house-whatsapp');
+  await expect(line).toHaveCount(1);
+  // Among the lines the read brings, just before the clock: nothing above it moves when it arrives.
+  await expect(page.locator('.train-below > app-house-whatsapp + .auth-notes')).toHaveCount(1);
+  await expect(line.locator('p')).toHaveText([
+    JOIN_LINE,
+    'Please don’t send health details on WhatsApp.',
+  ]);
+  const number = line.getByRole('link', { name: '+96170123456 (opens in a new tab)' });
+  await expect(number).toHaveAttribute(
+    'href',
+    houseChat('Hi TB Gym, I have a question about joining.'),
+  );
+  await expect(number).toHaveAttribute('target', '_blank');
+  await expect(number).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.getByText('Write to us on WhatsApp')).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await expectAccessible(page);
+  await line.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: test.info().outputPath('cx30-train-open-390.png'),
+    fullPage: true,
+  });
+
+  // Full: where the website's link stood, under the state's sentence; the website's link is not drawn.
+  status = { ...FULL, contact: HOUSE_CONTACT };
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-full]')).toBeVisible();
+  await expect(line).toHaveCount(1);
+  await expect(page.locator('[data-status="Full"] > [data-full] + app-house-whatsapp')).toHaveCount(
+    1,
+  );
+  await expect(line.locator('p').first()).toHaveText(JOIN_LINE);
+  await expect(page.getByText('Write to us on WhatsApp')).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await expectAccessible(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx30-train-full-390.png'),
+    fullPage: true,
+  });
+
+  // Full with the house's number empty, and closed always, keep the website's own link (L143).
+  status = FULL;
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-full]')).toBeVisible();
+  await expect(page.locator('[data-whatsapp] a')).toHaveAttribute('href', WHATSAPP_LINK);
+  await expect(line).toHaveCount(0);
+  status = CLOSED;
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-closed]')).toBeVisible();
+  await expect(page.locator('[data-whatsapp] a')).toHaveAttribute('href', WHATSAPP_LINK);
+  await expect(line).toHaveCount(0);
+  await expect(page.getByText('+96170123456')).toHaveCount(0);
+
+  status = openStatus({ contact: HOUSE_CONTACT });
+  await open(page, '/train', 360);
+  await bigText(page);
+  await expect(line).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectNoOverlappingWords(page);
+  // The number never breaks: one line box.
+  const numberBox = await line
+    .locator('[dir="ltr"]')
+    .evaluate((span) => span.getClientRects().length);
+  expect(numberBox).toBe(1);
+  await line.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('cx30-train-open-200-360.png') });
+
+  // A dark phone: the line keeps the light page's ink.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, '/train', 390);
+  await expect(line).toBeVisible();
+  expect(await number.evaluate((link) => getComputedStyle(link).color)).toBe('rgb(21, 61, 51)');
+  await expectAccessible(page);
+  await line.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('cx30-train-open-dark-390.png') });
+});
+
+test('Check your email names TB Gym’s WhatsApp last, after Send it again, and again after a reload (CX30)', async ({
+  page,
+}) => {
+  await asVisitor(page, () => openStatus({ contact: { ...HOUSE_CONTACT, hours: null } }));
+  await open(page, '/train/sign-up', 390);
+  await expect(page.locator('app-house-whatsapp')).toHaveCount(0);
+  await fillForm(page);
+  await page.getByRole('button', { name: 'Email me the link' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check your email.');
+
+  const answer = page.locator('[data-registered]');
+  const line = answer.locator('app-confirmation-link-resend + app-house-whatsapp');
+  await expect(line.locator('p')).toHaveText([
+    'Still nothing after 5 minutes? WhatsApp us at +96170123456 (opens in a new tab).',
+    'Please don’t send health details on WhatsApp.',
+  ]);
+  await expect(answer.locator(':scope > :last-child')).toHaveJSProperty(
+    'tagName',
+    'APP-HOUSE-WHATSAPP',
+  );
+  await expect(answer.getByRole('link')).toHaveAttribute(
+    'href',
+    houseChat('Hi TB Gym, I signed up, but the email with my link hasn’t come.'),
+  );
+  await expectNoHorizontalOverflow(page);
+  await expectAccessible(page);
+  await page.screenshot({ path: test.info().outputPath('cx30-check-email-390.png') });
+
+  await page.reload();
+  await ready(page);
+  const earlier = page.locator('[data-sent-earlier]');
+  await expect(earlier.locator('[data-resend-page] + app-house-whatsapp')).toHaveCount(1);
+  await expect(earlier.locator('app-house-whatsapp p').first()).toHaveText(
+    'Still nothing after 5 minutes? WhatsApp us at +96170123456 (opens in a new tab).',
+  );
+
+  await page.setViewportSize({ width: 360, height: 780 });
+  await bigText(page);
+  await expectNoHorizontalOverflow(page);
+  await expectNoOverlappingWords(page);
+  await expectAccessible(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx30-check-email-200-360.png'),
+    fullPage: true,
+  });
+});
+
 /** Today's waiting screen in the given state: its words, and the tap or the clock line it carries. */
 async function expectWaiting(page: Page, status: keyof typeof WAITING): Promise<Locator> {
   const waiting = page.locator('[data-trainee-waiting]');

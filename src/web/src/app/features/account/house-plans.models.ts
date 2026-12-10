@@ -89,9 +89,9 @@ export interface HouseAsk {
 }
 
 /**
- * TB Gym's WhatsApp, which the server sends only while the trainee may need it (D11, SUB-020): an ask open, or a
- * Pro+ or Max plan not cancelled that is still to end. The page shows it where the server sends it and never works
- * the rule out itself.
+ * TB Gym's WhatsApp, which the server sends to every trainee of the house who is not blocked, once the number is
+ * set (SUB-020; decision D11, widened by the owner's Q2 (a), trainee plan CX30). The page shows it where the server
+ * sends it and never works the rule out itself.
  */
 export interface HouseContact {
   /** "+96170123456", in international form as the admin entered it. */

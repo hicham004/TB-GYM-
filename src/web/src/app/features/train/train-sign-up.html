@@ -76,6 +76,10 @@
                 i18n-label
                 justSent
               />
+              <!-- TB Gym's WhatsApp (CX30, L145), after Send it again, from the status read the form made. -->
+              @if (contact(); as line) {
+                <app-house-whatsapp kind="no-email" [contact]="line" [message]="noEmailMessage" />
+              }
               @if (result.developmentConfirmationUrl) {
                 <a
                   appButton
@@ -346,5 +350,9 @@
       <span i18n>Not there?</span>
       <a class="auth-link" routerLink="/auth/confirmation-link" i18n>Send it again</a>
     </p>
+    <!-- TB Gym's WhatsApp (CX30, L145), last, once the status read names it. -->
+    @if (contact(); as line) {
+      <app-house-whatsapp kind="no-email" [contact]="line" [message]="noEmailMessage" />
+    }
   </div>
 </ng-template>

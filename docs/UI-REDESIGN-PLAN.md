@@ -3439,8 +3439,9 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
 - Get help (`/get-help`, CX17b1b): any client's page, in the person's light or dark with no serif word: "Get help",
   "If food or training feels out of control, you don't have to figure it out alone.", "Signs to watch for" (four),
   "If any of these sounds like you, talk to a doctor.", the National Lifeline's sentence with "Call 1564" (`tel:1564`,
-  the page's one filled button), and in TB Gym's own space Membership's WhatsApp sentence with the health line where
-  the house's plans read sends a contact. It lights no place in the dock. Linked from Food's foot and from Me.
+  the page's one filled button), and in TB Gym's own space TB Gym's WhatsApp, "Questions about TB Gym's plans or
+  paying? Message TB Gym on WhatsApp at {number} · {hours}." with the health line, where the house's plans read sends
+  a contact (since CX30 to every trainee not blocked). It lights no place in the dock. Linked from Food's foot and Me.
 
 **M5. Progress**
 - A hero **weight trend chart** with a weekly-average band and a range switch (4 w / 12 w / All).
@@ -3605,6 +3606,12 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   Ask your doctor before training while fasting.", "Feel faint, shaky or confused? Stop training at once." and
   "Sources: Aspetar's Ramadan guidelines · The British Dietetic Association", two links opening outside the app. Its
   own lazy component (`features/fasting/fasting-switch.ts`); a coach's client has none.
+- Trainee fix plan CX30 (the owner's Q2 (a)): a trainee of TB Gym's own space, Max included, has in Account, right
+  under Membership, a row "Questions about your plan or paying?" / "WhatsApp TB Gym at {number} · {hours}" (the
+  `messages` icon, no chevron), one link opening a chat outside the app with the membership message, and "Please don't
+  send health details on WhatsApp." under the row, outside the link. Its own lazy component
+  (`features/account/me-whatsapp.ts`) reads the plans read once Me is drawn; its row stays hidden while the read is
+  out, on a failure, or with no contact (a blocked trainee, an empty number). A coach's client has none.
 
 **My plan and Membership (`/plan`; critique B10a, notes plan N9c2, trainee fix plan CX02b)**
 - A coach's client reads My plan: each plan's brand card (its name, dates, what's included, Sessions so far for a
@@ -3620,13 +3627,19 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   with the muted "Paying opens soon" in place of its Ask for and Max with no "You can still ask" line: nothing opens or
   is sent. Max's group shows TB Gym's coach's card under the plan's name once the house's settings hold the name
   (trainee fix plan CX19c, Q2 (a); the Max application, until CX40 redraws it).
-- TB Gym's WhatsApp (D11), while the house sends it, once on the page: on the open ask, else under the first paid plan
-  still to end, else after the plans; "Something wrong, or it's taking long?" once the money was said sent, else
-  "Questions about your plan?", then the hours and "Please don't send health details on WhatsApp." The number is a
-  `wa.me` link that opens outside the app.
+- TB Gym's WhatsApp (D11, widened by the owner's Q2 (a), trainee fix plan CX30), whenever the house sends it (every
+  trainee not blocked), once on the page: on the open ask, else under the first paid plan still to end, else at the
+  foot of Plans you can add, else under Free's row; "Something wrong, or it's taking long?" once the money was said
+  sent, "Questions about your plan?" on the ask or under a plan, else "Questions about TB Gym's plans or paying?",
+  then the hours and "Please don't send health details on WhatsApp." The number is a `wa.me` link that opens a chat
+  outside the app with a ready message (paying for {plan}, the money sent for {plan}, my membership, TB Gym's plans),
+  drawn by one shared line (`features/account/house-whatsapp.ts`). The "Ask for" sheet says "Questions first? Ask us on
+  WhatsApp at {number} · {hours}." and the "I've paid" sheet "Questions? Ask us on WhatsApp at …", above their
+  buttons, both with the paying message.
 - The page reads again, quietly, when it is shown again and when a notice arrives while it is open, so a booked or
-  closed ask never still offers I've paid; a quiet read that fails keeps what is shown, and a new ask reads the house
-  again for the contact. The trainee's part is a lazy component, downloaded by trainees alone.
+  closed ask never still offers I've paid; a quiet read that fails keeps what is shown. Since CX30 a new ask reads
+  nothing more: the contact the page holds moves onto it. The trainee's part is a lazy component, downloaded by
+  trainees alone.
 
 **Notifications (coach and client, R5.1c)**
 - Reached from the bell in the coach's top bar and on the client's Today. One screen for both, in
@@ -3720,6 +3733,13 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   workouts" after the password), then "No card…" and Sign in as before. Its title and preview read "Your first
   week of training, free · TB Gym" over a new picture at the same address. Full, closed and someone signed in keep
   their states, and CX19c's card stays first below the first screen.
+  Since the trainee fix plan's CX30 (the owner's Q2 (a)) TB Gym's own WhatsApp shows once the live read sends it (open
+  or full, the house's number set): "Questions first? WhatsApp us at {number} · {hours}." with "Please don't send
+  health details on WhatsApp.", its chat opening on the joining message, just before the clock line (the person
+  training here too), and while full in place of the website's "Write to us on WhatsApp"; full with the house's number
+  empty, and closed always, keep the website's link. Check your email (the form's answer, and the page `?sent=1` opens)
+  ends with "Still nothing after 5 minutes? WhatsApp us at {number} · {hours}.", after Send it again, with the
+  no-email message: a later rewrite of the page keeps that line last.
 
 ---
 
@@ -3787,6 +3807,7 @@ appendix A.
 | `SelfServeTarget`, `OwnNutritionTarget` *(CX39a)*; the coach's "About {name}" | Your numbers, How this was worked out, Change your answers, Your daily target, Work out my target; Sex used by the formula, Your kind of day ("On your feet"), Steps a day, on average, Workouts a week, Your goal, Your pace *(Food; CX17b2)* |
 | `PersonChosenTarget` *(CX39a)* | Use my own number, Your own number, Use this number *(Food; CX17b2)* |
 | Back to Today *(Meals' closed card)*; Meal plans come with Max *(Progress's foot)* | Open Food first, then Back to Today; "… coached by TB Gym. Open Food" *(a trainee on Free or Pro; CX17b1b)* |
+| `HouseContact`, `TraineeSignUpContactView`, a `wa.me` link *(D11)* | "WhatsApp us at {number}" (`/train`, Check your email), "Ask us on WhatsApp at {number}" (the plan sheets), "Message TB Gym on WhatsApp at {number}" (Membership, Get help), "WhatsApp TB Gym at {number}" (Me), each with "Please don't send health details on WhatsApp."; never a button *(trainee fix plan CX30)* |
 | The plate guide, hand portions, food exchange *(the coachless plan; Hoteit et al.; the Cedar Food Guide)* | Your plate, Protein today, Ten Lebanese dishes, Lebanon's food guide *(Food on Pro and Max)*; More in Food *(Today's plate line; CX17c)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a

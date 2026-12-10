@@ -50,6 +50,13 @@ import {
   type OpenAskCard,
 } from './house-plans.models';
 import { HouseCoachCard } from '../house/house-coach-card';
+import {
+  HouseWhatsApp,
+  messagePlan,
+  whatsAppMessages,
+  type HouseWhatsAppKind,
+  type SheetWhatsApp,
+} from './house-whatsapp';
 import { OwnPlanCard } from './own-plan-card';
 
 /** Where the house's part of the page stands: none outside it (the server's 404), or its read. */
@@ -60,8 +67,11 @@ interface Closable {
   close(result?: unknown): void;
 }
 
-/** Which of TB Gym's two WhatsApp sentences a place on the page says (CX02b, D11). */
-type ContactKind = 'trouble' | 'questions';
+/** What TB Gym's WhatsApp says where it shows on the page, and the message its chat opens with (CX30). */
+interface ContactSays {
+  readonly kind: HouseWhatsAppKind;
+  readonly message: string;
+}
 
 /** The plan statuses TB Gym's WhatsApp sits under: a plan still to end, waiting, running, paused or to come. */
 const STILL_TO_END: ReadonlySet<string> = new Set([
@@ -77,7 +87,8 @@ const STILL_TO_END: ReadonlySet<string> = new Set([
  * as one row, the plans TB Gym sells with "Ask for" on each option ("Paying opens soon" while asks are closed,
  * the coachless plan's default 5), and the asks TB Gym booked or closed. The
  * house's prices and words come from `GET /api/house-plans/me` alone; a coach's client never reads it. TB Gym's
- * WhatsApp shows once, where the server sends it (D11): on the open ask, else under the plan still to end.
+ * WhatsApp shows once, wherever the server sends it (SUB-020, CX30): on the open ask, else under the plan still to
+ * end, else at the foot of the plans to add, else under Free. The two sheets name it too.
  *
  * While every place on Max is taken (N9c5a), Max's options say an ask waits in line, and an ask waiting for its
  * place shows neither where to send the money nor "I've paid" until the server says one is open.
@@ -93,6 +104,7 @@ const STILL_TO_END: ReadonlySet<string> = new Set([
     HouseCoachCard,
     HousePlanAskSheet,
     HousePlanPaidSheet,
+    HouseWhatsApp,
     NgTemplateOutlet,
     OwnPlanCard,
     RouterLink,
@@ -176,18 +188,55 @@ export class HouseMembership {
   });
   protected readonly contact = computed(() => this.house()?.contact ?? null);
   /**
-   * Where TB Gym's WhatsApp shows, once on the page (D11): on the open ask; else under the first plan still to
-   * end (its id); else, should the server send it with neither on the page, after the plans ('plans').
+   * Where TB Gym's WhatsApp shows, once on the page (SUB-020, CX30): on the open ask; else under the first plan
+   * still to end (its id); else at the foot of the plans to add ('add'); else under Free's row ('free').
    */
   protected readonly contactPlace = computed<string | null>(() => {
     if (this.contact() === null) return null;
     if (this.openAsk() !== null) return 'ask';
-    return this.plans().find((plan) => STILL_TO_END.has(plan.status))?.id ?? 'plans';
+    const plan = this.plans().find((item) => STILL_TO_END.has(item.status));
+    if (plan) return plan.id;
+    return this.groups().length > 0 ? 'add' : 'free';
   });
-  /** Once the money was said sent, the line asks whether something went wrong; otherwise it takes questions. */
-  protected readonly contactKind = computed<ContactKind>(() =>
-    this.openAsk()?.state === 'MoneySent' ? 'trouble' : 'questions',
-  );
+  /**
+   * The open ask's plan as its ready messages name it: the tier's name from the one source, else its own name.
+   */
+  private readonly openAskPlan = computed(() => {
+    const house = this.house();
+    const ask = house ? openAskOf(house.asks) : null;
+    return ask ? messagePlan(ask.tier, ask.planName) : null;
+  });
+  /**
+   * What the line says where it shows (CX30 item 6): on the open ask, whether something went wrong once the money
+   * was said sent, else questions about the plan, each with its paying or sent message; under a plan still to
+   * end, questions about the plan with the membership message; elsewhere the third sentence, with the plans one.
+   */
+  protected readonly contactSays = computed<ContactSays | null>(() => {
+    const place = this.contactPlace();
+    if (place === null) return null;
+    if (place === 'ask') {
+      const plan = this.openAskPlan() ?? '';
+      return this.openAsk()?.state === 'MoneySent'
+        ? { kind: 'trouble', message: whatsAppMessages.sent(plan) }
+        : { kind: 'plan', message: whatsAppMessages.paying(plan) };
+    }
+    if (place === 'add' || place === 'free') {
+      return { kind: 'plans', message: whatsAppMessages.plans() };
+    }
+    return { kind: 'plan', message: whatsAppMessages.membership() };
+  });
+  /** The plan the ask sheet confirms, as its ready message names it. */
+  private readonly choicePlan = signal('');
+  /** The ask sheet's line: questions first, about paying for the plan it confirms. */
+  protected readonly askWhatsApp = computed<SheetWhatsApp | null>(() => {
+    const contact = this.contact();
+    return contact ? { contact, message: whatsAppMessages.paying(this.choicePlan()) } : null;
+  });
+  /** The "I've paid" sheet's line, about paying for the open ask's plan. */
+  protected readonly paidWhatsApp = computed<SheetWhatsApp | null>(() => {
+    const contact = this.contact();
+    return contact ? { contact, message: whatsAppMessages.paying(this.openAskPlan() ?? '') } : null;
+  });
 
   constructor() {
     void this.read(false);
@@ -222,6 +271,7 @@ export class HouseMembership {
 
   protected openAskSheet(group: HousePlanGroup, option: HouseOption): void {
     this.choice.set({ planName: group.name, option, waitingForPlace: group.placeLine !== null });
+    this.choicePlan.set(messagePlan(group.tier, group.name));
     this.show(this.askSheet(), $localize`Ask for ${group.name}:plan:`);
   }
 
@@ -237,8 +287,8 @@ export class HouseMembership {
    * server's answer, not the option: asking again for the option already asked answers with that ask.
    */
   protected asked(ask: HouseAsk | null, sheet: Closable): void {
-    // A read held back while the sheet was open starts as it closes.
-    const readOnClose = this.rereadOnClose !== null;
+    // A read held back while the sheet was open starts as it closes. TB Gym's WhatsApp needs none since CX30:
+    // the contact the page holds does not wait for an ask, and moves onto the new one.
     sheet.close();
     if (!ask) return;
     this.putAsk(ask);
@@ -249,8 +299,6 @@ export class HouseMembership {
         : $localize`Asked. Send the money by Whish, then tell TB Gym here.`,
     );
     this.focusAskNews();
-    // TB Gym's WhatsApp comes with an open ask (D11): the house is read again, quietly, to bring it.
-    if (!readOnClose && this.contact() === null) void this.read(true, true);
   }
 
   /** The "I've paid" sheet closed: with the ask said paid, its card says so and takes focus. */

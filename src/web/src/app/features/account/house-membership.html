@@ -107,9 +107,6 @@
       <ng-container *ngTemplateOutlet="contactLines" />
     }
   }
-  @if (contactPlace() === 'plans') {
-    <ng-container *ngTemplateOutlet="contactLines" />
-  }
   <!-- Free, TB Gym's own plan, as one row under the paid ones: it never ends, and keeps running beside them. -->
   @let freeRow = free();
   <section
@@ -121,6 +118,9 @@
     <h2 class="free-line" id="free-line">{{ freeRow.line }}</h2>
     <p class="free-note">{{ freeRow.note }}</p>
   </section>
+  @if (contactPlace() === 'free') {
+    <ng-container *ngTemplateOutlet="contactLines" />
+  }
   @if (houseState() === 'error') {
     <!-- Only the house's part failed: the plans above stay. -->
     <div class="panel load-failed" data-house-failed>
@@ -207,6 +207,9 @@
           }
         </article>
       }
+      @if (contactPlace() === 'add') {
+        <ng-container *ngTemplateOutlet="contactLines" />
+      }
     </section>
   }
   @if (earlier().length > 0) {
@@ -238,55 +241,17 @@
   }
 }
 
-<!-- TB Gym's WhatsApp (D11), once on the page: the number is text and a wa.me link, the hours as typed. -->
+<!-- TB Gym's WhatsApp (SUB-020, CX30), once on the page, through the line drawn alike everywhere. -->
 <ng-template #contactLines>
   @if (contact(); as line) {
-    <div class="contact" [class.contact--brand]="contactPlace() === 'ask'" data-contact>
-      <p>
-        @if (contactKind() === 'trouble') {
-          @if (line.hours; as hours) {
-            <ng-container i18n
-              >Something wrong, or it’s taking long? Message TB Gym on WhatsApp at
-              <a class="contact-number" [href]="line.href" target="_blank" rel="noopener noreferrer"
-                ><span dir="ltr" translate="no">{{ line.number }}</span
-                ><span class="tb-visually-hidden"> (opens in a new tab)</span></a
-              >
-              · <bdi dir="auto">{{ hours }}</bdi
-              >.</ng-container
-            >
-          } @else {
-            <ng-container i18n
-              >Something wrong, or it’s taking long? Message TB Gym on WhatsApp at
-              <a class="contact-number" [href]="line.href" target="_blank" rel="noopener noreferrer"
-                ><span dir="ltr" translate="no">{{ line.number }}</span
-                ><span class="tb-visually-hidden"> (opens in a new tab)</span></a
-              >.</ng-container
-            >
-          }
-        } @else {
-          @if (line.hours; as hours) {
-            <ng-container i18n
-              >Questions about your plan? Message TB Gym on WhatsApp at
-              <a class="contact-number" [href]="line.href" target="_blank" rel="noopener noreferrer"
-                ><span dir="ltr" translate="no">{{ line.number }}</span
-                ><span class="tb-visually-hidden"> (opens in a new tab)</span></a
-              >
-              · <bdi dir="auto">{{ hours }}</bdi
-              >.</ng-container
-            >
-          } @else {
-            <ng-container i18n
-              >Questions about your plan? Message TB Gym on WhatsApp at
-              <a class="contact-number" [href]="line.href" target="_blank" rel="noopener noreferrer"
-                ><span dir="ltr" translate="no">{{ line.number }}</span
-                ><span class="tb-visually-hidden"> (opens in a new tab)</span></a
-              >.</ng-container
-            >
-          }
-        }
-      </p>
-      <p i18n>Please don’t send health details on WhatsApp.</p>
-    </div>
+    @if (contactSays(); as says) {
+      <app-house-whatsapp
+        [kind]="says.kind"
+        [contact]="line"
+        [message]="says.message"
+        [onBrand]="contactPlace() === 'ask'"
+      />
+    }
   }
 </ng-template>
 
@@ -295,6 +260,7 @@
   @if (choice(); as picked) {
     <app-house-plan-ask-sheet
       [choice]="picked"
+      [whatsApp]="askWhatsApp()"
       (busyChange)="sheetBusy.set($event)"
       (stale)="markStale()"
       (closed)="asked($event, sheet)"
@@ -306,6 +272,7 @@
   @if (paying(); as ask) {
     <app-house-plan-paid-sheet
       [ask]="ask"
+      [whatsApp]="paidWhatsApp()"
       (busyChange)="sheetBusy.set($event)"
       (stale)="markStale()"
       (closed)="paid($event, sheet)"

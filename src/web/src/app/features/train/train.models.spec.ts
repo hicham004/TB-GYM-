@@ -54,6 +54,7 @@ describe('toTrainSignUp', () => {
       caller: null,
       waitingUntil: null,
       coach: null,
+      contact: null,
     });
   });
 
@@ -87,6 +88,25 @@ describe('toTrainSignUp', () => {
     expect(toTrainSignUp({ status: 'Open', coach: { ...coach, firstName: ' ' } }).coach).toBeNull();
   });
 
+  it('keeps TB Gym’s WhatsApp while open or full, trimmed, with its hours or none, and never while closed (CX30)', () => {
+    const contact = { whatsAppNumber: ' +96170123456 ', hours: ' Mon to Sat, 9:00 to 18:00 ' };
+    const kept = { number: '+96170123456', hours: 'Mon to Sat, 9:00 to 18:00' };
+
+    expect(toTrainSignUp({ status: 'Open', contact }).contact).toEqual(kept);
+    expect(toTrainSignUp({ status: 'Full', contact }).contact).toEqual(kept);
+    expect(toTrainSignUp({ status: 'Closed', contact }).contact).toBeNull();
+    expect(toTrainSignUp({ status: 'Open', contact: null }).contact).toBeNull();
+    expect(toTrainSignUp({ status: 'Open' }).contact).toBeNull();
+    expect(toTrainSignUp({ status: 'Open', contact: { ...contact, hours: ' ' } }).contact).toEqual({
+      number: '+96170123456',
+      hours: null,
+    });
+    // A number with no wa.me address shows as none, so the page keeps what it showed before.
+    expect(
+      toTrainSignUp({ status: 'Full', contact: { whatsAppNumber: '+12345', hours: null } }).contact,
+    ).toBeNull();
+  });
+
   it('reads the age whether the server writes it as a number or as text, and drops one that is no number', () => {
     const age = (minimumAge: TraineeSignUpStatusView['minimumAge']) =>
       toTrainSignUp({ status: 'Open', minimumAge }).minimumAge;
@@ -111,6 +131,7 @@ describe('CLOSED_SIGN_UP', () => {
       caller: null,
       waitingUntil: null,
       coach: null,
+      contact: null,
     });
   });
 });

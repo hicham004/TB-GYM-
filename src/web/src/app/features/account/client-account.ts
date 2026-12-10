@@ -38,6 +38,7 @@ import { FOUNDING_COACH, FOUNDING_COACH_LINE } from '../billing/founding.models'
 import { FastingSwitch } from '../fasting/fasting-switch';
 import { InstallCard } from '../install/install-card';
 import { CloseAccount } from './close-account';
+import { MeWhatsApp } from './me-whatsapp';
 
 /** What a control follows: the account's value, and whether a save is still on its way. */
 interface Behind<T> {
@@ -69,6 +70,7 @@ interface Behind<T> {
     FastingSwitch,
     Icon,
     InstallCard,
+    MeWhatsApp,
     NgTemplateOutlet,
     RouterLink,
     SegmentedControl,
@@ -136,6 +138,12 @@ export class ClientAccount {
       .find((membership) => membership.tenantId === this.tenants.selectedTenantId());
     return open?.isHouse === true && open.role === 'Client';
   });
+  /**
+   * TB Gym's WhatsApp row (CX30): asked for a self-directed trainee of TB Gym's own space, Max included, never for
+   * a coach's client. Its list item stays hidden until the row's own read sends a contact.
+   */
+  protected readonly whatsAppAsked = computed(() => this.inHouse() && this.membership());
+  protected readonly whatsAppShown = signal(false);
   /** Whether the server shows the coach's Founding coach badge to this client (N3b). */
   protected readonly coachFounding = signal(false);
   protected readonly foundingCoach = FOUNDING_COACH;

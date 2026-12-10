@@ -29,6 +29,7 @@ const OPEN: TrainSignUp = {
   caller: null,
   waitingUntil: null,
   coach: null,
+  contact: null,
 };
 
 const FULL: TrainSignUp = { ...OPEN, status: 'Full', opensAgainOn: '2026-11-23', formStamp: null };
@@ -1015,6 +1016,93 @@ describe('Train', () => {
         expect(host.textContent).not.toContain('WhatsApp');
         TestBed.resetTestingModule();
       }
+    });
+  });
+  // Trainee fix plan CX30 (the owner's Q2 (a)): TB Gym's own WhatsApp, from the status read, while open or full.
+  describe('TB Gym’s WhatsApp', () => {
+    const CONTACT = { number: '+96170123456', hours: 'Mon to Sat, 9:00 to 18:00' };
+    const LINE = `Questions first? WhatsApp us at ${CONTACT.number} (opens in a new tab) · ${CONTACT.hours}.`;
+    const JOINING =
+      'Hi TB Gym, I have a question about joining.\n\nPlease don’t send health details on WhatsApp.';
+    const houseLine = (host: HTMLElement) => host.querySelector<HTMLElement>('app-house-whatsapp');
+
+    it('says “Questions first?” once the read sends it while open, just before the clock, with the joining message', async () => {
+      const { host, settings } = await render({ ...OPEN, contact: CONTACT });
+
+      const line = houseLine(host)!;
+      expect(host.querySelectorAll('[data-contact]').length).toBe(1);
+      expect(textOf(line.querySelector('p'))).toBe(LINE);
+      expect(textOf(line.querySelectorAll('p')[1])).toBe(
+        'Please don’t send health details on WhatsApp.',
+      );
+      expect(line.querySelector('a')?.getAttribute('href')).toBe(
+        `https://wa.me/96170123456?text=${encodeURIComponent(JOINING)}`,
+      );
+      // Among the lines the read brings, just before the clock: nothing above it moves when it arrives.
+      expect(line.parentElement?.classList).toContain('train-below');
+      expect(line.nextElementSibling?.classList).toContain('auth-notes');
+      expect(host.querySelector('[data-whatsapp]')).toBeNull();
+      expect(settings.read).not.toHaveBeenCalled();
+    });
+
+    it('stands where the website’s link stood while full, for a visitor and for someone signed in or waiting, and never reads the website’s', async () => {
+      for (const [user, caller] of [
+        [null, null],
+        [MEMBER, null],
+        [MEMBER, 'Waiting'],
+      ] as const) {
+        const { host, settings } = await render(
+          { ...FULL, caller, contact: { ...CONTACT, hours: null } },
+          { user, whatsApp: WHATSAPP, held: WHATSAPP },
+        );
+
+        const line = houseLine(host)!;
+        const why = `${user?.id} ${caller}`;
+        expect(query(host, '[data-status="Full"]').contains(line), why).toBe(true);
+        expect(line.previousElementSibling?.matches('[data-full], [data-waiting]'), why).toBe(true);
+        expect(textOf(line.querySelector('p')), why).toBe(
+          `Questions first? WhatsApp us at ${CONTACT.number} (opens in a new tab).`,
+        );
+        expect(host.querySelector('[data-whatsapp]'), why).toBeNull();
+        expect(host.querySelectorAll('[data-contact]').length, why).toBe(1);
+        expect(settings.read, why).not.toHaveBeenCalled();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('says it to someone already training here too, just before the clock', async () => {
+      for (const status of ['Open', 'Full'] as const) {
+        const { host } = await render(
+          { ...OPEN, status, caller: 'Joined', contact: CONTACT },
+          { user: MEMBER },
+        );
+
+        const line = houseLine(host)!;
+        expect(line.parentElement?.classList, status).toContain('train-below');
+        expect(line.nextElementSibling?.classList, status).toContain('auth-notes');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('leaves full with the house’s number empty, and closed, to the website’s link', async () => {
+      for (const answer of [FULL, CLOSED_SIGN_UP]) {
+        const { host, settings } = await render(answer, { whatsApp: WHATSAPP });
+
+        expect(houseLine(host), answer.status).toBeNull();
+        expect(host.querySelector('[data-whatsapp] a')?.getAttribute('href'), answer.status).toBe(
+          WHATSAPP,
+        );
+        expect(settings.read, answer.status).toHaveBeenCalledTimes(1);
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('is never in the build’s HTML, which reads nothing', async () => {
+      const { host, status } = await render({ ...OPEN, contact: CONTACT }, { platform: 'server' });
+
+      expect(status).not.toHaveBeenCalled();
+      expect(houseLine(host)).toBeNull();
+      expect(host.textContent).not.toContain('WhatsApp');
     });
   });
 });

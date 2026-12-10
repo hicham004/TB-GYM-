@@ -7484,7 +7484,7 @@ the go to build the first group.
 | D8 | Is the house billed like a coaching space? | No. It is exempt. | T18 |
 | D9 | Routines on Free? | Three saved routines on Free now, unlimited later with Pro. Changes decision 28. (Recommended: names only.) | T10a, T10b |
 | D10 | What is a personal record? | "Calculate personal best as it is required to be calculated": 110 kg × 15 is a stronger performance than 120 kg × 5. So "PR" is the strongest set by estimated one-rep max, all-time, from every set the person logged. The most weight ever lifted gets its own mark, "Heaviest weight". The estimate's number is hidden on Free. | T12a, T12b |
-| D11 | Can a trainee reach TB Gym? | A WhatsApp number the admin sets shows on My plan while an ask is open or a paid plan runs. The note in a workout becomes a note to self. | T3, T13a, T13b |
+| D11 | Can a trainee reach TB Gym? | A WhatsApp number the admin sets shows on My plan while an ask is open or a paid plan runs. The note in a workout becomes a note to self. Widened by the owner's Q2 (a) of 3 Dec 2026 (CX30): the number shows on `/train` while sign-up is open or full and to every trainee who is not blocked, on Membership, the plan sheets, Me and Get help. | T3, T13a, T13b, CX30 |
 | D12 | Mockups before the build? | No. Build, and the owner judges after. | every row |
 | D13 | A sign-up confirmed on a full week? | Let in automatically when places open, oldest first, and emailed. Changes the "no waitlist" default. | T1a, T1b |
 | D14 | Where do money asks show for staff? | Under Needs you on the coach's Today, and as a filter on Clients. | T14a, T14b |
@@ -7530,7 +7530,7 @@ Every number is a house setting, empty until the platform admin fills it (CLI-02
 | --- | --- | --- | --- |
 | Routines on Free | T10a | 3 (D9) | Routines are switched off |
 | Exercises of one's own | T11 | 7 (D4) | The feature is switched off |
-| Contact WhatsApp | CX02a (was T13a) | The owner's | No contact is shown |
+| Contact WhatsApp | CX02a (was T13a), CX30 | The owner's (TB Gym's WhatsApp Business number) | TB Gym's number shows nowhere (`/train` keeps the website's own while closed) |
 | WhatsApp hours | CX02a | The owner's | The number shows alone |
 | Coach on the card: first name | CX19c | The owner's, with {Coach}'s written yes | No card, no "by {name}" and no photo anywhere |
 | Coach on the card: first line | CX19c | The owner's, with {Coach}'s written yes | The line is left out |
@@ -9523,6 +9523,15 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   chooses (the coachless plan's 3.10 and its safety review S8): the lawyer's words, which no chat writes. The setting
   takes the company's WhatsApp Business number, never a personal phone, and the hours the owner's team answers; empty
   shows TB Gym's number nowhere. Recommendation: both before strangers sign up.
+- **CX30 · Me's row draws no WhatsApp mark.** The row gives no icon. Built: the `messages` icon, no chevron (the link
+  leaves the app; its name ends "(opens in a new tab)"). The other way: WhatsApp's own logo, under Meta's brand rules,
+  or an arrow out of the app. Recommendation: keep; the logo only with Meta's rules read.
+- **CX30 · the page that says email is off.** The row puts the no-email line on Check your email alone. Built: a
+  deployment that sends no email ("Email is off on this server") shows no WhatsApp line. The other way: the same line
+  there. Recommendation: keep; production always sends email.
+- **CX30 · Today while a sign-up waits.** The row names `/train` and its form. Built: Today's waiting screen (T1b),
+  which reads the same status, shows no WhatsApp line. The other way: "Questions first? WhatsApp us at …" there too.
+  Recommendation: add it in the row that next touches that screen.
 - **CX10b** · setting up the house for real waits for {Coach}'s content (the starter and its home version, a clip or a
   link for each move, the photo with a written yes, two card lines, a promise and minutes for each program, about
   thirty standing lines) and for the four questions of 23 November on the partner's sheets (the main demo, the launch
@@ -9762,6 +9771,7 @@ true for all.
 | `features/notifications/notifications.html:75` | "When your coach sets up a program, shares a week or leaves a note on a workout, it shows here." | "News about your plan and your account shows here." | as today |
 | `features/account/client-account.html:103`; `features/notifications/notification-preferences.html:56` | "Emails from your coach and quiet hours"; "Email me about my coaching plan" | For everyone: "Emails about your plan and quiet hours"; "Email me about my plan" | the same |
 | `features/account/client-account.html:191` | "Your coaches" | For everyone: "Where you train" | the same |
+| `features/account/house-whatsapp.ts` (`/train`, Check your email, Membership, the plan sheets, Get help); `me-whatsapp.ts` (Me) | TB Gym's WhatsApp only on Membership while an ask is open or a paid plan runs (D11) | CX30: "Questions first? WhatsApp us at {number} · {hours}." (`/train`); "Still nothing after 5 minutes? WhatsApp us at …" (Check your email); "Questions about TB Gym's plans or paying? Message TB Gym on WhatsApp at …" (Membership with nothing open or running, Get help); "Questions first? Ask us on WhatsApp at …" and "Questions? Ask us on WhatsApp at …" (the two sheets); Me's row "Questions about your plan or paying?" / "WhatsApp TB Gym at {number} · {hours}"; each with "Please don't send health details on WhatsApp." | the same |
 | `features/account/client-account.html` (Me's Account, TB Gym's own space); `features/food/get-help.ts`; `food-page.html` (the foot and the doors) | no row; no page to get help; "General guidance, not medical advice." | CX17b1b: "Get help" / "If food or training feels out of control", opening Get help; the foot's "**Get help**"; on Free "With Pro: protein, carbs and fat." (since CX17b2 "…, and a daily target worked out for you."; since CX17c "…, a daily target worked out for you, and a guide to filling your plate.") with Pro's price line and "Get Pro", and "A meal plan made for you comes with Max." (Pro too) | Get help the same; no door |
 | `features/profile/client-profile.html:21, 25, 32, 35, 63, 67` | "A few short questions so your coach can plan for you. …"; "What your coach knows about you. …"; "Your coach has your answers and can plan around them. …" | "A few short questions about you and your training. Your answers are saved at the end of each step."; "Your details and answers. Change your answers with Edit."; "Your answers are saved. You can change them any time from Me." (CX45b1, for everyone: "saved at the end of each step", "Change your answers with Edit."). Off Max since CX13b2, no steps and no "You're all set": "Your answers" (the tab "Your answers \| TB Gym"), "What you told TB Gym, and what each answer is used for.", and Me's row "Your answers" / "What you told TB Gym, and your details" in place of "My profile" | as today |
 | `features/intake/intake.models.ts:260, 262, 264`; `intake-fields.ts:312` | "So your coach knows who they are working with."; "What do you want out of coaching? Your coach builds your plan around it."; "So your plan fits the way you live and eat. …"; "So your coach can reach you." | "So TB Gym knows who you are."; "What do you want out of training?"; "All of this is optional."; "So TB Gym can reach you about your plan." | as today |

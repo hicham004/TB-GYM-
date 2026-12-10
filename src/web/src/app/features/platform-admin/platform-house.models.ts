@@ -141,8 +141,8 @@ export interface HouseNumberSettingWords extends HouseSettingWordsBase {
 }
 
 /**
- * How a text setting is kept, each by the server's own rule: the house's Whish number (notes plan N9c1), the
- * WhatsApp number trainees see, in international form, or a line of words (the trainee fix plan's CX02a).
+ * How a text setting is kept, each by the server's own rule: the house's Whish number (notes plan N9c1), TB Gym's
+ * WhatsApp number, in international form, or a line of words (the trainee fix plan's CX02a).
  */
 export type HouseTextForm = 'whish' | 'whatsApp' | 'line';
 
@@ -244,15 +244,15 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
       max: 50,
       unit: 'count',
     },
-    // The trainee fix plan's CX02a and CX02b (D11): how a trainee waiting on money or holding a paid plan reaches
-    // TB Gym, shown on their Membership page.
+    // The trainee fix plan's CX02a, CX02b and CX30 (D11, widened by the owner's Q2 (a)): how people reach TB Gym
+    // about joining and paying, on /train while sign-up is open or full and for every trainee who is not blocked.
     ContactWhatsApp: {
       kind: 'text',
       form: 'whatsApp',
-      label: $localize`WhatsApp number for trainees`,
-      inSentence: $localize`the WhatsApp number for trainees`,
-      help: $localize`The number trainees see on Membership while they have an ask open or a paid plan running, in international form, such as +96170123456. Empty shows them none.`,
-      reason: $localize`Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.`,
+      label: $localize`TB Gym’s WhatsApp number`,
+      inSentence: $localize`TB Gym’s WhatsApp number`,
+      help: $localize`The number people see on /train while sign-up is open or full, and every trainee sees on Membership, the plan sheets, Me and Get help, for questions about joining and paying. Use TB Gym’s WhatsApp Business number, never a personal phone, in international form, such as +96170123456. Empty shows it nowhere.`,
+      reason: $localize`Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows it nowhere.`,
       maxLength: WHATSAPP_NUMBER_BOX_LENGTH,
     },
     ContactWhatsAppHours: {
@@ -260,7 +260,7 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
       form: 'line',
       label: $localize`WhatsApp hours`,
       inSentence: $localize`the WhatsApp hours`,
-      help: $localize`When TB Gym answers there, as trainees read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.`,
+      help: $localize`When TB Gym answers there, as people read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.`,
       reason: $localize`Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.`,
       maxLength: WHATSAPP_HOURS_MAXIMUM_LENGTH,
     },

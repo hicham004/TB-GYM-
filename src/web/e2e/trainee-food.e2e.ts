@@ -1034,7 +1034,7 @@ test.describe('Food’s doors and Get help', () => {
       'The National Lifeline, 1564, is Lebanon’s line for emotional support and suicide prevention: free, confidential, 24/7.',
     );
     await expect(help(page).locator('[data-contact] p')).toHaveText([
-      'Questions about your plan? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab) · Mon–Sat, 9:00–18:00.',
+      'Questions about TB Gym’s plans or paying? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab) · Mon–Sat, 9:00–18:00.',
       'Please don’t send health details on WhatsApp.',
     ]);
     await expect(page.locator('app-client-tabs a[aria-current]')).toHaveCount(0);
@@ -1048,7 +1048,13 @@ test.describe('Food’s doors and Get help', () => {
     await page.keyboard.press('Tab');
     const number = help(page).locator('a.contact-number');
     await expect(number).toBeFocused();
-    await expect(number).toHaveAttribute('href', 'https://wa.me/96170123456');
+    // The chat opens on the plans message, the health line after a blank line (CX30).
+    await expect(number).toHaveAttribute(
+      'href',
+      `https://wa.me/96170123456?text=${encodeURIComponent(
+        'Hi TB Gym, I have a question about TB Gym’s plans.\n\nPlease don’t send health details on WhatsApp.',
+      )}`,
+    );
     await expect(number).toHaveAttribute('target', '_blank');
   });
 

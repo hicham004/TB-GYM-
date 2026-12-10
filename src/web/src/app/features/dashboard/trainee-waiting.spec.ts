@@ -26,6 +26,7 @@ const OPEN: TrainSignUp = {
   caller: 'Waiting',
   waitingUntil: '2026-12-20',
   coach: null,
+  contact: null,
 };
 const FULL: TrainSignUp = { ...OPEN, status: 'Full', opensAgainOn: '2026-11-23', formStamp: null };
 /** While closed the server names only where the person's own sign-up stands (T1a). */
@@ -39,6 +40,7 @@ const CLOSED: TrainSignUp = {
   caller: 'Waiting',
   waitingUntil: '2027-02-14',
   coach: null,
+  contact: null,
 };
 
 const JOINED: TraineeRegistrationResponse = {

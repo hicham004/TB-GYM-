@@ -59,7 +59,10 @@
             soon as a place opens, and emails you.
           </p>
         }
-        @if (whatsAppLink(); as link) {
+        <!-- TB Gym's WhatsApp (CX30) where the website's link stood; with the house's number empty, that link. -->
+        @if (contactInFull(); as contact) {
+          <app-house-whatsapp kind="join" [contact]="contact" [message]="joiningMessage" />
+        } @else if (whatsAppLink(); as link) {
           <p data-whatsapp>
             <a class="auth-link" [href]="link" target="_blank" rel="noopener" i18n
               >Write to us on WhatsApp</a
@@ -124,6 +127,10 @@
             ></a
           >
         </p>
+      }
+      <!-- TB Gym's WhatsApp (CX30), once the read sends it, just before the clock: nothing above it moves. -->
+      @if (contactBelow(); as contact) {
+        <app-house-whatsapp kind="join" [contact]="contact" [message]="joiningMessage" />
       }
       <!-- Once the status is read, the clock and its line for a device abroad come last (T4). -->
       @if (clock(); as time) {

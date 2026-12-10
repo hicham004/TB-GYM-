@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { from } from 'rxjs';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { settle } from '../../../testing/dom';
-import { housePlansView } from '../../../testing/house-program-fixtures';
+import { housePlansView, proPlusAsk } from '../../../testing/house-program-fixtures';
 import { HousePlansApi } from '../account/house-plans-api';
 import { type HousePlans, toHousePlans } from '../account/house-plans.models';
 import { GetHelpPage } from './get-help';
@@ -51,6 +51,11 @@ const withContact = (hours: string | null) => () =>
     toHousePlans(housePlansView({ contact: { whatsAppNumber: '+96170123456', hours } })),
   );
 
+/** The chat the line opens (CX30): the plans message, the health line after a blank line. */
+const PLANS_CHAT = `https://wa.me/96170123456?text=${encodeURIComponent(
+  'Hi TB Gym, I have a question about TB Gym’s plans.\n\nPlease don’t send health details on WhatsApp.',
+)}`;
+
 /** The trainee fix plan's CX17b1 item 7: Get help. */
 describe('Get help', () => {
   afterEach(() => {
@@ -89,15 +94,15 @@ describe('Get help', () => {
     expect(host.querySelectorAll('.tb-button--filled')).toHaveLength(1);
   });
 
-  it('shows Membership’s WhatsApp sentence where the house sends a contact, with its hours, and the health line', async () => {
+  it('says the third sentence where the house sends a contact, with its hours, the health line and the plans message (CX30)', async () => {
     const { host } = await render({ plans: withContact('Mon–Fri, 9:00–17:00') });
     const contact = host.querySelector('[data-contact]')!;
     expect(Array.from(contact.querySelectorAll('p'), words)).toEqual([
-      'Questions about your plan? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab) · Mon–Fri, 9:00–17:00.',
+      'Questions about TB Gym’s plans or paying? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab) · Mon–Fri, 9:00–17:00.',
       'Please don’t send health details on WhatsApp.',
     ]);
     const number = contact.querySelector<HTMLAnchorElement>('a.contact-number')!;
-    expect(number.getAttribute('href')).toBe('https://wa.me/96170123456');
+    expect(number.getAttribute('href')).toBe(PLANS_CHAT);
     expect(number.getAttribute('target')).toBe('_blank');
     expect(number.getAttribute('rel')).toBe('noopener noreferrer');
     const shown = number.querySelector('span[dir="ltr"]')!;
@@ -108,8 +113,27 @@ describe('Get help', () => {
   it('shows the number alone with no hours set', async () => {
     const { host } = await render({ plans: withContact(null) });
     expect(words(host.querySelector('[data-contact] p'))).toBe(
-      'Questions about your plan? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab).',
+      'Questions about TB Gym’s plans or paying? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab).',
     );
+  });
+
+  it('says the same third sentence whatever the trainee has asked for or runs (CX30)', async () => {
+    const { host } = await render({
+      plans: () =>
+        Promise.resolve(
+          toHousePlans(
+            housePlansView({
+              asks: [proPlusAsk({ state: 'MoneySent' })],
+              contact: { whatsAppNumber: '+96170123456', hours: null },
+            }),
+          ),
+        ),
+    });
+    expect(host.querySelectorAll('[data-contact]')).toHaveLength(1);
+    expect(words(host.querySelector('[data-contact] p'))).toBe(
+      'Questions about TB Gym’s plans or paying? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab).',
+    );
+    expect(host.querySelector('[data-contact] a')?.getAttribute('href')).toBe(PLANS_CHAT);
   });
 
   it('shows no WhatsApp line when the house sends no contact, or its read fails', async () => {

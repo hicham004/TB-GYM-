@@ -2583,8 +2583,14 @@ test.describe('a self-directed trainee’s Membership (notes plan N9c2, CX02b)',
 
 // ---------- a trainee's Membership: Pro's programs and TB Gym's WhatsApp (trainee fix plan CX02b) ----------
 
-/** TB Gym's WhatsApp, as the house's read carries it while a trainee may need it (CX02a2). */
+/** TB Gym's WhatsApp, as the house's read carries it to every trainee not blocked (CX02a2, CX30). */
 const CONTACT = { whatsAppNumber: '+961 70 555111', hours: 'Mon to Sat, 9:00 to 18:00' };
+
+/** The chat TB Gym's WhatsApp opens (CX30): a place's ready message, then the health line after a blank line. */
+const whatsAppChat = (message: string) =>
+  `https://wa.me/96170555111?text=${encodeURIComponent(
+    `${message}\n\nPlease don’t send health details on WhatsApp.`,
+  )}`;
 
 /** BOOKED_PLAN as Pro, the tier its enrollment was sold as. */
 const PRO_PLAN = { ...BOOKED_PLAN, houseTier: 'ProPlus' };
@@ -2617,7 +2623,10 @@ test.describe('a trainee’s Membership (trainee fix plan CX02b)', () => {
         'Questions about your plan? Message TB Gym on WhatsApp at +961 70 555111 (opens in a new tab) · Mon to Sat, 9:00 to 18:00.',
       );
       await expect(contact).toContainText('Please don’t send health details on WhatsApp.');
-      await expect(contact.getByRole('link')).toHaveAttribute('href', 'https://wa.me/96170555111');
+      await expect(contact.getByRole('link')).toHaveAttribute(
+        'href',
+        whatsAppChat('Hi TB Gym, I have a question about my membership.'),
+      );
       const order = await page
         .locator('section.plan, [data-contact], [data-free], [data-plans-to-add]')
         .evaluateAll((nodes) =>
@@ -2688,6 +2697,174 @@ test.describe('a trainee’s Membership (trainee fix plan CX02b)', () => {
       path: test.info().outputPath('cx02b-membership-200-percent-360.png'),
       fullPage: true,
     });
+  });
+});
+
+// ---------- TB Gym's WhatsApp for every trainee of the house (trainee fix plan CX30) ----------
+
+const PLANS_LINE =
+  'Questions about TB Gym’s plans or paying? Message TB Gym on WhatsApp at +961 70 555111 (opens in a new tab) · Mon to Sat, 9:00 to 18:00.';
+
+test.describe('TB Gym’s WhatsApp for a Free trainee with nothing open (trainee fix plan CX30)', () => {
+  for (const [width, height, mode, text] of [
+    [390, 844, 'system', 100],
+    [390, 844, 'dark', 100],
+    [360, 780, 'system', 200],
+  ] as const) {
+    test(`Membership at ${width}px, ${mode}, ${text}% text, says the third sentence at the foot of the plans to add, and the ask sheet names it`, async ({
+      page,
+    }) => {
+      await openTraineePlan(page, {
+        width,
+        height,
+        house: { ...ASKS_ON, contact: CONTACT },
+        user: { preferredThemeMode: mode },
+      });
+      if (text === 200) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+      const add = page.getByRole('region', { name: 'Plans you can add' });
+      const contact = page.locator('[data-contact]');
+      await expect(contact).toHaveCount(1);
+      await expect(add.locator('[data-contact]')).toHaveCount(1);
+      await expect(contact.locator('p').first()).toHaveText(PLANS_LINE);
+      await expect(contact.locator('p').last()).toHaveText(
+        'Please don’t send health details on WhatsApp.',
+      );
+      const link = contact.getByRole('link', { name: '+961 70 555111 (opens in a new tab)' });
+      await expect(link).toHaveAttribute(
+        'href',
+        whatsAppChat('Hi TB Gym, I have a question about TB Gym’s plans.'),
+      );
+      await expect(link).toHaveAttribute('target', '_blank');
+      // Quiet text, never a button: the page's one filled button is not this.
+      await expect(contact.getByRole('button')).toHaveCount(0);
+      if (mode === 'dark') await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolationsWhereReached(page);
+      await contact.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: test.info().outputPath(`cx30-membership-free-${width}-${mode}-${text}.png`),
+        fullPage: true,
+      });
+
+      await page.getByRole('button', { name: 'Ask for Two blocks, Pro+' }).click();
+      const dialog = page.getByRole('dialog');
+      const line = dialog.locator('[data-contact]');
+      await expect(line.locator('p').first()).toHaveText(
+        'Questions first? Ask us on WhatsApp at +961 70 555111 (opens in a new tab) · Mon to Sat, 9:00 to 18:00.',
+      );
+      await expect(line.getByRole('link')).toHaveAttribute(
+        'href',
+        whatsAppChat('Hi TB Gym, I have a question about paying for Pro.'),
+      );
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolationsWhereReached(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx30-ask-sheet-${width}-${mode}-${text}.png`),
+      });
+    });
+  }
+
+  test('with nothing on sale, the third sentence sits under Free', async ({ page }) => {
+    await openTraineePlan(page, { house: { ...ASKS_OFF, contact: CONTACT } });
+
+    const contact = page.locator('[data-contact]');
+    await expect(contact).toHaveCount(1);
+    await expect(contact.locator('p').first()).toHaveText(PLANS_LINE);
+    const previous = await contact.evaluate((node) =>
+      node.previousElementSibling?.hasAttribute('data-free'),
+    );
+    expect(previous).toBe(true);
+    await expectNoAxeViolationsWhereReached(page);
+  });
+});
+
+test.describe('Me’s WhatsApp row for a trainee of TB Gym’s own space (trainee fix plan CX30)', () => {
+  for (const [width, height, mode, text] of [
+    [390, 844, 'system', 100],
+    [390, 844, 'dark', 100],
+    [360, 780, 'system', 200],
+  ] as const) {
+    test(`Me at ${width}px, ${mode}, ${text}% text, puts the row right under Membership`, async ({
+      page,
+    }) => {
+      await openMe(page, {
+        width,
+        height,
+        memberships: [HOUSE],
+        user: { preferredThemeMode: mode },
+        extra: {
+          ...FREE_TRAINEE,
+          'GET /api/house-plans/me': (route) =>
+            json(route, 200, { today: '2026-10-15', ...ASKS_ON, contact: CONTACT }),
+        },
+      });
+      if (text === 200) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+      const account = page.getByRole('region', { name: 'Account' });
+      const row = account.getByRole('link', { name: /^Questions about your plan or paying\?/ });
+      await expect(row).toBeVisible();
+      await expect(row).toHaveAccessibleName(
+        /^Questions about your plan or paying\?\s*,\s*WhatsApp TB Gym at \+961 70 555111 · Mon to Sat, 9:00 to 18:00\s*\(opens in a new tab\)$/,
+      );
+      await expect(row).toHaveAttribute(
+        'href',
+        whatsAppChat('Hi TB Gym, I have a question about my membership.'),
+      );
+      await expect(row).toHaveAttribute('target', '_blank');
+      await expect(row).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(account.locator('a.row strong')).toHaveText([
+        'Membership',
+        'Questions about your plan or paying?',
+        'Your answers',
+        'Notifications',
+        'Password and security',
+        'Get help',
+      ]);
+      await expect(account.locator('li[data-whatsapp-item] p.row-note')).toHaveText(
+        'Please don’t send health details on WhatsApp.',
+      );
+      if (mode === 'dark') await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolationsWhereReached(page);
+      await row.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: test.info().outputPath(`cx30-me-row-${width}-${mode}-${text}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('Me shows no row while the house sends no contact', async ({ page }) => {
+    await openMe(page, { memberships: [HOUSE], extra: FREE_TRAINEE });
+    const account = page.getByRole('region', { name: 'Account' });
+    await expect(account.locator('a.row strong')).toHaveText([
+      'Membership',
+      'Your answers',
+      'Notifications',
+      'Password and security',
+      'Get help',
+    ]);
+    await expect(account.locator('li[data-whatsapp-item]')).toBeHidden();
+    await expect(page.getByText('WhatsApp')).toHaveCount(0);
+  });
+
+  test('a coach’s client’s Me reads nothing of the house and shows no row', async ({ page }) => {
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/house-plans/me') reads.push(request.url());
+    });
+    await openMe(page, {
+      memberships: [ATLAS],
+      extra: {
+        'GET /api/house-plans/me': (route) =>
+          json(route, 200, { today: '2026-10-15', ...ASKS_ON, contact: CONTACT }),
+      },
+    });
+    await expect(page.getByRole('link', { name: /My plan/ })).toBeVisible();
+    await expect(page.locator('li[data-whatsapp-item]')).toHaveCount(0);
+    await expect(page.getByText('WhatsApp')).toHaveCount(0);
+    expect(reads).toEqual([]);
   });
 });
 

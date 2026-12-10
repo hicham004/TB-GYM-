@@ -72,6 +72,10 @@ public sealed record TraineeAdmissionResult(int Admitted, int Skipped);
 /// TB Gym's coach card (CX19c), while sign-up is open or full and the house's settings hold the coach's name; never
 /// while closed.
 /// </param>
+/// <param name="Contact">
+/// TB Gym's WhatsApp and its hours (CLI-024, the trainee fix plan's CX30), while sign-up is open or full and the
+/// house's number is set, to a visitor and to someone signed in alike; never while closed (ADR 0041).
+/// </param>
 public sealed record TraineeSignUpStatusView(
     TraineeSignUpStatus Status,
     string? WorkspaceName = null,
@@ -81,7 +85,26 @@ public sealed record TraineeSignUpStatusView(
     string? FormStamp = null,
     TraineeCallerSignUp? CallerSignUp = null,
     DateOnly? WaitingUntil = null,
-    HouseCoachCardView? Coach = null);
+    HouseCoachCardView? Coach = null,
+    TraineeSignUpContactView? Contact = null);
+
+/// <summary>
+/// TB Gym's WhatsApp as `/train` shows it (CLI-024, CX30), from the house's settings (CLI-023). Named apart from the
+/// trainee's own read of it in Subscriptions, so the generated client keeps two schemas.
+/// </summary>
+/// <param name="WhatsAppNumber">The number in international form, a + and its digits, such as +96170123456.</param>
+/// <param name="Hours">When TB Gym answers there, as the admin typed it; null shows the number alone.</param>
+public sealed record TraineeSignUpContactView(string WhatsAppNumber, string? Hours)
+{
+    /// <summary>The contact the settings make, or none while the number is empty.</summary>
+    public static TraineeSignUpContactView? From(HouseSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.ContactWhatsApp is { } number
+            ? new TraineeSignUpContactView(number, settings.ContactWhatsAppHours)
+            : null;
+    }
+}
 
 /// <summary>
 /// TB Gym's coach card (CLI-026, the trainee fix plan's CX19c): the first name and up to two lines, as the house's
