@@ -132,7 +132,7 @@ document reads as one that does not exist. A trainee is not asked the health int
 since their health is asked only on Max (decision 33). No wording of it is in the repository.
 The body-data consent (the trainee fix plan's CX43a, ADR 0044) is a fifth kind, the house's alone as the consumer terms
 are: no sign-up, invitation or registration asks it or lets it be named; a trainee is asked it at their first new
-weigh-in, measurement, photo or set-up start (PRG-017); only a client of the house may accept it (anyone else is answered
+weigh-in, measurement, photo, set-up start or own daily target (PRG-017, NUT-017); only a client of the house may accept it (anyone else is answered
 404, and a version asked in each space must name the house); and the list of documents in force shows it to nobody
 else. No wording of it is in the repository, so nothing is asked until the owner publishes one. The kind is stored by
 name: an older build cannot read a published version of it, so once one is published a rollback rolls forward instead.
@@ -450,7 +450,7 @@ trainee of the house who is not blocked (SUB-020); empty shows it nowhere (`/tra
 while closed). Since CX19c (the owner's Q2 (a)): TB Gym's coach card, a first name
 (1 to 40 characters) and two lines (up to 120 characters each), each kept as typed once trimmed, on one line, the lines
 refusing ADR 0039's words as a coach's certificate line does (CLI-021); an empty name shows no card, no "by {name}" and
-no photo anywhere, and an empty line is left out (CLI-026). Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
+no photo anywhere, and an empty line is left out (CLI-026). Whether sign-up is open weighs its own two alone, beside the house's library (CLI-024 v2); its read also carries the card and the WhatsApp number while open or full (CX19c, CX30). The rows
 are the house's alone: a trigger refuses one for any other workspace.
 
 **CLI-024** Trainee sign-up v2 (`TraineeSignUp`; decisions 24, 25 and 34). `POST /api/auth/register/trainee` is
@@ -578,16 +578,18 @@ waiting for payment or started, and the team notice; whatever their tier, Max in
 ended, and the house's own plan notices (SUB-020, NOT-006; trainee plan CX02a). Only the week notices and a session
 pack's own notices (SES-009) still say "your coach" (the plan's section 3).
 Their screens take TB Gym's words from that one read (trainee plan T3b; words true for anyone while it is not
-known, never a coach's): they are told "TB Gym's coach can see what you log" on `/train`, on Me and on the photo
-sheets (decision D6: the house's staff may open what a trainee logs), and a note in a program's workout is a note
+known, never a coach's): they are told "TB Gym's coach can see what you log: workouts, weigh-ins, measurements and photos." on `/train`, on Me
+and on the photo sheets (decision D6: the house's staff may open those; the calorie log and a trainee's own numbers
+stay the trainee's alone, NUT-016, NUT-017), and a note in a program's workout is a note
 kept with the workout that nobody at TB Gym is told of (D11), which the server already makes true.
-Their new weigh-ins, measurements, photos and set-up start wait for their yes to the body-data consent once the owner
+Their new weigh-ins, measurements, photos, set-up start and own daily target (NUT-017) wait for their yes to the body-data consent once the owner
 publishes one, whoever types them (PRG-017).
 Decision 25's note (a trainee's screens name the house, never a person) changed with the owner's Q2 (a) of 3 Dec 2026
 (the trainee fix plan's CX19c): once CLI-023's coach card holds a name, TB Gym's coach's card (the photo, the first
 name, "TB Gym's coach" and up to two lines) shows on `/train` below its first screen, on the programs page ("Written
-by {name}, TB Gym's coach." and "by {name}" on each program, the photo on the Start here cards) and under Max on
-Membership. Any current client of the house reads it on `GET /api/house/coach` (204 while the name is empty, 404
+by {name}, TB Gym's coach." and "by {name}" on each program, the photo on the Start here cards), under Max on Membership, since CX13c1 on the first run
+at `/start` ("Four questions, then {name}'s program for you. Free.", the reveal's card), and since CX13c2 on Your
+answers' line that opens it again. Any current client of the house reads it on `GET /api/house/coach` (204 while the name is empty, 404
 outside the house, 403 for staff, a former client and another space's member); neither read logs it. It never shows
 on Food, in the dock, in a tier's name, in a notice or in an email (NOT-006). The photo is a static file of the web
 build (`HOUSE_COACH_PHOTO`, none until the owner's word, CX10b), never a media asset, so MED-016 to MED-018 do not
@@ -644,7 +646,8 @@ field save as before. Answers saved on Max are kept when it ends, read by the tr
 them, never by an Owner who does not (CLI-013). A coach's client is never affected. The trainee's own profile read and
 the staff's read of a client say `healthStepOpen`, so the screens leave the step out. The health consent is not asked
 on Max (ADR 0041; the lawyer's question). Below Max the Health step stays closed, and the only health questions asked
-are the self-check's (CLI-031, CX15), whose answers never leave the phone.
+are the self-check's (CLI-031, CX15), whose answers never leave the phone, and Food's check (NUT-016, CX17b1a, on
+every tier), whose "None of these apply" stays on the phone and whose "One applies" only turns numbers off (NUT-017).
 
 **CLI-029** A coach's registration goes through the trainees' door (trainee fix plan T2c, D19, L1; ADR 0002).
 `POST /api/auth/register/coach` takes the name, the email, the space's name and its region, and no password and no
@@ -991,7 +994,7 @@ grants (SUB-009): the highest of Max, Pro+ and Free among plans covering the day
 waiting for its money, paused, cancelled, ended or to come grants none, and a block grants none at all. When Free and
 another plan both grant a feature, the access decision names the other one. The tiers' names (the owner's Q3, 2 Dec
 2026, trainee plan CX03a): a person reads Free · Pro · Max, with the lines "training with TB Gym", "TB Gym's programs"
-and "coached by TB Gym"; Q3 renames the 11 November table's Pro+ "Pro", which is also where decision 32's maths will go.
+and "coached by TB Gym"; Q3 renames the 11 November table's Pro+ "Pro", which also holds decision 32's maths since CX39a (NUT-017).
 `ProPlus` stays the code's name, in the database, the API, query values (`?tier=proplus`), settings and logs, and "Pro+"
 in these rules is the tier screens call Pro. Each side names the tiers from one source: `HouseTierNames` (Subscriptions,
 for its own sentences and Infrastructure's; Clients, Training and Tenancy name only Free and Max, in their own words) and
@@ -1795,7 +1798,8 @@ finished ones apart, by the house day each was started, in the house alone, whic
 program reads the workouts they finished where a coach's client reads sessions done of sessions planned. Today's read carries the unfinished one; the week's
 read counts each finished one on the day it started; Today's week strip ticks a day once every session planned on it
 is done and anything was done, and fills its ring by sessions and these workouts together, so a session still open
-beside a finished one is half a ring (the trainee fix plan's T6). It is the client's own record: the house's staff never write a
+beside a finished one is half a ring (the trainee fix plan's T6); for a self-directed trainee of the house the week bar
+stands in its place since CX14b2 (TRN-039). It is the client's own record: the house's staff never write a
 note in it, the client's notes on it tell nobody, and the coach's workout read answers 404 for it. The other routes
 on it answer 404 for another client's workout, or a row not in it, and 409 `own_workout_only` for a program's
 workout. Database checks keep its program and session empty together, its exercises their own and its sets with
@@ -2056,7 +2060,9 @@ and the code a start would answer now, in the start's order (`starter_not_follow
 `house_session_empty`). With Training closed it carries the reason alone, and it writes nothing.
 On screen (CX11b1): the staff's Start here box says trainees start the starter free on any plan, and its row counts
 "Started free {n} times"; on Free and Pro each start-here card of the shelf is the starter's, with no price and no
-Start: "Free" and "Start today" (a follow from the house's today, which opens the first session's page), then "{done}
+Start: "Free" and "Start today" (a follow from the house's today, which opens the first session's page; since CX13c2,
+while the first run's kept days start it after today, "Start on {weekday}", a follow from that day that opens nothing
+and says when it starts), then "{done}
 of {total} sessions done" with "Open {session}" or "Carry on" and "Stop {program}" (asked first), "Run it again, a
 little heavier" once finished, or "You follow {program}." beside another followed. The page before a session
 (`/training/house-sessions/:sessionId`) says what the read says and starts a session only through "Start {session}",
@@ -2067,7 +2073,7 @@ lift about {k} times.", its note where a coach's note shows; each guided set "Gu
 "Target:" (warm-up, reps, a typed weight in words, "about 2 reps left", rest, tempo), and a set or move beyond the
 guide none. Its reps start at the guide (TRN-029 v4) and a guided set's rest runs the rest's clock as a program's set's
 does (the workout's id, its name and the exercise shown, so the plate opens the player there); any other set of one's
-own rests on nothing. Its finish asks no name, so it keeps the session's; history's row and the workout's page name
+own rests at its exercise's length kept on this phone (TRN-033, CX12). Its finish asks no name, so it keeps the session's; history's row and the workout's page name
 its program where they say "Your own workout" of any other, and its actions stay a workout of one's own's. Its finish (CX14d)
 is headed "Day A done." for a starter's session (the summary's `starterLetter`), and under the starting line says the
 summary's `next`, "Next: Saturday · Day B", the day in Today's words ("Today" on the same day) and a program's session
@@ -2901,7 +2907,7 @@ Your entries, Today, Me and every staff read never read it, and a coach's client
 **PRG-017** Body data kept only after the trainee's yes (the trainee fix plan's CX43a; the owner's Q9 (a) of 2 Dec
 2026; ADR 0044; the lead's calls L103 to L106). A self-directed trainee of the house (CLI-026), on Max too, has a new
 weigh-in, measurement, photo or set-up start ("Where you start", PRG-014) kept only once their own account has accepted
-the body-data consent in force (CLI-010's fifth kind), once per person or in the house as that version is asked. Until
+the body-data consent in force (CLI-010's fifth kind), once per person or in the house as that version is asked. Since CX39a a trainee's own daily target asks it too (NUT-017). Until
 the platform admin publishes a version they are kept as before; a withdrawn version asks nothing; a new version asks
 again at the next new entry, since a yes is to particular words. Each write asks `BodyDataConsentGate` after its own
 checks (a day in the future, a day or a pose already taken, the value's range, the house's age, the Health step) and
@@ -3236,7 +3242,7 @@ each at version 1: `training.trainee-program-assigned` "TB Gym set up a new prog
 `training.trainee-coach-workout-note` "TB Gym left a note on {workout}" and `commercial.trainee-payment-required` "It
 starts once TB Gym has your payment." (a session pack keeps its own words). A Max trainee and every coach's client keep
 the coach's. Trainee plan CX02a adds the house's three plan kinds, in TB Gym's words alone, each at version 1 and each
-sending the trainee to Membership in its words (the inbox opens them once CX02b links them): `commercial.house-plan-booked` "TB Gym booked your plan", `commercial.house-plan-ask-closed`
+sending the trainee to Membership in its words (the inbox opens them on Membership, CX02b1): `commercial.house-plan-booked` "TB Gym booked your plan", `commercial.house-plan-ask-closed`
 "TB Gym closed your ask for a plan" and `commercial.house-plan-cancelled` "TB Gym cancelled your plan"; and four
 trainee wordings at version 1: `commercial.trainee-enrollment-activated` "Your plan has started" / "Open Today to start
 using it." to a trainee nobody coaches (Start a plan, or a payment completing a plan; Max keeps the coach's), and to

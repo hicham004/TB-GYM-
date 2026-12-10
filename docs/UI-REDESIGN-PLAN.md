@@ -3569,7 +3569,7 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   weigh-ins, the Progress screens and, once chosen, the workout player where nothing names a unit (TRN-029
   v3): stored weights stay kilograms (ADR 0009) and nothing is converted. Until it is chosen neither unit shows picked
   and the line reads "Not chosen yet" ("· asked at your first weighted set" for a trainee nobody coaches; trainee fix plan CX01).
-  With more than one coach, "Your coaches" switches between them.
+  With more than one place they train (a coach's space, TB Gym), "Where you train" switches between them.
   Me follows dark mode (marked `REDESIGNED`), and the install card sits above Sign out.
 - Built in notes plan N4b (CLI-021): under Your coach and the coach's name, the certificate lines the server
   sends, each its sentence on its own row in a `<bdi>`, in quiet text and nothing else (no pill, icon or count),

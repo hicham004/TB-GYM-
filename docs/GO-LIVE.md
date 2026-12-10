@@ -153,14 +153,28 @@ web container after changing any of the three. Write the privacy note yourself; 
 - **The house's programs** (TRN-034): as the house's Coach, offer each published program from Programs ("Offer a
   program") with its facts: whom it suits, what it promises, its level and where it is done (the first run matches
   people by these two; a program with either not set is listed but never matched), minutes a session and the
-  order trainees read. Mark the starter Start here at a gym and its home version Start here at home (the trainee
-  fix plan's CX19b, CX10b's step 5): one a place, for people new to the gym, with weights picked by feel.
+  order trainees read. Before sign-up opens, mark the starter Start here at a gym and its home version Start here at home (the
+  trainee fix plan's CX19b and CX13d, CX10b's step 5): one a place, for people new to the gym, with weights picked by
+  feel. With none, no trainee gets the first run, and `/train` promises a first week nobody gets.
 - **TB Gym's coach card** (CLI-026, the trainee fix plan's CX19c, CX10b's step 6): only once the coach has agreed in
   writing to a public name and photo. Put the photo, a square WebP of at least 144 px, in
   `src/web/public/images/house/` and set `HOUSE_COACH_PHOTO` (`src/web/src/app/core/house/house-coach-photo.ts`) to
   its file and size, in a small commit of its own, then deploy. Then fill the House page's three card settings: the
   coach's first name and the two lines (true qualifications and years; a sentence in the coach's own words). An
   empty name shows no card, no "by {name}" and no photo anywhere; an empty line is left out.
+- **The House page's other settings** (CLI-023; the trainee fix plan's CX10b lists every step and its order), each
+  empty until filled: Routines on Free (3, D9) and Exercises of one's own (7, D4), each switched off while empty; how
+  far back Free's Progress reaches and the house's media storage (empty: no limit, and the platform's allowance); TB
+  Gym's WhatsApp number (the company's WhatsApp Business number, `+961…`) and its hours, read on `/train` while
+  sign-up is open or full, on Check your email and by every trainee (empty: shown nowhere, and `/train` keeps
+  `TB_GYM_WHATSAPP_NUMBER`'s link). Leave the Whish number for plans empty until the company's Whish account exists
+  (asks stay closed and prices read "paying opens soon"); it is not `TB_GYM_BILLING_WHISH_NUMBER`, which coaches pay.
+  Leave Trainees on Max at a time empty (Max stays closed). Until the trainee fix plan's CX27, the house's Owner makes
+  the Pro plan once through the API (`POST /api/commercial/products` with `houseTier: 'ProPlus'` and the Training
+  feature, named "Pro"), sold at least a week longer than the longest program (D2); without Training it sells but opens
+  no program (TRN-034). Publish the consumer terms with the body-data consent. The two settings
+  that open sign-up come last, after the Coach's invitation, the library, the programs, the card, these settings, the
+  documents and the foods.
 
 ## Before launch: a test copy on Render
 

@@ -7464,6 +7464,15 @@ rest day and no Max training or rest day (Sami's Day B is due, Mira has no progr
 The mocked suite's `chromium` project now leaves out `e2e/private/`, as `far-zone` does; `npm run e2e:private` runs
 those five.
 
+T24c2 read the docs against the code and fixed, a few lines each, what had fallen behind it: DOMAIN-RULES (CLI-010,
+CLI-023, CLI-026, CLI-028, SUB-019, TRN-033, TRN-038, PRG-017 and section 8's house notices), ADR 0044 (CX43b's screens),
+GO-LIVE (the House page's other settings, the Pro plan made through the API with Training, and the order: the starter
+marked Start here before sign-up opens, the two settings that open it last), LAUNCH-CHECKLIST (the consumer terms and the
+body-data consent) and the UI plan's M8 ("Where you train"). No code was found breaking a written rule. ADR 0013's
+Deferred list stays as written, a record of what v1 left. Section 3's six lines naming T24 each gained a sentence, and
+CXB.g's list gained the bar's options, the demo's sample card and WhatsApp number, Hide my weight line, and Atlas's Maya
+for phase B's two changes to every coaching space.
+
 **Rules and docs.** As item 3 finds.
 
 **Tests.** The new sweep, twice; the mocked suite whole and `npm run e2e:private`; `format:check`, `lint`, the production build and Vitest of every file changed; the backend's tests of any server fix.
@@ -7478,14 +7487,15 @@ those five.
 
 1. After 09:00 on a day that is not the house week's first (Monday in the demo: on that day T24a's demo cannot show the dinner face or the full ring, and its summary says so), `.\scripts\demo-day.ps1`: it rebuilds the demo into `tbgym_demo` (never `tbgym`), serves the app on the laptop's addresses over HTTPS, and prints a QR code and the house's sign-ins (T24a). It starts no Worker, so a notice raised during the look waits for one; the demo's own notices were delivered as it was built.
 2. On the owner's phone (and an iPhone's Safari and a Samsung phone's Internet if at hand: every build chat checked Chromium alone):
-   - the door: the homepage's line; `/train`, full this week on purpose (T24a), so to sign a new person up they first raise "New sign-ups a week" on the House page as the demo's platform admin; signing up with the form's "Open development confirmation" link (the demo sends no email); the password page, the first run's questions and the reveal;
-   - Today as the week, on the house's trainees: the bar, the plate's START (a tap opens the day and never starts it), the next day's letters, the dinner face with SAHTEIN, the full ring;
-   - the first session: the health self-check, Day A, the finish and "Next: …";
-   - Programs and Membership: "Start here", the prices with "paying opens soon", WhatsApp's lines;
+   - the door: the homepage's line; `/train`, full this week on purpose (T24a), with {Coach}'s card as T24a fills it (a sample, Joelle, with no photo until the build has one, CX19c), so to sign a new person up they first raise "New sign-ups a week" on the House page as the demo's platform admin; signing up with the form's "Open development confirmation" link (the demo sends no email); the password page, the first run's questions and the reveal;
+   - Today as the week, on the house's trainees: the bar and its options (Pause this week, CX14b2), "Move it to …" under a session still here on the day's card (CX14b2), the plate's START (a tap opens the day and never starts it), the next day's letters, the dinner face with SAHTEIN, the full ring; the demo holds no Pro rest day and no Max training or rest day (section 3, T24c1);
+   - the first session: the health self-check, Day A with its guide, the finish and "Next: …";
+   - Programs and Membership: "Start here", the prices with "paying opens soon", WhatsApp's lines (the demo's number is a sample: never tap it, section 3, T24a);
    - Food on Free, Pro and Max;
    - Me: Your answers, WhatsApp, "I'm fasting" and its lines on Today, the player and Food;
-   - Training and Progress for a newcomer; the rest clock in a workout of one's own; the dock's places at the phone's largest text.
-3. On the laptop, at 1440 px and 1024 px, as the house's Owner, then its Coach: Today's Needs you, Clients and a trainee's starter line, a trainee's page, This month and, as the Owner alone, First weeks (CX23b), the listing sheet's facts; then as the demo's platform admin, the House page's settings.
+   - Training and Progress for a newcomer, and Hide my weight line (CX42d); the rest clock in a workout of one's own; the dock's places at the phone's largest text;
+   - Atlas's Maya, a coach's client: what phase B changed in every coaching space, "Your starting line" on a past workout that started a lift (CX42b) and on Progress the trend line drawn, one change figure and measurements to one decimal (CX42d), which her coach Lea reads too on the laptop.
+3. On the laptop, at 1440 px and 1024 px, as the house's Owner, then its Coach: Today's Needs you, Clients and a trainee's page (the Coach reads her trainees' starter line; the Owner a count of workouts, CLI-013), This month and, as the Owner alone, First weeks (CX23b), the listing sheet's facts; then as the demo's platform admin, the House page's settings.
 4. Section 3's Waiting for the owner lines added by phase B's rows, each with its recommendation, and what turns built parts on: {Coach}'s content and yes to a public photo (CX19c's card), the company's WhatsApp Business number and its hours (CX30), the lawyer's texts (the body-data yes, CX43a and CX43b), and a dietitian's or the lawyer's reading of Food's words and the self-check's.
 
 **Small details.**
@@ -8134,7 +8144,11 @@ Rows add their lines here: the row, the question, what was built, the other way,
   built: the boxes of other client screens (My profile's sheets, check-in, nutrition, messages), and the dialogs of the
   screens coaches share (Password and security, Notifications, the intake), which keep 14 px text, so an iPhone still
   zooms there. The other way: every box a client types in, now. Recommendation: give the rest to T6 or T24, screen by
-  screen, as it needs each screen's coach and client split.
+  screen, as it needs each screen's coach and client split. T24's passes ran in Chromium, which never zooms into a box,
+  so none could see it; read in the code at T24c2, Food's sheets took the touch field (CX17b1a), while the house's I've
+  paid sheet, the exercise library's search, the profile's boxes (`intake-fields.ts`), Password and security and
+  Notification settings still draw 14 px text (the sign-up form, the password page, Messages' box and a client's
+  check-in answers draw 16 px).
 - **T5b · where × goes, and its words.** Built: back to Training, its address as it was, or to the exercise page the
   player was opened from, read when the player opens; from Today, any other page, a reload, a link or after a space
   switch, to Today as before. Its words for a screen reader: "Back to Training", "Back to the exercise", "Back to
@@ -8156,7 +8170,9 @@ Rows add their lines here: the row, the question, what was built, the other way,
   keep.
 - **T6 · Your entries' sentence keeps no link.** The row ends Progress's reach sentence with "See My plan.", linked to
   `/plan`. Your entries says the same reach in its own sentence (PRG-015) and was left as it was. The other way: the
-  same ending there. Recommendation: add it, one line, with the next row that touches Your entries or in T24.
+  same ending there. Recommendation: add it, one line, with the next row that touches Your entries or in T24. T24's
+  passes did not open Your entries (the sweep reads Progress, whose sentence now ends "See Membership.", CX02b); at
+  T24c2 Your entries' sentence still ends without it (`progress-entries.html`).
 - **T6 · when Today reads again, and what waits.** Built: when the page comes back into view or out of the back-forward
   cache more than a minute after the day was last drawn, and on the 15th minute while it stays in view; once 15
   minutes have passed, a read that failed is asked again each minute. Nothing reads during the first read, a Try again, the day's failure
@@ -8195,6 +8211,9 @@ Rows add their lines here: the row, the question, what was built, the other way,
   and its hidden lines read only `scheduled`, `completed` and `ownCompleted` as before, so a trainee who does Monday's
   session on Saturday sees Monday ticked and Saturday empty. The other way: mark the day trained on the strip too (a dot,
   and "1 workout done" in the hidden line). Recommendation: with T24, or as soon as testers find Saturday empty.
+  T24b2's journey 7 walked the starter's Day A done a day early: since CX14b2 a trainee's week bar puts a finished
+  session on the day it was done (`WeekStanding`) and a logger's workouts by that day, so only the strip a coach's
+  client reads still ticks the planned day and leaves the day done empty.
 - **T8 · the note limit's words.** The row gives the code but no words. Built: "You've added 30 notes to this workout,
   the most it holds." to the client, "Coaches have added 30 notes to this workout, the most it holds." to staff, both
   shown where the note was typed, which stays in its box. The other way: other words. Recommendation: keep.
@@ -8215,7 +8234,8 @@ Rows add their lines here: the row, the question, what was built, the other way,
   read "Thu 19 Nov · planned for Fri 20 Nov" as history does; the coach's page of one workout keeps the planned day,
   unchanged, since the row changes no coach screen. The other way: the day done on the coach's page too, with
   "planned for" beside it. Recommendation: T9c dates the client's page by the day done; the coach's page with T24, or
-  as soon as a coach asks.
+  as soon as a coach asks. T24's passes did not open a coach's page of one workout (journey 6 reads Clients and a
+  trainee's page); at T24c2 it still reads the planned day (`coach-workout.html`), and the client's the day done.
 - **T9a · what "no coach notes" leaves on a program kept back (TRN-031).** Built: a finished or stopped program's
   workout sends the actuals alone, without the session's, lifts' and sets' coach notes, the prescribed numbers, the
   weight choice, the swaps, the weight note and the program's copy of how to do a lift; the workout's notes, both
@@ -8262,7 +8282,9 @@ Rows add their lines here: the row, the question, what was built, the other way,
   Recommendation: keep.
 - **T9c · a notice's link to a workout.** The row keeps `?workout=` working. Built: it still marks the row on
   Training (a coach's note on a program's workout; no notice names a workout of one's own). The other way: notices
-  open the workout's page, where its notes are. Recommendation: point them at the page in T24.
+  open the workout's page, where its notes are. Recommendation: point them at the page in T24. T24's passes opened
+  only the house's notices (journey 4's "TB Gym booked your plan", to Membership, and the sweep's Notifications), none
+  a coach's note on a workout; at T24c2 that notice still opens Training with `?workout=` (`notification-inbox.models.ts`).
 - **T9c · the finish question once sets are logged.** The row rewords only the empty case. A finished workout of
   one's own can now be corrected and removed, so "You can't change this workout afterwards." was untrue there too.
   Built: on a workout of one's own, "1 of 2 sets logged. The empty ones can't be logged afterwards.", or "2 of 2 sets
@@ -8391,7 +8413,9 @@ Rows add their lines here: the row, the question, what was built, the other way,
 - **T11b · no "Add your own exercise" on the library page.** The row puts adding in the picker alone, so the library page
   lists, edits and removes. At the limit the picker says "Remove one to add another." without saying where. The other
   way: the same button under "Your exercises", and "on the Exercises page" in the limit's sentence. Recommendation: add
-  both with T24's journey pass if testers look for them.
+  both with T24's journey pass if testers look for them. No T24 pass opened the library page or added an exercise of
+  one's own; at T24c2 adding is still the picker's alone (`own-exercise-offer.ts`), and the limit's sentence names no
+  page.
 - **T11b · the words the row did not give.** Built: the sheet's title "Add your own exercise", its type starting at
   Strength (as the staff's sheet starts), "Adding…" and "Cancel"; in the picker "Your exercises" and "TB Gym's exercises"
   as small headings, and "None of TB Gym's exercises matches “{search}”." when only one's own match (on the library page

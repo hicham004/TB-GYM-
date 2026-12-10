@@ -148,7 +148,9 @@ below is external setup and operations, none of which this repository automates.
 ## Privacy, legal, and health-adjacent data
 
 - [ ] Engage qualified counsel for Lebanese launch and every served jurisdiction. Approve
-  Terms, Privacy Policy, processor/subprocessor disclosures, and health/intake consent.
+  Terms, Privacy Policy, processor/subprocessor disclosures, and health/intake consent; for TB Gym's own trainees,
+  the consumer terms and the body-data consent (PRG-017, ADR 0044), published before the house's sign-up opens
+  (`docs/GO-LIVE.md`).
   *Owner's decision how much of this precedes the founding coaches; TB Gym writes no legal wording.*
 - [ ] Publish reviewed, versioned documents with immutable content hashes. Never mark draft
   placeholder wording as approved.

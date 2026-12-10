@@ -43,9 +43,10 @@ approved published version (AGENTS.md), so the words are the owner's, published 
 ## Consequences
 
 Nothing changes until the owner publishes a version. Publishing it before the house's sign-up opens to strangers means
-no stranger's body data is ever kept without the yes (GO-LIVE). Withdrawing it turns the question off. The screens
-come in CX43b. Until then, and until the check-in's photo step and Max's set-up get their own question (CX40, CX41), a
-refused entry shows only the server's sentence, which names Progress. Later rows that keep a body weight (Pro's target,
+no stranger's body data is ever kept without the yes (GO-LIVE). Withdrawing it turns the question off. Since CX43b
+Progress's sheets (and Food's set-up of a target) ask the question before the entry. Until the check-in's photo step and
+Max's set-up get their own question (CX40, CX41), a refused entry there shows only the server's sentence, which names
+Progress. Later rows that keep a body weight (Pro's target,
 CX39a and CX39b) ask the same gate. The kind is stored by name, so an older build cannot read a published version of it:
 once one is published, roll forward rather than back. Taking the yes back is not built, since an acceptance is
 append-only and what a withdrawal does to the rows kept is the lawyer's. What else counts as body data is on the
