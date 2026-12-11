@@ -67,8 +67,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         // Start says T16b's words and gives no day, since it waits for the workout, not a date.
         var shelf = await N9c3SHouseProgramsAsync(talia.Client);
         Assert.AreEqual(
-            new HouseProgramRunningView(started.ProgramId, "CX20F Open Block", today, today.AddDays(7), true, true, day.SessionId),
-            shelf.Running);
+            new HouseProgramRunningView(started.ProgramId, "CX20F Open Block", today, today.AddDays(7), true, true, day.SessionId, openListing.ListingId),
+            CX20SUnversioned(shelf.Running));
         Assert.AreEqual((false, (string?)HouseProgramCodes.Overlap, (DateOnly?)null), N9c3SVerdict(shelf, nextListing.ListingId));
         Assert.AreEqual(
             (HouseProgramCodes.Overlap, CX20FFinishFirst("CX20F Open Block")),
@@ -113,8 +113,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         await N9c3SStatusAsync(owner, talia.ProfileId, plan, "pause");
         Assert.AreEqual($"{workout.Id}:finish-only:CX20F Pause Block", CX20FListed(await CX20FUpcomingAsync(talia.Client)));
         Assert.AreEqual(
-            new HouseProgramRunningView(started.ProgramId, "CX20F Pause Block", today, today.AddDays(7), true, false, day.SessionId),
-            (await N9c3SHouseProgramsAsync(talia.Client)).Running);
+            new HouseProgramRunningView(started.ProgramId, "CX20F Pause Block", today, today.AddDays(7), true, false, day.SessionId, started.ListingId),
+            CX20SUnversioned((await N9c3SHouseProgramsAsync(talia.Client)).Running));
         Assert.IsTrue((await CX20FProgramAsync(talia.Client)).PlanClosed);
         Assert.AreEqual(
             HouseProgramCodes.PlanClosed,
@@ -125,8 +125,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         await N9c3SStatusAsync(owner, talia.ProfileId, plan, "resume");
         Assert.AreEqual($"{workout.Id}:open:-", CX20FListed(await CX20FUpcomingAsync(talia.Client)));
         Assert.AreEqual(
-            new HouseProgramRunningView(started.ProgramId, "CX20F Pause Block", today, today.AddDays(7), false, false, day.SessionId),
-            (await N9c3SHouseProgramsAsync(talia.Client)).Running);
+            new HouseProgramRunningView(started.ProgramId, "CX20F Pause Block", today, today.AddDays(7), false, false, day.SessionId, started.ListingId),
+            CX20SUnversioned((await N9c3SHouseProgramsAsync(talia.Client)).Running));
         Assert.IsFalse((await CX20FProgramAsync(talia.Client)).PlanClosed);
         await AssertStatusAsync(
             await N9b2ALogAsync(talia.Client, workout.Id, lift.Sets[1].PerformanceId!.Value, 5, 40m, null, saved.ExecutionVersion),
@@ -375,7 +375,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual($"{workout.Id}:finish-only:{name}", CX20FListed(await CX20FUpcomingAsync(maya.Client)));
         Assert.AreEqual(
             new HouseProgramRunningView(block.Id, name, today, block.EndDateExclusive, true, false, day.SessionId),
-            (await N9c3SHouseProgramsAsync(maya.Client)).Running);
+            CX20SUnversioned((await N9c3SHouseProgramsAsync(maya.Client)).Running),
+            "A coach's program names no list entry (CX20a3).");
 
         // Its last finish completes the block, as a coach's program always did.
         var finishing = await N9b2AFinishAsync(maya.Client, workout.Id, workout.Version);

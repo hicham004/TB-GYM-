@@ -382,6 +382,15 @@ public interface ITrainingApplicationService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// A self-directed trainee stops a program they started from the house's list, so its days are free at once (TRN-041,
+    /// the trainee fix plan's CX20a3); one already cancelled answers as it stands.
+    /// </summary>
+    Task<TrainingCommandResult> StopHouseProgramAsync(
+        Guid programId,
+        StopHouseProgramRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// A self-directed trainee of the house follows TB Gym's starter, an offered program marked Start here, from a day
     /// this week, with no plan (TRN-038, the trainee fix plan's CX11a1).
     /// </summary>
@@ -448,7 +457,8 @@ public interface ITrainingApplicationService
 /// A listing's terms (TRN-034). <c>Version</c> is the listing's as read; absent or 0 for a new listing. The six facts
 /// after the rounding are trainee plan CX19a's, each optional: a one-line promise, minutes a session (10 to 180), the
 /// level and place <see cref="StarterMatch"/> reads, Start here (one offered a place) and the order trainees read
-/// (1 to 99). A change sends every term again, so a fact left out is cleared.
+/// (1 to 99). <c>About</c> is what trainees read about the program (trainee plan CX20a3, TRN-042: at most 600
+/// characters, line breaks kept). A change sends every term again, so a fact left out is cleared.
 /// </summary>
 public sealed record OfferHouseProgramRequest(
     string? Suits,
@@ -462,7 +472,8 @@ public sealed record OfferHouseProgramRequest(
     HouseProgramLevel? Level = null,
     HouseProgramPlace? Place = null,
     bool StartsHere = false,
-    int? ShelfOrder = null);
+    int? ShelfOrder = null,
+    string? About = null);
 
 public sealed record WithdrawHouseProgramRequest(uint Version);
 
@@ -479,6 +490,7 @@ public sealed record WithdrawHouseProgramRequest(uint Version);
 /// (<see cref="HouseProgramRules.StartsTight"/>), and the option by its id, its plan's name and its own label. All null,
 /// and <c>StartsTight</c> false, with no option on sale, for a listing marked Start here (followed with no plan) and
 /// for a program never published. A withdrawn listing carries them, so a sheet offering it again can warn.
+/// <c>About</c> is what trainees read about the program (trainee plan CX20a3, TRN-042), or none.
 /// </summary>
 public sealed record HouseProgramListingView(
     Guid ListingId,
@@ -509,10 +521,23 @@ public sealed record HouseProgramListingView(
     bool StartsTight,
     Guid? ShortestPassOfferId,
     string? ShortestPassPlanName,
-    string? ShortestPassLabel);
+    string? ShortestPassLabel,
+    string? About);
 
 /// <summary>Start: the version the trainee read, and a key bound to the trainee, the listing and that version.</summary>
 public sealed record StartHouseProgramRequest(Guid TemplateVersionId, Guid IdempotencyKey);
+
+/// <summary>
+/// Stop (TRN-041, the trainee fix plan's CX20a3): the program's version as the trainee read it in <c>running</c>. It
+/// carries no key: the program's state answers a retry.
+/// </summary>
+public sealed record StopHouseProgramRequest(uint Version);
+
+/// <summary>A program the trainee stopped: its id, its name and the house's day it was stopped on.</summary>
+public sealed record HouseProgramStoppedView(
+    Guid ProgramId,
+    string Name,
+    DateOnly StoppedOn);
 
 public sealed record HouseProgramStartedView(
     Guid ProgramId,
@@ -683,7 +708,9 @@ public sealed record HouseProgramPassView(
 /// <c>PlanEnded</c> when its own plan does not grant Training today (paused, cancelled or ended), <c>PlanCancelled</c>
 /// when that plan was cancelled, so finishing its workout left open lets another program start (never under a paused plan
 /// or for a coach's program), and <c>OpenWorkoutSessionId</c> the session of its workout in progress, the oldest of
-/// several, whether its plan grants or not.
+/// several, whether its plan grants or not. Since CX20a3 (TRN-041, the lead's call L162): <c>ListingId</c> the list entry
+/// it was started from (null for a program not started from the shelf, such as a coach's on Max), and <c>Version</c>
+/// the program's own, which Stop sends.
 /// </summary>
 public sealed record HouseProgramRunningView(
     Guid ProgramId,
@@ -692,7 +719,9 @@ public sealed record HouseProgramRunningView(
     DateOnly EndDateExclusive,
     bool PlanEnded = false,
     bool PlanCancelled = false,
-    Guid? OpenWorkoutSessionId = null);
+    Guid? OpenWorkoutSessionId = null,
+    Guid? ListingId = null,
+    uint Version = 0);
 
 /// <summary>A program of the trainee's whose every session is done and which still holds its days until its end.</summary>
 public sealed record HouseProgramFinishedView(
@@ -710,7 +739,9 @@ public sealed record HouseProgramFinishedView(
 /// facts, and <c>StartsHere</c> marks the program someone new starts with at its place, false while its latest
 /// version works a weight out from a max (trainee plan CX19a). <c>StartDays</c> is how many days the shortest Pro option
 /// on sale leaves to start it (SUB-022, trainee plan CX20a1), on Free, Pro and Max alike; null for a program marked
-/// Start here and with no option on sale.
+/// Start here and with no option on sale. <c>Description</c> is what the house wrote for trainees about it, the
+/// listing's About (trainee plan CX20a3, TRN-042, the lead's call L160), never the template's description; null while
+/// the house wrote none.
 /// </summary>
 public sealed record HouseProgramView(
     Guid ListingId,
@@ -2483,7 +2514,8 @@ public sealed record TrainingCommandResult(
     ClientWorkoutDetailResult? WorkoutDetail = null,
     WorkoutRoutineView? Routine = null,
     WorkoutRoutinesView? Routines = null,
-    StarterView? Starter = null);
+    StarterView? Starter = null,
+    HouseProgramStoppedView? HouseProgramStopped = null);
 
 public enum TrainingCommandStatus
 {

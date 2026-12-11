@@ -1411,7 +1411,9 @@ never as running (TRN-034, trainee plan CX20a1). In the house, under a cancelled
 trainee started from the shelf marks its session done and leaves the block open (trainee plan CX20a2, E2, the lead's
 call L154): completed, it would keep its days to its last day and hold the next Start; open, it holds none once no
 workout of it is open, and that Start closes it as cancelled with its reason. A paused plan's block, one whose plan
-ended by its date, a coach's program on Max and every coaching space complete as before.
+ended by its date, a coach's program on Max and every coaching space complete as before. Since the trainee plan's CX20a3
+a trainee may cancel a program they started from the house's list themselves (Stop, TRN-041): a cancellation with the
+reason "Stopped by the trainee.", which frees its dates and is refused while a workout of it is in progress.
 
 **TRN-014** One Training-owned coverage policy authorizes every date-changing operation:
 assignment, rescheduling, and progression apply. Preview exposes projected overflow, but the
@@ -1897,12 +1899,14 @@ order: Training closed (403); the entry withdrawn, the program archived or unpub
 block before it, or before that program's dates have ended (`house_program_block_not_open`: the block before is the
 program offered at the place before, whatever the run is called now, or one started under the run's name at that place;
 the next block opens the day after the last day of the one before, finished or not, or on the day its pass was
-cancelled; a block the staff cancelled while its pass ran does not count; of two or more starts of the block before, the
+cancelled; a block the staff cancelled or the trainee stopped while its pass ran does not count, even once that pass is
+cancelled later (TRN-041); of two or more starts of the block before, the
 one started last decides, the later end on a tie, so a block started again holds the next until the new run ends
 (`HouseProgramStart` 1.1, trainee plan CX20a1, the lead's call L150); a later block never comes first); a program of
 theirs holding the dates (`mesocycle_overlap`: one at a time, and a finished program keeps its dates, TRN-013); a block
-that would end after its pass (`house_program_does_not_fit`, naming the last day it could start); a lift with no max in
-the program's unit (`house_program_needs_maxes`, naming the lifts). A started block whose Pro+ pass was cancelled holds
+that would end after its pass (`house_program_does_not_fit`, naming the last day it could start); a fourth start in one
+house day (`house_program_daily_limit`, TRN-041, since CX20a3); a lift with no max in the program's unit
+(`house_program_needs_maxes`, naming the lifts). A started block whose Pro+ pass was cancelled holds
 no days for the next one: Start closes it first, in its own transaction, kept as cancelled with that reason, or answers
 `mesocycle_overlap` while a workout of it is still open, which the trainee may finish. Each lift starts from the newer
 (a later day, or the same day recorded after it) of the maxes recorded for the trainee in that unit (the newest training
@@ -1932,7 +1936,11 @@ progress, whether its plan grants or not), read in one tagged query only when a 
 program says `planClosed` for the program covering today whose own plan does not grant, in the house; and while a
 workout is open in a block whose plan was cancelled, Start's `mesocycle_overlap` (no `opensOn`) reads "Finish the
 workout you started in "{program}" first. Then you can start another program." Under a cancelled plan the last finish
-of a block the trainee started leaves it open (TRN-013), so it holds no days and the next Start closes it.
+of a block the trainee started leaves it open (TRN-013), so it holds no days and the next Start closes it. Since CX20a3
+(`HouseProgramStart` 1.2, TRN-041) a trainee stops a program they started, Start counts three starts a house day, and
+`running` also names `listingId` (null for a program not started from the list, such as a coach's on Max) and `version`,
+the program's own, which Stop sends, read in the same tagged query; the trainee's `description` is the listing's About,
+never the template's description (TRN-042).
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a
@@ -2172,6 +2180,45 @@ the plan checked in it; the rest follow as those are finished. The ordinary list
 closed block's workouts, so none is listed twice, and `nextSkip` counts it alone; a later page lists none. Nothing is
 stored: each read asks the plan again, so a paused plan resumed clears it. Outside the house nothing is asked or added.
 On Max one path serves all: a coach's program whose Max plan stopped is listed the same way. No notice is raised.
+
+**TRN-041** A trainee stops a program, and starts three a house day at most (the trainee fix plan's CX20a3; section 3's
+lead's calls L12 and L157 to L159, L162 and L163; `HouseProgramStart` 1.2). A current self-directed trainee of the house
+cancels a program they started from the house's list (TRN-034): `POST
+/api/training/me/house-programs/started/{programId}/stop { version }`, antiforgery-checked and with no key (the program's
+state answers a retry). It answers 200 `{ programId, name, stoppedOn }`, the house's today, in this order: 404 outside
+the house and for anyone but a current self-directed trainee (another trainee, a client the house invited, a coach's
+client in their own space; the house's staff, and a trainee who left, are refused 403 at the workspace); then, under Start's lock on the trainee's profile
+row, so a Stop and a Start queue and one program at most holds the days, 404 unless a `HouseProgramStart` of the caller's
+current profile names the program (another trainee's, a coach's program on Max, an earlier profile's, an id of nothing);
+403 while Training is closed; a program already cancelled, by whomever, answers 200 again with the house day of its
+`Cancelled` event, whatever version comes; 409 `lifecycle_conflict` for one whose last day has passed ("This program has
+ended, so there is nothing to stop.") or one finished ("You finished this program, so there is nothing to stop. It keeps
+its days until {day}.", TRN-013); 409 `program_workout_open` ("Finish the workout you started first.") while a workout of
+it is in progress, asked before the version since starting a workout changes it; 409 `concurrency_conflict` on a stale
+version, or when the save loses a race. Otherwise the block is cancelled (TRN-013) with a `Cancelled` lifecycle event
+whose reason is "Stopped by the trainee." (a Start closing a stranded block keeps its own), and its days are free at once,
+under a cancelled plan with no workout open too. Nothing else changes: its finished workouts stay in history, its typed
+maxes stay, the plan ends on its day, no money row and no notice is written (NOT-035), the staff read it as any cancelled
+program with its reason, and the same program starts again the same day from week 1. A block stopped, or cancelled by the
+staff, while its plan ran never opens its run's next block, even once that plan is cancelled later: the block's cancel
+time is compared with the plan's, and a block cancelled at or after its plan's cancel counts as ended on that day, as
+before. A trainee starts at most three programs a house day (`HouseProgramRules.MaximumStartsPerDay`), since each start
+copies a whole program: every start dated that day counts, a stopped one too, and a fourth answers 409
+`house_program_daily_limit` ("You have started 3 programs today, the most one day holds. Start the next one
+tomorrow."), after the overlap and the fit and before the missing maxes, so while a program runs the others read the
+overlap; the read says the code with tomorrow in `opensOn`, and a key replayed is answered before the count. No pause of
+a program is built, and a coach's program is never the trainee's to stop.
+
+**TRN-042** What trainees read about a program (the trainee fix plan's CX20a3; the trainee review's SR3; the lead's
+calls L160 and L161). A house listing holds an optional About (`HouseProgramListing.About`,
+`training."HouseProgramListings"."About"`, at most 600 characters, `CK_HouseProgramListings_About` refusing one of
+spaces alone), sent as `about` with every other term on `PUT /api/training/templates/{templateId}/house-listing` (left out
+of a change, it is cleared) and read back on the staff's `HouseProgramListingView`. It is trimmed, spaces alone read as
+none, every line ending is kept as one line break, and a problem is answered under `about` past 600 characters ("Keep
+what trainees read about it to 600 characters or fewer.") or for any other control character ("Use plain text for what
+trainees read about it."). The trainee's `description` on the house's programs is the listing's About and never the
+template's description, which is written for the team: null while the house wrote none, on Free, Pro and Max alike. A
+coach's own programs keep their description; no screen writes an About before CX20b9.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

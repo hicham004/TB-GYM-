@@ -45,6 +45,18 @@ session was done read as "running" until its last day (E5).
   rule for what holds days and one place that closes a cancelled plan's block, at the cost of that block reading as
   cancelled, not completed, once the next program starts. It applies only to a block the trainee started from the shelf:
   a coach's program on Max, a paused plan's block (which keeps its days) and every coaching space complete as before.
+- **A trainee stops a program they started** (CX20a3, L12, L157, TRN-041): a cancellation with the reason "Stopped by
+  the trainee.", taken under Start's lock so a Stop and a Start never leave two programs, refused while a workout of it
+  is in progress and asked again of a program already cancelled with the day it was. No pause is built: a pause would
+  move a run's dates and the plan's, and the plan runs on its days either way.
+- **A block stopped while its plan ran never opens the next** (L159). A block cancelled before its plan was cancelled
+  is a stop, whoever stopped it; one cancelled at or after the plan's cancel was stranded by it and counts as ended on
+  that day, as before. The other way was to tell them by the cancel's reason: rejected, since words are for people and
+  the staff write their own; the two cancel times are already stored.
+- **Three starts a house day at most** (L158, `HouseProgramRules` 1.2): each start copies a whole program, so a
+  stop-and-start loop is bounded; every start of the day counts, a stopped one too.
+- **Trainees read what the house wrote for them** (L160, L161, TRN-042): the listing's own About, at most 600 characters
+  of plain text, never the template's description, which is the team's.
 
 ## Consequences
 
@@ -54,3 +66,5 @@ session was done read as "running" until its last day (E5).
 - Nothing is refused at the door for few days to start, and no sale or offer is refused; the booking sheet's day to
   start by, before a plan is booked, is phase D's (CX27).
 - Coaches' spaces do not change: the staff's list answers 404 outside the house and the trainee's read is the house's.
+- A listing saved before CX20a3 has no About, so its trainees read no description until the staff write one (CX20b9's
+  screen); reverting the About migration is refused once a listing holds one.

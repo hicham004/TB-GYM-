@@ -274,8 +274,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         // While its one session waits, the program runs.
         var running = await N9c3SHouseProgramsAsync(talia.Client);
         Assert.AreEqual(
-            (new HouseProgramRunningView(started.ProgramId, "CX20 One Session", today, today.AddDays(7)), (HouseProgramFinishedView?)null),
-            (running.Running, running.Finished));
+            (new HouseProgramRunningView(started.ProgramId, "CX20 One Session", today, today.AddDays(7), ListingId: onceListing.ListingId),
+                (HouseProgramFinishedView?)null),
+            (CX20SUnversioned(running.Running), running.Finished));
         Assert.AreEqual(
             (HouseProgramCodes.Overlap,
              $"\"CX20 One Session\" runs until {HouseProgramRules.Day(today.AddDays(6))}. One program at a time: this one can start from {HouseProgramRules.Day(today.AddDays(7))}."),

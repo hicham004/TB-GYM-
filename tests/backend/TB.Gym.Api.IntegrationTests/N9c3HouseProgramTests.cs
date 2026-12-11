@@ -268,7 +268,8 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         var program = read.Programs[1];
         Assert.AreEqual(
-            (baseOne.TemplateId, baseOne.Id, "N9c3 Base One", (string?)"N9c3 Base One: squat by your max, rows by weight", "Lifters with a year of squatting", (string?)"Base", (int?)1),
+            // Never the template's description, written for the team (trainee plan CX20a3, TRN-042): the house wrote no About.
+            (baseOne.TemplateId, baseOne.Id, "N9c3 Base One", (string?)null, "Lifters with a year of squatting", (string?)"Base", (int?)1),
             (program.TemplateId, program.TemplateVersionId, program.Name, program.Description, program.Suits, program.RunName, program.RunPosition));
         Assert.AreEqual(
             (2, TrainingLoadUnit.Kilogram, false, (string?)"house_program_needs_pass", (DateOnly?)null, (DateOnly?)null, 0),
@@ -836,6 +837,117 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((int?)40, (await N9c3AListingsAsync(owner)).Single().MinutesPerSession);
     }
 
+    // ---------- 3d. what trainees read about a program (trainee plan CX20a3) ----------
+
+    [TestMethod]
+    public async Task CX20a3TheHousesStaffWriteWhatTraineesReadAboutAProgramAndTraineesNeverReadTheTemplatesDescription()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx20a3-about");
+        var owner = house.Owner;
+        var program = await PublishProgramAsync(owner, N9c3AProgram("CX20a3 About", 1, house.SquatId, house.RowId));
+        using var free = await N9a1TraineeAsync(house.TenantId, "cx20a3-about-talia@example.test", "Talia", "Wexford", address: "10.20.9.1");
+        using var pro = await N9a1TraineeAsync(house.TenantId, "cx20a3-about-nour@example.test", "Nour", "Khoury", address: "10.20.9.2");
+        await N9c1AskAndBookAsync(house.Space, pro);
+        async Task<string> DescriptionsAsync() =>
+            string.Join(" | ", await Task.WhenAll(new[] { free, pro }.Select(async trainee =>
+                (await N9c3AReadAsync(trainee.Client)).Programs.Single().Description ?? "none")));
+
+        // None written: no trainee reads a description, never the template's ("CX20a3 About: squat by your max, ...").
+        var plain = await CX19aOfferedAsync(owner, program.TemplateId);
+        Assert.IsNull(plain.About);
+        Assert.AreEqual("none | none", await DescriptionsAsync());
+
+        // Written: trimmed, its line breaks kept in one form, on the offer's answer, the staff's list, Free's and Pro's read.
+        const string about = "Three days a week for six weeks.\n\nEach session takes about an hour.";
+        var offered = await CX19aOfferedAsync(
+            owner,
+            program.TemplateId,
+            version: plain.Version,
+            about: "  Three days a week for six weeks.\r\n\r\nEach session takes about an hour.  ");
+        Assert.AreEqual(about, offered.About);
+        Assert.AreEqual(about, (await N9c3AListingsAsync(owner)).Single().About);
+        Assert.AreEqual($"{about} | {about}", await DescriptionsAsync());
+
+        // The withdraw's answer carries it.
+        var withdrawn = await N9c3AWithdrawnAsync(owner, program.TemplateId, offered.Version);
+        Assert.AreEqual(about, withdrawn.About);
+
+        // Too long, or not plain text: refused under "about", and nothing kept.
+        foreach (var (text, message) in new[]
+                 {
+                     (new string('a', 601), "Keep what trainees read about it to 600 characters or fewer."),
+                     ("Week one\tWeek two", "Use plain text for what trainees read about it."),
+                 })
+        {
+            Assert.AreEqual(
+                message,
+                await A7FieldErrorAsync(await CX19aOfferAsync(owner, program.TemplateId, version: withdrawn.Version, about: text), "about"));
+        }
+
+        Assert.AreEqual((false, (string?)about), ((await N9c3AListingsAsync(owner)).Single().IsOffered, (await N9c3AListingsAsync(owner)).Single().About));
+
+        // A change that leaves it out clears it, as every term.
+        var cleared = await CX19aOfferedAsync(owner, program.TemplateId, version: withdrawn.Version);
+        Assert.IsNull(cleared.About);
+        Assert.AreEqual("none | none", await DescriptionsAsync());
+
+        // The database refuses one of spaces alone, or empty, and one past 600 characters.
+        foreach (var blank in new[] { "'   '", "''" })
+        {
+            var refused = await Assert.ThrowsExactlyAsync<PostgresException>(
+                () => Phase6ExecuteAsync($"""UPDATE training."HouseProgramListings" SET "About" = {blank} WHERE "Id" = @id""", ("id", cleared.ListingId)),
+                blank);
+            Assert.AreEqual(("23514", "CK_HouseProgramListings_About"), (refused.SqlState, refused.ConstraintName), blank);
+        }
+
+        var tooLong = await Assert.ThrowsExactlyAsync<PostgresException>(
+            () => Phase6ExecuteAsync("""UPDATE training."HouseProgramListings" SET "About" = repeat('a', 601) WHERE "Id" = @id""", ("id", cleared.ListingId)));
+        Assert.AreEqual("22001", tooLong.SqlState, tooLong.MessageText);
+    }
+
+    [TestMethod]
+    public async Task CX20a3TheAboutMigrationRevertsWhileNoListingHoldsOneAndThenStops()
+    {
+        const string columnSql =
+            """
+            SELECT count(*) FROM information_schema.columns
+            WHERE table_schema = 'training' AND table_name = 'HouseProgramListings' AND column_name = 'About'
+            """;
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx20a3-migration");
+        var owner = house.Owner;
+        var program = await PublishProgramAsync(owner, N9c3ADirectProgram("CX20a3 Migration", 1, house.RowId));
+        var listing = await CX19aOfferedAsync(owner, program.TemplateId);
+        Assert.AreEqual(1L, await A7ScalarAsync(columnSql));
+
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+        var migrations = context.Database.GetMigrations().ToArray();
+        var migration = migrations.Single(item => item.EndsWith("_HouseProgramAbout", StringComparison.Ordinal));
+        var previous = migrations[Array.IndexOf(migrations, migration) - 1];
+        var migrator = context.Database.GetInfrastructure().GetRequiredService<IMigrator>();
+
+        // With a listing that holds none: back to the listing as it was, the listing kept; then up again.
+        await migrator.MigrateAsync(previous);
+        Assert.AreEqual(0L, await A7ScalarAsync(columnSql));
+        Assert.AreEqual(1L, await A7ScalarAsync("""SELECT count(*) FROM training."HouseProgramListings" """));
+        await migrator.MigrateAsync();
+        Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
+        Assert.AreEqual(1L, await A7ScalarAsync(columnSql));
+
+        // Once a listing holds one, the way back stops with a plain message and the migration stays.
+        await CX19aOfferedAsync(owner, program.TemplateId, version: listing.Version, about: "Kept by the staff.");
+        var thrown = await Assert.ThrowsAsync<Exception>(() => migrator.MigrateAsync(previous));
+        var refused = thrown as PostgresException ?? thrown.InnerException as PostgresException
+            ?? throw new AssertFailedException($"Expected PostgreSQL's refusal, not {thrown}");
+        Assert.AreEqual("55000", refused.SqlState, refused.MessageText);
+        Assert.Contains("roll forward", refused.MessageText);
+        Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
+        Assert.AreEqual(1L, await A7ScalarAsync(columnSql));
+        Assert.AreEqual("Kept by the staff.", (await N9c3AListingsAsync(owner)).Single().About);
+    }
+
     // ---------- 4. the house's own trainee alone ----------
 
     [TestMethod]
@@ -1078,7 +1190,9 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         // The read: the program running, this one refused until it ends, started once; the staff count it too.
         var read = await N9c3AReadAsync(trainee.Client);
-        Assert.AreEqual(new HouseProgramRunningView(started.ProgramId, "N9c3 Base One", today, today.AddDays(14)), read.Running);
+        Assert.AreEqual(
+            new HouseProgramRunningView(started.ProgramId, "N9c3 Base One", today, today.AddDays(14), ListingId: listing.ListingId),
+            CX20SUnversioned(read.Running));
         var entry = read.Programs.Single();
         Assert.AreEqual(
             (false, (string?)"mesocycle_overlap", (DateOnly?)today.AddDays(14), (DateOnly?)today.AddDays(14), 1),
@@ -1781,7 +1895,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         int? order = null,
         string? runName = null,
         int? runPosition = null,
-        uint? version = null)
+        uint? version = null,
+        string? about = null)
     {
         await RefreshCsrfAsync(staff);
         return await staff.PutAsJsonAsync(
@@ -1798,6 +1913,7 @@ public sealed partial class Phase3TrainingWorkflowTests
                 place,
                 startsHere,
                 shelfOrder = order,
+                about,
             });
     }
 
@@ -1812,9 +1928,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         int? order = null,
         string? runName = null,
         int? runPosition = null,
-        uint? version = null)
+        uint? version = null,
+        string? about = null)
     {
-        var response = await CX19aOfferAsync(staff, templateId, promise, minutes, level, place, startsHere, order, runName, runPosition, version);
+        var response = await CX19aOfferAsync(staff, templateId, promise, minutes, level, place, startsHere, order, runName, runPosition, version, about);
         await AssertStatusAsync(response, HttpStatusCode.OK);
         return await ReadSlicePayloadAsync<HouseProgramListingView>(response);
     }

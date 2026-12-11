@@ -17,6 +17,9 @@ internal sealed partial class TrainingApplicationService
 {
     private const string TraineeStartReason = "Started by the trainee from the house's programs.";
 
+    /// <summary>The reason a trainee's Stop gives its Cancelled event (TRN-041); Start's closing of a block keeps its own.</summary>
+    private const string TraineeStopReason = "Stopped by the trainee.";
+
     /// <summary>Start's words for a version no longer the latest, which a follow of the starter uses too (CX11a1).</summary>
     private const string ProgramChangedMessage =
         "TB Gym changed this program since you read it. Read it again, then start it.";
@@ -81,7 +84,8 @@ internal sealed partial class TrainingApplicationService
             request.Level,
             request.Place,
             request.StartsHere,
-            request.ShelfOrder);
+            request.ShelfOrder,
+            request.About);
         if (terms is null)
         {
             return new TrainingCommandResult(
@@ -266,7 +270,8 @@ internal sealed partial class TrainingApplicationService
                     listing.TemplateId,
                     version.Id,
                     version.NameSnapshot,
-                    version.DescriptionSnapshot,
+                    // TRN-042 (the lead's call L160): what the house wrote for trainees, never the builder's description.
+                    listing.About,
                     listing.Suits,
                     listing.Promise,
                     listing.MinutesPerSession,
@@ -362,6 +367,164 @@ internal sealed partial class TrainingApplicationService
                 return Conflict("idempotency_conflict", "This idempotency key was already used for another start.");
             }
         });
+    }
+
+    public async Task<TrainingCommandResult> StopHouseProgramAsync(
+        Guid programId,
+        StopHouseProgramRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var trainee = await HouseTraineeHereAsync(cancellationToken);
+        if (trainee is null)
+        {
+            return NotFound();
+        }
+
+        var tenantId = tenantContext.TenantId;
+        var clientId = trainee.Value.Client.Id;
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            dbContext.ChangeTracker.Clear();
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            // Start's lock (TRN-041): a Stop and a Start of the same trainee queue, so one program at most holds the days,
+            // and a second Stop reads the first one's cancel.
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"""SELECT 1 FROM clients."ClientProfiles" WHERE "TenantId" = {tenantId} AND "Id" = {clientId} FOR UPDATE /* house-program-stop */""",
+                cancellationToken);
+            try
+            {
+                var (result, stopped) = await StopUnderLockAsync(programId, request, cancellationToken);
+                if (stopped)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                }
+
+                return result;
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Conflict("lifecycle_conflict", exception.PersonMessage());
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // A change the staff saved to the program meanwhile (theirs takes no lock).
+                return ConcurrencyConflict();
+            }
+        });
+    }
+
+    /// <summary>
+    /// Stop's checks and write, under the trainee's row lock, in TRN-041's order (the lead's calls L157 and L163); true once
+    /// the program was cancelled.
+    /// </summary>
+    private async Task<(TrainingCommandResult Result, bool Stopped)> StopUnderLockAsync(
+        Guid programId,
+        StopHouseProgramRequest request,
+        CancellationToken cancellationToken)
+    {
+        // Read again under the lock: a leaving committed while this waited is what stands now.
+        var trainee = await HouseTraineeHereAsync(cancellationToken);
+        if (trainee is null)
+        {
+            return (NotFound(), false);
+        }
+
+        // Only a program this profile started from the list: never another trainee's, a coach's on Max or an earlier
+        // profile's.
+        var (client, today) = trainee.Value;
+        var startedHere = await dbContext.HouseProgramStarts.AsNoTracking()
+            .AnyAsync(item => item.MesocycleId == programId && item.ClientProfileId == client.Id, cancellationToken);
+        if (!startedHere)
+        {
+            return (NotFound(), false);
+        }
+
+        if (!(await GetTrainingAccessAsync(client.Id, cancellationToken)).IsAllowed)
+        {
+            return (new TrainingCommandResult(TrainingCommandStatus.Forbidden), false);
+        }
+
+        var block = await dbContext.TrainingMesocycles.AsNoTracking()
+            .Where(item => item.Id == programId && item.ClientProfileId == client.Id)
+            .Select(item => new
+            {
+                item.Name,
+                item.Status,
+                item.EndDateExclusive,
+                item.Version,
+                CancelledAtUtc = dbContext.MesocycleLifecycleEvents
+                    .Where(item0 => item0.MesocycleId == item.Id && item0.EventType == MesocycleLifecycleEventType.Cancelled)
+                    .Min(item0 => (DateTimeOffset?)item0.OccurredAtUtc),
+                WorkoutOpen = dbContext.WorkoutExecutions.Any(execution =>
+                    execution.MesocycleId == item.Id && execution.Status == WorkoutExecutionStatus.InProgress),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (block is null)
+        {
+            return (NotFound(), false);
+        }
+
+        // What already stands writes nothing, whatever version comes: the house's day it was cancelled, by whomever.
+        if (block.Status == MesocycleStatus.Cancelled)
+        {
+            var stoppedOn = block.CancelledAtUtc is { } cancelledAt ? await HouseDayAsync(cancelledAt, cancellationToken) : today;
+            return (ProgramStopped(programId, block.Name, stoppedOn), false);
+        }
+
+        // L157: nothing is left to stop, in the trainee's words; a finished program keeps its days (TRN-013).
+        if (block.EndDateExclusive <= today)
+        {
+            return (Conflict("lifecycle_conflict", "This program has ended, so there is nothing to stop."), false);
+        }
+
+        if (block.Status == MesocycleStatus.Completed)
+        {
+            return (Conflict(
+                "lifecycle_conflict",
+                $"You finished this program, so there is nothing to stop. It keeps its days until {HouseProgramRules.Day(block.EndDateExclusive.AddDays(-1))}."), false);
+        }
+
+        // L163: before the version, since starting a workout changes it.
+        if (block.WorkoutOpen)
+        {
+            return (Conflict(HouseProgramCodes.WorkoutOpen, "Finish the workout you started first."), false);
+        }
+
+        if (request.Version != block.Version)
+        {
+            return (ConcurrencyConflict(), false);
+        }
+
+        var tracked = await LoadMesocycleAsync(programId, tracking: true, cancellationToken);
+        if (tracked is null)
+        {
+            return (NotFound(), false);
+        }
+
+        dbContext.Entry(tracked).Property(item => item.Version).OriginalValue = request.Version;
+        var previous = tracked.Cancel(clock.UtcNow);
+        dbContext.MesocycleLifecycleEvents.Add(MesocycleLifecycleEvent.Record(
+            tenantContext.TenantId,
+            tracked.Id,
+            MesocycleLifecycleEventType.Cancelled,
+            previous,
+            MesocycleStatus.Cancelled,
+            TraineeStopReason,
+            clock.UtcNow));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return (ProgramStopped(programId, tracked.Name, today), true);
+    }
+
+    private static TrainingCommandResult ProgramStopped(Guid programId, string name, DateOnly stoppedOn) =>
+        new(TrainingCommandStatus.Success, HouseProgramStopped: new HouseProgramStoppedView(programId, name, stoppedOn));
+
+    /// <summary>The house's calendar day of an instant, in the workspace's time zone.</summary>
+    private async Task<DateOnly> HouseDayAsync(DateTimeOffset instant, CancellationToken cancellationToken)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById((await CalendarAsync(cancellationToken)).TimeZoneId);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime);
     }
 
     /// <summary>Start's checks and writes, under the trainee's row lock; true once something was written.</summary>
@@ -605,6 +768,16 @@ internal sealed partial class TrainingApplicationService
                     : $"This block runs {weeks} weeks and your {HouseTierNames.Pro} plan ends on {HouseProgramRules.Day(pass.EndDateExclusive.AddDays(-1))}, so the last day to start it was {HouseProgramRules.Day(lastStartDay!.Value)}. Start it on your next plan.");
         }
 
+        // TRN-041 (the lead's call L158): three starts a house day, a stopped one too, said only where nothing above stands
+        // in the way. A key replayed is answered before this, so it never counts.
+        if (!HouseProgramRules.StartsLeftToday(facts.Starts.Count(start => start.StartDate == today)))
+        {
+            return Refuse(
+                HouseProgramCodes.DailyLimit,
+                $"You have started {HouseProgramRules.MaximumStartsPerDay} programs today, the most one day holds. Start the next one tomorrow.",
+                today.AddDays(1));
+        }
+
         if (missing.Count > 0)
         {
             return Refuse(
@@ -686,13 +859,19 @@ internal sealed partial class TrainingApplicationService
                 start.StartDate,
                 block.EndDateExclusive,
                 ProgramCancelled = block.Status == MesocycleStatus.Cancelled,
+                ProgramCancelledAtUtc = dbContext.MesocycleLifecycleEvents
+                    .Where(item => item.MesocycleId == block.Id && item.EventType == MesocycleLifecycleEventType.Cancelled)
+                    .Min(item => (DateTimeOffset?)item.OccurredAtUtc),
                 PassCancelledAtUtc = pass.Status == EnrollmentStatus.Cancelled ? pass.CancelledAtUtc : null,
             })
             .ToListAsync(cancellationToken);
-        // A block whose pass was cancelled has ended on that day, for the run, even once Start closed it (the row's
-        // "or its pass has ended"); a block the staff cancelled while its pass ran does not count.
+        // A block whose pass was cancelled has ended on that day, for the run, even once Start or a Stop closed it after
+        // (the row's "or its pass has ended"); a block stopped by the trainee, or cancelled by the staff, while its pass ran
+        // does not count, even once that pass is cancelled later: the two cancel times decide (TRN-041, the lead's call
+        // L159).
         var starts = startRows
-            .Select(row => row.PassCancelledAtUtc is { } cancelledAt
+            .Select(row => row.PassCancelledAtUtc is { } cancelledAt &&
+                           !(row.ProgramCancelled && row.ProgramCancelledAtUtc is { } blockCancelledAt && blockCancelledAt < cancelledAt)
                 ? new TraineeStart(
                     row.ListingId,
                     row.RunKey,
@@ -798,7 +977,8 @@ internal sealed partial class TrainingApplicationService
     /// <summary>
     /// The running program as the shelf reads it (TRN-040, the lead's calls L153 and L156): whether its own plan grants
     /// Training today and the session of its oldest workout in progress, in one query; its plan cancelled when Start would
-    /// close it (a stranded block, which holds its days only while that workout is open).
+    /// close it (a stranded block, which holds its days only while that workout is open). Since CX20a3 the same query
+    /// reads its list entry and its version (TRN-041).
     /// </summary>
     private async Task<HouseProgramRunningView> RunningViewAsync(
         HoldingProgram running,
@@ -817,6 +997,13 @@ internal sealed partial class TrainingApplicationService
                     .OrderBy(execution => execution.ScheduledDateSnapshot).ThenBy(execution => execution.Id)
                     .Select(execution => execution.TrainingSessionId)
                     .FirstOrDefault(),
+                // CX20a3 (the lead's call L162): the list entry it was started from, none for a coach's program, and the
+                // version Stop sends.
+                ListingId = dbContext.HouseProgramStarts
+                    .Where(start => start.MesocycleId == block.Id)
+                    .Select(start => (Guid?)start.ListingId)
+                    .FirstOrDefault(),
+                block.Version,
             })
             .TagWith(RunningPlanTag)
             .SingleAsync(cancellationToken);
@@ -828,7 +1015,9 @@ internal sealed partial class TrainingApplicationService
             running.EndDateExclusive,
             planEnded,
             planEnded && running.HasOpenWorkoutUnderEndedPass,
-            read.OpenSessionId);
+            read.OpenSessionId,
+            read.ListingId,
+            read.Version);
     }
 
     /// <summary>
@@ -1000,7 +1189,8 @@ internal sealed partial class TrainingApplicationService
                     startDays is { } days && HouseProgramRules.StartsTight(days),
                     counted?.OfferId,
                     counted?.PlanName,
-                    counted?.Label);
+                    counted?.Label,
+                    listing.About);
             })
             .ToDictionary(view => view.ListingId);
 

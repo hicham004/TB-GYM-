@@ -124,7 +124,8 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   snapshot as Assign program. A trainee's own max (STR-021) is the Strength module's, behind the same pass. In the
   house a program's sessions follow the plan it sits under, since Free opens Training beside every plan. How a plan
   and its programs fit together (the days a plan leaves to start one, a run's next block, a finished program) is
-  ADR 0046's, since the trainee fix plan's CX20a1.
+  ADR 0046's, since the trainee fix plan's CX20a1; since CX20a3 a trainee stops a program they started (TRN-041) and
+  reads what the house wrote about it, never the template's description (TRN-042).
 - The trainee fix plan's CX17a gives every self-directed trainee a calorie log of their own, gated by the house's tier
   read: calories on Free, protein, carbs and fat on Pro and Max (ADR 0045, NUT-016).
   N9c5 adds Max's places to the settings (empty keeps Max closed) and their rule (SUB-021) to the Subscriptions module,

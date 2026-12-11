@@ -613,6 +613,26 @@ public static class TrainingEndpoints
         .Produces(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // The trainee stops a program they started from the list, so its days are free at once (TRN-041, the trainee fix
+        // plan's CX20a3). Not found outside the house, for anyone but its own self-directed trainee and for a program
+        // not started from the list (a coach's on Max).
+        client.MapPost("/house-programs/started/{programId:guid}/stop", async (
+            Guid programId,
+            StopHouseProgramRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.StopHouseProgramAsync(programId, request, cancellationToken));
+        })
+        .WithName("StopMyHouseProgram")
+        .Produces<HouseProgramStoppedView>()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
         // The trainee follows TB Gym's starter, the program marked Start here, with no plan, and stops it (TRN-038,
         // trainee plan CX11a1). Not found outside the house and for anyone but its own self-directed trainee. Since CX11a3
         // both answer with the starter's read, as every change of the follow's days does.
@@ -1290,6 +1310,7 @@ public static class TrainingEndpoints
                 (object?)result.Routine ??
                 (object?)result.Routines ??
                 (object?)result.Starter ??
+                (object?)result.HouseProgramStopped ??
                 result.WorkoutExecution),
             TrainingCommandStatus.NotFound => Results.NotFound(),
             TrainingCommandStatus.Forbidden => Results.Forbid(),

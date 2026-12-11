@@ -65,6 +65,12 @@ public sealed class HouseProgramListing : TenantEntity
     /// <summary>The order trainees read (1 to 99), never on a run's later block; none comes after every number.</summary>
     public int? ShelfOrder { get; private set; }
 
+    /// <summary>
+    /// What the house writes for trainees about the program (trainee plan CX20a3, TRN-042), its line breaks kept, or none:
+    /// trainees read this, never the template's description, which is written for the team.
+    /// </summary>
+    public string? About { get; private set; }
+
     public static HouseProgramListing Offer(Guid tenantId, Guid templateId, HouseProgramTerms terms)
     {
         var listing = new HouseProgramListing(tenantId, templateId);
@@ -88,6 +94,7 @@ public sealed class HouseProgramListing : TenantEntity
         Place = terms.Place;
         StartsHere = terms.StartsHere;
         ShelfOrder = terms.ShelfOrder;
+        About = terms.About;
         IsOffered = true;
     }
 
@@ -96,7 +103,7 @@ public sealed class HouseProgramListing : TenantEntity
 
 /// <summary>
 /// Checked terms of a listing; build them with <see cref="HouseProgramRules.Terms"/>. The six facts after the rounding
-/// are trainee plan CX19a's, each optional.
+/// are trainee plan CX19a's, each optional, and <c>About</c> CX20a3's, what trainees read about the program.
 /// </summary>
 public sealed record HouseProgramTerms(
     string Suits,
@@ -110,7 +117,8 @@ public sealed record HouseProgramTerms(
     HouseProgramLevel? Level = null,
     HouseProgramPlace? Place = null,
     bool StartsHere = false,
-    int? ShelfOrder = null);
+    int? ShelfOrder = null,
+    string? About = null);
 
 /// <summary>
 /// Whom a house program is for, in the two words the coachless plan names (trainee plan CX19a): "for people new to the
@@ -258,16 +266,27 @@ public sealed record HouseProgramMaxPick(HouseProgramMaxSource Source, Guid Id, 
 public sealed record HouseProgramUnit(bool IsMixed, TrainingLoadUnit Unit);
 
 /// <summary>
-/// The rules of the house's programs (TRN-034, HouseProgramStart v1.1). A trainee starts a block today, under a Pro+
+/// The rules of the house's programs (TRN-034, HouseProgramStart v1.2). A trainee starts a block today, under a Pro+
 /// pass, only when the block ends inside the pass; a run's later block only once the one before has ended; one
 /// program at a time (TRN-011's overlap constraint). Since 1.1 (trainee plan CX20a1, D2 and the lead's call L14) it
 /// counts the days a plan leaves to start a block (<see cref="StartDays"/>) and opens a run's next block after the
-/// newest start of the block before it.
+/// newest start of the block before it. Since 1.2 (trainee plan CX20a3, the lead's calls L12 and L158, TRN-041) a
+/// trainee starts at most <see cref="MaximumStartsPerDay"/> programs a house day, stopped ones included, and a listing
+/// carries what trainees read about it (<see cref="AboutMaximumLength"/>, TRN-042).
 /// </summary>
 public static class HouseProgramRules
 {
     public const string Key = "HouseProgramStart";
-    public const string Version = "1.1";
+    public const string Version = "1.2";
+
+    /// <summary>
+    /// The most programs a trainee starts in one house day, each start copying a whole program (TRN-041, the lead's call
+    /// L158): every start dated that day counts, a stopped one too.
+    /// </summary>
+    public const int MaximumStartsPerDay = 3;
+
+    /// <summary>What trainees read about a program, line breaks counted as one character each (the lead's call L161).</summary>
+    public const int AboutMaximumLength = 600;
 
     /// <summary>
     /// The days a plan should leave to start a block (D2: a plan is sold at least a week longer than its programs, which
@@ -288,9 +307,9 @@ public static class HouseProgramRules
 
     /// <summary>
     /// Checks a listing's terms. Answers the terms, or the problems by field ("suits", "runName", "runPosition",
-    /// "loadIncrement", "loadRoundingMode", and CX19a's "promise", "minutesPerSession", "level", "place", "startsHere"
-    /// and "shelfOrder") in plain words. Whether a start-here program's version works a weight out from a max is
-    /// Infrastructure's to check, with the version.
+    /// "loadIncrement", "loadRoundingMode", CX19a's "promise", "minutesPerSession", "level", "place", "startsHere"
+    /// and "shelfOrder", and CX20a3's "about") in plain words. Whether a start-here program's version works a weight out
+    /// from a max is Infrastructure's to check, with the version.
     /// </summary>
     public static (HouseProgramTerms? Terms, IReadOnlyDictionary<string, string> Problems) Terms(
         string? suits,
@@ -303,7 +322,8 @@ public static class HouseProgramRules
         HouseProgramLevel? level = null,
         HouseProgramPlace? place = null,
         bool startsHere = false,
-        int? shelfOrder = null)
+        int? shelfOrder = null,
+        string? about = null)
     {
         var problems = new Dictionary<string, string>(StringComparer.Ordinal);
         var suitsText = suits?.Trim();
@@ -419,6 +439,21 @@ public static class HouseProgramRules
             }
         }
 
+        // TRN-042 (the lead's call L161): trimmed, spaces alone read as none, every line ending kept as one line break, and
+        // no other control character.
+        var aboutText = AboutOf(about);
+        if (aboutText is not null)
+        {
+            if (aboutText.Any(character => character != '\n' && IsControlCharacter(character)))
+            {
+                problems["about"] = "Use plain text for what trainees read about it.";
+            }
+            else if (aboutText.Length > AboutMaximumLength)
+            {
+                problems["about"] = $"Keep what trainees read about it to {AboutMaximumLength} characters or fewer.";
+            }
+        }
+
         return problems.Count > 0
             ? (null, problems)
             : (new HouseProgramTerms(
@@ -433,9 +468,16 @@ public static class HouseProgramRules
                     level,
                     place,
                     startsHere,
-                    shelfOrder),
+                    shelfOrder,
+                    aboutText),
                 problems);
     }
+
+    /// <summary>
+    /// Whether a trainee who started <paramref name="startsToday"/> programs this house day may start another (TRN-041):
+    /// fewer than <see cref="MaximumStartsPerDay"/>.
+    /// </summary>
+    public static bool StartsLeftToday(int startsToday) => startsToday < MaximumStartsPerDay;
 
     /// <summary>
     /// The one order of the house's programs (TRN-034, trainee plan CX19a), for the trainee's read and the staff's
@@ -642,10 +684,23 @@ public static class HouseProgramRules
         return builder.ToString();
     }
 
-    private static bool HasControlCharacter(string value) =>
-        value.Any(character => char.IsControl(character) ||
-            CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.LineSeparator
-                or UnicodeCategory.ParagraphSeparator);
+    private static bool HasControlCharacter(string value) => value.Any(IsControlCharacter);
+
+    private static bool IsControlCharacter(char character) =>
+        char.IsControl(character) ||
+        CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+
+    /// <summary>The About as kept: "\r\n" and a lone "\r" read as "\n", then trimmed; none when nothing is left.</summary>
+    private static string? AboutOf(string? about)
+    {
+        if (string.IsNullOrWhiteSpace(about))
+        {
+            return null;
+        }
+
+        var text = about.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+        return text.Length == 0 ? null : text;
+    }
 }
 
 /// <summary>The codes a trainee's Start and the house's programs read answer with (TRN-034).</summary>
@@ -662,4 +717,10 @@ public static class HouseProgramCodes
     public const string PositionTaken = "house_program_run_position_taken";
     public const string PlanClosed = "program_plan_closed";
     public const string StartHereTaken = "house_program_start_here_taken";
+
+    /// <summary>The fourth start in one house day (TRN-041, trainee plan CX20a3).</summary>
+    public const string DailyLimit = "house_program_daily_limit";
+
+    /// <summary>Stop while a workout of the program is in progress (TRN-041, the lead's call L163).</summary>
+    public const string WorkoutOpen = "program_workout_open";
 }

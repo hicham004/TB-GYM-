@@ -17,7 +17,7 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -11762,6 +11762,10 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("About")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -11854,6 +11858,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("HouseProgramListings", "training", t =>
                         {
+                            t.HasCheckConstraint("CK_HouseProgramListings_About", "\"About\" IS NULL OR length(btrim(\"About\")) > 0");
+
                             t.HasCheckConstraint("CK_HouseProgramListings_Level", "\"Level\" IS NULL OR \"Level\" IN ('NewToTheGym', 'UsedABarbell')");
 
                             t.HasCheckConstraint("CK_HouseProgramListings_LoadIncrement", "\"LoadIncrement\" > 0 AND \"LoadIncrement\" <= 50");

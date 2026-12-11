@@ -61,6 +61,10 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_HouseProgramListings_ShelfOrder",
                     "\"ShelfOrder\" IS NULL OR (\"ShelfOrder\" BETWEEN 1 AND 99 AND (\"RunPosition\" IS NULL OR \"RunPosition\" = 1))");
+                // Trainee plan CX20a3 (TRN-042): what trainees read about a program is never blank, as the promise.
+                table.HasCheckConstraint(
+                    "CK_HouseProgramListings_About",
+                    "\"About\" IS NULL OR length(btrim(\"About\")) > 0");
             });
             entity.HasKey(item => item.Id);
             entity.Property(item => item.Suits).HasMaxLength(HouseProgramRules.SuitsMaximumLength);
@@ -69,6 +73,7 @@ public sealed partial class GymDbContext
             entity.Property(item => item.LoadIncrement).HasPrecision(8, 3);
             entity.Property(item => item.LoadRoundingMode).HasConversion<string>().HasMaxLength(16);
             entity.Property(item => item.Promise).HasMaxLength(HouseProgramRules.PromiseMaximumLength);
+            entity.Property(item => item.About).HasMaxLength(HouseProgramRules.AboutMaximumLength);
             entity.Property(item => item.Level).HasConversion<string>().HasMaxLength(16);
             entity.Property(item => item.Place).HasConversion<string>().HasMaxLength(16);
             entity.HasIndex(item => new { item.TenantId, item.TemplateId }, DatabaseConstraintNames.OneHouseProgramListing)

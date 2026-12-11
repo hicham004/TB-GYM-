@@ -354,6 +354,74 @@ public sealed class N9c3HouseProgramDomainTests
             "A change with no facts clears them and offers it again.");
     }
 
+    // ---------- what trainees read about a program (trainee plan CX20a3) ----------
+
+    [TestMethod]
+    public void CX20a3AboutIsTrimmedKeepsItsLineBreaksInOneFormAndSpacesAloneAreNone()
+    {
+        Assert.AreEqual("Three days a week.", About("  Three days a week.  ").Terms!.About);
+        Assert.AreEqual(
+            "Line one\nLine two\nLine three\nLine four",
+            About("Line one\r\nLine two\rLine three\nLine four").Terms!.About,
+            "Every line ending is kept as one line break.");
+        Assert.AreEqual(
+            "Two lines\n\nwith a blank line between.",
+            About("\r\n  Two lines\r\n\r\nwith a blank line between.\r\n").Terms!.About,
+            "Trimmed of the line breaks around it too.");
+        foreach (var none in new[] { null, string.Empty, "   ", " \r\n \n ", "\t" })
+        {
+            var (terms, problems) = About(none);
+            Assert.IsEmpty(problems, $"'{none}'");
+            Assert.IsNull(terms!.About, $"'{none}'");
+        }
+
+        Assert.IsNull(HouseProgramRules.Terms("Anyone", null, null, null, null).Terms!.About, "None when left out.");
+    }
+
+    [TestMethod]
+    public void CX20a3AboutIsAtMostSixHundredCharactersOfPlainText()
+    {
+        var longest = new string('a', 600);
+        Assert.AreEqual(longest, About("  " + longest + "  ").Terms!.About, "Counted after trimming.");
+        Assert.AreEqual(
+            ("about", "Keep what trainees read about it to 600 characters or fewer."),
+            Only(About(longest + "a").Problems));
+
+        // A line ending counts as one character, however it was sent.
+        var twoParts = new string('a', 299) + "\r\n" + new string('b', 300);
+        Assert.AreEqual(600, About(twoParts).Terms!.About!.Length);
+
+        foreach (var control in new[] { '\t', '\u0007', '\u0085', (char)0x2028, (char)0x2029, '\u001b' })
+        {
+            Assert.AreEqual(
+                ("about", "Use plain text for what trainees read about it."),
+                Only(About($"Week one\nthen{control}week two").Problems),
+                $"U+{(int)control:X4}");
+        }
+    }
+
+    [TestMethod]
+    public void CX20a3AListingKeepsItsAboutAndAChangeWithoutOneClearsIt()
+    {
+        var listing = HouseProgramListing.Offer(HouseId, TemplateId, About("Three days a week.\nNo max needed.").Terms!);
+        Assert.AreEqual("Three days a week.\nNo max needed.", listing.About);
+
+        listing.Withdraw();
+        Assert.AreEqual("Three days a week.\nNo max needed.", listing.About, "Withdrawing keeps it.");
+
+        listing.Change(Terms("Anyone", null, null, null, null));
+        Assert.AreEqual(((string?)null, true), (listing.About, listing.IsOffered), "A change with none clears it.");
+    }
+
+    [TestMethod]
+    public void CX20a3ATraineeStartsThreeProgramsAHouseDayAtMost()
+    {
+        Assert.AreEqual((3, 600), (HouseProgramRules.MaximumStartsPerDay, HouseProgramRules.AboutMaximumLength));
+        Assert.AreEqual(
+            "0:True 1:True 2:True 3:False 4:False",
+            string.Join(' ', Enumerable.Range(0, 5).Select(count => $"{count}:{HouseProgramRules.StartsLeftToday(count)}")));
+    }
+
     // ---------- the shelf's order (trainee plan CX19a) ----------
 
     [TestMethod]
@@ -788,11 +856,12 @@ public sealed class N9c3HouseProgramDomainTests
     [TestMethod]
     public void N9c3TheRuleIsNamedAndVersionedAndItsCodesAreTheContracts()
     {
-        Assert.AreEqual(("HouseProgramStart", "1.1"), (HouseProgramRules.Key, HouseProgramRules.Version));
+        Assert.AreEqual(("HouseProgramStart", "1.2"), (HouseProgramRules.Key, HouseProgramRules.Version));
         Assert.AreEqual(
             "house_program_not_offered house_program_needs_pass house_program_changed house_program_unit " +
             "house_program_block_not_open mesocycle_overlap house_program_does_not_fit house_program_needs_maxes " +
-            "house_program_run_position_taken program_plan_closed house_program_start_here_taken",
+            "house_program_run_position_taken program_plan_closed house_program_start_here_taken " +
+            "house_program_daily_limit program_workout_open",
             string.Join(
                 " ",
                 HouseProgramCodes.NotOffered,
@@ -805,7 +874,9 @@ public sealed class N9c3HouseProgramDomainTests
                 HouseProgramCodes.NeedsMaxes,
                 HouseProgramCodes.PositionTaken,
                 HouseProgramCodes.PlanClosed,
-                HouseProgramCodes.StartHereTaken));
+                HouseProgramCodes.StartHereTaken,
+                HouseProgramCodes.DailyLimit,
+                HouseProgramCodes.WorkoutOpen));
     }
 
     // ---------- the listing ----------
@@ -958,6 +1029,10 @@ public sealed class N9c3HouseProgramDomainTests
         bool startsHere = false,
         int? order = null) =>
         HouseProgramRules.Terms("Anyone", null, null, null, null, promise, minutes, level, place, startsHere, order);
+
+    /// <summary>Terms with no run and no CX19a fact, and the About given (CX20a3).</summary>
+    private static (HouseProgramTerms? Terms, IReadOnlyDictionary<string, string> Problems) About(string? about) =>
+        HouseProgramRules.Terms("Anyone", null, null, null, null, about: about);
 
     private static HouseProgramShelfEntry Shelf(
         int id,
