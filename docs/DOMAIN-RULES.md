@@ -2577,7 +2577,10 @@ estimate may pass it, and a training max may have three decimals. The order is t
 for anyone but a current self-directed trainee and (the write alone) for a lift not of the house, an archived one taken;
 then the key and its retry (the write alone); 403 with Training closed; 409 `house_program_needs_pass` with no Pro plan
 granting today (on Free and on Max); then the set's 400s. The coach's routes do not change: their preview keeps the choice
-of formula and their write the day the set was done. Nothing is suggested from the log (decision 19's note).
+of formula and their write the day the set was done. Nothing is suggested from the log (decision 19's note). Since CX20b2
+the start sheet offers it under each lift ("Work it out from a recent set"): the preview once typing pauses, and "Use"
+writes the pair under a key the sheet keeps for that lift and set, after which the box holds the training max as saved
+and is not sent again at "Start today".
 
 **STR-024** The share of the max on a set (trainee plan CX20a6, its CX20a6b half; the lead's call L178). The client's own
 reads, Today (`/api/training/me/today`), Upcoming's workouts left open (`/me/upcoming`) and a workout's page

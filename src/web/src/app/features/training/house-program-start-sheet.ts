@@ -37,8 +37,8 @@ import {
  * opened from a card's "Start {program}" in place of Start's question. From the top: the days a start today would take
  * ("Your days: Thu and Sat", or the program's own with how many days it needs) with "Change", which opens the days
  * question in a sheet of its own over this one; the last day to start inside the plan; for a program worked out from
- * maxes, "Your best lifts" with T16b's paragraph and one box a lift; the over-45 line (CX15); then "Start today" and
- * "Not now". "Start today" saves each changed max under its key, then closes with `true`: the page's start goes on as
+ * maxes, "Your best lifts" with T16b's paragraph and one box a lift, each with "Work it out from a recent set" (CX20b2);
+ * the over-45 line (CX15); then "Start today" and "Not now". "Start today" saves each changed max under its key, then closes with `true`: the page's start goes on as
  * built (`HouseProgramStart`). Nothing here is a rule kept in the browser: the server decides whether a program can
  * start, which days it falls on, what a max may be and when its plan ends; the sheet prints what the read says.
  */
@@ -47,7 +47,13 @@ import {
   imports: [AnswerSheet, Button, EntryActions, FormSummary, HouseProgramMaxes],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <form [id]="formId" class="body" novalidate (submit)="$event.preventDefault(); go()">
+    <form
+      [id]="formId"
+      class="body"
+      novalidate
+      (submit)="$event.preventDefault(); go()"
+      (keydown.escape)="escapeLifts($event)"
+    >
       @if (daysLine(); as line) {
         <div class="days" data-start-days>
           <div class="days-row">
@@ -82,6 +88,7 @@ import {
           (busyChange)="setBusy($event)"
           (savedSome)="savedSome.emit()"
           (stale)="stale.emit()"
+          (refused)="summary().focus()"
         />
       }
       @if (overFortyFive(); as note) {
@@ -152,7 +159,7 @@ export class HouseProgramStartSheet {
   private readonly sheets = inject(UiSheet);
   private readonly toast = inject(UiToast);
   private readonly locale = inject(LOCALE_ID);
-  private readonly summary = viewChild.required(FormSummary);
+  protected readonly summary = viewChild.required(FormSummary);
   private readonly daysTemplate = viewChild.required<TemplateRef<unknown>>('daysSheet');
   protected readonly lifts = viewChild(HouseProgramMaxes);
   private daysRef: DialogRef<unknown, ModalSurface> | null = null;
@@ -247,6 +254,13 @@ export class HouseProgramStartSheet {
       }
     }
     if (!this.destroyed) this.closed.emit(true);
+  }
+
+  /** Escape closes an open "Work it out from a recent set" first; with none open the sheet asks as it does. */
+  protected escapeLifts(event: Event): void {
+    if (!this.lifts()?.closePanel()) return;
+    event.stopPropagation();
+    event.preventDefault();
   }
 
   /** "Change": the days question in a sheet of its own over this one (the lead's call L189). */

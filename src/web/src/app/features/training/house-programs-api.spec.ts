@@ -92,4 +92,53 @@ describe('HouseProgramsApi', () => {
 
     expect((await saved).methodKey).toBe('TraineeTyped');
   });
+
+  it('asks what a set works out to, recording nothing, and records the pair from it under its key (CX20b2)', async () => {
+    const preview = firstValueFrom(
+      api.previewFromSet({ load: 100, repetitions: 5, unit: 'Kilogram' }),
+    );
+    const asked = http.expectOne('/api/strength/me/maxes/from-set/preview');
+    expect(asked.request.method).toBe('POST');
+    expect(asked.request.body).toEqual({ load: 100, repetitions: 5, unit: 'Kilogram' });
+    asked.flush({
+      estimate: 116.667,
+      unit: 'Kilogram',
+      methodKey: 'Epley',
+      methodVersion: '1.0',
+      qualification: 'Population-level estimate only.',
+      explanation: 'Epley v1: 100 kg × (1 + 5 / 30) = 116.667 kg.',
+      trainingMax: {
+        value: 105,
+        percent: 90,
+        methodKey: 'TrainingMaxShare',
+        methodVersion: '1.0',
+        explanation: 'TrainingMaxShare v1: 90% of 116.667 kg = 105 kg.',
+      },
+    });
+    expect((await preview).trainingMax?.value).toBe(105);
+
+    const pair = firstValueFrom(
+      api.recordFromSet({
+        exerciseId: SQUAT_ID,
+        load: 100,
+        repetitions: 5,
+        unit: 'Kilogram',
+        idempotencyKey: 'key-3',
+      }),
+    );
+    const recorded = http.expectOne('/api/strength/me/maxes/from-set');
+    expect(recorded.request.method).toBe('POST');
+    expect(recorded.request.body).toEqual({
+      exerciseId: SQUAT_ID,
+      load: 100,
+      repetitions: 5,
+      unit: 'Kilogram',
+      idempotencyKey: 'key-3',
+    });
+    recorded.flush({
+      estimate: typedMaxView({ kind: 'EstimatedOneRepMax', value: 116.667 }),
+      trainingMax: typedMaxView({ value: 105 }),
+    });
+    expect((await pair).trainingMax?.value).toBe(105);
+  });
 });

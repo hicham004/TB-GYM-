@@ -4,6 +4,10 @@ import { map, type Observable } from 'rxjs';
 import type {
   HouseProgramStartedView,
   HouseProgramsView,
+  MaxFromSetView,
+  OneRepMaxEstimateView,
+  PreviewOwnMaxFromSetRequest,
+  RecordOwnMaxFromSetRequest,
   RecordOwnMaxRequest,
   StartHouseProgramRequest,
   StrengthMaxView,
@@ -18,8 +22,9 @@ import {
 /**
  * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034): the list with
  * whether each can start, the days a start today would take (CX20a6), Start under a Pro pass, and the trainee
- * typing their own training max for a program in the start sheet (CX20b1). Kept out of `ApiClient`, which is in every page's first download. The server answers 404 to
- * anyone who is not a current self-directed trainee of the house.
+ * typing their own training max for a program in the start sheet (CX20b1) or working it out from a recent set (CX20b2).
+ * Kept out of `ApiClient`, which is in every page's first download. The server answers 404 to anyone who is not a
+ * current self-directed trainee of the house.
  */
 @Injectable({ providedIn: 'root' })
 export class HouseProgramsApi {
@@ -48,5 +53,24 @@ export class HouseProgramsApi {
    */
   recordMax(request: RecordOwnMaxRequest): Observable<StrengthMaxView> {
     return this.http.post<StrengthMaxView>('/api/strength/me/maxes', request);
+  }
+
+  /**
+   * What a set implies (D18, STR-023): the coaches' estimate by Epley v1 and the training max at 90% of it, in the
+   * unit sent. Records nothing.
+   */
+  previewFromSet(request: PreviewOwnMaxFromSetRequest): Observable<OneRepMaxEstimateView> {
+    return this.http.post<OneRepMaxEstimateView>(
+      '/api/strength/me/maxes/from-set/preview',
+      request,
+    );
+  }
+
+  /**
+   * Records a set's estimate and the training max at 90% of it, dated the house's day, under the key kept for that lift
+   * and set (STR-022): the same key answers the pair it wrote once.
+   */
+  recordFromSet(request: RecordOwnMaxFromSetRequest): Observable<MaxFromSetView> {
+    return this.http.post<MaxFromSetView>('/api/strength/me/maxes/from-set', request);
   }
 }

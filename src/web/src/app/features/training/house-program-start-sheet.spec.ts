@@ -1,11 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError, type Observable } from 'rxjs';
+import { of, Subject, throwError, type Observable } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile, TraineeAnswers } from '../../core/api/api.models';
-import type { HouseProgramView, StrengthMaxView } from '../../core/api/generated';
+import type {
+  HouseProgramView,
+  MaxFromSetView,
+  OneRepMaxEstimateView,
+  StrengthMaxView,
+} from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { CsrfService } from '../../core/security/csrf.service';
@@ -27,6 +32,7 @@ import { AnswersApi } from '../answers/answers-api';
 import { HouseProgramStartSheet } from './house-program-start-sheet';
 import { HouseProgramsApi } from './house-programs-api';
 import { toHouseProgram, type StartDays } from './house-programs.models';
+import { FROM_SET_PAUSE_MS } from './max-from-set';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OVER_45 =
@@ -89,6 +95,8 @@ interface Options {
   /** The own profile as the space's read answers it; null when it fails. */
   readonly profile?: ClientSelfProfile | null;
   readonly recordMax?: (request: unknown) => Observable<StrengthMaxView>;
+  /** How "Use" answers (CX20b2): the pair from a set, the training max 105 kg unless told. */
+  readonly recordFromSet?: (request: unknown) => Observable<MaxFromSetView>;
   readonly change?: ReturnType<typeof vi.fn>;
   readonly today?: string;
 }
@@ -97,10 +105,19 @@ async function render(options: Options = {}) {
   const calls: string[] = [];
   const program = toHouseProgram(options.program ?? base());
   const answer = options.recordMax ?? (() => of(typedMaxView()));
+  const fromSet = options.recordFromSet ?? (() => of(setPair()));
   const api = {
     recordMax: vi.fn((request: unknown) => {
       calls.push('max');
       return answer(request);
+    }),
+    previewFromSet: vi.fn(() => {
+      calls.push('preview');
+      return of(setPreview());
+    }),
+    recordFromSet: vi.fn((request: unknown) => {
+      calls.push('from-set');
+      return fromSet(request);
     }),
   };
   const csrf = {
@@ -174,6 +191,33 @@ async function render(options: Options = {}) {
       await settle(fixture);
       await settle(fixture);
     },
+  };
+}
+
+/** The server's preview of 100 kg × 5: an estimate of 116.667 kg and a training max of 105 kg at 90%. */
+function setPreview(): OneRepMaxEstimateView {
+  return {
+    estimate: 116.667,
+    unit: 'Kilogram',
+    methodKey: 'Epley',
+    methodVersion: '1.0',
+    qualification: 'Population-level estimate only.',
+    explanation: 'Epley v1: 100 kg × (1 + 5 / 30) = 116.667 kg.',
+    trainingMax: {
+      value: 105,
+      percent: 90,
+      methodKey: 'TrainingMaxShare',
+      methodVersion: '1.0',
+      explanation: 'TrainingMaxShare v1: 90% of 116.667 kg = 105 kg.',
+    },
+  };
+}
+
+/** What from-set records for a lift: its estimate and the training max from it. */
+function setPair(exerciseId = SQUAT_ID, trainingMax: number | string = 105): MaxFromSetView {
+  return {
+    estimate: typedMaxView({ exerciseId, kind: 'EstimatedOneRepMax', value: 116.667 }),
+    trainingMax: typedMaxView({ exerciseId, value: trainingMax, source: 'Calculation' }),
   };
 }
 
@@ -598,6 +642,229 @@ describe('HouseProgramStartSheet (the trainee fix plan’s CX20b1)', () => {
         const { host } = await render({ profile });
         expect(host.querySelector('[data-over-45]')).toBeNull();
       }
+    });
+  });
+
+  describe('“Work it out from a recent set” (CX20b2)', () => {
+    const workOut = (host: HTMLElement, exerciseId: string) =>
+      host.querySelector<HTMLButtonElement>(`[data-work-out="${exerciseId}"]`)!;
+    const panels = (host: HTMLElement) => host.querySelectorAll('app-max-from-set');
+
+    /** Opens the lift's panel, types 100 kg × 5 and waits out the pause: "Use 105 kg" is on screen. */
+    async function workSquatOut(view: Awaited<ReturnType<typeof render>>): Promise<void> {
+      workOut(view.host, SQUAT_ID).click();
+      await view.settle();
+      fill(view.host, 'Weight', '100');
+      fill(view.host, 'Reps', '5');
+      await view.settle();
+      await new Promise((resolve) => setTimeout(resolve, FROM_SET_PAUSE_MS + 30));
+      await view.settle();
+    }
+
+    it('stands under each box, named for its lift, and opens one panel at a time in place', async () => {
+      const view = await render({ program: twoLifts() });
+      const { host, settle } = view;
+
+      const squat = workOut(host, SQUAT_ID);
+      expect(textOf(squat)).toBe('Work it out from a recent set');
+      expect(squat.getAttribute('aria-label')).toBe('Work it out from a recent set, Back squat');
+      expect(squat.getAttribute('aria-expanded')).toBe('false');
+      expect(squat.getAttribute('aria-controls')).toBeNull();
+      expect(squat.type).toBe('button');
+      expect(workOut(host, BENCH_ID).getAttribute('aria-label')).toBe(
+        'Work it out from a recent set, Bench press',
+      );
+
+      squat.click();
+      await settle();
+      expect(panels(host)).toHaveLength(1);
+      expect(squat.getAttribute('aria-expanded')).toBe('true');
+      const panel = host.querySelector('app-max-from-set')!;
+      expect(squat.getAttribute('aria-controls')).toBe(panel.id);
+      expect(panel.previousElementSibling).toBe(squat);
+      expect(document.activeElement).toBe(field(host, 'Weight'));
+      fill(host, 'Weight', '100');
+      await settle();
+
+      // The other lift's panel takes its place; the first one's numbers are dropped.
+      workOut(host, BENCH_ID).click();
+      await settle();
+      expect(panels(host)).toHaveLength(1);
+      expect(host.querySelector(`[data-max="${BENCH_ID}"]`)?.parentElement).toBe(
+        host.querySelector('app-max-from-set')?.parentElement,
+      );
+      expect(squat.getAttribute('aria-expanded')).toBe('false');
+      expect(field(host, 'Weight').value).toBe('');
+
+      // Its own button closes it, focus staying on the button.
+      workOut(host, BENCH_ID).focus();
+      workOut(host, BENCH_ID).click();
+      await settle();
+      expect(panels(host)).toHaveLength(0);
+      expect(document.activeElement).toBe(workOut(host, BENCH_ID));
+      expect(view.events.dirty.at(-1)).toBe(false);
+    });
+
+    it('fills the box with the training max as saved, says where it came from, and tells the page; Start today sends it no more', async () => {
+      const view = await render({ program: twoLifts({ value: null, from: null, on: null }) });
+      const { host, api, calls, events, settle } = view;
+
+      await workSquatOut(view);
+      expect(textOf(host.querySelector('[data-from-set-result]'))).toBe(
+        'Estimated max 116.67 kg. Training max at 90%: 105 kg.',
+      );
+      press(host, 'Use 105 kg');
+      await settle();
+
+      expect(api.recordFromSet).toHaveBeenCalledWith({
+        exerciseId: SQUAT_ID,
+        load: 100,
+        repetitions: 5,
+        unit: 'Kilogram',
+        idempotencyKey: expect.stringMatching(UUID),
+      });
+      expect(panels(host)).toHaveLength(0);
+      expect(field(host, 'Back squat').value).toBe('105');
+      expect(textOf(host.querySelector(`[data-max="${SQUAT_ID}"]`))).toContain(
+        'Worked out today from 100 kg × 5.',
+      );
+      expect(document.activeElement).toBe(workOut(host, SQUAT_ID));
+      expect(events.savedSome).toBe(1);
+      // Saved: nothing typed to lose.
+      expect(events.dirty.at(-1)).toBe(false);
+
+      calls.splice(0);
+      fill(host, 'Bench press', '100');
+      await settle();
+      press(host, 'Start today');
+      await settle();
+      expect(api.recordMax.mock.calls.map((call) => call[0])).toEqual([
+        expect.objectContaining({ exerciseId: BENCH_ID, value: 100 }),
+      ]);
+      expect(events.closed).toEqual([true]);
+    });
+
+    it('keeps a training max with three decimals as saved, and sends one typed over it as a change', async () => {
+      const view = await render({
+        program: twoLifts(),
+        recordFromSet: () => of(setPair(SQUAT_ID, '107.625')),
+      });
+      const { host, api, events, settle } = view;
+
+      await workSquatOut(view);
+      press(host, 'Use 105 kg');
+      await settle();
+      expect(field(host, 'Back squat').value).toBe('107.625');
+      fill(host, 'Bench press', '100');
+      await settle();
+
+      fill(host, 'Back squat', '110');
+      await settle();
+      expect(textOf(host.querySelector(`[data-max="${SQUAT_ID}"]`))).not.toContain('Worked out');
+      press(host, 'Start today');
+      await settle();
+      expect(
+        api.recordMax.mock.calls.map((call) => call[0] as { exerciseId: string; value: number }),
+      ).toEqual([
+        expect.objectContaining({ exerciseId: SQUAT_ID, value: 110 }),
+        expect.objectContaining({ exerciseId: BENCH_ID, value: 100 }),
+      ]);
+      expect(events.closed).toEqual([true]);
+    });
+
+    it('holds Start today while Use is on its way', async () => {
+      const pending = new Subject<MaxFromSetView>();
+      const view = await render({ program: base(), recordFromSet: () => pending.asObservable() });
+      const { host, events, settle } = view;
+
+      await workSquatOut(view);
+      press(host, 'Use 105 kg');
+      await settle();
+      const start = host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      expect(start.getAttribute('aria-disabled')).toBe('true');
+      start.click();
+      await settle();
+      expect(events.closed).toEqual([]);
+
+      pending.next(setPair());
+      pending.complete();
+      await settle();
+      expect(field(host, 'Back squat').value).toBe('105');
+      press(host, 'Start today');
+      await settle();
+      expect(events.closed).toEqual([true]);
+    });
+
+    it('says a refusal that is not about a field in the sheet’s summary, which takes focus, and the read is stale', async () => {
+      const view = await render({
+        program: twoLifts(),
+        recordFromSet: () =>
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 409,
+                error: { code: 'house_program_needs_pass', message: 'Words.' },
+              }),
+          ),
+      });
+      const { host, events, settle } = view;
+
+      await workSquatOut(view);
+      press(host, 'Use 105 kg');
+      await settle();
+
+      expect(textOf(formSummary(host))).toBe('Typing your max is for a program, which needs Pro.');
+      expect(document.activeElement).toBe(formSummary(host));
+      expect(events.stale).toBe(1);
+      expect(panels(host)).toHaveLength(1);
+      expect(field(host, 'Back squat').value).toBe('140');
+    });
+
+    it('closes the panel first on Escape, focus back on its lift’s button, and only then lets the sheet hear it', async () => {
+      const view = await render({ program: twoLifts() });
+      const { host, settle } = view;
+      const heard = vi.fn();
+      document.body.addEventListener('keydown', heard);
+
+      workOut(host, SQUAT_ID).click();
+      await settle();
+      field(host, 'Weight').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+      await settle();
+      expect(panels(host)).toHaveLength(0);
+      expect(document.activeElement).toBe(workOut(host, SQUAT_ID));
+      expect(heard).not.toHaveBeenCalled();
+
+      // Open again, focus elsewhere in the sheet: Escape still closes the panel first.
+      workOut(host, SQUAT_ID).click();
+      await settle();
+      field(host, 'Bench press').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+      await settle();
+      expect(panels(host)).toHaveLength(0);
+      expect(heard).not.toHaveBeenCalled();
+
+      field(host, 'Bench press').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+      expect(heard).toHaveBeenCalledTimes(1);
+      document.body.removeEventListener('keydown', heard);
+    });
+
+    it('puts focus on the first wrong box on Start today, never on a field of an open panel', async () => {
+      const view = await render({ program: twoLifts() });
+      const { host, settle } = view;
+
+      workOut(host, SQUAT_ID).click();
+      await settle();
+      fill(host, 'Reps', '11');
+      await settle();
+      press(host, 'Start today');
+      await settle();
+      expect(document.activeElement).toBe(field(host, 'Bench press'));
+      expect(textOf(formSummary(host))).toBe('Check the max marked above.');
     });
   });
 

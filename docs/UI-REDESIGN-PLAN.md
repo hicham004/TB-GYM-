@@ -2851,7 +2851,11 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   CX15's question: the days a start today takes ("Your days: Thu and Sat", or "Its days if you start today: Mon and
   Wed" with "Choose which days you train, at least {n}, and it follows them."), with a text "Change" that opens the
   days question over it; the last day to start ("Start today, or any day until {day}: all {n} weeks then fit inside
-  your Pro."); for a program worked out from maxes "Your best lifts", T16b's paragraph and a box a lift; "You're over
+  your Pro."); for a program worked out from maxes "Your best lifts", T16b's paragraph and a box a lift, each with a
+  text "Work it out from a recent set" under it (CX20b2) that opens a panel in place, one at a time: "Weight" in the
+  program's unit and "Reps", the server's preview once typing pauses in a polite line ("Estimated max 116.67 kg.
+  Training max at 90%: 105 kg."), and an outlined "Use 105 kg" that records the pair at once, so the box holds the
+  training max as saved with "Worked out today from 100 kg × 5." under it; Escape closes the panel before the sheet; "You're over
   45 and new to hard training. …" when the trainee's birth date and how long they trained say so (CX15, the coded
   answer first, CX13c2); then "Start today" (filled) and "Not now". Each changed lift is saved under its key, then
   the health self-check (§5 M2) before Start is sent. Under Pro a card worked out from maxes says "Weights worked out
@@ -3881,7 +3885,11 @@ percentage of it: with 100 kg, a set at 80% is 80 kg. Not sure? Type a little le
 After that it holds for the whole block."; "Start today"; "Not now"; and on a card "You've started the most programs one
 day holds. Start the next one tomorrow.". Gone: "Start {program}?", "It runs {n} weeks, from today until …", "Start
 program", "Your maxes", "Type your maxes", "Change your maxes", "Save maxes", "Your maxes are saved." and "{lift}: not
-typed yet".
+typed yet". Since CX20b2, under each lift: "Work it out from a recent set" ("Work it out from a recent set, {lift}");
+"Weight"; "Reps" with "A set of 1 to 10 reps."; "Enter 1 to 10 reps."; "Enter a weight above 0 and at most 500 kg, with
+two decimals at most." (the server's sentence, in the program's unit); "Working it out…"; "Estimated max {estimate}.
+Training max at {percent}%: {max}."; "Use {max}"; "Close"; "The estimate could not be worked out. Try again."; and under
+the box "Worked out today from {weight} × {reps}.".
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

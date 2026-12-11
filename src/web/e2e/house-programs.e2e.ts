@@ -139,6 +139,8 @@ interface Options {
   readonly start?: (scene: Scene) => { status: number; body: unknown };
   /** How a typed max answers; 200 unless told. */
   readonly max?: (body: { value: number }) => { status: number; body: unknown };
+  /** How "Use" answers (CX20b2); the pair worked out as the server does unless told. */
+  readonly fromSet?: (body: SetBody) => { status: number; body: unknown } | null;
   /** TB Gym's coach card (CX19c); none named (204) unless told. */
   readonly coach?: { firstName: string; lineOne: string | null; lineTwo: string | null };
   /** TB Gym's starter as the trainee follows it (CX11b1); none followed unless told. */
@@ -167,6 +169,58 @@ interface Scene {
   homeAsks: number;
   /** Each answers' write the start sheet's days question sent (CX20b1). */
   readonly answers: { days: string[]; version: number }[];
+  /** Each set the calculator asked about, and each "Use" sent (CX20b2). */
+  readonly previews: SetBody[];
+  readonly fromSets: SetBody[];
+}
+
+/** A set the calculator sends: its weight and reps in the program's unit, with the lift and a key on "Use". */
+interface SetBody {
+  readonly load: number;
+  readonly repetitions: number;
+  readonly unit: 'Kilogram' | 'Pound';
+  readonly exerciseId?: string;
+  readonly idempotencyKey?: string;
+}
+
+/** The server's numbers for a set (STR-017): Epley v1 and the training max at 90%, each to three decimals. */
+function worked(set: SetBody): { estimate: number; trainingMax: number } {
+  const round = (value: number) => Math.round(value * 1000) / 1000;
+  const estimate = round(set.repetitions === 1 ? set.load : set.load * (1 + set.repetitions / 30));
+  return { estimate, trainingMax: round((estimate * 90) / 100) };
+}
+
+/** The preview's answer, or the server's 400 for a set above what a trainee may hold (500 kg). */
+function previewAnswer(set: SetBody): { status: number; body: unknown } {
+  const { estimate, trainingMax } = worked(set);
+  if (trainingMax > 500) {
+    return {
+      status: 400,
+      body: {
+        errors: {
+          load: ['That set works out to a training max above 500 kg. Enter a lighter set.'],
+        },
+      },
+    };
+  }
+  return {
+    status: 200,
+    body: {
+      estimate,
+      unit: set.unit,
+      methodKey: 'Epley',
+      methodVersion: '1.0',
+      qualification: 'Population-level estimate only.',
+      explanation: `Epley v1: ${set.load} kg × (1 + ${set.repetitions} / 30) = ${estimate} kg.`,
+      trainingMax: {
+        value: trainingMax,
+        percent: 90,
+        methodKey: 'TrainingMaxShare',
+        methodVersion: '1.0',
+        explanation: `TrainingMaxShare v1: 90% of ${estimate} kg = ${trainingMax} kg.`,
+      },
+    },
+  };
 }
 
 async function session(page: Page, options: Options = {}): Promise<Scene> {
@@ -181,6 +235,8 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
     starter: options.starter ?? starterView(),
     homeAsks: 0,
     answers: [],
+    previews: [],
+    fromSets: [],
   };
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -288,6 +344,25 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
       };
       if (answer.status === 200 && body.exerciseId === SQUAT_ID) scene.squat = body.value;
       return json(route, answer.status, answer.body);
+    },
+    // The calculator in the start sheet (CX20b2): the preview records nothing, "Use" records the pair.
+    'POST /api/strength/me/maxes/from-set/preview': (route) => {
+      const body = route.request().postDataJSON() as SetBody;
+      scene.previews.push(body);
+      const answer = previewAnswer(body);
+      return json(route, answer.status, answer.body);
+    },
+    'POST /api/strength/me/maxes/from-set': (route) => {
+      const body = route.request().postDataJSON() as SetBody;
+      scene.fromSets.push(body);
+      const told = options.fromSet?.(body);
+      if (told) return json(route, told.status, told.body);
+      const { estimate, trainingMax } = worked(body);
+      if (body.exerciseId === SQUAT_ID) scene.squat = trainingMax;
+      return json(route, 200, {
+        estimate: typedMaxView({ kind: 'EstimatedOneRepMax', value: estimate }),
+        trainingMax: typedMaxView({ value: trainingMax, source: 'Calculation' }),
+      });
     },
     // Where Start and the way back lead: Training with the started program, and Membership on Free.
     'GET /api/training/me/program': (route) => json(route, 200, programView()),
@@ -938,7 +1013,7 @@ test.describe('under a Pro+ pass', () => {
       await expect(sheet.locator('[data-training-max-words]')).toHaveText(
         'Your training max is the heaviest weight you could lift once with good form on a normal day, not your best ever. The program takes a percentage of it: with 100 kg, a set at 80% is 80 kg. Not sure? Type a little less. You can change it until you start. After that it holds for the whole block.',
       );
-      const box = sheet.getByLabel('Back squat');
+      const box = sheet.getByLabel('Back squat', { exact: true });
       await expect(box).toHaveValue('');
       await expect(box).toHaveAttribute('inputmode', 'decimal');
       await expect(sheet.locator('.unit')).toHaveText(['kg']);
@@ -1587,7 +1662,7 @@ test('at 390px the page and its sheet follow dark mode and stay on the screen at
 
   await first.getByRole('button', { name: 'Start Strength Base 1' }).click();
   const sheet = startSheet(page);
-  await expect(sheet.getByLabel('Back squat')).toBeVisible();
+  await expect(sheet.getByLabel('Back squat', { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
   await page.screenshot({ path: test.info().outputPath('cx20b1-start-sheet-390-dark-200.png') });
@@ -1804,7 +1879,7 @@ test.describe('the start sheet (CX20b1)', () => {
 
     await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
     const sheet = startSheet(page);
-    const box = sheet.getByLabel('Back squat');
+    const box = sheet.getByLabel('Back squat', { exact: true });
     await box.fill('145');
     const change = sheet.getByRole('button', { name: 'Change your days' });
     await tabTo(page, change);
@@ -1856,7 +1931,7 @@ test.describe('the start sheet (CX20b1)', () => {
     expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
   });
 
-  test('at 390px by keyboard from the card: Change, the box, Not now and Start today; Escape asks once a number is typed; Enter starts', async ({
+  test('at 390px by keyboard from the card: Change, the box, its calculator, Not now and Start today; Escape asks once a number is typed; Enter starts', async ({
     page,
   }) => {
     const scene = await openPrograms(page, 390, 844, {
@@ -1870,7 +1945,7 @@ test.describe('the start sheet (CX20b1)', () => {
     await expect(sheet).toBeVisible();
 
     const met: string[] = [];
-    for (let press = 0; press < 5; press++) {
+    for (let press = 0; press < 6; press++) {
       await page.keyboard.press('Tab');
       met.push(
         await page.evaluate(() => {
@@ -1882,9 +1957,16 @@ test.describe('the start sheet (CX20b1)', () => {
       );
     }
     // The kit's order: the header's Close, then the sheet's own, its footer's Not now before Start today.
-    expect(met).toEqual(['Close', 'Change your days', 'Back squat', 'Not now', 'Start today']);
+    expect(met).toEqual([
+      'Close',
+      'Change your days',
+      'Back squat',
+      'Work it out from a recent set, Back squat',
+      'Not now',
+      'Start today',
+    ]);
 
-    const box = sheet.getByLabel('Back squat');
+    const box = sheet.getByLabel('Back squat', { exact: true });
     await box.focus();
     await page.keyboard.type('140');
     await page.keyboard.press('Escape');
@@ -1911,7 +1993,7 @@ test.describe('the start sheet (CX20b1)', () => {
 
     await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
     const sheet = startSheet(page);
-    await expect(sheet.getByLabel('Back squat')).toBeVisible();
+    await expect(sheet.getByLabel('Back squat', { exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
     await page.screenshot({ path: test.info().outputPath('cx20b1-start-sheet-360-dark-200.png') });
@@ -1950,5 +2032,186 @@ test.describe('the start sheet (CX20b1)', () => {
     await expect(page).toHaveURL(/\/training\/house-programs$/);
     expect(scene.starts).toHaveLength(1);
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('the calculator in the start sheet (CX20b2)', () => {
+  // The server refuses a set above what a trainee may hold (400) and a "Use" with no Pro plan (409), which the browser logs.
+  test.use({
+    allowedConsoleErrors: {
+      patterns: [/status of (400|409) .*\/api\/strength\/me\/maxes\/from-set/],
+    },
+  });
+
+  /** Tabs forward until `target` has focus, as a keyboard reaches it; fails past `most` presses. */
+  async function tabTo(page: Page, target: ReturnType<Page['locator']>, most = 20): Promise<void> {
+    for (let press = 0; press < most; press++) {
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused();
+  }
+
+  test('at 390px by keyboard, Back squat is worked out from 100 kg × 5, “Use 105 kg” fills the box once, and Start today sends it no more', async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, 390, 844, {
+      programs: (current) => passRead(current.squat),
+    });
+    forgetLoadCalls(scene);
+
+    await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
+    const sheet = startSheet(page);
+    const workOut = sheet.getByRole('button', {
+      name: 'Work it out from a recent set, Back squat',
+    });
+    await expect(workOut).toHaveAttribute('aria-expanded', 'false');
+    await tabTo(page, workOut);
+    await page.keyboard.press('Enter');
+
+    const panel = sheet.getByRole('group', { name: 'Work it out from a recent set, Back squat' });
+    await expect(workOut).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel.getByLabel('Weight')).toBeFocused();
+    await expect(panel).toContainText('A set of 1 to 10 reps.');
+    await page.keyboard.type('100');
+    await page.keyboard.press('Tab');
+    await expect(panel.getByLabel('Reps')).toBeFocused();
+    await page.keyboard.type('5');
+    const result = panel.locator('[data-from-set-result]');
+    await expect(result).toHaveText('Estimated max 116.67 kg. Training max at 90%: 105 kg.');
+    await expect(result).toHaveAttribute('aria-live', 'polite');
+    expect(scene.previews.at(-1)).toEqual({ load: 100, repetitions: 5, unit: 'Kilogram' });
+    expect(scene.fromSets).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b2-calculator-390.png') });
+
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('button', { name: 'Use 105 kg' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const box = sheet.getByLabel('Back squat', { exact: true });
+    await expect(box).toHaveValue('105');
+    await expect(panel).toHaveCount(0);
+    await expect(workOut).toBeFocused();
+    await expect(sheet.locator(`[data-max="${SQUAT_ID}"]`)).toContainText(
+      'Worked out today from 100 kg × 5.',
+    );
+    expect(scene.fromSets).toEqual([
+      {
+        exerciseId: SQUAT_ID,
+        load: 100,
+        repetitions: 5,
+        unit: 'Kilogram',
+        idempotencyKey: expect.stringMatching(UUID),
+      },
+    ]);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b2-used-390.png') });
+
+    await tabTo(page, sheet.getByRole('button', { name: 'Start today' }));
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/training\/program$/);
+    // Already saved: "Start today" sends no max, and the start goes on as built.
+    expect(scene.maxes).toEqual([]);
+    expect(scene.starts).toHaveLength(1);
+    expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
+  });
+
+  test('at 360px with 200% text in dark, the calculator’s fields stack and its sentence wraps inside the screen', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openPrograms(page, 360, 780, { programs: () => passRead(null) });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+    await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
+    const sheet = startSheet(page);
+    await sheet.getByRole('button', { name: 'Work it out from a recent set, Back squat' }).click();
+    const panel = sheet.getByRole('group', { name: 'Work it out from a recent set, Back squat' });
+    await panel.getByLabel('Weight').fill('102.5');
+    await panel.getByLabel('Reps').fill('5');
+    await expect(panel.locator('[data-from-set-result]')).toHaveText(
+      'Estimated max 119.58 kg. Training max at 90%: 107.625 kg.',
+    );
+    const use = panel.getByRole('button', { name: 'Use 107.625 kg' });
+    await expect(use).toBeVisible();
+
+    const weight = await panel.getByLabel('Weight').boundingBox();
+    const reps = await panel.getByLabel('Reps').boundingBox();
+    expect(reps!.y).toBeGreaterThan(weight!.y + weight!.height - 1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await panel.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath('cx20b2-calculator-360-dark-200.png') });
+
+    await use.click();
+    await expect(sheet.getByLabel('Back squat', { exact: true })).toHaveValue('107.625');
+    await expect(sheet.locator(`[data-max="${SQUAT_ID}"]`)).toContainText(
+      'Worked out today from 102.5 kg × 5.',
+    );
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b2-used-360-dark-200.png') });
+  });
+
+  test('at 390px in dark, eleven reps and a set above the limit are refused in place, a refused Use is said in the summary, and Escape closes the panel before the sheet', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const scene = await openPrograms(page, 390, 844, {
+      programs: () => passRead(null),
+      fromSet: () => ({
+        status: 409,
+        body: {
+          code: 'house_program_needs_pass',
+          message: 'Typing your max is for a program, which needs Pro.',
+        },
+      }),
+    });
+
+    await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
+    const sheet = startSheet(page);
+    const workOut = sheet.getByRole('button', {
+      name: 'Work it out from a recent set, Back squat',
+    });
+    await workOut.click();
+    const panel = sheet.getByRole('group', { name: 'Work it out from a recent set, Back squat' });
+
+    await panel.getByLabel('Weight').fill('100');
+    await panel.getByLabel('Reps').fill('11');
+    await expect(panel).toContainText('Enter 1 to 10 reps.');
+    await expect(panel.getByLabel('Reps')).toHaveAttribute('aria-invalid', 'true');
+    await page.waitForTimeout(400);
+    expect(scene.previews).toEqual([]);
+
+    // 480 kg × 6 works out to a training max of 518.4 kg: the server's sentence under Weight, and no Use.
+    await panel.getByLabel('Weight').fill('480');
+    await panel.getByLabel('Reps').fill('6');
+    await expect(panel).toContainText(
+      'That set works out to a training max above 500 kg. Enter a lighter set.',
+    );
+    await expect(panel.getByLabel('Weight')).toHaveAttribute('aria-invalid', 'true');
+    await expect(panel.getByRole('button', { name: /^Use / })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b2-ceiling-390-dark.png') });
+
+    await panel.getByLabel('Weight').fill('100');
+    await panel.getByLabel('Reps').fill('5');
+    await panel.getByRole('button', { name: 'Use 105 kg' }).click();
+    const summary = sheet.locator('app-form-summary');
+    await expect(summary).toHaveText('Typing your max is for a program, which needs Pro.');
+    await expect(summary).toBeFocused();
+    await expect(sheet.getByLabel('Back squat', { exact: true })).toHaveValue('');
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b2-refused-use-390-dark.png') });
+
+    // Escape: the panel first, focus back on its button, the sheet still open; then the sheet.
+    await panel.getByLabel('Reps').focus();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(workOut).toBeFocused();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
   });
 });
