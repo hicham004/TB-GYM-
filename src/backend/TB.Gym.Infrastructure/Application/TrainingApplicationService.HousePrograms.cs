@@ -251,6 +251,9 @@ internal sealed partial class TrainingApplicationService
             shown.SelectMany(item => LiftsNeedingMax(versions[item.TemplateId])).Distinct().ToArray(),
             cancellationToken);
         var kinds = await EquipmentKindsAsync(shown.Select(item => versions[item.TemplateId]), cancellationToken);
+        // SUB-022 (trainee plan CX20a1): the days the shortest Pro option on sale leaves, said on every tier, so Free's
+        // card says them before paying and a card under a plan keeps its last day to start.
+        var shortest = await HouseProgramPlans.ShortestOnSaleAsync(dbContext, cancellationToken);
 
         // TRN-034 (trainee plan CX19a): the shelf's one order, the start-here programs first.
         var views = shown
@@ -281,18 +284,24 @@ internal sealed partial class TrainingApplicationService
                     verdict.Code,
                     verdict.OpensOn,
                     verdict.LastStartDay,
-                    facts.Starts.Count(start => start.ListingId == listing.Id));
+                    facts.Starts.Count(start => start.ListingId == listing.Id),
+                    StartDaysOf(listing, version, shortest));
             })
             .ToDictionary(view => view.ListingId);
         var programs = HouseProgramRules.OrderShelf(shown.Select(listing => ShelfEntry(listing, versions[listing.TemplateId], null)))
             .Select(entry => views[entry.ListingId])
             .ToArray();
-        var running = facts.Holding.Length > 0 ? facts.Holding[0] : null;
+        // E5 (trainee plan CX20a1): a program whose every session is done is finished, never running, though it keeps
+        // its days (TRN-013).
+        var running = facts.Holding.FirstOrDefault(item => !item.IsFinished);
+        var finished = facts.Holding.FirstOrDefault(item => item.IsFinished);
         return new HouseProgramsView(
             today,
             pass is null ? null : new HouseProgramPassView(pass.EnrollmentId, pass.Name, pass.StartDate, pass.EndDateExclusive),
             running is null ? null : new HouseProgramRunningView(running.Id, running.Name, running.StartDate, running.EndDateExclusive),
-            programs);
+            programs,
+            shortest?.OfferId,
+            finished is null ? null : new HouseProgramFinishedView(finished.Id, finished.Name, finished.EndDateExclusive));
     }
 
     public async Task<TrainingCommandResult> StartHouseProgramAsync(
@@ -542,6 +551,7 @@ internal sealed partial class TrainingApplicationService
                     (start.RunKey is not null && start.RunKey == listing.RunKey && start.RunPosition is not null))
                 .Select(start => new HouseProgramRunBlock(
                     before is not null && start.ListingId == before.Id ? listing.RunPosition!.Value - 1 : start.RunPosition!.Value,
+                    start.StartDate,
                     start.EndDateExclusive,
                     start.IsCancelled)),
             today);
@@ -568,11 +578,15 @@ internal sealed partial class TrainingApplicationService
         {
             var freeOn = holding.Max(item => item.EndDateExclusive);
             var open = holding.FirstOrDefault(item => item.HasOpenWorkoutUnderEndedPass);
+            // A finished program keeps its days (TRN-013), so it is said as finished, never as running (L151).
+            var inTheWay = holding[0].IsFinished
+                ? $"You finished \"{holding[0].Name}\", and it keeps its days until {HouseProgramRules.Day(freeOn.AddDays(-1))}."
+                : $"\"{holding[0].Name}\" runs until {HouseProgramRules.Day(freeOn.AddDays(-1))}.";
             return Refuse(
                 HouseProgramCodes.Overlap,
                 open is not null
                     ? $"Finish the workout you started in \"{open.Name}\" first: its plan has ended, so it closes once that workout is done."
-                    : $"\"{holding[0].Name}\" runs until {HouseProgramRules.Day(freeOn.AddDays(-1))}. One program at a time" +
+                    : $"{inTheWay} One program at a time" +
                       (lastStartDay is { } last && freeOn <= last
                           ? $": this one can start from {HouseProgramRules.Day(freeOn)}."
                           : "."),
@@ -667,6 +681,7 @@ internal sealed partial class TrainingApplicationService
                 start.ListingId,
                 start.RunKey,
                 start.RunPosition,
+                start.StartDate,
                 block.EndDateExclusive,
                 ProgramCancelled = block.Status == MesocycleStatus.Cancelled,
                 PassCancelledAtUtc = pass.Status == EnrollmentStatus.Cancelled ? pass.CancelledAtUtc : null,
@@ -680,9 +695,10 @@ internal sealed partial class TrainingApplicationService
                     row.ListingId,
                     row.RunKey,
                     row.RunPosition,
+                    row.StartDate,
                     Earlier(row.EndDateExclusive, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(cancelledAt, zone).DateTime)),
                     false)
-                : new TraineeStart(row.ListingId, row.RunKey, row.RunPosition, row.EndDateExclusive, row.ProgramCancelled))
+                : new TraineeStart(row.ListingId, row.RunKey, row.RunPosition, row.StartDate, row.EndDateExclusive, row.ProgramCancelled))
             .ToArray();
         var stranded = await StrandedProgramsAsync(clientProfileId, today, cancellationToken);
         // The programs that hold their dates (TRN-011, TRN-013): a cancelled one alone frees them, and Start closes a
@@ -691,11 +707,16 @@ internal sealed partial class TrainingApplicationService
                 .Where(item => item.ClientProfileId == clientProfileId && item.Kind == MesocycleKind.Primary &&
                     item.BlocksPrimaryOverlap && item.EndDateExclusive > today)
                 .OrderBy(item => item.StartDate).ThenBy(item => item.Id)
-                .Select(item => new { item.Id, item.Name, item.StartDate, item.EndDateExclusive })
+                .Select(item => new { item.Id, item.Name, item.StartDate, item.EndDateExclusive, item.Status })
                 .ToListAsync(cancellationToken))
             .Where(item => !stranded.TryGetValue(item.Id, out var hasOpenWorkout) || hasOpenWorkout)
             .Select(item => new HoldingProgram(
-                item.Id, item.Name, item.StartDate, item.EndDateExclusive, stranded.ContainsKey(item.Id)))
+                item.Id,
+                item.Name,
+                item.StartDate,
+                item.EndDateExclusive,
+                stranded.ContainsKey(item.Id),
+                item.Status == MesocycleStatus.Completed))
             .ToArray();
         var offered = await dbContext.HouseProgramListings.AsNoTracking()
             .Where(item => item.IsOffered)
@@ -857,6 +878,8 @@ internal sealed partial class TrainingApplicationService
             .ToDictionaryAsync(item => item.Id, cancellationToken);
         var versions = await LatestPublishedVersionsAsync(templateIds, cancellationToken);
         var listingIds = listings.Select(item => item.Id).ToArray();
+        // SUB-022 (trainee plan CX20a1): the shortest Pro option on sale, read once for every listing.
+        var shortest = listingIds.Length == 0 ? null : await HouseProgramPlans.ShortestOnSaleAsync(dbContext, cancellationToken);
         var started = await dbContext.HouseProgramStarts.AsNoTracking()
             .Where(item => listingIds.Contains(item.ListingId))
             .GroupBy(item => item.ListingId)
@@ -875,6 +898,8 @@ internal sealed partial class TrainingApplicationService
             {
                 versions.TryGetValue(listing.TemplateId, out var version);
                 var unit = version is null ? null : UnitOf(version);
+                var startDays = StartDaysOf(listing, version, shortest);
+                var counted = startDays is null ? null : shortest;
                 return new HouseProgramListingView(
                     listing.Id,
                     listing.TemplateId,
@@ -898,7 +923,13 @@ internal sealed partial class TrainingApplicationService
                     listing.IsOffered,
                     started.GetValueOrDefault(listing.Id),
                     followed.GetValueOrDefault(listing.Id),
-                    listing.Version);
+                    listing.Version,
+                    counted?.Days,
+                    startDays,
+                    startDays is { } days && HouseProgramRules.StartsTight(days),
+                    counted?.OfferId,
+                    counted?.PlanName,
+                    counted?.Label);
             })
             .ToDictionary(view => view.ListingId);
 
@@ -913,6 +944,19 @@ internal sealed partial class TrainingApplicationService
             .ThenBy(item => item.ListingId);
         return [.. offered, .. withdrawn];
     }
+
+    /// <summary>
+    /// How many days the shortest Pro option on sale leaves to start a listing's latest published version (SUB-022,
+    /// trainee plan CX20a1): none with no option on sale, for a program never published, and for one marked Start here,
+    /// which is followed with no plan (TRN-038), by the stored mark as Start refuses it.
+    /// </summary>
+    private static int? StartDaysOf(
+        HouseProgramListing listing,
+        ProgramTemplateVersion? version,
+        HouseProgramPlans.ShortestPlan? shortest) =>
+        shortest is null || version is null || listing.StartsHere
+            ? null
+            : HouseProgramRules.StartDays(shortest.Days, version.Weeks.Count);
 
     /// <summary>
     /// Whether a listing starts here as a trainee reads it (trainee plan CX19a): marked, and its latest published version
@@ -1126,19 +1170,23 @@ internal sealed partial class TrainingApplicationService
         DateOnly? OpensOn,
         DateOnly? LastStartDay);
 
+    /// <summary>A trainee's start of a house program: its own start day, and the day its block ended or ends.</summary>
     private sealed record TraineeStart(
         Guid ListingId,
         string? RunKey,
         int? RunPosition,
+        DateOnly StartDate,
         DateOnly EndDateExclusive,
         bool IsCancelled);
 
+    /// <summary>A program holding its days; <c>IsFinished</c> when every session of it is done (its status Completed).</summary>
     private sealed record HoldingProgram(
         Guid Id,
         string Name,
         DateOnly StartDate,
         DateOnly EndDateExclusive,
-        bool HasOpenWorkoutUnderEndedPass);
+        bool HasOpenWorkoutUnderEndedPass,
+        bool IsFinished);
 
     private sealed record OfferedEntry(Guid Id, string? RunKey, int? RunPosition);
 

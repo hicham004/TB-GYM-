@@ -533,7 +533,11 @@ the staff, `/api/training/me/house-programs` for the trainee). Start runs in `Tr
 trainee's profile row lock and makes the program through the same snapshot step as Assign program; the Pro+ pass and
 the gate on a program's sessions read the commercial records through `HouseProgramPlans` in Infrastructure, so
 Training references no other module; the equipment a program needs (trainee plan CX16a) is read there from the library's
-`Exercises` and mapped by name to Training's own `HouseProgramEquipment`. A listing's facts and the shelf's one order
+`Exercises` and mapped by name to Training's own `HouseProgramEquipment`. Since the trainee plan's CX20a1 (SUB-022,
+ADR 0046) `HouseProgramPlans.ShortestOnSaleAsync` also reads the shortest Pro option on sale there, once a request in
+one tagged query, through Subscriptions' `HousePlanAskRule.IsAskable`, and Training's pure `HouseProgramRules.StartDays`
+counts the days it leaves: the staff's `HouseProgramListingView` carries them with the option's id, plan name and label,
+the trainee's `HouseProgramsView` the option and a `finished` program, and each `HouseProgramView` its `startDays`. A listing's facts and the shelf's one order
 (trainee plan CX19a, `HouseProgramRules.OrderShelf`) are Training's too, as is `StarterMatch` 1.0 (TRN-037), a pure rule
 with no route: Infrastructure composes it (CX13a's first run) from Training's listings and their latest versions and the
 person's answers, mapped by name from their own module. A trainee's own max (STR-021) is the Strength module's route

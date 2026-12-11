@@ -473,6 +473,12 @@ public sealed record WithdrawHouseProgramRequest(uint Version);
 /// from a max, which keeps a start-here program out of the trainees' slot (trainee plan CX19a); <c>StartsHere</c> is
 /// the mark as stored. <c>TimesStarted</c> counts the programs trainees started from it, <c>TimesFollowed</c> the
 /// follows of it as TB Gym's starter, ended ones included (TRN-038, trainee plan CX11a1).
+/// Since the trainee plan's CX20a1 (SUB-022) it says how many days the shortest Pro option on sale leaves to start it:
+/// <c>ShortestPassDays</c> that option's days, <c>StartDays</c> the days it can start on
+/// (<see cref="HouseProgramRules.StartDays"/>), <c>StartsTight</c> whether those are few
+/// (<see cref="HouseProgramRules.StartsTight"/>), and the option by its id, its plan's name and its own label. All null,
+/// and <c>StartsTight</c> false, with no option on sale, for a listing marked Start here (followed with no plan) and
+/// for a program never published. A withdrawn listing carries them, so a sheet offering it again can warn.
 /// </summary>
 public sealed record HouseProgramListingView(
     Guid ListingId,
@@ -497,7 +503,13 @@ public sealed record HouseProgramListingView(
     bool IsOffered,
     int TimesStarted,
     int TimesFollowed,
-    uint Version);
+    uint Version,
+    int? ShortestPassDays,
+    int? StartDays,
+    bool StartsTight,
+    Guid? ShortestPassOfferId,
+    string? ShortestPassPlanName,
+    string? ShortestPassLabel);
 
 /// <summary>Start: the version the trainee read, and a key bound to the trainee, the listing and that version.</summary>
 public sealed record StartHouseProgramRequest(Guid TemplateVersionId, Guid IdempotencyKey);
@@ -646,14 +658,19 @@ public sealed record HouseSessionWorkoutView(Guid WorkoutExecutionId, WorkoutExe
 
 /// <summary>
 /// The house's programs for a self-directed trainee (TRN-034). <c>Pass</c> is the Pro+ plan that grants today (none
-/// on Free); <c>Running</c> the program of theirs that holds today or a later day, which a Start must wait for.
-/// <c>Programs</c> come in the shelf's order (<see cref="HouseProgramRules.OrderShelf"/>, trainee plan CX19a).
+/// on Free); <c>Running</c> the program of theirs that holds today or a later day, which a Start must wait for, and
+/// never one whose every session is done (trainee plan CX20a1); <c>Finished</c> the first such finished program that
+/// still holds its days (TRN-013). <c>Programs</c> come in the shelf's order (<see cref="HouseProgramRules.OrderShelf"/>,
+/// trainee plan CX19a). <c>StartDaysOfferId</c> is the shortest Pro option on sale, which each program's
+/// <c>StartDays</c> is counted against (SUB-022), or null when none is.
 /// </summary>
 public sealed record HouseProgramsView(
     DateOnly Today,
     HouseProgramPassView? Pass,
     HouseProgramRunningView? Running,
-    IReadOnlyList<HouseProgramView> Programs);
+    IReadOnlyList<HouseProgramView> Programs,
+    Guid? StartDaysOfferId,
+    HouseProgramFinishedView? Finished);
 
 public sealed record HouseProgramPassView(
     Guid EnrollmentId,
@@ -667,6 +684,12 @@ public sealed record HouseProgramRunningView(
     DateOnly StartDate,
     DateOnly EndDateExclusive);
 
+/// <summary>A program of the trainee's whose every session is done and which still holds its days until its end.</summary>
+public sealed record HouseProgramFinishedView(
+    Guid ProgramId,
+    string Name,
+    DateOnly EndDateExclusive);
+
 /// <summary>
 /// One program on the house's list. <c>Refusal</c> is the code Start would answer today (null when it can start),
 /// <c>OpensOn</c> the day a block before it or a running program frees it, <c>LastStartDay</c> the last day it can
@@ -675,7 +698,9 @@ public sealed record HouseProgramRunningView(
 /// exercises it prescribes use, in any week, never a swap: each kind once, in the library's order, as the library says
 /// now (trainee plan CX16a). <c>Promise</c>, <c>MinutesPerSession</c>, <c>Level</c> and <c>Place</c> are the staff's
 /// facts, and <c>StartsHere</c> marks the program someone new starts with at its place, false while its latest
-/// version works a weight out from a max (trainee plan CX19a).
+/// version works a weight out from a max (trainee plan CX19a). <c>StartDays</c> is how many days the shortest Pro option
+/// on sale leaves to start it (SUB-022, trainee plan CX20a1), on Free, Pro and Max alike; null for a program marked
+/// Start here and with no option on sale.
 /// </summary>
 public sealed record HouseProgramView(
     Guid ListingId,
@@ -700,7 +725,8 @@ public sealed record HouseProgramView(
     string? Refusal,
     DateOnly? OpensOn,
     DateOnly? LastStartDay,
-    int TimesStarted);
+    int TimesStarted,
+    int? StartDays);
 
 /// <summary>
 /// A kind of equipment a house program needs (TRN-034, trainee plan CX16a). Training references no other module, so

@@ -533,6 +533,53 @@ public sealed class N9c3HouseProgramDomainTests
         Assert.IsFalse(HouseProgramRules.Fits(passStart, 52, passStart, passEnd));
     }
 
+    // ---------- the days a plan leaves to start a block (SUB-022, trainee plan CX20a1) ----------
+
+    [TestMethod]
+    public void CX20a1TheDaysAPlanLeavesToStartABlockAreItsDaysLessTheBlocksPlusOneAndSevenOrFewerAreTight()
+    {
+        // D2's week to spare: a plan a week longer than its block leaves eight days, one more than few.
+        Assert.IsTrue(HouseProgramRules.StartsTight(7));
+        Assert.IsFalse(HouseProgramRules.StartsTight(HouseProgramRules.StartDays(28 + 7, 4)));
+
+        // The fixed reference cases: a plan's days and a block's weeks, the days it can start on, and whether that is few.
+        foreach (var (passDays, weeks, startDays, tight) in new[]
+                 {
+                     (28, 4, 1, true),
+                     (34, 4, 7, true),
+                     (35, 4, 8, false),
+                     (21, 4, 0, true),
+                     (7, 1, 1, true),
+                     (14, 1, 8, false),
+                 })
+        {
+            Assert.AreEqual(
+                (startDays, tight),
+                (HouseProgramRules.StartDays(passDays, weeks), HouseProgramRules.StartsTight(HouseProgramRules.StartDays(passDays, weeks))),
+                $"{passDays} days, {weeks} weeks");
+        }
+
+        // A block longer than the plan reads 0, never below; a block of no weeks counts as one, as LastStartDay reads it.
+        Assert.AreEqual(0, HouseProgramRules.StartDays(28, 52));
+        Assert.AreEqual(0, HouseProgramRules.StartDays(0, 1));
+        Assert.AreEqual(8, HouseProgramRules.StartDays(14, 0));
+        Assert.AreEqual(8, HouseProgramRules.StartDays(14, -3));
+        Assert.IsTrue(HouseProgramRules.StartsTight(0));
+        Assert.IsFalse(HouseProgramRules.StartsTight(HouseProgramRules.ComfortableStartDays + 1));
+
+        // They are the days from a plan's first day to its last day to start, both counted: a 30-day plan and a 4-week
+        // block leave three, the plan's first day to LastStartDay.
+        var passStart = Today;
+        var passEnd = passStart.AddDays(30);
+        Assert.AreEqual(3, HouseProgramRules.StartDays(30, 4));
+        Assert.AreEqual(passStart.AddDays(2), HouseProgramRules.LastStartDay(passEnd, 4));
+        for (var weeks = 1; weeks <= 5; weeks++)
+        {
+            var days = HouseProgramRules.StartDays(30, weeks);
+            Assert.AreEqual(days, Math.Max(0, HouseProgramRules.LastStartDay(passEnd, weeks).DayNumber - passStart.DayNumber + 1), $"{weeks} weeks");
+        }
+    }
+
     // ---------- when a run's block opens ----------
 
     [TestMethod]
@@ -570,7 +617,7 @@ public sealed class N9c3HouseProgramDomainTests
     }
 
     [TestMethod]
-    public void N9c3ACancelledBlockDoesNotCountAndTwoStartsTakeTheEarliestEnd()
+    public void CX20a1ACancelledBlockDoesNotCountAndTheNewestStartOfTheBlockBeforeDecides()
     {
         var longAgo = new DateOnly(2026, 10, 1);
         Assert.AreEqual(
@@ -580,12 +627,36 @@ public sealed class N9c3HouseProgramDomainTests
             new HouseProgramBlockOpening(false, true, new DateOnly(2026, 12, 12)),
             HouseProgramRules.Opening(2, [Block(1, longAgo, cancelled: true), Block(1, new DateOnly(2026, 12, 12))], Today));
 
+        // Block 1 run to its end in October and started again on 14 November: the new run holds block 2 until it ends,
+        // whichever order the starts come in (1.1; under 1.0 the earliest end opened it at once).
+        var first = Block(1, new DateOnly(2026, 11, 1), startDate: new DateOnly(2026, 10, 4));
+        var again = Block(1, new DateOnly(2026, 12, 12), startDate: Today);
+        Assert.AreEqual(new HouseProgramBlockOpening(false, true, new DateOnly(2026, 12, 12)), HouseProgramRules.Opening(2, [first, again], Today));
+        Assert.AreEqual(new HouseProgramBlockOpening(false, true, new DateOnly(2026, 12, 12)), HouseProgramRules.Opening(2, [again, first], Today));
+        Assert.AreEqual(
+            new HouseProgramBlockOpening(true, true, new DateOnly(2026, 12, 12)),
+            HouseProgramRules.Opening(2, [first, again], new DateOnly(2026, 12, 12)),
+            "Open on the new run's end.");
+
+        // T24b2's journey: block 1's plan cancelled on 1 November counts it ended that day; started again under the next
+        // plan on 5 November, the new run decides.
+        var cut = Block(1, new DateOnly(2026, 11, 1), startDate: new DateOnly(2026, 10, 20));
+        var restarted = Block(1, new DateOnly(2026, 12, 3), startDate: new DateOnly(2026, 11, 5));
+        Assert.AreEqual(new HouseProgramBlockOpening(false, true, new DateOnly(2026, 12, 3)), HouseProgramRules.Opening(2, [cut, restarted], Today));
+
+        // The newest start cancelled leaves the one before it to decide.
         Assert.AreEqual(
             new HouseProgramBlockOpening(true, true, new DateOnly(2026, 11, 1)),
-            HouseProgramRules.Opening(2, [Block(1, new DateOnly(2026, 12, 12)), Block(1, new DateOnly(2026, 11, 1))], Today));
+            HouseProgramRules.Opening(2, [first, Block(1, new DateOnly(2026, 12, 12), cancelled: true, startDate: Today)], Today));
+
+        // Two starts on one day: the later end decides (a plan cancelled the day its block started, then the block again).
+        var sameDay = new DateOnly(2026, 11, 10);
         Assert.AreEqual(
-            new HouseProgramBlockOpening(false, true, new DateOnly(2026, 11, 20)),
-            HouseProgramRules.Opening(2, [Block(1, new DateOnly(2026, 12, 12)), Block(1, new DateOnly(2026, 11, 20))], Today));
+            new HouseProgramBlockOpening(false, true, new DateOnly(2026, 12, 8)),
+            HouseProgramRules.Opening(2, [Block(1, sameDay, startDate: sameDay), Block(1, new DateOnly(2026, 12, 8), startDate: sameDay)], Today));
+        Assert.AreEqual(
+            new HouseProgramBlockOpening(false, true, new DateOnly(2026, 12, 8)),
+            HouseProgramRules.Opening(2, [Block(1, new DateOnly(2026, 12, 8), startDate: sameDay), Block(1, sameDay, startDate: sameDay)], Today));
     }
 
     [TestMethod]
@@ -717,7 +788,7 @@ public sealed class N9c3HouseProgramDomainTests
     [TestMethod]
     public void N9c3TheRuleIsNamedAndVersionedAndItsCodesAreTheContracts()
     {
-        Assert.AreEqual(("HouseProgramStart", "1.0"), (HouseProgramRules.Key, HouseProgramRules.Version));
+        Assert.AreEqual(("HouseProgramStart", "1.1"), (HouseProgramRules.Key, HouseProgramRules.Version));
         Assert.AreEqual(
             "house_program_not_offered house_program_needs_pass house_program_changed house_program_unit " +
             "house_program_block_not_open mesocycle_overlap house_program_does_not_fit house_program_needs_maxes " +
@@ -919,8 +990,9 @@ public sealed class N9c3HouseProgramDomainTests
         return terms!;
     }
 
-    private static HouseProgramRunBlock Block(int position, DateOnly endExclusive, bool cancelled = false) =>
-        new(position, endExclusive, cancelled);
+    /// <summary>A start of a run's block; started four weeks before its end unless <paramref name="startDate"/> says.</summary>
+    private static HouseProgramRunBlock Block(int position, DateOnly endExclusive, bool cancelled = false, DateOnly? startDate = null) =>
+        new(position, startDate ?? endExclusive.AddDays(-28), endExclusive, cancelled);
 
     private static HouseProgramMaxCandidate Candidate(int id, decimal value, DateOnly on, bool trainingMax, int hour = 9) =>
         new(

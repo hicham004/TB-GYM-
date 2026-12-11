@@ -1067,6 +1067,22 @@ Nutrition, Check-ins and Messaging, all four (the row's rule: what a coach's cli
 running plan; they only refuse new bookings until enough end. What a month of Max holds is the partners' words, typed
 on the offer.
 
+**SUB-022** A plan and the programs it carries (the trainee fix plan's CX20a1; decision D2 of 15 Nov 2026, access for
+the paid period only, and the lead's calls L14 and L147 to L149; ADR 0046). A program started under a Pro plan must end
+inside it (TRN-011, TRN-034), so a plan of N days leaves `HouseProgramRules.StartDays` = N − the block's weeks × 7 + 1
+days to start a block, counted from the plan's first day whenever it is booked, and 0 when the block is longer than the
+plan. D2 sells a plan at least a week longer than its programs, which leaves eight days; seven or fewer is few
+(`ComfortableStartDays` = 7, `StartsTight`). The days are counted against the shortest Pro option on sale, read once a
+request (`HouseProgramPlans.ShortestOnSaleAsync`): an option a trainee may ask for (SUB-020) that holds Training, so
+never Max, a pack, an option priced at nothing, or an option or plan off sale; its days are its weeks × 7, or its days;
+ties go to the lower price, then the plan's name, then the option's id. The staff's list of the house's programs gives
+each listing the option counted (`shortestPassOfferId`, `shortestPassPlanName`, `shortestPassLabel`), its days
+(`shortestPassDays`), `startDays` and `startsTight`: none for a listing marked Start here (followed with no plan) or
+never published, and a withdrawn listing keeps them. The trainee's read gives the option (`startDaysOfferId`) and each
+program's `startDays`, none for a Start here program, on Free, Pro and Max alike. The app warns the staff and tells the
+trainee; it refuses nothing more than TRN-011 does, and never an offer or a sale. The booking sheet's day to start by,
+before a plan is booked, is phase D's (CX27).
+
 ### Session packs (1-on-1 sessions, critique B10b, ADR 0038)
 
 **SES-001** A plan is a coaching plan or a session pack, and never changes kind. A pack's price option carries a
@@ -1390,7 +1406,8 @@ block's last day to have passed in its time zone (decided 2026-10-03): the coach
 finished, its sessions never done stay on record as missed and can no longer be started, and the
 lifecycle event says how many were not done. A workout in progress blocks completion too.
 A terminal mesocycle's programming is never edited, and an assignment is never deleted to
-correct it.
+correct it. A trainee's read of the house's programs names a finished program still holding its days as `finished`,
+never as running (TRN-034, trainee plan CX20a1).
 
 **TRN-014** One Training-owned coverage policy authorizes every date-changing operation:
 assignment, rescheduling, and progression apply. Preview exposes projected overflow, but the
@@ -1875,7 +1892,9 @@ order: Training closed (403); the entry withdrawn, the program archived or unpub
 block before it, or before that program's dates have ended (`house_program_block_not_open`: the block before is the
 program offered at the place before, whatever the run is called now, or one started under the run's name at that place;
 the next block opens the day after the last day of the one before, finished or not, or on the day its pass was
-cancelled; a block the staff cancelled while its pass ran does not count; a later block never comes first); a program of
+cancelled; a block the staff cancelled while its pass ran does not count; of two or more starts of the block before, the
+one started last decides, the later end on a tie, so a block started again holds the next until the new run ends
+(`HouseProgramStart` 1.1, trainee plan CX20a1, the lead's call L150); a later block never comes first); a program of
 theirs holding the dates (`mesocycle_overlap`: one at a time, and a finished program keeps its dates, TRN-013); a block
 that would end after its pass (`house_program_does_not_fit`, naming the last day it could start); a lift with no max in
 the program's unit (`house_program_needs_maxes`, naming the lifts). A started block whose Pro+ pass was cancelled holds
@@ -1895,7 +1914,12 @@ begun (one still to begin waits for its plan's first day, TRN-023). What was log
 history (TRN-012); a coaching space is unchanged. "Pro+" here is the tier screens call Pro (SUB-019, trainee plan CX03a):
 Start's refusal reads "Starting a program needs Pro. Free stays yours, with everything you logged.", and a block Start
 closes is now cancelled "Its Pro plan was cancelled; …". On screen Start asks the health self-check after its question
-(CLI-031, CX15), and its question says the over-45 line for a program worked out from maxes.
+(CLI-031, CX15), and its question says the over-45 line for a program worked out from maxes. Since the trainee fix plan's
+CX20a1 (`HouseProgramStart` 1.1) the trainee's read names as `running` only a program still running, never one whose
+every session is done (E5), and the first such finished program still holding its days as `finished` (its id, name and
+end, the lead's call L151); when a finished program is the first in the way, Start's `mesocycle_overlap` reads "You
+finished "{program}", and it keeps its days until {day}. One program at a time: this one can start from {day}." (or
+ends "One program at a time."). Both reads carry the days a plan leaves to start each program (SUB-022).
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a

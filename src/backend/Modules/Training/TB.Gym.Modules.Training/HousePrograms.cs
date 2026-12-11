@@ -228,8 +228,12 @@ public sealed class HouseProgramStart : TenantEntity
     }
 }
 
-/// <summary>One earlier start of a run's block, as <see cref="HouseProgramRules.Opening"/> reads it.</summary>
-public sealed record HouseProgramRunBlock(int Position, DateOnly EndDateExclusive, bool IsCancelled);
+/// <summary>
+/// One earlier start of a run's block, as <see cref="HouseProgramRules.Opening"/> reads it: the day it was started
+/// (<see cref="HouseProgramStart.StartDate"/>), the day it ended or ends, and whether it was cancelled so that it does
+/// not count.
+/// </summary>
+public sealed record HouseProgramRunBlock(int Position, DateOnly StartDate, DateOnly EndDateExclusive, bool IsCancelled);
 
 /// <summary>Whether a block may be started today, and from which day it may if not.</summary>
 public sealed record HouseProgramBlockOpening(bool IsOpen, bool BlockBeforeStarted, DateOnly? OpensOn);
@@ -254,14 +258,23 @@ public sealed record HouseProgramMaxPick(HouseProgramMaxSource Source, Guid Id, 
 public sealed record HouseProgramUnit(bool IsMixed, TrainingLoadUnit Unit);
 
 /// <summary>
-/// The rules of the house's programs (TRN-034, HouseProgramStart v1). A trainee starts a block today, under a Pro+
+/// The rules of the house's programs (TRN-034, HouseProgramStart v1.1). A trainee starts a block today, under a Pro+
 /// pass, only when the block ends inside the pass; a run's later block only once the one before has ended; one
-/// program at a time (TRN-011's overlap constraint).
+/// program at a time (TRN-011's overlap constraint). Since 1.1 (trainee plan CX20a1, D2 and the lead's call L14) it
+/// counts the days a plan leaves to start a block (<see cref="StartDays"/>) and opens a run's next block after the
+/// newest start of the block before it.
 /// </summary>
 public static class HouseProgramRules
 {
     public const string Key = "HouseProgramStart";
-    public const string Version = "1.0";
+    public const string Version = "1.1";
+
+    /// <summary>
+    /// The days a plan should leave to start a block (D2: a plan is sold at least a week longer than its programs, which
+    /// leaves eight): at this many or fewer the staff are warned and the trainee told (the lead's calls L14 and L147).
+    /// Nothing is refused for it.
+    /// </summary>
+    public const int ComfortableStartDays = 7;
     public const int SuitsMaximumLength = 200;
     public const int RunNameMaximumLength = 80;
     public const int MaximumRunPosition = 52;
@@ -500,6 +513,18 @@ public static class HouseProgramRules
     public static DateOnly LastStartDay(DateOnly passEndExclusive, int weeks) =>
         passEndExclusive.AddDays(-checked(Math.Max(weeks, 1) * 7));
 
+    /// <summary>
+    /// How many days, from a plan's first day, a block of <paramref name="weeks"/> can start on and still end inside a
+    /// plan of <paramref name="passDays"/> days: <c>passDays − weeks × 7 + 1</c>, and 0 when the block is longer than
+    /// the plan (the lead's call L148). <paramref name="weeks"/> below 1 counts as 1, as <see cref="LastStartDay"/>
+    /// reads it.
+    /// </summary>
+    public static int StartDays(int passDays, int weeks) =>
+        Math.Max(0, checked(passDays - (Math.Max(weeks, 1) * 7) + 1));
+
+    /// <summary>Whether a plan leaves few days to start a block: <see cref="ComfortableStartDays"/> or fewer (L147).</summary>
+    public static bool StartsTight(int startDays) => startDays <= ComfortableStartDays;
+
     /// <summary>Whether a block started on <paramref name="start"/> runs wholly inside the pass (TRN-011).</summary>
     public static bool Fits(DateOnly start, int weeks, DateOnly passStart, DateOnly passEndExclusive) =>
         start >= passStart && EndExclusive(start, weeks) <= passEndExclusive;
@@ -507,7 +532,9 @@ public static class HouseProgramRules
     /// <summary>
     /// Whether a run's block may start today. A block with no run, or the first, always may. A later block opens once
     /// the trainee started the block before it and that program's dates have ended (the day after its last day),
-    /// whether every session was done or not; a cancelled one does not count. A later block is never started first.
+    /// whether every session was done or not; a cancelled one does not count. Of two or more starts of the block before,
+    /// the one started last decides, the later end on a tie (1.1, the lead's call L150), so a block started again holds
+    /// the next until the new run ends. A later block is never started first.
     /// </summary>
     public static HouseProgramBlockOpening Opening(
         int? position,
@@ -520,16 +547,17 @@ public static class HouseProgramRules
             return new HouseProgramBlockOpening(true, false, null);
         }
 
-        var before = startedInRun
+        var newest = startedInRun
             .Where(block => block.Position == position - 1 && !block.IsCancelled)
-            .Select(block => block.EndDateExclusive)
-            .ToArray();
-        if (before.Length == 0)
+            .OrderByDescending(block => block.StartDate)
+            .ThenByDescending(block => block.EndDateExclusive)
+            .FirstOrDefault();
+        if (newest is null)
         {
             return new HouseProgramBlockOpening(false, false, null);
         }
 
-        var opensOn = before.Min();
+        var opensOn = newest.EndDateExclusive;
         return new HouseProgramBlockOpening(today >= opensOn, true, opensOn);
     }
 
