@@ -2106,8 +2106,9 @@ describe('TodayTraining, the audit’s player fixes', () => {
   });
 
   /**
-   * A program of TB Gym's whose plan stopped (TRN-034, notes plan N9c4): nothing more is logged and no
-   * read lists the workout any more, so the page keeps it, says why, and Finish still works.
+   * A program of TB Gym's whose plan stopped (TRN-034, TRN-040): nothing more is logged in a workout left open, so it
+   * turns finish-only at once with no read, keeps what was typed in its boxes, switched off, and Finish still works
+   * (the trainee fix plan's CX20b3).
    */
   describe('a program whose plan stopped', () => {
     const closed = () =>
@@ -2120,15 +2121,64 @@ describe('TodayTraining, the audit’s player fixes', () => {
       );
     const words =
       'This program came with a plan that isn’t running now, so its sessions are closed. What you logged stays yours.';
+    const BANNER =
+      'This program’s plan isn’t running now. You can’t log more here. Finish the workout to keep what you logged.';
+    const banner = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-finish-only]');
+    const summary = () => document.getElementById('training-error-summary');
+    const trainee = () => of(finishedProfile({ selfDirected: true }));
 
-    it('says so for a set, reads nothing again, and lets the workout be finished', async () => {
+    /** The player in TB Gym's own space, for a trainee, on the reads given. */
+    function renderHouse(
+      api: Partial<ApiClient> = {},
+      today: ClientTrainingDayResult = day(),
+      extra: Provider[] = [],
+    ) {
+      return render(
+        { getSelfProfile: vi.fn(trainee), ...api },
+        today,
+        undefined,
+        undefined,
+        HOUSE,
+        extra,
+      );
+    }
+
+    /** Upcoming's first page holding the workout left open when its plan stopped, as CX20a2 marks it. */
+    const leftOpen = (shown: ClientWorkoutView = workout()) =>
+      vi.fn(() =>
+        of({
+          isAllowed: true,
+          accessReason: 'Granted',
+          localDate: '2026-08-25',
+          timeZoneId: 'Asia/Beirut',
+          hasAssignedProgram: true,
+          hasVisibleSessions: true,
+          searchThrough: '2026-11-23',
+          nextSession: null,
+          unfinishedWorkouts: [
+            {
+              date: '2026-08-24',
+              timeZoneId: 'Asia/Beirut',
+              workout: shown,
+              hasMoreNotes: false,
+              finishOnly: true,
+              programName: 'Strength Base 1',
+            },
+          ],
+          nextSkip: null,
+          todayCoverage: null,
+        }),
+      );
+
+    it('turns finish-only on a set’s 409 with no read, the typed numbers kept in their boxes, switched off; leaving asks nothing and Finish sends the version', async () => {
       const getMyTrainingToday = vi.fn(() => of(twoSetDay(false, 3)));
       const record = vi.fn(closed);
-      const { fixture, host, api } = await render({
+      const { fixture, host, api } = await renderHouse({
         getMyTrainingToday,
         recordMyTrainingSet: record,
       });
       const [first, second] = host.querySelectorAll<HTMLElement>('.set-card');
+      expect(banner(host)).toBeNull();
       fill(first, 'Actual repetitions', '9');
       fill(second, 'Actual repetitions', '4');
       await settle(fixture);
@@ -2137,27 +2187,43 @@ describe('TodayTraining, the audit’s player fixes', () => {
 
       expect(record).toHaveBeenCalledTimes(1);
       expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
-      expect(textOf(query(host, '#training-error-summary'))).toBe(words);
-      expect(host.textContent).not.toContain('another phone or tab');
+      expect(textOf(banner(host))).toBe(BANNER);
+      // The refused set says the server's sentence, which the page's line says aloud and takes focus with, the tick
+      // pressed being off now.
+      expect(textOf(query(host, '#set-error-performance-1'))).toBe(words);
+      expect(textOf(summary())).toBe(words);
+      expect(document.activeElement).toBe(summary());
       expect(host.textContent).not.toContain('Server wording');
-      // The workout stays on screen; what can no longer be logged goes back to what the server holds.
+      // The numbers typed stay where they were typed, switched off (L195).
       expect(host.querySelectorAll('.set-card')).toHaveLength(2);
-      expect(field(first, 'Actual repetitions').value).toBe('6');
-      expect(field(second, 'Actual repetitions').value).toBe('6');
+      expect(field(first, 'Actual repetitions').value).toBe('9');
+      expect(field(second, 'Actual repetitions').value).toBe('4');
+      expect(field(first, 'Actual repetitions').disabled).toBe(true);
+      expect(field(second, 'Actual repetitions').disabled).toBe(true);
+      expect(button(first, 'Log set').disabled).toBe(true);
+      expect(button(second, 'Log set').disabled).toBe(true);
+      expect(host.querySelector('textarea[name="workout-note"]')).toBeNull();
+      // Neither a sign-out nor another page of TB Gym asks for numbers that can no longer be logged.
       expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
+      const unload = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      fixture.componentInstance['onBeforeUnload'](unload);
+      expect(unload.defaultPrevented).toBe(false);
 
       press(host, 'Finish workout');
       await settle(fixture);
-      expect(textOf(dialog())).toContain('0 of 2 sets logged');
+      expect(textOf(query(dialog()!, '.message'))).toBe(
+        '0 of 2 sets logged. You can’t change this workout afterwards.',
+      );
       press(dialog()!, 'Confirm finish');
       await settle(fixture);
 
       expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 3 });
+      expect(api.addWorkoutNote).not.toHaveBeenCalled();
       expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
       expect(host.textContent).toContain('Workout completed.');
     });
 
-    it('says so for a swap and for a note, and reads nothing again', async () => {
+    it('a refused swap turns it finish-only at once, the swap switched off', async () => {
       const swappable = day({
         workouts: [
           workout({
@@ -2171,53 +2237,71 @@ describe('TodayTraining, the audit’s player fixes', () => {
         ],
       });
       const getMyTrainingToday = vi.fn(() => of(swappable));
-      const { fixture, host, api } = await render({
+      const { fixture, host } = await renderHouse({
         getMyTrainingToday,
         substituteMyTrainingExercise: vi.fn(closed),
-        addWorkoutNote: vi.fn(closed),
       });
 
       press(host, 'Swap exercise');
       await settle(fixture);
       press(menuList(), 'Hack squat');
       await settle(fixture);
-      expect(textOf(query(host, '#training-error-summary'))).toBe(words);
+      expect(textOf(summary())).toBe(words);
+      expect(document.activeElement).toBe(summary());
       expect(host.textContent).not.toContain('Swapped to Hack squat.');
-
-      await toggleFold(fixture, host, 'Note for your coach');
-      fill(host, 'Workout note', 'Felt strong.');
-      await settle(fixture);
-      press(host, 'Send note');
-      await settle(fixture);
-      expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
-      expect(textOf(query(host, '#training-error-summary'))).toBe(words);
-      // The note stays to copy elsewhere; the workout stays on screen.
-      expect(field(host, 'Workout note').value).toBe('Felt strong.');
+      expect(textOf(banner(host))).toBe(BANNER);
+      expect(button(host, 'Swap exercise').disabled).toBe(true);
       expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
       expect(host.querySelector('.set-card')).not.toBeNull();
     });
 
-    it('finishes nothing while a note typed at Finish is refused, and finishes once the box is emptied (CX04)', async () => {
-      const { fixture, host, api } = await render({ addWorkoutNote: vi.fn(closed) });
-      await toggleFold(fixture, host, 'Note for your coach');
+    it('a refused note turns it finish-only and keeps its words in the box, switched off, to copy', async () => {
+      const getMyTrainingToday = vi.fn(() => of(day()));
+      const { fixture, host, api } = await renderHouse({
+        getMyTrainingToday,
+        addWorkoutNote: vi.fn(closed),
+      });
+      await toggleFold(fixture, host, 'Workout note');
+      fill(host, 'Workout note', 'Felt strong.');
+      await settle(fixture);
+      press(host, 'Save note');
+      await settle(fixture);
+
+      expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
+      expect(textOf(summary())).toBe(words);
+      expect(textOf(banner(host))).toBe(BANNER);
+      const box = field<HTMLTextAreaElement>(host, 'Workout note');
+      expect(box.value).toBe('Felt strong.');
+      expect(box.readOnly).toBe(true);
+      expect(button(host, 'Save note').disabled).toBe(true);
+      expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+      // Its words are not asked about on a sign-out: they can no longer be saved.
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
+    });
+
+    it('a note at Finish refused because the plan stopped turns it finish-only, and the next Finish sends no note (L196)', async () => {
+      const { fixture, host, api } = await renderHouse({ addWorkoutNote: vi.fn(closed) });
+      await toggleFold(fixture, host, 'Workout note');
       fill(host, 'Workout note', 'Felt strong.');
       await settle(fixture);
 
       press(host, 'Finish workout');
       await settle(fixture);
+      expect(textOf(query(dialog()!, '.message'))).toContain(
+        'Your note is saved with the workout.',
+      );
       press(dialog()!, 'Confirm finish');
       await settle(fixture);
       expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
       expect(api.completeMyWorkout).not.toHaveBeenCalled();
       // The refusal's own words stand, after what was not done.
-      expect(textOf(query(host, '#training-error-summary'))).toBe(
-        `Your note isn’t sent, so the workout isn’t finished yet. ${words}`,
+      expect(textOf(summary())).toBe(
+        `Your note isn’t saved, so the workout isn’t finished yet. ${words}`,
       );
+      expect(textOf(banner(host))).toBe(BANNER);
       expect(field(host, 'Workout note').value).toBe('Felt strong.');
       expect(host.querySelector('.finish-summary')).toBeNull();
 
-      fill(host, 'Workout note', '');
-      await settle(fixture);
       press(host, 'Finish workout');
       await settle(fixture);
       expect(textOf(query(dialog()!, '.message'))).toBe(
@@ -2227,6 +2311,160 @@ describe('TodayTraining, the audit’s player fixes', () => {
       await settle(fixture);
       expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
       expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 3 });
+      expect(host.textContent).toContain('Workout completed.');
+    });
+
+    it('holds Finish while a tick is still on its way, then finishes once it is answered', async () => {
+      const pending = new Subject<WorkoutSetSaveView>();
+      const { fixture, host, api } = await renderHouse(
+        {
+          recordMyTrainingSet: vi.fn(() => pending.asObservable()),
+          addWorkoutNote: vi.fn(closed),
+        },
+        twoSetDay(false, 3),
+      );
+      const [first, second] = host.querySelectorAll<HTMLElement>('.set-card');
+      await toggleFold(fixture, host, 'Workout note');
+      fill(host, 'Workout note', 'Felt strong.');
+      fill(second, 'Actual repetitions', '4');
+      await settle(fixture);
+      press(first, 'Log set');
+      await settle(fixture);
+      press(host, 'Save note');
+      await settle(fixture);
+      expect(textOf(banner(host))).toBe(BANNER);
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      expect(dialog()).toBeNull();
+      expect(textOf(summary())).toBe('A set is still saving. Finish once it has saved.');
+
+      pending.error(
+        new HttpErrorResponse({
+          status: 409,
+          error: { code: 'program_plan_closed', message: 'Server wording' },
+        }),
+      );
+      await settle(fixture);
+      // Set 2's typed reps never hold it back (CX20b3).
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 3 });
+      expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
+    });
+
+    it('marked finish-only by the read, a 409 at Finish says the server’s sentence, reads the workout by its address and finishes on the version it gives', async () => {
+      const conflict = new HttpErrorResponse({
+        status: 409,
+        error: {
+          code: 'concurrency_conflict',
+          message: 'Training data was changed by another request.',
+        },
+      });
+      const completeMyWorkout = vi
+        .fn()
+        .mockReturnValueOnce(throwError(() => conflict))
+        .mockReturnValue(
+          of({
+            id: 'execution-1',
+            status: 'Completed',
+            version: 8,
+            startedAtUtc: '2026-08-24T10:00:00Z',
+            completedAtUtc: '2026-08-25T11:00:00Z',
+          }),
+        );
+      const get = vi.fn(() =>
+        of({ ...readByAddress('InProgress'), program: workout({ executionVersion: 7 }) }),
+      );
+      const { fixture, host } = await renderHouse(
+        { getMyUpcomingTraining: leftOpen(), completeMyWorkout },
+        day({ workouts: [] }),
+        [{ provide: OwnWorkoutApi, useValue: { get } }],
+      );
+      expect(textOf(banner(host))).toBe(BANNER);
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(completeMyWorkout).toHaveBeenNthCalledWith(1, 'execution-1', { version: 3 });
+      expect(get).toHaveBeenCalledExactlyOnceWith('execution-1');
+      expect(textOf(summary())).toBe('Training data was changed by another request.');
+      expect(host.querySelector('.finish-summary')).toBeNull();
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(completeMyWorkout).toHaveBeenNthCalledWith(2, 'execution-1', { version: 7 });
+      expect(host.textContent).toContain('Workout completed.');
+    });
+
+    it('a 409 at Finish whose read by address shows it finished opens the finish screen from that read', async () => {
+      const completeMyWorkout = vi.fn(() =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'concurrency_conflict',
+                message: 'Training data was changed by another request.',
+              },
+            }),
+        ),
+      );
+      const get = vi.fn(() => of(readByAddress('Completed')));
+      const { fixture, host } = await renderHouse(
+        { getMyUpcomingTraining: leftOpen(), completeMyWorkout },
+        day({ workouts: [] }),
+        [{ provide: OwnWorkoutApi, useValue: { get } }],
+      );
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(completeMyWorkout).toHaveBeenCalledTimes(1);
+      expect(get).toHaveBeenCalledExactlyOnceWith('execution-1');
+      expect(host.querySelector('.finish-summary')).not.toBeNull();
+      expect(host.textContent).toContain('Workout completed.');
+      expect(textOf(summary())).toBe('');
+    });
+
+    it('a read that no longer marks it opens the workout whole again, as a plan resumed does', async () => {
+      const marked = leftOpen();
+      const getMyUpcomingTraining = vi
+        .fn()
+        .mockImplementationOnce(marked)
+        .mockReturnValue(
+          of({
+            isAllowed: true,
+            accessReason: 'Granted',
+            localDate: '2026-08-25',
+            hasAssignedProgram: true,
+            hasVisibleSessions: true,
+            searchThrough: '2026-11-23',
+            nextSession: null,
+            unfinishedWorkouts: [],
+            nextSkip: null,
+            todayCoverage: null,
+          }),
+        );
+      // Today's read leaves out a program's workout whose plan stopped, and carries it again once the plan runs.
+      const getMyTrainingToday = vi
+        .fn()
+        .mockReturnValueOnce(of(day({ workouts: [] })))
+        .mockReturnValue(of(day()));
+      const { fixture, host } = await renderHouse({ getMyUpcomingTraining, getMyTrainingToday });
+      expect(textOf(banner(host))).toBe(BANNER);
+      expect(field(host, 'Actual repetitions').disabled).toBe(true);
+
+      await fixture.componentInstance['load'](false);
+      await settle(fixture);
+      expect(banner(host)).toBeNull();
+      expect(field(host, 'Actual repetitions').disabled).toBe(false);
     });
   });
 

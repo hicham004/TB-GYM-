@@ -3318,6 +3318,18 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
 - **I'm fasting** (the trainee fix plan's CX38a): while it is on (M8), every workout in TB Gym's own space carries
   "Feel faint, shaky or confused? Stop training at once." where the self-check's stop line stands, under it when both
   show: the same quiet `role="note"` line, never a live region (`today-training-moments.scss`).
+- **Finish-only** (the trainee fix plan's CX20b3, TRN-040): a program's workout left open when its plan stopped, as
+  Upcoming marks it or as soon as a write to it is refused `program_plan_closed` (no read), opens with one banner first
+  in the quiet lines' place, the quiet line's ink on a panel (`role="note"`, `data-finish-only`), and no stop or fasting
+  line beside it. Every set's boxes and steppers, ✓, Edit set, More options' boxes, the unit switch and the swap are
+  disabled where they stand, numbers typed staying in them; the note box goes, unless it holds words, kept read-only to
+  copy. The exercises, logged sets, demos, How to do it, Plates and Finish stay. Finish waits only for a ✓ still on its
+  way, sends no typed note, and after a 409 conflict says the server's sentence and reads the workout by its address for
+  its version, opening the finish screen where that read shows it finished.
+- **The share of the max** (CX20b3, STR-024): where the read sends `maxShare` and the lift was not swapped, the target
+  line reads "Target: 5 reps · 97.5 kg · 70% of your 140 kg max · RPE 8 …", the phrase text after the Plates button,
+  moving to the next line whole (`.max-share`, no-break spaces before "kg" and "max"); the weight holds the dot before
+  it (`.target-load`, on one line), so that dot never stands alone on a line.
 
 **M3. Training**
 - The program overview (week x of y, sessions done/missed) and history with PRs.
@@ -3889,7 +3901,9 @@ typed yet". Since CX20b2, under each lift: "Work it out from a recent set" ("Wor
 "Weight"; "Reps" with "A set of 1 to 10 reps."; "Enter 1 to 10 reps."; "Enter a weight above 0 and at most 500 kg, with
 two decimals at most." (the server's sentence, in the program's unit); "Working it out…"; "Estimated max {estimate}.
 Training max at {percent}%: {max}."; "Use {max}"; "Close"; "The estimate could not be worked out. Try again."; and under
-the box "Worked out today from {weight} × {reps}.".
+the box "Worked out today from {weight} × {reps}.". Since CX20b3, in the player: the banner "This program's plan isn't
+running now. You can't log more here. Finish the workout to keep what you logged." and, after a target's weight, "{percent}%
+of your {max} {unit} max".
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

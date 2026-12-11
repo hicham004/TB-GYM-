@@ -278,6 +278,10 @@
       }
       @for (workout of shownWorkouts(); track workout.sessionId) {
         @let readOnly = !workout.workoutExecutionId || workout.status === 'Completed';
+        <!-- A program's workout left open when its plan stopped (TRN-040, CX20b3): nothing more is logged, so its boxes,
+             ticks, unit switch, swap and note are off, drawn where they were so the page does not jump; Finish stays. -->
+        @let finishOnly = isFinishOnly(workout);
+        @let locked = readOnly || finishOnly;
         <!-- A workout of one's own (TRN-033): nothing prescribed is shown, and its exercises and sets
              are added and taken away here while it runs. -->
         @let own = isOwn(workout);
@@ -319,7 +323,7 @@
               class="unit-choice"
               label="Your gym’s plates: kg or lb"
               i18n-label
-              [options]="unitOptions"
+              [options]="finishOnly ? lockedUnitOptions : unitOptions"
               [selected]="workoutUnit() ?? ''"
               (selectedChange)="chooseUnit($event)"
             />
@@ -328,6 +332,14 @@
             </p>
           }
           <div class="player-body">
+            <!-- Why nothing more is logged in a workout left open when its plan stopped (TRN-040, CX20b3): first in the
+                 quiet lines' place, a note, never a live region. The two lines below do not show beside it (L197). -->
+            @if (finishOnly) {
+              <p class="stop-line finish-only-line" role="note" data-finish-only i18n>
+                This program’s plan isn’t running now. You can’t log more here. Finish the workout
+                to keep what you logged.
+              </p>
+            }
             <!-- The first workout TB Gym hands over after the health self-check (CX15): one quiet line above the
                  exercise, on that workout alone while it runs, until the app reloads. Never a live region. -->
             @if (stopLineShown(workout)) {
@@ -335,7 +347,7 @@
             }
             <!-- While "I'm fasting" is on (CX38a item 4), in every workout of TB Gym's own space (L97): the same quiet
                  line in the same place, under the self-check's. Never a live region. -->
-            @if (fastingLine()) {
+            @if (fastingLine() && !finishOnly) {
               <p class="stop-line fasting-line" role="note" data-fasting-line i18n>
                 Feel faint, shaky or confused? Stop training at once.
               </p>
@@ -493,6 +505,7 @@
                                 class="edit-set"
                                 data-set-focus="edit"
                                 [attr.data-set-id]="set.performanceId"
+                                [disabled]="finishOnly"
                                 (keydown.enter)="ignoreHeldEnter($event)"
                                 (click)="editSet(set, $event)"
                                 i18n
@@ -519,7 +532,7 @@
                                   type="button"
                                   aria-label="Less weight"
                                   i18n-aria-label
-                                  [disabled]="readOnly"
+                                  [disabled]="locked"
                                   (click)="stepSet(set, 'load', -1)"
                                 >
                                   −
@@ -544,7 +557,7 @@
                                         actualLoadUnit: loadUnitOf(set),
                                       })
                                     "
-                                    [disabled]="readOnly"
+                                    [disabled]="locked"
                                     data-set-focus="input"
                                     [attr.data-set-id]="set.performanceId"
                                 /></label>
@@ -552,7 +565,7 @@
                                   type="button"
                                   aria-label="More weight"
                                   i18n-aria-label
-                                  [disabled]="readOnly"
+                                  [disabled]="locked"
                                   (click)="stepSet(set, 'load', 1)"
                                 >
                                   +
@@ -565,7 +578,7 @@
                                   type="button"
                                   aria-label="One rep less"
                                   i18n-aria-label
-                                  [disabled]="readOnly"
+                                  [disabled]="locked"
                                   (click)="stepSet(set, 'reps', -1)"
                                 >
                                   −
@@ -600,13 +613,13 @@
                                     (ngModelChange)="
                                       updateSetDraft(set, { actualRepetitions: $event })
                                     "
-                                    [disabled]="readOnly"
+                                    [disabled]="locked"
                                 /></label>
                                 <button
                                   type="button"
                                   aria-label="One rep more"
                                   i18n-aria-label
-                                  [disabled]="readOnly"
+                                  [disabled]="locked"
                                   (click)="stepSet(set, 'reps', 1)"
                                 >
                                   +
@@ -620,7 +633,7 @@
                               [attr.data-set-id]="set.performanceId"
                               [disabled]="
                                 busy() ||
-                                readOnly ||
+                                locked ||
                                 !set.performanceId ||
                                 savingSetIds().has(set.performanceId)
                               "
@@ -644,31 +657,43 @@
                               <span i18n>reps</span>
                               <!-- The coach's load is for the prescribed lift, not a swap (TRN-029). -->
                               @if (set.prescribedLoad !== null && !exercise.wasSubstituted) {
+                                @let share = maxShareWords(set, exercise);
                                 ·
-                                <!-- A tap on the target opens its plates (W11), in the unit the workout is in. -->
-                                @if (
-                                  !readOnly &&
-                                  !collapsed(set) &&
-                                  set.prescribedLoadUnit === workoutUnit()
-                                ) {
-                                  <button
-                                    type="button"
-                                    class="target-weight"
-                                    aria-haspopup="dialog"
-                                    (click)="
-                                      openPlates(
-                                        exercise,
-                                        set.prescribedLoad,
-                                        set.prescribedLoadUnit
-                                      )
-                                    "
-                                  >
+                                <!-- The weight, and before the share of the max its dot, held on one line, so the dot
+                                     never stands alone on one and the share's box holds the share alone (CX20b3);
+                                     a target with no share wraps as before. -->
+                                <span [class.target-load]="share !== null"
+                                  ><!-- A tap on the target opens its plates (W11), in the unit the workout is in. -->
+                                  @if (
+                                    !readOnly &&
+                                    !collapsed(set) &&
+                                    set.prescribedLoadUnit === workoutUnit()
+                                  ) {
+                                    <button
+                                      type="button"
+                                      class="target-weight"
+                                      aria-haspopup="dialog"
+                                      (click)="
+                                        openPlates(
+                                          exercise,
+                                          set.prescribedLoad,
+                                          set.prescribedLoadUnit
+                                        )
+                                      "
+                                    >
+                                      {{ set.prescribedLoad }}
+                                      {{ set.prescribedLoadUnit === 'Kilogram' ? 'kg' : 'lb' }}
+                                    </button>
+                                  } @else {
                                     {{ set.prescribedLoad }}
                                     {{ set.prescribedLoadUnit === 'Kilogram' ? 'kg' : 'lb' }}
-                                  </button>
-                                } @else {
-                                  {{ set.prescribedLoad }}
-                                  {{ set.prescribedLoadUnit === 'Kilogram' ? 'kg' : 'lb' }}
+                                  }
+                                  {{ share ? ' ·' : '' }}</span
+                                >
+                                <!-- The max the weight came from (STR-024, CX20b3): text after the weight, never
+                                     part of its Plates button (L199). -->
+                                @if (share) {
+                                  &ngsp;<span class="max-share" data-max-share>{{ share }}</span>
                                 }
                               }
                               @if (set.prescribedTargetRpe !== null) {
@@ -717,6 +742,7 @@
                                       [attr.aria-describedby]="'rpe-hint-' + set.performanceId"
                                       [attr.aria-invalid]="effort === 'rpe' || null"
                                       [ngModel]="draft?.actualRpe"
+                                      [disabled]="finishOnly"
                                       (ngModelChange)="
                                         updateSetDraft(set, { actualRpe: $event, actualRir: null })
                                       "
@@ -745,6 +771,7 @@
                                       [attr.aria-describedby]="'rir-hint-' + set.performanceId"
                                       [attr.aria-invalid]="effort === 'rir' || null"
                                       [ngModel]="draft?.actualRir"
+                                      [disabled]="finishOnly"
                                       (ngModelChange)="
                                         updateSetDraft(set, { actualRir: $event, actualRpe: null })
                                       "
@@ -771,6 +798,7 @@
                                     dir="auto"
                                     maxlength="1000"
                                     [ngModel]="draft?.clientNote"
+                                    [disabled]="finishOnly"
                                     (ngModelChange)="updateSetDraft(set, { clientNote: $event })"
                                 /></label>
                               </ng-template>
@@ -873,7 +901,7 @@
                           align="start"
                           [items]="swapChoices(exercise)"
                           [current]="exercise.actualExerciseId"
-                          [disabled]="busy() || isWorkoutSaving(workout)"
+                          [disabled]="busy() || isWorkoutSaving(workout) || finishOnly"
                           (chosen)="substitute(workout, exercise, $event)"
                         />
                       }
@@ -925,7 +953,9 @@
           </div>
           @if (workout.workoutExecutionId) {
             <footer class="workout-footer">
-              @if (!readOnly) {
+              <!-- A finish-only workout has no note box (CX20b3), but words typed before its plan stopped stay in it,
+                   switched off, to copy elsewhere: Finish sends none (L196). -->
+              @if (!readOnly && (!finishOnly || workoutNotes[workout.sessionId]?.trim())) {
                 <!-- A note that reaches no coach is kept with the workout (TRN-033, D11); where who is told
                      is worth saying, the line under the box says it. -->
                 <app-disclosure
@@ -942,6 +972,7 @@
                         autocomplete="off"
                         dir="auto"
                         [(ngModel)]="workoutNotes[workout.sessionId]"
+                        [readonly]="finishOnly"
                         maxlength="2000"
                         [attr.aria-describedby]="hint ? 'note-hint-' + workout.sessionId : null"
                       ></textarea>
@@ -953,7 +984,7 @@
                     }
                     <button
                       type="button"
-                      [disabled]="!workoutNotes[workout.sessionId] || busy()"
+                      [disabled]="!workoutNotes[workout.sessionId] || busy() || finishOnly"
                       (click)="addNote(workout)"
                     >
                       @if (toCoach) {

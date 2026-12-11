@@ -6,13 +6,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { TenantMembership } from '../../core/api/api.models';
 import type {
+  ClientExerciseView,
+  ClientSetView,
   ClientTrainingDayResult,
   ClientTrainingUpcomingView,
+  ClientWorkoutView,
   MediaAccessView,
 } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
-import { press, query, settle } from '../../../testing/dom';
+import { button, field, fold, query, press, settle, toggleFold } from '../../../testing/dom';
+import { fakeFasting } from '../../../testing/fasting';
+import { fakeHealthCheck } from '../../../testing/health-check';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { fakeMotion, type FakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import { DemoClips } from './demo-clips';
@@ -337,5 +342,324 @@ describe('TodayTraining media dialog', () => {
     expect(video.loop).toBe(true);
     expect(video.playsInline).toBe(true);
     expect(video.controls).toBe(true);
+  });
+});
+
+/** TB Gym's own space, whose trainees' programs carry a share of their max (CX20b3). */
+const HOUSE: TenantMembership = {
+  tenantId: 'tenant-1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Client',
+  isHouse: true,
+};
+
+/** A set of Bench press: 5 reps at 97.5 kg, 70% of a 140 kg max, unless a test says otherwise. */
+function benchSet(overrides: Partial<ClientSetView> = {}): ClientSetView {
+  return {
+    prescriptionId: 'prescription-bench-1',
+    performanceId: 'performance-bench-1',
+    position: 1,
+    setType: 'Normal',
+    prescribedRepetitionsMinimum: 5,
+    prescribedRepetitionsMaximum: 5,
+    prescribedLoad: 97.5,
+    prescribedLoadUnit: 'Kilogram',
+    loadStrategy: 'PercentageWorkingMax',
+    loadStep: null,
+    prescribedTargetRpe: 8,
+    prescribedTargetRir: null,
+    restSeconds: 120,
+    tempo: null,
+    coachNotes: null,
+    actualRepetitions: null,
+    actualLoad: null,
+    actualLoadUnit: null,
+    actualRpe: null,
+    actualRir: null,
+    isCompleted: false,
+    clientNote: null,
+    maxShare: { percent: 70, max: 140, unit: 'Kilogram' },
+    ...overrides,
+  };
+}
+
+/** Bench press with a demo, how to do it and a swap the program allows: its first set logged, its second not. */
+function bench(overrides: Partial<ClientExerciseView> = {}): ClientExerciseView {
+  return {
+    prescriptionId: 'prescription-bench',
+    performanceId: 'exercise-performance-bench',
+    prescribedExerciseId: 'exercise-bench',
+    prescribedExerciseName: 'Bench press',
+    actualExerciseId: 'exercise-bench',
+    actualExerciseName: 'Bench press',
+    wasSubstituted: false,
+    modificationPolicy: 'CoachApprovedSwap',
+    alternatives: [{ exerciseId: 'exercise-dumbbell', name: 'Dumbbell press' }],
+    coachNotes: null,
+    mediaAssetIds: ['clip-bench'],
+    instructions: 'Lower the bar to your chest, then press.',
+    previousPerformance: null,
+    sets: [
+      benchSet({
+        actualRepetitions: 5,
+        actualLoad: 97.5,
+        actualLoadUnit: 'Kilogram',
+        isCompleted: true,
+      }),
+      benchSet({
+        prescriptionId: 'prescription-bench-2',
+        performanceId: 'performance-bench-2',
+        position: 2,
+      }),
+    ],
+    ...overrides,
+  };
+}
+
+/** Day B of Strength Base 1, started on Monday. */
+function dayB(overrides: Partial<ClientWorkoutView> = {}): ClientWorkoutView {
+  return {
+    sessionId: 'session-b',
+    mesocycleId: 'mesocycle-1',
+    workoutExecutionId: 'execution-b',
+    name: 'Day B',
+    coachNotes: null,
+    status: 'InProgress',
+    exercises: [bench()],
+    notes: [],
+    executionVersion: 4,
+    ...overrides,
+  };
+}
+
+/**
+ * The player on Day B (CX20b3): in Today's read, or, `finishOnly`, on Upcoming's first page alone, as CX20a2 lists a
+ * workout left open when its plan stopped. A trainee of TB Gym's own space unless `membership` says otherwise; the
+ * self-check owes its stop line to Day B and "I'm fasting" is on, so both lines would show.
+ */
+async function renderDayB(
+  options: {
+    finishOnly?: boolean;
+    workout?: ClientWorkoutView;
+    membership?: TenantMembership;
+  } = {},
+) {
+  const workout = options.workout ?? dayB();
+  const membership = options.membership ?? HOUSE;
+  const health = fakeHealthCheck();
+  health.fake.owe(workout.workoutExecutionId);
+  await TestBed.configureTestingModule({
+    imports: [TodayTraining],
+    providers: [
+      provideRouter([]),
+      {
+        provide: ApiClient,
+        useValue: {
+          createMediaAccess: vi.fn((assetId: string) => of(clipGrant(assetId))),
+          getMyTrainingToday: () =>
+            of({
+              ...dayWithDemos([]),
+              localDate: '2026-12-11',
+              workouts: options.finishOnly ? [] : [workout],
+            }),
+          getMyUpcomingTraining: () =>
+            of({
+              ...upcomingView(),
+              localDate: '2026-12-11',
+              unfinishedWorkouts: options.finishOnly
+                ? [
+                    {
+                      date: '2026-12-07',
+                      timeZoneId: 'Asia/Beirut',
+                      workout,
+                      hasMoreNotes: false,
+                      finishOnly: true,
+                      programName: 'Strength Base 1',
+                    },
+                  ]
+                : [],
+            }),
+          getSelfProfile: () => of(finishedProfile({ selfDirected: membership.isHouse === true })),
+        },
+      },
+      { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId: signal('tenant-1'),
+          selectedMembership: signal(membership),
+        },
+      },
+      health.provider,
+      fakeFasting().provider,
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(TodayTraining);
+  await settle(fixture);
+  return { fixture, host: fixture.nativeElement as HTMLElement };
+}
+
+const BANNER =
+  'This program’s plan isn’t running now. You can’t log more here. Finish the workout to keep what you logged.';
+const textOf = (element: Element | null | undefined) =>
+  (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const targets = (host: HTMLElement) =>
+  Array.from(host.querySelectorAll('.set-card .prescription'), (line) => textOf(line));
+
+describe('TodayTraining, a workout left open when its plan stopped (the trainee fix plan’s CX20b3)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  it('marked finish-only by the read: the banner first, every box, tick, swap and the unit switch off, no note box, Finish on, the demo open', async () => {
+    const { fixture, host } = await renderDayB({ finishOnly: true });
+
+    const banner = query<HTMLElement>(host, '[data-finish-only]');
+    expect(textOf(banner)).toBe(BANNER);
+    expect(banner.getAttribute('role')).toBe('note');
+    expect(banner.hasAttribute('aria-live')).toBe(false);
+    // First in the quiet lines' place, before the exercise; the self-check's and the fasting lines do not show (L197).
+    expect(banner.parentElement!.classList).toContain('player-body');
+    expect(banner.parentElement!.firstElementChild).toBe(banner);
+    expect(host.querySelector('[data-stop-line]')).toBeNull();
+    expect(host.querySelector('[data-fasting-line]')).toBeNull();
+
+    // Switched off, not hidden: the boxes and steppers of the set not logged, its tick, Edit set on the logged one.
+    const open = host.querySelectorAll<HTMLElement>('.set-card')[1];
+    const controls = open.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
+      '.set-inputs input, .set-inputs button',
+    );
+    expect(controls).toHaveLength(6);
+    expect([...controls].every((control) => control.disabled)).toBe(true);
+    expect(button(open, 'Log set').disabled).toBe(true);
+    expect(button(host, 'Edit set').disabled).toBe(true);
+    const units = host.querySelectorAll<HTMLInputElement>('.unit-choice input');
+    expect(units).toHaveLength(2);
+    expect([...units].every((unit) => unit.disabled)).toBe(true);
+    expect(button(host, 'Swap exercise').disabled).toBe(true);
+    // More options keeps its fold, its boxes off.
+    await toggleFold(fixture, open, 'More options');
+    const more = open.querySelectorAll<HTMLInputElement>('.set-note input');
+    expect(more).toHaveLength(3);
+    expect([...more].every((box) => box.disabled)).toBe(true);
+    // No note box.
+    expect(host.querySelector('textarea[name="workout-note"]')).toBeNull();
+    expect(host.textContent).not.toContain('Workout note');
+
+    // What stays: the logged set, the demo, How to do it, Plates on the target, Finish.
+    expect(textOf(host.querySelector('.logged-set'))).toBe('97.5 kg × 5');
+    expect(button(host, 'Watch demo 1').disabled).toBe(false);
+    expect(host.querySelector('app-disclosure.exercise-how')).not.toBeNull();
+    expect(button(open, '97.5 kg').disabled).toBe(false);
+    expect(button(host, 'Finish workout').disabled).toBe(false);
+  });
+
+  it('not marked, the same workout runs as before: no banner, the boxes on, the note box, both quiet lines', async () => {
+    const { host } = await renderDayB();
+
+    expect(host.querySelector('[data-finish-only]')).toBeNull();
+    expect(host.querySelector('[data-stop-line]')).not.toBeNull();
+    expect(host.querySelector('[data-fasting-line]')).not.toBeNull();
+    expect(field(host, 'Reps').disabled).toBe(false);
+    expect(button(host.querySelectorAll<HTMLElement>('.set-card')[1], 'Log set').disabled).toBe(
+      false,
+    );
+    expect(button(host, 'Edit set').disabled).toBe(false);
+    expect(button(host, 'Swap exercise').disabled).toBe(false);
+    expect(host.querySelector('.unit-choice input:disabled')).toBeNull();
+    expect(fold(host, 'Workout note')).toBeTruthy();
+  });
+
+  it('leaves a coach’s client’s player as it was', async () => {
+    const coachsSpace: TenantMembership = {
+      tenantId: 'tenant-1',
+      tenantName: 'Atlas Performance',
+      tenantSlug: 'atlas-performance',
+      role: 'Client',
+    };
+    const { host } = await renderDayB({
+      membership: coachsSpace,
+      workout: dayB({ exercises: [bench({ sets: [benchSet({ maxShare: null })] })] }),
+    });
+
+    expect(host.querySelector('[data-finish-only]')).toBeNull();
+    expect(field(host, 'Reps').disabled).toBe(false);
+    expect(fold(host, 'Note for your coach')).toBeTruthy();
+    expect(targets(host)).toEqual([
+      'Target: 5 reps · 97.5 kg · RPE 8 · about 2 reps left · rest 2:00',
+    ]);
+  });
+
+  it('says the share of the max after the target’s weight, as sent, in kg and in lb', async () => {
+    const shares = dayB({
+      exercises: [
+        bench({
+          sets: [
+            benchSet(),
+            benchSet({
+              prescriptionId: 'prescription-bench-2',
+              performanceId: 'performance-bench-2',
+              position: 2,
+              prescribedLoad: 102.5,
+              maxShare: { percent: '72.500', max: '140.000', unit: 'Kilogram' },
+            }),
+            benchSet({
+              prescriptionId: 'prescription-bench-3',
+              performanceId: 'performance-bench-3',
+              position: 3,
+              prescribedLoad: 215,
+              prescribedLoadUnit: 'Pound',
+              maxShare: { percent: 70, max: 305, unit: 'Pound' },
+            }),
+            benchSet({
+              prescriptionId: 'prescription-bench-4',
+              performanceId: 'performance-bench-4',
+              position: 4,
+              maxShare: null,
+            }),
+          ],
+        }),
+      ],
+    });
+    const { host } = await renderDayB({ workout: shares });
+
+    expect(targets(host)).toEqual([
+      'Target: 5 reps · 97.5 kg · 70% of your 140 kg max · RPE 8 · about 2 reps left · rest 2:00',
+      'Target: 5 reps · 102.5 kg · 72.5% of your 140 kg max · RPE 8 · about 2 reps left · rest 2:00',
+      'Target: 5 reps · 215 lb · 70% of your 305 lb max · RPE 8 · about 2 reps left · rest 2:00',
+      'Target: 5 reps · 97.5 kg · RPE 8 · about 2 reps left · rest 2:00',
+    ]);
+    // Text after the Plates button, never inside it (L199), with "140 kg max" held on one line.
+    const first = host.querySelector<HTMLElement>('.set-card .prescription')!;
+    expect(textOf(first.querySelector('button.target-weight'))).toBe('97.5 kg');
+    const phrase = first.querySelector<HTMLElement>('[data-max-share]')!;
+    expect(phrase.closest('button')).toBeNull();
+    expect(phrase.textContent).toBe('70% of your 140\u00A0kg\u00A0max');
+    // The weight holds the dot before the share, so the dot never stands alone on a line; a target with no share is
+    // not held.
+    const load = first.querySelector<HTMLElement>('.target-load')!;
+    expect(textOf(load)).toBe('97.5 kg \u00B7');
+    expect(load.contains(phrase)).toBe(false);
+    const lines = host.querySelectorAll<HTMLElement>('.set-card .prescription');
+    expect(lines[3].querySelector('.target-load')).toBeNull();
+  });
+
+  it('says no share for a lift swapped in, whose weight is not the program’s', async () => {
+    const swapped = dayB({
+      exercises: [
+        bench({
+          actualExerciseId: 'exercise-dumbbell',
+          actualExerciseName: 'Dumbbell press',
+          wasSubstituted: true,
+          sets: [benchSet()],
+        }),
+      ],
+    });
+    const { host } = await renderDayB({ workout: swapped });
+
+    expect(host.querySelector('[data-max-share]')).toBeNull();
+    expect(targets(host)).toEqual(['Target: 5 reps · RPE 8 · about 2 reps left · rest 2:00']);
   });
 });

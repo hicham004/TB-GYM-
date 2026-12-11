@@ -4560,3 +4560,226 @@ test.describe('The fasting line in the player (the trainee fix plan’s CX38a)',
     await expect(page.locator('[data-fasting-line]')).toHaveCount(0);
   });
 });
+
+test.describe('A workout left open when its plan stopped (the trainee fix plan’s CX20b3)', () => {
+  const BANNER =
+    'This program’s plan isn’t running now. You can’t log more here. Finish the workout to keep what you logged.';
+  const SHARE = { percent: 70, max: 140, unit: 'Kilogram' };
+  /**
+   * Day B of Strength Base 1, started on Monday and left open when the plan was cancelled: Back squat's first set
+   * logged at 70% of a 140 kg max, its second not, then Row.
+   */
+  const leftOpen = {
+    ...workout,
+    name: 'Day B',
+    exercises: [
+      {
+        ...workoutExercise('Back squat', 'squat'),
+        coachNotes: null,
+        instructions: 'Sit between your heels, then stand up tall.',
+        sets: [
+          {
+            ...workoutSet(1, 'squat'),
+            prescribedLoad: 97.5,
+            maxShare: SHARE,
+            actualRepetitions: 5,
+            actualLoad: 97.5,
+            actualLoadUnit: 'Kilogram',
+            isCompleted: true,
+          },
+          { ...workoutSet(2, 'squat-2'), prescribedLoad: 97.5, maxShare: SHARE },
+        ],
+      },
+      workoutExercise('Row', 'row'),
+    ],
+  };
+  const TARGET =
+    'Target: 5 reps · 97.5 kg · 70% of your 140 kg max · RPE 8 · about 2 reps left · rest 1:00';
+
+  /** The player at Day B's address, as Upcoming's first page marks it finish-only (CX20a2); the finishes sent. */
+  async function openLeftOpen(page: Page, width: number, height: number): Promise<unknown[]> {
+    await page.setViewportSize({ width, height });
+    const finishes: unknown[] = [];
+    await traineeSession(page, {
+      ...houseWorkspace('2026-09-30'),
+      // Today's read leaves out a program's workout whose plan stopped.
+      'GET /api/training/me/today': (route) =>
+        json(route, 200, {
+          isAllowed: true,
+          accessReason: 'Granted',
+          localDate: '2026-09-30',
+          workouts: [],
+          ownWorkout: null,
+        }),
+      'GET /api/training/me/upcoming': (route) =>
+        json(route, 200, {
+          ...nothingUnfinished,
+          unfinishedWorkouts: [
+            {
+              date: '2026-09-28',
+              timeZoneId: 'Asia/Beirut',
+              workout: leftOpen,
+              hasMoreNotes: false,
+              finishOnly: true,
+              programName: 'Strength Base 1',
+            },
+          ],
+        }),
+      'POST /api/training/me/workouts/workout-1/complete': (route) => {
+        finishes.push(route.request().postDataJSON());
+        return json(route, 200, {
+          id: 'workout-1',
+          status: 'Completed',
+          version: 2,
+          startedAtUtc: '2026-09-28T08:00:00Z',
+          completedAtUtc: '2026-09-30T08:40:00Z',
+          finishSummary: {
+            durationSeconds: 1800,
+            completedSetCount: 1,
+            totalSetCount: 3,
+            volume: [{ unit: 'Kilogram', loadTimesRepetitions: 487.5 }],
+            personalRecords: [],
+            startingLines: [],
+          },
+        });
+      },
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:30:00Z') });
+    await page.goto('/training/today?sessionId=session-1');
+    await expect(page.locator('[data-finish-only]')).toHaveText(BANNER);
+    await waitForFonts(page);
+    return finishes;
+  }
+
+  /** What is off in Back squat's open set, and what stays. */
+  async function expectFinishOnly(page: Page): Promise<void> {
+    const banner = page.locator('[data-finish-only]');
+    await expect(banner).toHaveAttribute('role', 'note');
+    await expect(banner).not.toHaveAttribute('aria-live', /.*/);
+    // First above the exercise.
+    const [bannerBottom, exerciseTop] = await Promise.all([
+      banner.evaluate((element) => element.getBoundingClientRect().bottom),
+      page
+        .getByRole('heading', { level: 2, name: 'Back squat' })
+        .evaluate((element) => element.getBoundingClientRect().top),
+    ]);
+    expect(bannerBottom).toBeLessThan(exerciseTop);
+    const open = page.locator('.set-card').nth(1);
+    await expect(open.getByRole('spinbutton', { name: 'Actual weight' })).toBeDisabled();
+    await expect(open.getByRole('spinbutton', { name: 'Actual repetitions' })).toBeDisabled();
+    await expect(open.getByRole('button', { name: 'Log set' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Edit set' })).toBeDisabled();
+    await expect(page.getByRole('radio', { name: 'kg' })).toBeDisabled();
+    await expect(page.locator('textarea[name="workout-note"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Finish workout' })).toBeEnabled();
+    await expect(open.locator('.prescription')).toHaveText(TARGET);
+    await expect(open.locator('.prescription button.target-weight')).toHaveText('97.5 kg');
+  }
+
+  for (const [width, height, large] of [
+    [390, 844, false],
+    [360, 780, true],
+  ] as const) {
+    test(`at ${width}px${large ? ' with 200% text' : ''} its address opens it finish-only: the banner, the boxes off, Finish on, nothing sideways`, async ({
+      page,
+    }) => {
+      await openLeftOpen(page, width, height);
+      if (large) await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      await expectFinishOnly(page);
+      await expect(page.locator('[data-stop-line], [data-fasting-line]')).toHaveCount(0);
+      expect(
+        await pastTheEdge(page, '[data-finish-only], .set-card, .prescription, .max-share'),
+      ).toEqual([]);
+      // The share wraps whole: one line of its own or on the target's, never split, "140 kg max" kept together.
+      const phrase = page.locator('.set-card').nth(1).locator('[data-max-share]');
+      await phrase.scrollIntoViewIfNeeded();
+      const lines = await phrase.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(lines).toBe(1);
+      // The weight holds the dot before the share: no target's dot stands alone on a line.
+      const loneDot = await page.locator('.set-card .prescription').evaluateAll((targets) =>
+        targets.some((target) => {
+          const glyphs: { top: number; text: string }[] = [];
+          const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+          for (
+            let node = walker.nextNode() as Text | null;
+            node;
+            node = walker.nextNode() as Text | null
+          ) {
+            for (let at = 0; at < node.length; at += 1) {
+              const range = document.createRange();
+              range.setStart(node, at);
+              range.setEnd(node, at + 1);
+              const rect = range.getClientRects()[0];
+              if (rect && rect.width > 0 && node.data[at].trim())
+                glyphs.push({ top: rect.top, text: node.data[at] });
+            }
+          }
+          return glyphs.some(
+            (dot) =>
+              dot.text === '·' &&
+              !glyphs.some((other) => other.text !== '·' && Math.abs(other.top - dot.top) < 4),
+          );
+        }),
+      );
+      expect(loneDot).toBe(false);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx20b3-finish-only-${width}${large ? '-200' : ''}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('by keyboard the disabled controls are passed over to Finish workout, and its question finishes it on its version', async ({
+    page,
+  }) => {
+    const finishes = await openLeftOpen(page, 390, 844);
+    const finish = page.getByRole('button', { name: 'Finish workout' });
+    const reached: string[] = [];
+    await page.locator('body').focus();
+    for (let step = 0; step < 40; step += 1) {
+      await page.keyboard.press('Tab');
+      const name = await page.evaluate(() => {
+        const element = document.activeElement as HTMLElement | null;
+        return element
+          ? (element.getAttribute('aria-label') ?? element.textContent ?? '')
+              .replace(/\s+/g, ' ')
+              .trim()
+          : '';
+      });
+      reached.push(name);
+      if (await finish.evaluate((element) => element === document.activeElement)) break;
+    }
+    await expect(finish).toBeFocused();
+    expect(reached).not.toContain('Log set');
+    expect(reached).not.toContain('Edit set');
+    expect(reached).not.toContain('Actual weight');
+    expect(reached).toContain('97.5 kg');
+    await page.screenshot({ path: test.info().outputPath('cx20b3-keyboard-finish-390.png') });
+
+    await page.keyboard.press('Enter');
+    const question = page.getByRole('dialog', { name: 'Finish workout?' });
+    await expect(question).toContainText(
+      '1 of 3 sets logged. You can’t change this workout afterwards.',
+    );
+    await expectDark(page, 'Finish workout?');
+    const confirm = question.getByRole('button', { name: 'Confirm finish' });
+    for (
+      let step = 0;
+      step < 6 && !(await confirm.evaluate((e) => e === document.activeElement));
+      step += 1
+    ) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(confirm).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.finish-summary h2')).toBeFocused();
+    expect(finishes).toEqual([{ version: 1 }]);
+    await accessible(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b3-finished-390.png') });
+  });
+});

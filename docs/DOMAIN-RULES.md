@@ -2202,6 +2202,10 @@ the plan checked in it; the rest follow as those are finished. The ordinary list
 closed block's workouts, so none is listed twice, and `nextSkip` counts it alone; a later page lists none. Nothing is
 stored: each read asks the plan again, so a paused plan resumed clears it. Outside the house nothing is asked or added.
 On Max one path serves all: a coach's program whose Max plan stopped is listed the same way. No notice is raised.
+The player (CX20b3) draws such a workout, or one whose write was just refused `program_plan_closed`, with its boxes,
+ticks, unit switch, swap and note switched off (numbers typed stay in them, L195) under "This program's plan isn't
+running now…"; its Finish waits for no number typed, sends no typed note (L196), and after a 409 conflict reads the
+workout by its address for the version (or its finish).
 
 **TRN-041** A trainee stops a program, and starts three a house day at most (the trainee fix plan's CX20a3; section 3's
 lead's calls L12 and L157 to L159, L162 and L163; `HouseProgramStart` 1.2). A current self-directed trainee of the house
@@ -2594,7 +2598,9 @@ no longer its prescription's, on a workout kept back (TRN-031, with the rest of 
 for a client the house's staff gave a program (Assign program), for a coach's program on Max, and on every coach's read.
 The weight beside it is the rounded one (70 % of 140 kg reads 97.5 kg); a warm-up worked out from the max carries its
 share; the stored explanation of a weight stays the staff's. A read asks one query for it, only in the house and only
-when a set shown is a share of a max, and no weight or max is logged.
+when a set shown is a share of a max, and no weight or max is logged. The player says it after the target's weight,
+"Target: 5 reps · 97.5 kg · 70% of your 140 kg max" (CX20b3, L199), wherever the read sends it and the lift was not
+swapped.
 
 ## 6. Nutrition, recipes, and calorie targets
 

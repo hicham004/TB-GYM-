@@ -22,6 +22,11 @@ export interface DatedWorkout {
   timeZoneId?: string;
   workout: ClientWorkoutView;
   hasMoreNotes: boolean;
+  /**
+   * A program's workout left open when its plan stopped (TRN-040, CX20a2): on Upcoming's first page alone, to be
+   * finished and nothing more logged. Missing reads as false.
+   */
+  finishOnly?: boolean;
 }
 
 export interface UpcomingTraining {

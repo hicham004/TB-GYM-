@@ -179,6 +179,12 @@ const UNIT_OPTIONS: readonly SegmentOption[] = [
   { value: 'Pound', label: 'lb' },
 ];
 
+/** The unit switch of a finish-only workout (CX20b3): both plates shown, neither pressed. */
+const LOCKED_UNIT_OPTIONS: readonly SegmentOption[] = UNIT_OPTIONS.map((option) => ({
+  ...option,
+  disabled: true,
+}));
+
 const unitWord = (unit: TrainingLoadUnit | null | undefined) =>
   unit === 'Kilogram' ? 'kg' : unit === 'Pound' ? 'lb' : '';
 
@@ -209,8 +215,8 @@ function isSwapLocked(error: unknown): boolean {
 }
 
 /**
- * The workout's program of TB Gym's lost its plan (TRN-034, notes plan N9c3): nothing more is logged,
- * finishing stays open, and no read lists the workout any more, so the page must not read it again.
+ * The workout's program of TB Gym's lost its plan (TRN-034, TRN-040): nothing more is logged and finishing stays
+ * open, so the workout turns finish-only at once, with no read (CX20b3).
  */
 function isPlanClosed(error: unknown): boolean {
   return (
@@ -576,6 +582,12 @@ export class TodayTraining implements HoldsUnsavedWork {
   private askingHealth = false;
   protected readonly stopLineWords = stopLineWords();
   protected readonly unitOptions = UNIT_OPTIONS;
+  protected readonly lockedUnitOptions = LOCKED_UNIT_OPTIONS;
+  /**
+   * The program's workouts left open when their plan stopped (TRN-040, CX20b3), by session: those Upcoming's read marks
+   * `finishOnly`, and one whose write was refused with `program_plan_closed` since. Each read replaces them.
+   */
+  private readonly finishOnlyIds = signal<ReadonlySet<string>>(new Set());
   protected readonly selectedSession = signal(
     this.route?.snapshot.queryParamMap.get('sessionId') ?? null,
   );
@@ -830,15 +842,47 @@ export class TodayTraining implements HoldsUnsavedWork {
     });
   }
 
-  /** Whether this workout carries the self-check's stop line (CX15): the one that took it, while it runs. */
+  /**
+   * Whether this workout carries the self-check's stop line (CX15): the one that took it, while it runs. A finish-only
+   * workout has none, since nothing is trained in it (the lead's call L197).
+   */
   protected stopLineShown(workout: ClientWorkoutView): boolean {
     const id = workout.workoutExecutionId;
     return (
       id !== null &&
       workout.status === 'InProgress' &&
       handedOver(workout) &&
-      this.healthCheck.stopLineFor() === id
+      this.healthCheck.stopLineFor() === id &&
+      !this.isFinishOnly(workout)
     );
+  }
+
+  /**
+   * A program's workout left open when its plan stopped (TRN-040, CX20b3): started, not finished, and marked by the read
+   * or by a refused write. Nothing more is logged in it; Finish keeps what was logged.
+   */
+  protected isFinishOnly(workout: ClientWorkoutView): boolean {
+    return (
+      workout.workoutExecutionId !== null &&
+      workout.status !== 'Completed' &&
+      this.finishOnlyIds().has(workout.sessionId)
+    );
+  }
+
+  /**
+   * The share of the max a target's weight came from (STR-024, CX20b3), said after the weight: "70% of your 140 kg
+   * max", the percent as sent and the max as the weight beside it is, in its own unit. None for a swapped lift, nor
+   * where the read sends none, which is outside a program the trainee started from TB Gym's shelf (L178, L198).
+   */
+  protected maxShareWords(set: ClientSetView, exercise: ClientExerciseView): string | null {
+    const share = set.maxShare;
+    if (!share || exercise.wasSubstituted || set.prescribedLoad === null) return null;
+    const percent = numeric(share.percent);
+    const max = numeric(share.max);
+    const unit = unitWord(share.unit);
+    if (!Number.isFinite(percent) || !Number.isFinite(max) || !unit) return null;
+    // No-break spaces keep "140 kg max" on one line (CX20b3).
+    return $localize`${percent}:percent:% of your ${max}:max:\u00A0${unit}:unit:\u00A0max`;
   }
 
   /**
@@ -1522,8 +1566,11 @@ export class TodayTraining implements HoldsUnsavedWork {
             if (!this.ownsContext(generation)) {
               return 'failed';
             }
-            if (isPlanClosed(error)) this.dropUnloggedSets(workoutId);
-            this.reportSetError(setId, this.saveFailure(error, workoutId));
+            // The plan stopped (TRN-040): the workout turns finish-only at once, the numbers typed staying in their
+            // boxes (L195), and the tick pressed goes off, so the summary saying why takes focus (CX20b3).
+            const closed = isPlanClosed(error);
+            if (closed) this.markFinishOnly(workoutId);
+            this.reportSetError(setId, this.saveFailure(error, workoutId), closed);
             // TB Gym may have logged it: the next write reads first, and nothing is sent again by itself.
             if (!isPlayerTimeout(error)) return 'failed';
             this.readFirst = true;
@@ -1597,23 +1644,16 @@ export class TodayTraining implements HoldsUnsavedWork {
   }
 
   /**
-   * The workout's program lost its plan (TRN-034): no set of it can be logged any more, so what this page
-   * typed for it goes back to what the server holds, and Finish and leaving wait for nothing. The page is
-   * not read again, since no read lists the workout now: it stays on screen to be finished.
+   * The workout's program lost its plan (TRN-034, TRN-040): no set of it can be logged any more, so it turns
+   * finish-only at once, with no read (CX20b3). The numbers typed stay in their boxes, switched off (L195), and Finish
+   * and leaving wait for none of them.
    */
-  private dropUnloggedSets(workoutId: string): void {
-    const day = this.day();
-    const workout = day?.workouts.find((item) => item.workoutExecutionId === workoutId);
-    if (!day || !workout) return;
-    const kept = reconcileWorkoutSetDrafts({ ...day, workouts: [workout] }, {}, this.chosenUnits);
-    this.setDrafts.update((drafts) => {
-      const next = { ...drafts };
-      for (const [id, draft] of Object.entries(kept)) {
-        // A new revision, so a save still on its way cannot settle the dropped draft.
-        next[id] = { ...draft, revision: (drafts[id]?.revision ?? 0) + 1 };
-      }
-      return next;
-    });
+  private markFinishOnly(workoutId: string): void {
+    const sessionId = this.day()?.workouts.find(
+      (item) => item.workoutExecutionId === workoutId,
+    )?.sessionId;
+    if (!sessionId || this.finishOnlyIds().has(sessionId)) return;
+    this.finishOnlyIds.update((ids) => new Set([...ids, sessionId]));
   }
 
   /**
@@ -1676,6 +1716,7 @@ export class TodayTraining implements HoldsUnsavedWork {
       const cannotLog = () =>
         !this.day()?.isAllowed ||
         this.busy() ||
+        this.isFinishOnly(workout) ||
         (set.performanceId !== null && this.savingSetIds().has(set.performanceId));
       if (cannotLog()) return;
       // A last time + step set counts only with the reps done (TRN-029 v2), and a set of one's own with
@@ -1775,6 +1816,7 @@ export class TodayTraining implements HoldsUnsavedWork {
       !id ||
       !workout.workoutExecutionId ||
       workout.status === 'Completed' ||
+      this.isFinishOnly(workout) ||
       !this.day()?.isAllowed ||
       this.busy() ||
       this.savingSetIds().has(id)
@@ -2231,7 +2273,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           ? $localize`${logged}:logged: of ${total}:total: sets logged. The empty ones can’t be logged afterwards.`
           : $localize`${logged}:logged: of ${total}:total: sets logged.`;
     // A note typed and not yet saved goes with the finish (TRN-017), so the question says where it goes (D11).
-    const message = this.typedNote(workout)
+    const message = this.noteAtFinish(workout)
       ? `${counted} ${
           this.notesReachCoach(workout)
             ? $localize`Your note is sent to your coach.`
@@ -2528,10 +2570,14 @@ export class TodayTraining implements HoldsUnsavedWork {
     }
   }
 
-  /** Work only this page holds, in workouts still open: a finished one can take neither. */
+  /**
+   * Work only this page holds, in workouts still open: a finished one can take neither, and a finish-only one neither
+   * (CX20b3), so leaving asks nothing for it.
+   */
   private unsavedWork(): { sets: boolean; note: boolean; kept: boolean } {
     const open = (this.day()?.workouts ?? []).filter(
-      (workout) => workout.workoutExecutionId && workout.status !== 'Completed',
+      (workout) =>
+        workout.workoutExecutionId && workout.status !== 'Completed' && !this.isFinishOnly(workout),
     );
     const drafts = this.setDrafts();
     const noted = open.filter((workout) => Boolean(this.workoutNotes[workout.sessionId]?.trim()));
@@ -2815,7 +2861,9 @@ export class TodayTraining implements HoldsUnsavedWork {
     );
   }
 
+  /** Numbers typed and not logged, which wait for their tick; a finish-only workout's never can (CX20b3). */
   protected hasUnsavedSets(workout: ClientWorkoutView): boolean {
+    if (this.isFinishOnly(workout)) return false;
     return workout.exercises.some((exercise) =>
       exercise.sets.some((set) => set.performanceId && this.setDrafts()[set.performanceId]?.dirty),
     );
@@ -2876,6 +2924,8 @@ export class TodayTraining implements HoldsUnsavedWork {
               ),
             );
           } catch (error) {
+            // The plan stopped (TRN-040): the workout turns finish-only at once, with no read (CX20b3).
+            if (isPlanClosed(error)) this.markFinishOnly(workoutId);
             if (!isSwapLocked(error)) throw error;
             // A set was logged under this lift somewhere else (another tab or phone): show the
             // workout as it is now, then say why the lift stays.
@@ -2927,6 +2977,8 @@ export class TodayTraining implements HoldsUnsavedWork {
                 );
               } catch (error) {
                 if (isPlayerTimeout(error)) this.noteTimedOut(workout.workoutExecutionId!, text);
+                // The plan stopped (TRN-040): finish-only at once, the note's words kept in its box (CX20b3).
+                if (isPlanClosed(error)) this.markFinishOnly(workout.workoutExecutionId!);
                 throw error;
               }
               if (!this.ownsContext(generation)) {
@@ -2953,6 +3005,14 @@ export class TodayTraining implements HoldsUnsavedWork {
   /** The workout note typed in the box and not yet saved, trimmed; empty when there is none. */
   private typedNote(workout: ClientWorkoutView): string {
     return this.workoutNotes[workout.sessionId]?.trim() ?? '';
+  }
+
+  /**
+   * The note Finish sends first (TRN-017): the typed one, but none from a finish-only workout, whose server refuses
+   * every write but the finish, so a note would hold the finish back for good (the lead's call L196).
+   */
+  private noteAtFinish(workout: ClientWorkoutView): string {
+    return this.isFinishOnly(workout) ? '' : this.typedNote(workout);
   }
 
   /** A note whose wait ran out: the next read shows whether it landed (CX05a). */
@@ -3022,7 +3082,7 @@ export class TodayTraining implements HoldsUnsavedWork {
             return;
           }
           if (!landed && (shown.status === 'Completed' || shown.executionVersion == null)) return;
-          const note = landed ? '' : this.typedNote(shown);
+          const note = landed ? '' : this.noteAtFinish(shown);
           // A note sent at a Finish whose wait ran out is not sent again when it landed: the person's newest note
           // on the workout is these words (CX05a).
           const sendNote = note !== '' && !(reread && this.noteLanded(shown, note));
@@ -3046,6 +3106,9 @@ export class TodayTraining implements HoldsUnsavedWork {
                   true,
                 );
               } else {
+                // Refused because the plan stopped (TRN-040): the workout turns finish-only, the note's words stay
+                // in its box, and the next Finish sends none (L196, CX20b3).
+                if (isPlanClosed(error)) this.markFinishOnly(workoutId);
                 this.reportError(this.noteRefusal(shown, error), true);
               }
               return;
@@ -3070,23 +3133,35 @@ export class TodayTraining implements HoldsUnsavedWork {
               );
             } catch (error) {
               if (!owner.current || !this.ownsContext(generation)) throw error;
-              if (!isPlayerTimeout(error)) {
+              if (isConflict(error) && this.isFinishOnly(shown)) {
+                // Changed on another phone or tab since this page read it (CX20b3): the server's sentence is said, and
+                // the workout's own read gives the version TB Gym holds, so the next Finish goes through; finished
+                // there, its finish opens from that read.
+                const there = await owner.wait(this.workoutThere(workoutId));
+                if (!this.ownsContext(generation)) return;
+                if (!there?.finished) {
+                  if (there?.version != null) this.takeVersion(workoutId, there.version);
+                  throw error;
+                }
+                response = there.finished;
+              } else if (!isPlayerTimeout(error)) {
                 // The note is in but the finish was refused: the workout shows it among its notes, and the refusal is
                 // said after that read, which clears the page's line.
                 if (note) await owner.wait(this.load(false));
                 throw error;
+              } else {
+                // TB Gym may have finished it: the workout's own read says (CX05a). Finished there, the finish screen
+                // opens from that read's summary as if the answer had come; still running, Finish works again.
+                this.readFirst = true;
+                const finished = await owner.wait(this.finishedThere(workoutId));
+                if (!this.ownsContext(generation)) return;
+                if (!finished) {
+                  if (note) await owner.wait(this.load(false));
+                  if (this.ownsContext(generation)) this.reportError(playerTimeoutWords.finish());
+                  return;
+                }
+                response = finished;
               }
-              // TB Gym may have finished it: the workout's own read says (CX05a). Finished there, the finish screen
-              // opens from that read's summary as if the answer had come; still running, Finish works again.
-              this.readFirst = true;
-              const finished = await owner.wait(this.finishedThere(workoutId));
-              if (!this.ownsContext(generation)) return;
-              if (!finished) {
-                if (note) await owner.wait(this.load(false));
-                if (this.ownsContext(generation)) this.reportError(playerTimeoutWords.finish());
-                return;
-              }
-              response = finished;
             }
           }
           if (!this.ownsContext(generation)) {
@@ -3155,6 +3230,8 @@ export class TodayTraining implements HoldsUnsavedWork {
       this.reportError($localize`A set is still saving. Finish once it has saved.`, true);
       return true;
     }
+    // Numbers that can no longer be logged hold nothing back (TRN-040, CX20b3).
+    if (this.isFinishOnly(workout)) return false;
     const drafts = this.setDrafts();
     for (const [index, exercise] of workout.exercises.entries()) {
       const at = exercise.sets.findIndex(
@@ -3176,22 +3253,50 @@ export class TodayTraining implements HoldsUnsavedWork {
    * their own workout): its finish as the answer would have carried it, or null while it still runs or the read fails.
    */
   private async finishedThere(workoutId: string): Promise<WorkoutExecutionView | null> {
+    return (await this.workoutThere(workoutId))?.finished ?? null;
+  }
+
+  /**
+   * The workout read by its own address (T9a's read): its finish when the read shows it finished, else the version
+   * TB Gym holds (CX20b3's Finish after a 409); null when the read fails.
+   */
+  private async workoutThere(workoutId: string): Promise<{
+    readonly finished: WorkoutExecutionView | null;
+    readonly version: number | null;
+  } | null> {
     try {
       const read = await withinLimit(this.ownApi.get(workoutId));
       const status = read.program?.status ?? read.own?.status ?? null;
       const version = read.program?.executionVersion ?? read.own?.version ?? null;
-      if (status !== 'Completed' || version === null || !read.summary) return null;
-      return {
-        id: workoutId,
-        status,
-        startedAtUtc: read.program?.startedAtUtc ?? read.own?.startedAtUtc ?? '',
-        completedAtUtc: read.own?.completedAtUtc ?? null,
-        version,
-        finishSummary: read.summary,
-      };
+      const finished =
+        status === 'Completed' && version !== null && read.summary
+          ? {
+              id: workoutId,
+              status,
+              startedAtUtc: read.program?.startedAtUtc ?? read.own?.startedAtUtc ?? '',
+              completedAtUtc: read.own?.completedAtUtc ?? null,
+              version,
+              finishSummary: read.summary,
+            }
+          : null;
+      return { finished, version: version === null ? null : numeric(version) };
     } catch {
       return null;
     }
+  }
+
+  /** The version TB Gym holds of a workout, taken from its own read, so the next write goes out on it (CX20b3). */
+  private takeVersion(workoutId: string, version: number): void {
+    this.day.update((day) =>
+      day
+        ? {
+            ...day,
+            workouts: day.workouts.map((item) =>
+              item.workoutExecutionId === workoutId ? { ...item, executionVersion: version } : item,
+            ),
+          }
+        : day,
+    );
   }
 
   /** The set being entered in this exercise, whose draft weight the Plates sheet reads; null once all are logged. */
@@ -3392,6 +3497,15 @@ export class TodayTraining implements HoldsUnsavedWork {
           await owner.wait(this.voiceRead);
           if (!this.ownsLoad(generation, request)) return NOT_READ;
           this.upcoming.set(upcoming);
+          // The read decides what is finish-only (TRN-040): a plan that runs again clears it, and the page holds a
+          // refused write's mark only until it reads (CX20b3).
+          this.finishOnlyIds.set(
+            new Set(
+              upcoming.unfinishedWorkouts
+                .filter((item) => item.finishOnly === true)
+                .map((item) => item.workout.sessionId),
+            ),
+          );
           this.day.set(combined);
           if (allowed) {
             this.takeKeptWork(combined, own?.workoutExecutionId ?? null);
@@ -3573,8 +3687,11 @@ export class TodayTraining implements HoldsUnsavedWork {
             this.readFirst = true;
             this.reportError(timedOut());
           } else {
+            // Refused because the plan stopped, the workout is finish-only now and the control pressed is off (CX20b3),
+            // so the summary saying why takes focus.
             this.reportError(
               apiErrorMessage(error, $localize`The workout change could not be saved.`),
+              isPlanClosed(error),
             );
           }
         }
@@ -3595,6 +3712,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.loading.set(false);
     this.busy.set(false);
     this.upcoming.set(null);
+    this.finishOnlyIds.set(new Set());
     this.setDrafts.set({});
     this.setErrors.set({});
     this.editingSetIds.set(new Set());
@@ -3811,6 +3929,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.error.set(null);
     this.say(null);
     this.upcoming.set(null);
+    this.finishOnlyIds.set(new Set());
     this.setErrors.set({});
     this.editingSetIds.set(new Set());
     this.finishSummary.set(null);

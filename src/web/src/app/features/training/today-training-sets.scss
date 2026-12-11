@@ -200,6 +200,16 @@ textarea:focus-visible {
 .set-card:has(.set-step) .prescription {
   color: #52645a;
 }
+// The share of the max after a target's weight (CX20b3): the weight holds the dot before it, so the dot never stands
+// alone on a line; the share goes to the next line whole, and wraps inside only on a line too narrow for it, its
+// no-break spaces keeping "140 kg max" together.
+.target-load {
+  white-space: nowrap;
+}
+.max-share {
+  display: inline-block;
+  max-inline-size: 100%;
+}
 .set-card .coach-note {
   grid-column: 1 / -1;
   margin: 0;
