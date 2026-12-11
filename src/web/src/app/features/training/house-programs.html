@@ -58,26 +58,12 @@
     }
     @default {
       @if (read()) {
-        <!-- Under Pro the pass first, and when it ends; on Max what their coach does; on Free only an ask waiting. -->
-        @if (pass() || max() || askedFor()) {
+        <!-- Under Pro the pass first, and when it ends; on Max what their coach does; on Free only an ask waiting.
+             A workout left open when its plan stopped is said here whatever the plan, with the way to it (CX20b4). -->
+        @if (pass() || max() || askedFor() || standing()?.kind === 'left-open') {
           <section class="pass panel" aria-label="Your plan" i18n-aria-label data-pass>
             @if (pass(); as under) {
               <p class="pass-title" i18n>{{ proName }} until {{ under.until }}</p>
-              @if (under.running; as running) {
-                @if (running.stranded) {
-                  <p data-running-stranded i18n>
-                    <bdi dir="auto">{{ running.name }}</bdi
-                    >’s plan has ended, and a workout you started in it is still open.
-                  </p>
-                } @else {
-                  <p data-running i18n>
-                    <bdi dir="auto">{{ running.name }}</bdi> runs until {{ running.until }}.
-                  </p>
-                }
-                <a class="text-link" routerLink="/training/program" data-open-training i18n
-                  >Open Training</a
-                >
-              }
             } @else if (max(); as coached) {
               <!-- Max coaches them (N9c5b): their coach picks the program, so nothing is offered here. -->
               @if (coached.waiting) {
@@ -89,27 +75,87 @@
                   You’re on {{ maxName }}, so your coach picks your program and puts it on Training.
                 </p>
               }
-              @if (coached.running; as running) {
-                @if (running.stranded) {
-                  <p data-running-stranded i18n>
-                    <bdi dir="auto">{{ running.name }}</bdi
-                    >’s plan has ended, and a workout you started in it is still open.
-                  </p>
-                } @else {
-                  <p data-running i18n>
-                    <bdi dir="auto">{{ running.name }}</bdi> runs until {{ running.until }}.
-                  </p>
-                }
-              }
-              <a class="text-link" routerLink="/training/program" data-open-training i18n
-                >Open Training</a
-              >
             } @else if (askedFor(); as planName) {
               <p data-asked i18n>
                 You asked for <bdi dir="auto">{{ planName }}</bdi
                 >. Membership shows where it stands.
               </p>
               <a class="text-link" routerLink="/plan" data-my-plan i18n>Membership</a>
+            }
+            @if (standing(); as program) {
+              @switch (program.kind) {
+                @case ('left-open') {
+                  <!-- TRN-040: the player opens it finish-only (CX20b3); finishing it keeps what was logged. -->
+                  <p dir="auto" data-left-open>{{ program.sentence }}</p>
+                  <a
+                    appButton
+                    variant="outlined"
+                    size="touch"
+                    routerLink="/training/today"
+                    [queryParams]="{ sessionId: program.sessionId }"
+                    data-finish-workout
+                    i18n
+                    >Finish that workout</a
+                  >
+                }
+                @case ('finished') {
+                  <p data-finished i18n>
+                    You finished <bdi dir="auto">{{ program.name }}</bdi
+                    >. It keeps its days until {{ program.until }}.
+                  </p>
+                }
+                @case ('running') {
+                  <p data-running i18n>
+                    <bdi dir="auto">{{ program.name }}</bdi> runs until {{ program.until }}.
+                  </p>
+                }
+              }
+            }
+            @if (standing()?.kind !== 'left-open' && (max() || standing())) {
+              <!-- Training's way, and under Pro "Stop this program" for one started from the list (L203). -->
+              <div class="pass-actions">
+                <a class="text-link" routerLink="/training/program" data-open-training i18n
+                  >Open Training</a
+                >
+                @if (standing(); as program) {
+                  @if (program.kind === 'running' && program.stop) {
+                    <!-- Named with the program, its visible words first (WCAG 2.5.3); a hidden span would add a space. -->
+                    <button
+                      appButton
+                      type="button"
+                      variant="text"
+                      [loading]="stopping() === program.programId"
+                      [attr.aria-label]="program.stopName"
+                      (click)="stopProgram()"
+                      data-stop-program
+                      i18n
+                    >
+                      Stop this program
+                    </button>
+                  }
+                }
+              </div>
+              @if (standing(); as program) {
+                @if (program.kind === 'running') {
+                  @if (stopProblemOf(program.programId); as problem) {
+                    <p class="start-problem" role="alert" data-stop-problem>
+                      {{ problem.message }}
+                    </p>
+                    @if (problem.finishWorkout && program.openWorkoutSessionId) {
+                      <a
+                        appButton
+                        variant="outlined"
+                        size="touch"
+                        routerLink="/training/today"
+                        [queryParams]="{ sessionId: program.openWorkoutSessionId }"
+                        data-finish-workout
+                        i18n
+                        >Finish that workout</a
+                      >
+                    }
+                  }
+                }
+              }
             }
           </section>
         }
@@ -362,6 +408,9 @@
     <!-- On Free: what Pro costs. One sentence, which wraps whole. -->
     <div class="start" data-price-foot>
       <p class="price-line" data-price-line>{{ price.text }}</p>
+      @if (card.freeDays; as days) {
+        <p class="muted" data-start-days>{{ days }}</p>
+      }
       @if (price.getPro) {
         <a
           class="text-link"
@@ -390,11 +439,12 @@
             >Start <bdi dir="auto">{{ card.program.name }}</bdi></span
           >
         </button>
-        @if (card.lastStart; as last) {
-          <p class="muted" data-last-start i18n>Last day to start it under this plan: {{ last }}</p>
-        }
       } @else if (card.refusal; as refusal) {
         <p class="refusal" dir="auto" data-refusal>{{ refusal }}</p>
+      }
+      <!-- Under the button or the refusal, while its last day to start is today or later (T16b's item 1, L202). -->
+      @if (card.startBy; as startBy) {
+        <p class="muted" data-start-by>{{ startBy }}</p>
       }
       @if (problemOf(card.program.listingId); as problem) {
         <p class="start-problem" role="alert" data-start-problem>{{ problem }}</p>
@@ -408,6 +458,7 @@
     <app-confirm
       size="touch"
       [message]="asked.message"
+      [note]="asked.note"
       [confirmLabel]="asked.confirm"
       [cancelLabel]="asked.cancel"
       (answer)="dialog.close($event)"

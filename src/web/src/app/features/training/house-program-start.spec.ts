@@ -33,6 +33,7 @@ const context = (): RefusalContext => {
     locale: 'en-GB',
     pass: read.pass,
     running: read.running,
+    finished: read.finished,
     programs: read.programs,
   };
 };

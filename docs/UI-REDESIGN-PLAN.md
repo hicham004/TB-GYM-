@@ -2860,7 +2860,17 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   answer first, CX13c2); then "Start today" (filled) and "Not now". Each changed lift is saved under its key, then
   the health self-check (§5 M2) before Start is sent. Under Pro a card worked out from maxes says "Weights worked out
   from your best lifts." as on Free and on Max, with no list of maxes and no button for them, and shows Start where
-  only a max is missing. `ui/icon.ts` keeps its glyphs for the
+  only a max is missing. Since CX20b4 every paid card under a plan says "Start by {day}. It has to end before your
+  plan does." under its Start or its refusal while that day is today or later, never on the program running's card; on
+  Free each card says under its price line "With Pro for 5 weeks you have 8 days to start it." (or "… it can't start:
+  the block is longer than the plan."). The plan card's running line has "Open Training" and a text "Stop this
+  program" (named with the program; two rows at 360 px with 200% text) for a program started from the shelf whose plan
+  runs: the kit's dialog "Stop {program}?" says only what the read shows ("Its sessions close today …", what can start
+  then, "Your plan still ends on {day}.", the next block's, "No other program fits …", "This one can't start again …"),
+  "Keep going" focused first; stopped, a toast, the shelf read again and the heading focused. A workout left open when
+  its plan stopped is said on the plan card, drawn with a plan or without one, with an outlined "Finish that workout" to
+  the player (finish-only, §5 M2); a finished program that holds its days reads "You finished {program}. It keeps its
+  days until {day}." with "Open Training" and no Stop. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -3903,7 +3913,18 @@ two decimals at most." (the server's sentence, in the program's unit); "Working 
 Training max at {percent}%: {max}."; "Use {max}"; "Close"; "The estimate could not be worked out. Try again."; and under
 the box "Worked out today from {weight} × {reps}.". Since CX20b3, in the player: the banner "This program's plan isn't
 running now. You can't log more here. Finish the workout to keep what you logged." and, after a target's weight, "{percent}%
-of your {max} {unit} max".
+of your {max} {unit} max". Since CX20b4, on Programs: "Start by {day}. It has to end before your plan does."; on Free
+"With Pro for {length} you have {n} days to start it." ("1 day") and "With Pro for {length} it can't start: the block is
+longer than the plan."; "Stop this program" ("Stop this program, {program}"); the dialog "Stop {program}?" with "Its
+sessions close today and can't be reopened. Everything you logged stays in your history.", "You can start another program
+straight away, or this one again from week 1." (or either half alone), "Your plan still ends on {day}.", "Block {n+1} of
+{run} opens only after block {n} has run to its last day.", "No other program fits the days left on this plan.", "This
+one can't start again on this plan: its last day to start has passed.", "Stop program" and "Keep going"; the toast
+"{program} stopped."; "Finish the workout you started first." (the server's) and "Couldn't stop it. …" (the starter's
+Stop's); "Finish the workout you started in "{program}" first. Then you can start another program."; "A workout you
+started in "{program}" is still open. Its plan isn't running now."; "Finish that workout"; "You finished {program}. It
+keeps its days until {day}." and on a card "You finished "{program}", and it keeps its days until {day}. One program at
+a time…". Gone: "Last day to start it under this plan: {day}" and the two "…its plan has ended…" sentences.
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

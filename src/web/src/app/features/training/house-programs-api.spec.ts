@@ -71,6 +71,17 @@ describe('HouseProgramsApi', () => {
     });
   });
 
+  it('stops a program started from the list with the version read (CX20b4)', async () => {
+    const programId = '00000000-0000-4000-8000-00000000bb01';
+    const stopped = firstValueFrom(api.stop(programId, 7));
+    const request = http.expectOne(`/api/training/me/house-programs/started/${programId}/stop`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ version: 7 });
+    request.flush({ programId, name: 'Strength Base 1', stoppedOn: HOUSE_TODAY });
+
+    expect(await stopped).toEqual({ programId, name: 'Strength Base 1', stoppedOn: HOUSE_TODAY });
+  });
+
   it('adds a max the trainee typed, in the program’s unit, under its key (CX20a4)', async () => {
     const saved = firstValueFrom(
       api.recordMax({

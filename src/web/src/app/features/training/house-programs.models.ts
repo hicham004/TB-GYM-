@@ -8,6 +8,7 @@ import type {
   HouseProgramMaxSource,
   HouseProgramPlace,
   HouseProgramMaxView,
+  HouseProgramRunningView,
   HouseProgramSampleExerciseView,
   HouseProgramSampleSessionView,
   HouseProgramStartedView,
@@ -97,6 +98,11 @@ export interface HouseProgram {
   readonly followsOwnDays: boolean;
   /** The sessions of its busiest week, the fewest weekdays it follows; null when the read sends none. */
   readonly daysNeeded: number | null;
+  /**
+   * How many days the Pro option the read names (`startDaysOfferId`) leaves to start it, 0 when the block is longer
+   * than that option (SUB-022, CX20a1); null with none on sale, for the starter, or from an older server.
+   */
+  readonly startDays: number | null;
 }
 
 export interface HouseProgramPass {
@@ -114,6 +120,25 @@ export interface HouseProgramRunning {
   readonly startDate: string;
   readonly endDateExclusive: string;
   readonly lastDay: string;
+  /** Its own plan does not grant Training today, a paused one included (TRN-040, CX20a2). */
+  readonly planEnded: boolean;
+  /** That plan was cancelled, so finishing the workout left open lets another program start. */
+  readonly planCancelled: boolean;
+  /** The session of its oldest workout in progress, whether its plan grants or not; null with none. */
+  readonly openWorkoutSessionId: string | null;
+  /** The program on the list it was started from (CX20a3); null for a coach's program on Max. */
+  readonly listingId: string | null;
+  /** The version Stop sends (TRN-041). */
+  readonly version: number;
+}
+
+/** A program whose every session is done, which still holds its days until its end (TRN-013, CX20a1's E5). */
+export interface HouseProgramFinished {
+  readonly programId: string;
+  readonly name: string;
+  readonly endDateExclusive: string;
+  /** Its last day held: the day before its exclusive end. */
+  readonly lastDay: string;
 }
 
 /** What `GET /api/training/me/house-programs` says. */
@@ -121,6 +146,10 @@ export interface HousePrograms {
   readonly today: string;
   readonly pass: HouseProgramPass | null;
   readonly running: HouseProgramRunning | null;
+  /** Sent only with no program running (CX20a1's E5). */
+  readonly finished: HouseProgramFinished | null;
+  /** The Pro option each card's `startDays` is counted against: the shortest on sale (SUB-022); null with none. */
+  readonly startDaysOfferId: string | null;
   /**
    * In the server's order (TRN-034, CX19a), which the page never sorts: the programs to start here first, a
    * gym's before home's; then by the staff's order, a run whole at its first block's; then the rest, those that
@@ -172,8 +201,9 @@ function toSession(view: HouseProgramSampleSessionView): HouseSampleSession {
 
 export function toHouseProgram(view: HouseProgramView): HouseProgram {
   // CX20a6's three facts; a read without them (an older server) says no days, not followed and none needed.
-  const days: Partial<Pick<HouseProgramView, 'firstWeekDays' | 'followsOwnDays' | 'daysNeeded'>> =
-    view;
+  const days: Partial<
+    Pick<HouseProgramView, 'firstWeekDays' | 'followsOwnDays' | 'daysNeeded' | 'startDays'>
+  > = view;
   const runName = view.runName?.trim().replace(/\s+/g, ' ') || null;
   return {
     listingId: view.listingId,
@@ -201,16 +231,43 @@ export function toHouseProgram(view: HouseProgramView): HouseProgram {
     firstWeekDays: [...(days.firstWeekDays ?? [])],
     followsOwnDays: days.followsOwnDays ?? false,
     daysNeeded: nullableNumber(days.daysNeeded ?? null),
+    startDays: nullableNumber(days.startDays ?? null),
+  };
+}
+
+function toRunning(view: HouseProgramRunningView): HouseProgramRunning {
+  // CX20a2's and CX20a3's fields; a read without them (an older server) reads as a plan running, nothing left open,
+  // and a program not started from the list, which offers no Stop.
+  return {
+    programId: view.programId,
+    name: view.name,
+    startDate: view.startDate,
+    endDateExclusive: view.endDateExclusive,
+    lastDay: addDays(view.endDateExclusive, -1),
+    planEnded: view.planEnded ?? false,
+    planCancelled: view.planCancelled ?? false,
+    openWorkoutSessionId: view.openWorkoutSessionId ?? null,
+    listingId: view.listingId ?? null,
+    version: Number(view.version ?? 0),
   };
 }
 
 export function toHousePrograms(view: HouseProgramsView): HousePrograms {
+  // CX20a1's two fields; a read without them (an older server) names no option and no finished program.
+  const extra: Partial<Pick<HouseProgramsView, 'finished' | 'startDaysOfferId'>> = view;
   return {
     today: view.today,
     pass: view.pass ? { ...view.pass, lastDay: addDays(view.pass.endDateExclusive, -1) } : null,
-    running: view.running
-      ? { ...view.running, lastDay: addDays(view.running.endDateExclusive, -1) }
+    running: view.running ? toRunning(view.running) : null,
+    finished: extra.finished
+      ? {
+          programId: extra.finished.programId,
+          name: extra.finished.name,
+          endDateExclusive: extra.finished.endDateExclusive,
+          lastDay: addDays(extra.finished.endDateExclusive, -1),
+        }
       : null,
+    startDaysOfferId: extra.startDaysOfferId ?? null,
     programs: view.programs.map(toHouseProgram),
   };
 }
@@ -468,6 +525,47 @@ export function priceLine(plans: HousePlans | null, locale: string): PriceLine {
   };
 }
 
+/**
+ * Under a card's price line on Free (T16b's item 1, the trainee's half; D2): how many days the Pro option the read
+ * counts against (`startDaysOfferId`, the shortest on sale, SUB-022) leaves to start the program, the option named as
+ * the price line names one (the lead's call L200): "With Pro for 5 weeks you have 8 days to start it.", or with none
+ * "With Pro for 5 weeks it can’t start: the block is longer than the plan." (L201). Null with no days in the read
+ * (the starter, nothing on sale), or when the plans read does not hold that option on sale.
+ */
+export function freeStartDaysLine(
+  program: Pick<HouseProgram, 'startDays'>,
+  offerId: string | null,
+  plans: HousePlans | null,
+): string | null {
+  const days = program.startDays;
+  if (days === null || offerId === null || plans === null) return null;
+  const offer = plans.plans.find((item) => item.offerId === offerId && item.tier === 'ProPlus');
+  if (!offer) return null;
+  const option = $localize`${houseTierName('ProPlus')}:tier: for ${duration(offer)}:length:`;
+  if (days <= 0) {
+    return $localize`With ${option}:option: it can’t start: the block is longer than the plan.`;
+  }
+  return days === 1
+    ? $localize`With ${option}:option: you have 1 day to start it.`
+    : $localize`With ${option}:option: you have ${days}:days: days to start it.`;
+}
+
+/**
+ * Under a paid card's button or refusal while a Pro plan runs (T16b's item 1; D2): "Start by Fri 4 Dec. It has to end
+ * before your plan does." Only while that day is the house's today or later, and never on the card of the program
+ * running (the lead's call L202); a card past it keeps its refusal's own words. Null otherwise.
+ */
+export function startByLine(
+  program: Pick<HouseProgram, 'listingId' | 'lastStartDay'>,
+  read: Pick<HousePrograms, 'today' | 'pass' | 'running'>,
+  locale: string,
+): string | null {
+  const last = program.lastStartDay;
+  if (read.pass === null || last === null || last < read.today) return null;
+  if (read.running !== null && read.running.listingId === program.listingId) return null;
+  return $localize`Start by ${programDay(last, read.today, locale)}:day:. It has to end before your plan does.`;
+}
+
 /** "Day 4 · Upper B": the week's first day is day 1. */
 export function sessionLine(session: HouseSampleSession): string {
   return $localize`Day ${session.dayOffset + 1}:day: · ${session.name}:session:`;
@@ -505,6 +603,8 @@ export interface RefusalContext {
   readonly locale: string;
   readonly pass: HouseProgramPass | null;
   readonly running: HouseProgramRunning | null;
+  /** A program finished that still holds its days, sent with none running (CX20a1). */
+  readonly finished: HouseProgramFinished | null;
   readonly programs: readonly HouseProgram[];
 }
 
@@ -541,19 +641,21 @@ export function refusalWords(
     }
     case 'mesocycle_overlap': {
       if (program.opensOn) {
+        // The day held last: the one before it opens (CX20a1). A finished program keeps its days (TRN-013), so it is
+        // said as finished, never as running (L151, built here as CX20b4's item 8).
         const until = day(addDays(program.opensOn, -1));
         const holding = context.running
           ? $localize`“${context.running.name}:program:” runs until ${until}:day:.`
-          : $localize`The program you’re on runs until ${until}:day:.`;
+          : context.finished
+            ? $localize`You finished “${context.finished.name}:program:”, and it keeps its days until ${until}:day:.`
+            : $localize`The program you’re on runs until ${until}:day:.`;
         return program.lastStartDay && program.opensOn <= program.lastStartDay
           ? $localize`${holding}:holding: One program at a time: this one can start from ${day(program.opensOn)}:opens:.`
           : $localize`${holding}:holding: One program at a time.`;
       }
-      // No day: a workout of a block whose plan ended is still open. No read lists that workout now, so the
-      // page never sends the trainee to finish it; it says what holds the days.
-      return context.running
-        ? $localize`A workout you started in “${context.running.name}:program:” is still open, and its plan has ended, so another program can’t start yet.`
-        : $localize`A workout you started in the program you’re on is still open, and its plan has ended, so another program can’t start yet.`;
+      // No day: a workout of a block whose plan was cancelled is still open (TRN-040). The plan card holds the way to
+      // it; each card it holds back says the same sentence without the link (the lead's call L206).
+      return leftOpenCancelledWords(context.running?.name ?? null);
     }
     case 'house_program_does_not_fit':
       return program.lastStartDay && context.pass
@@ -596,19 +698,208 @@ export function trainingClosed(read: HousePrograms): boolean {
   return read.programs.some((program) => program.refusal === 'training_closed');
 }
 
+// ---------- the plan card's program: running, finished, or a workout left open (CX20b4) ----------
+
 /**
- * Whether the program running is one whose plan has ended while a workout of it is still open: the server
- * then refuses a program it would otherwise weigh with `mesocycle_overlap` and no day (N9c3), so its days
- * hold no end the page could name. A block whose plan ended with no workout open is never listed running:
- * the next Start closes it.
+ * What the plan card says of the trainee's program (T16b's items 2 and 3, D2): the program running, with Stop where it
+ * was started from the list and its plan runs; a workout left open when its plan stopped, with the way to it, drawn
+ * whatever the plan; or a program finished that still holds its days.
  */
-export function runningStranded(read: HousePrograms): boolean {
+export type PlanCardProgram =
+  | {
+      readonly kind: 'running';
+      readonly programId: string;
+      readonly name: string;
+      readonly lastDay: string;
+      /** "Stop this program": started from the list (`listingId`), its plan running (the lead's call L203). */
+      readonly stop: boolean;
+      readonly version: number;
+      /** The session of a workout of it in progress, for the link after Stop is refused for it (L208). */
+      readonly openWorkoutSessionId: string | null;
+    }
+  | {
+      readonly kind: 'left-open';
+      readonly name: string;
+      /** Its plan was cancelled, so finishing the workout lets another program start (L206); else paused (L209). */
+      readonly cancelled: boolean;
+      readonly sessionId: string;
+    }
+  | { readonly kind: 'finished'; readonly name: string; readonly lastDay: string };
+
+export function planCardProgram(
+  read: Pick<HousePrograms, 'running' | 'finished'>,
+): PlanCardProgram | null {
+  const running = read.running;
+  if (running !== null) {
+    if (running.planEnded && running.openWorkoutSessionId !== null) {
+      return {
+        kind: 'left-open',
+        name: running.name,
+        cancelled: running.planCancelled,
+        sessionId: running.openWorkoutSessionId,
+      };
+    }
+    return {
+      kind: 'running',
+      programId: running.programId,
+      name: running.name,
+      lastDay: running.lastDay,
+      stop: running.listingId !== null && !running.planEnded,
+      version: running.version,
+      openWorkoutSessionId: running.openWorkoutSessionId,
+    };
+  }
+  return read.finished
+    ? { kind: 'finished', name: read.finished.name, lastDay: read.finished.lastDay }
+    : null;
+}
+
+/**
+ * T16b's programs-page sentence for a workout left open under a cancelled plan, where its "Then you can start another
+ * program." is true (the lead's calls L206 and L209); the plan card and each card it holds back say it.
+ */
+export function leftOpenCancelledWords(program: string | null): string {
+  return program === null
+    ? $localize`Finish the workout you started first. Then you can start another program.`
+    : $localize`Finish the workout you started in “${program}:program:” first. Then you can start another program.`;
+}
+
+/** The plan card's sentence for a workout left open under a plan paused, or one that stopped granting (L209). */
+export function leftOpenPausedWords(program: string): string {
+  return $localize`A workout you started in “${program}:program:” is still open. Its plan isn’t running now.`;
+}
+
+// ---------- Stop (CX20b4; TRN-041) ----------
+
+/** The Stop dialog's words: its title, the message, and the note under it. */
+export interface StopQuestion {
+  readonly title: string;
+  readonly message: string;
+  readonly note: string | null;
+}
+
+/** Whether a card could start once the program running is stopped: held back by it alone, its last day not passed. */
+function startsOnceStopped(program: HouseProgram, today: string): boolean {
   return (
-    read.running !== null &&
-    read.programs.some(
-      (program) => program.refusal === 'mesocycle_overlap' && program.opensOn === null,
-    )
+    program.refusal === 'mesocycle_overlap' &&
+    program.lastStartDay !== null &&
+    program.lastStartDay >= today
   );
+}
+
+/**
+ * The Stop dialog (T16b's item 3, the lead's call L204): only what the read shows to be true, in T16b's order. Always
+ * "Its sessions close today …"; then what can start once it is stopped (another program, this one again, both, or
+ * neither and no sentence); always "Your plan still ends on {day}." under a plan; the next block's sentence when the
+ * program is a block of a run whose next block is on the list; "No other program fits …" when no other paid card's
+ * last day to start is today or later; and "This one can't start again …" when its own has passed. "This one" is the
+ * card the running program was started from; with none on the list nothing is said of it. The server still refuses
+ * what cannot start.
+ */
+export function stopQuestion(
+  read: Pick<HousePrograms, 'today' | 'pass' | 'running' | 'programs'>,
+  locale: string,
+): StopQuestion | null {
+  const running = read.running;
+  if (running === null) return null;
+  const today = read.today;
+  const own =
+    running.listingId === null
+      ? null
+      : (read.programs.find((program) => program.listingId === running.listingId) ?? null);
+  const others = read.programs.filter(
+    (program) => program.listingId !== running.listingId && !program.startsHere,
+  );
+  const another = others.some((program) => startsOnceStopped(program, today));
+  const again = own !== null && startsOnceStopped(own, today);
+
+  const closes = $localize`Its sessions close today and can’t be reopened. Everything you logged stays in your history.`;
+  const then =
+    another && again
+      ? $localize`You can start another program straight away, or this one again from week 1.`
+      : another
+        ? $localize`You can start another program straight away.`
+        : again
+          ? $localize`You can start this one again from week 1.`
+          : null;
+
+  const notes: string[] = [];
+  if (read.pass !== null) {
+    notes.push(
+      $localize`Your plan still ends on ${programDay(read.pass.lastDay, today, locale)}:day:.`,
+    );
+  }
+  if (own !== null && own.runPosition !== null && own.runName !== null) {
+    const key = runKey(own.runName);
+    const position = own.runPosition;
+    const next = read.programs.some(
+      (program) => runKey(program.runName) === key && program.runPosition === position + 1,
+    );
+    if (next) {
+      notes.push(
+        $localize`Block ${position + 1}:next: of ${own.runName}:run: opens only after block ${position}:position: has run to its last day.`,
+      );
+    }
+  }
+  if (!others.some((program) => program.lastStartDay !== null && program.lastStartDay >= today)) {
+    notes.push($localize`No other program fits the days left on this plan.`);
+  }
+  if (own !== null && own.lastStartDay !== null && own.lastStartDay < today) {
+    notes.push(
+      $localize`This one can’t start again on this plan: its last day to start has passed.`,
+    );
+  }
+  return {
+    title: $localize`Stop ${running.name}:program:?`,
+    message: then === null ? closes : `${closes} ${then}`,
+    note: notes.length > 0 ? notes.join(' ') : null,
+  };
+}
+
+/** A Stop the server refused: its words, whether the list is read again, and whether the plan card links the workout. */
+export interface StopRefusal {
+  readonly message: string;
+  /** The read on screen is out of date: the page reads the list again. */
+  readonly stale: boolean;
+  /** Said above the list, focused, once read again; else under the plan card's running line. */
+  readonly aboveList: boolean;
+  /** 409 `program_workout_open`: the plan card adds "Finish that workout" under the sentence (L208). */
+  readonly finishWorkout: boolean;
+}
+
+/** The words for a Stop the server refused (CX20b4 item 6, the lead's calls L205 and L208). */
+export function programStopRefusal(error: unknown): StopRefusal {
+  const said = (
+    message: string,
+    stale: boolean,
+    aboveList: boolean,
+    finishWorkout = false,
+  ): StopRefusal => ({ message, stale, aboveList, finishWorkout });
+  // The starter's Stop's words for a lost connection and a server fault (L205).
+  if (!(error instanceof HttpErrorResponse) || error.status === 0) {
+    return said($localize`Couldn’t stop it. Check your connection and try again.`, false, false);
+  }
+  if (error.status >= 500) return said($localize`Couldn’t stop it. Try again.`, false, false);
+  // Training closed since the read, as built: reading again shows the page's closed state.
+  if (error.status === 403) return said(ownTrainingClosedWords(''), true, true);
+  const body = (error.error ?? null) as { code?: unknown; message?: unknown } | null;
+  const code = typeof body?.code === 'string' ? body.code : null;
+  if (error.status === 409 && code === 'program_workout_open') {
+    // The server's sentence ("Finish the workout you started first."), under the running line with the way to it.
+    const message =
+      typeof body?.message === 'string' && body.message.trim()
+        ? body.message
+        : $localize`Finish the workout you started first.`;
+    return said(message, true, false, true);
+  }
+  if (error.status === 404 || code === 'lifecycle_conflict' || code === 'concurrency_conflict') {
+    return said(
+      $localize`Your programs changed since you read them. Here they are again.`,
+      true,
+      true,
+    );
+  }
+  return said(apiErrorMessage(error, $localize`Couldn’t stop it. Try again.`), false, false);
 }
 
 /**

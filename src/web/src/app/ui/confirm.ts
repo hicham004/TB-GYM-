@@ -12,7 +12,8 @@ import { ModalFooter } from './modal-footer';
  * client's screen they take `size="touch"`, 48 px for a thumb (T5b, X8); coaches keep the pointer size.
  * `tone="danger"` is an opt-in for an answer that takes something away (the trainee fix plan's T9c): the
  * one that acts is drawn in the danger colour, outlined as the closing dialog's is (L24), never filled, so
- * no answer looks like the safe one; every other confirmation keeps the filled look.
+ * no answer looks like the safe one; every other confirmation keeps the filled look. The safe answer carries
+ * `data-confirm-cancel`, so a page may open its dialog with that answer focused first (`initialFocus`).
  */
 @Component({
   selector: 'app-confirm',
@@ -25,7 +26,14 @@ import { ModalFooter } from './modal-footer';
     }
     <ng-template appModalFooter>
       <div class="actions">
-        <button appButton type="button" variant="text" [size]="size()" (click)="answer.emit(false)">
+        <button
+          appButton
+          type="button"
+          variant="text"
+          [size]="size()"
+          (click)="answer.emit(false)"
+          data-confirm-cancel
+        >
           {{ cancelLabel() }}
         </button>
         <button

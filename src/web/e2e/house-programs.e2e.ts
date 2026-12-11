@@ -24,6 +24,7 @@ import {
   powerbuilding,
   programMax,
   proPass,
+  proPlusOffer,
   RUNNING_WORKOUT_ID,
   runningBlock,
   secondBlock,
@@ -151,6 +152,8 @@ interface Options {
   readonly asksHealthCheck?: boolean;
   /** The first run's read (CX13a, read beside the programs for CX13c2); support's not-due read unless told. */
   readonly firstRun?: Partial<FirstRunView>;
+  /** How "Stop this program" answers (CX20b4); stopped, which the next read shows, unless told. */
+  readonly stopProgram?: (scene: Scene) => { status: number; body: unknown };
 }
 
 interface Scene {
@@ -172,6 +175,9 @@ interface Scene {
   /** Each set the calculator asked about, and each "Use" sent (CX20b2). */
   readonly previews: SetBody[];
   readonly fromSets: SetBody[];
+  /** Each "Stop this program" sent (CX20b4), and whether the program stopped. */
+  readonly programStops: unknown[];
+  programStopped: boolean;
 }
 
 /** A set the calculator sends: its weight and reps in the program's unit, with the lift and a key on "Use". */
@@ -237,6 +243,8 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
     answers: [],
     previews: [],
     fromSets: [],
+    programStops: [],
+    programStopped: false,
   };
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -329,6 +337,20 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
     'POST /api/client-profile/me/home-program': (route) => {
       scene.homeAsks++;
       return route.fulfill({ status: 204 });
+    },
+    // "Stop this program" (CX20b4): the program started from the list stops, unless told otherwise.
+    [`POST /api/training/me/house-programs/started/${runningBlock().programId}/stop`]: (route) => {
+      scene.programStops.push(route.request().postDataJSON());
+      const answer = options.stopProgram?.(scene) ?? {
+        status: 200,
+        body: {
+          programId: runningBlock().programId,
+          name: 'Strength Base 1',
+          stoppedOn: HOUSE_TODAY,
+        },
+      };
+      if (answer.status === 200) scene.programStopped = true;
+      return json(route, answer.status, answer.body);
     },
     [`POST /api/training/me/house-programs/${BASE_1_LISTING}/start`]: (route) => {
       scene.starts.push(route.request().postDataJSON());
@@ -971,8 +993,8 @@ test.describe('under a Pro+ pass', () => {
       // A max missing still offers Start, with its last day (E25): the start sheet is where the max is typed.
       const start = first.getByRole('button', { name: 'Start Strength Base 1' });
       await expect(start).toBeVisible();
-      await expect(first.locator('[data-last-start]')).toHaveText(
-        'Last day to start it under this plan: Fri 27 Nov',
+      await expect(first.locator('[data-start-by]')).toHaveText(
+        'Start by Fri 27 Nov. It has to end before your plan does.',
       );
       await expect(first.locator('[data-refusal]')).toHaveCount(0);
       expect(scene.calls).toContain('GET /api/auth/csrf');
@@ -2213,5 +2235,374 @@ test.describe('the calculator in the start sheet (CX20b2)', () => {
     await expect(sheet).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
+  });
+});
+
+// ---------- the trainee fix plan's CX20b4: the day to start by, Stop, and a workout left open ----------
+
+/**
+ * No two lines of words cross (CX06a's check, read for the shelf and an open dialog): each paragraph, heading, link and
+ * button against every other one of the same layer (the page, or a dialog over it) that is not inside it. A line in a
+ * dialog's body that scrolls counts only where the body shows it, since the footer stands over the rest.
+ */
+async function expectNoOverlappingWords(page: Page): Promise<void> {
+  const crossings = await page.evaluate(() => {
+    const layers = [
+      document.querySelector('app-house-programs'),
+      ...document.querySelectorAll('[role="dialog"]'),
+    ].filter((layer): layer is Element => layer !== null);
+    const found: string[] = [];
+    for (const layer of layers) {
+      const boxes = [...layer.querySelectorAll<HTMLElement>('h1, h2, h3, p, a, button')]
+        .filter((element) => element.getClientRects().length > 0)
+        .map((element) => {
+          const box = element.getBoundingClientRect();
+          const body = element.closest('.tb-modal__body')?.getBoundingClientRect();
+          return {
+            element,
+            box: body
+              ? {
+                  left: Math.max(box.left, body.left),
+                  right: Math.min(box.right, body.right),
+                  top: Math.max(box.top, body.top),
+                  bottom: Math.min(box.bottom, body.bottom),
+                }
+              : box,
+          };
+        });
+      for (const [index, a] of boxes.entries()) {
+        for (const b of boxes.slice(index + 1)) {
+          if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+          const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+          const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+          if (across > 1 && down > 1) {
+            found.push(`${a.element.textContent?.trim()} / ${b.element.textContent?.trim()}`);
+          }
+        }
+      }
+    }
+    return found;
+  });
+  expect(crossings).toEqual([]);
+}
+
+test.describe('Stop and the day to start by (CX20b4)', () => {
+  const typed = programMax({ value: 140, from: 'Typed', on: '2026-11-14' });
+  /** Strength Base 1 started from the list and running under the pass, until it is stopped; then nothing runs. */
+  const runningRead = (scene: Scene): HouseProgramsView =>
+    housePrograms({
+      pass: proPass(),
+      running: scene.programStopped
+        ? null
+        : runningBlock({ listingId: BASE_1_LISTING, version: 5 }),
+      programs: [
+        houseProgram({
+          maxes: [typed],
+          ...(scene.programStopped
+            ? { canStart: true, refusal: null, opensOn: null }
+            : { refusal: 'mesocycle_overlap', opensOn: '2026-11-28' }),
+          lastStartDay: '2026-11-27',
+        }),
+        secondBlock({
+          maxes: [typed],
+          refusal: 'house_program_block_not_open',
+          opensOn: scene.programStopped ? null : '2026-11-28',
+          lastStartDay: '2026-12-05',
+        }),
+        powerbuilding({
+          maxes: [
+            typed,
+            programMax({ exerciseId: 'bench', exerciseName: 'Bench press', value: 100 }),
+          ],
+          ...(scene.programStopped
+            ? { canStart: true, refusal: null, opensOn: null }
+            : { refusal: 'mesocycle_overlap', opensOn: '2026-11-28' }),
+          lastStartDay: '2026-11-20',
+        }),
+      ],
+    });
+
+  async function stopByKeyboard(page: Page, scene: Scene, shot: string) {
+    const pass = page.locator('[data-pass]');
+    await expect(pass.locator('[data-running]')).toHaveText(
+      'Strength Base 1 runs until Fri 27 Nov.',
+    );
+    // The other cards keep their words and say the day to start by; the program running's card says none.
+    await expect(card(page, POWER_LISTING).locator('[data-start-by]')).toHaveText(
+      'Start by Fri 20 Nov. It has to end before your plan does.',
+    );
+    await expect(card(page, BASE_1_LISTING).locator('[data-start-by]')).toHaveCount(0);
+    await pass.getByRole('link', { name: 'Open Training' }).focus();
+    await page.keyboard.press('Tab');
+    const stop = pass.getByRole('button', { name: 'Stop this program, Strength Base 1' });
+    await expect(stop).toBeFocused();
+    forgetLoadCalls(scene);
+    await page.keyboard.press('Enter');
+
+    const asked = page.getByRole('dialog', { name: 'Stop Strength Base 1?' });
+    await expect(asked).toBeVisible();
+    await expect(asked.locator('app-confirm .message')).toHaveText([
+      'Its sessions close today and can’t be reopened. Everything you logged stays in your history. You can start another program straight away, or this one again from week 1.',
+      'Your plan still ends on Fri 11 Dec. Block 2 of Strength Base opens only after block 1 has run to its last day.',
+    ]);
+    // The safe answer holds focus first.
+    await expect(asked.getByRole('button', { name: 'Keep going' })).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+    await expectNoOverlappingWords(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath(`${shot}-dialog.png`) });
+
+    await page.keyboard.press('Tab');
+    await expect(asked.getByRole('button', { name: 'Stop program' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Strength Base 1 stopped.')).toBeVisible();
+    await expect(asked).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Programs' })).toBeFocused();
+    await expect(pass.locator('[data-running], [data-stop-program]')).toHaveCount(0);
+    await expect(
+      card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }),
+    ).toBeVisible();
+    expect(scene.programStops).toEqual([{ version: 5 }]);
+    expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
+  }
+
+  test('at 390px by keyboard, Stop asks with “Keep going” first, then stops: the toast, the list read again, the heading focused', async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, 390, 844, { programs: runningRead });
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx20b4-running-390.png'),
+      fullPage: true,
+    });
+    await stopByKeyboard(page, scene, 'cx20b4-stop-390');
+  });
+
+  test('at 360px with 200% text in dark, the plan card’s two ways wrap, and the dialog and its buttons stay on the screen', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const scene = await openPrograms(page, 360, 780, { programs: runningRead });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    const pass = page.locator('[data-pass]');
+    // "Open Training" and "Stop this program" stand on two rows at this size.
+    const [open, stop] = await Promise.all([
+      pass.getByRole('link', { name: 'Open Training' }).boundingBox(),
+      pass.getByRole('button', { name: 'Stop this program, Strength Base 1' }).boundingBox(),
+    ]);
+    expect(stop!.y).toBeGreaterThan(open!.y + open!.height - 1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoOverlappingWords(page);
+    await expectNoAxeViolations(page);
+    await pass
+      .getByRole('button', { name: 'Stop this program, Strength Base 1' })
+      .evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: test.info().outputPath('cx20b4-running-360-200-dark.png') });
+    await stopByKeyboard(page, scene, 'cx20b4-stop-360-200-dark');
+  });
+
+  test.describe('a Stop refused', () => {
+    // The server's 409, which the browser logs.
+    test.use({ allowedConsoleErrors: { patterns: [/status of 409 .*\/stop$/] } });
+
+    test('at 390px a refused Stop for a workout in progress says the server’s sentence with the way to that workout', async ({
+      page,
+    }) => {
+      await openPrograms(page, 390, 844, {
+        programs: (scene) => {
+          const view = runningRead(scene);
+          return scene.programStops.length > 0
+            ? { ...view, running: { ...view.running!, openWorkoutSessionId: RUNNING_WORKOUT_ID } }
+            : view;
+        },
+        stopProgram: () => ({
+          status: 409,
+          body: { code: 'program_workout_open', message: 'Finish the workout you started first.' },
+        }),
+      });
+      const pass = page.locator('[data-pass]');
+      await pass.getByRole('button', { name: 'Stop this program, Strength Base 1' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Stop program' }).click();
+      await expect(pass.locator('[data-stop-problem]')).toHaveText(
+        'Finish the workout you started first.',
+      );
+      await expect(pass.getByRole('link', { name: 'Finish that workout' })).toHaveAttribute(
+        'href',
+        `/training/today?sessionId=${RUNNING_WORKOUT_ID}`,
+      );
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({ path: test.info().outputPath('cx20b4-stop-refused-390.png') });
+    });
+  });
+
+  test('at 390px on Free, a workout left open under a cancelled plan is said on the plan card with the way to the player', async ({
+    page,
+  }) => {
+    await openPrograms(page, 390, 844, {
+      programs: () =>
+        housePrograms({
+          running: runningBlock({
+            listingId: BASE_1_LISTING,
+            version: 5,
+            planEnded: true,
+            planCancelled: true,
+            openWorkoutSessionId: RUNNING_WORKOUT_ID,
+          }),
+        }),
+    });
+    const pass = page.locator('[data-pass]');
+    await expect(pass.locator('[data-left-open]')).toHaveText(
+      'Finish the workout you started in “Strength Base 1” first. Then you can start another program.',
+    );
+    const finish = pass.getByRole('link', { name: 'Finish that workout' });
+    await expect(finish).toHaveAttribute('href', `/training/today?sessionId=${RUNNING_WORKOUT_ID}`);
+    await expect(
+      pass.locator('.pass-title, [data-stop-program], [data-open-training]'),
+    ).toHaveCount(0);
+    // Free's cards keep Pro's price.
+    await expect(card(page, BASE_1_LISTING).locator('[data-price-line]')).toBeVisible();
+    await finish.focus();
+    await expect(finish).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx20b4-left-open-free-390.png'),
+      fullPage: true,
+    });
+  });
+
+  test('at 360px with 200% text in dark, a workout left open under a new plan, and each card it holds back, wrap on the screen', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openPrograms(page, 360, 780, {
+      programs: () =>
+        housePrograms({
+          pass: proPass(),
+          running: runningBlock({
+            listingId: BASE_1_LISTING,
+            version: 5,
+            planEnded: true,
+            planCancelled: true,
+            openWorkoutSessionId: RUNNING_WORKOUT_ID,
+          }),
+          programs: [
+            powerbuilding({
+              maxes: [typed],
+              refusal: 'mesocycle_overlap',
+              opensOn: null,
+              lastStartDay: '2026-11-20',
+            }),
+          ],
+        }),
+    });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    const sentence =
+      'Finish the workout you started in “Strength Base 1” first. Then you can start another program.';
+    await expect(page.locator('[data-pass] [data-left-open]')).toHaveText(sentence);
+    await expect(card(page, POWER_LISTING).locator('[data-refusal]')).toHaveText(sentence);
+    await expect(page.getByRole('link', { name: 'Finish that workout' })).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoOverlappingWords(page);
+    await expectNoAxeViolations(page);
+    await page
+      .locator('[data-pass] [data-left-open]')
+      .evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: test.info().outputPath('cx20b4-left-open-360-200-dark.png') });
+  });
+
+  test('at 390px a finished program that keeps its days is said on the plan card with no Stop, and on the card it holds back', async ({
+    page,
+  }) => {
+    await openPrograms(page, 390, 844, {
+      programs: () =>
+        housePrograms({
+          pass: proPass(),
+          finished: {
+            programId: runningBlock().programId,
+            name: 'Strength Base 1',
+            endDateExclusive: '2026-11-28',
+          },
+          programs: [
+            powerbuilding({
+              maxes: [typed],
+              refusal: 'mesocycle_overlap',
+              opensOn: '2026-11-28',
+              lastStartDay: '2026-12-05',
+            }),
+          ],
+        }),
+    });
+    const pass = page.locator('[data-pass]');
+    await expect(pass.locator('[data-finished]')).toHaveText(
+      'You finished Strength Base 1. It keeps its days until Fri 27 Nov.',
+    );
+    await expect(pass.getByRole('link', { name: 'Open Training' })).toBeVisible();
+    await expect(pass.locator('[data-stop-program]')).toHaveCount(0);
+    await expect(card(page, POWER_LISTING).locator('[data-refusal]')).toHaveText(
+      'You finished “Strength Base 1”, and it keeps its days until Fri 27 Nov. One program at a time: this one can start from Sat 28 Nov.',
+    );
+    await expect(card(page, POWER_LISTING).locator('[data-start-by]')).toHaveText(
+      'Start by Sat 5 Dec. It has to end before your plan does.',
+    );
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx20b4-finished-390.png'),
+      fullPage: true,
+    });
+  });
+
+  test('on Free at 390px and at 360px with 200% text in dark, each card says the days Pro on sale leaves to start it', async ({
+    page,
+  }) => {
+    const FIVE_WEEKS = '00000000-0000-4000-8000-0000000000e5';
+    const options: Options = {
+      programs: () =>
+        housePrograms({
+          startDaysOfferId: FIVE_WEEKS,
+          programs: [
+            starterProgram(),
+            houseProgram({ startDays: 22 }),
+            secondBlock({ startDays: 29 }),
+            powerbuilding({ startDays: 0 }),
+          ],
+        }),
+      plans: housePlansView({
+        asksOpen: false,
+        whishNumber: null,
+        plans: [proPlusOffer({ offerId: FIVE_WEEKS, durationCount: 5, priceAmount: 10 })],
+      }),
+    };
+    await openPrograms(page, 390, 844, options);
+    const first = card(page, BASE_1_LISTING);
+    await expect(first.locator('[data-price-foot] p')).toHaveText([
+      'With Pro · USD 10 for 5 weeks · paying opens soon',
+      'With Pro for 5 weeks you have 22 days to start it.',
+    ]);
+    await expect(card(page, POWER_LISTING).locator('[data-start-days]')).toHaveText(
+      'With Pro for 5 weeks it can’t start: the block is longer than the plan.',
+    );
+    await expect(card(page, STARTER_LISTING).locator('[data-start-days]')).toHaveCount(0);
+    await expect(page.locator(`[data-later="${BASE_2_LISTING}"] [data-start-days]`)).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx20b4-free-days-390.png'),
+      fullPage: true,
+    });
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    await expectNoHorizontalOverflow(page);
+    await expectNoOverlappingWords(page);
+    await expectNoAxeViolations(page);
+    await first
+      .locator('[data-start-days]')
+      .evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: test.info().outputPath('cx20b4-free-days-360-200-dark.png') });
   });
 });

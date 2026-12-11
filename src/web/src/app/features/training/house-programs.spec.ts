@@ -6,7 +6,13 @@ import { of, Subject, throwError, type Observable } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile } from '../../core/api/api.models';
-import type { HouseProgramsView, OwnCoachView, StrengthMaxView } from '../../core/api/generated';
+import type {
+  HouseProgramStoppedView,
+  HouseProgramsView,
+  OwnCoachView,
+  StrengthMaxView,
+} from '../../core/api/generated';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UiToast } from '../../ui/toast';
@@ -75,6 +81,11 @@ interface Answers {
   readonly coach?: Answer<OwnCoachView>;
   readonly start?: (listingId: string, request: unknown) => Observable<HouseProgramStarted>;
   readonly recordMax?: (request: unknown) => Observable<StrengthMaxView>;
+  /** How "Stop this program" answers (CX20b4): stopped unless told. */
+  readonly stopProgram?: (
+    programId: string,
+    version: number,
+  ) => Observable<HouseProgramStoppedView>;
   /** TB Gym's coach card as the store reads it (CX19c): none unless told, or a read that fails. */
   readonly houseCoach?: HouseCoach | null | 'fails';
   /** The photo the build carries, through its token: none unless told, never a real face. */
@@ -165,6 +176,13 @@ async function render(answers: Answers = {}) {
     recordMax: vi.fn((request: unknown) => {
       calls.push('max');
       return recordMax(request);
+    }),
+    stop: vi.fn((programId: string, version: number) => {
+      calls.push('stop-program');
+      return (
+        answers.stopProgram ??
+        (() => of({ programId, name: 'Strength Base 1', stoppedOn: HOUSE_TODAY }))
+      )(programId, version);
     }),
   };
   const housePlans = {
@@ -264,6 +282,7 @@ async function render(answers: Answers = {}) {
     ],
   }).compileComponents();
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const dayChanged = vi.spyOn(TestBed.inject(ClientDayStore), 'changed');
   const fixture = TestBed.createComponent(HousePrograms);
   await settle(fixture);
   const host = fixture.nativeElement as HTMLElement;
@@ -280,6 +299,7 @@ async function render(answers: Answers = {}) {
     calls,
     toast,
     navigate,
+    dayChanged,
     health: gate === 'real' ? null : gate.fake,
     settle: () => settle(fixture),
   };
@@ -768,7 +788,7 @@ describe('HousePrograms', () => {
       );
       expect(pass.querySelector('[data-running] bdi')?.getAttribute('dir')).toBe('auto');
       expect(pass.querySelector('[data-open-training]')).not.toBeNull();
-      expect(pass.querySelector('[data-running-stranded]')).toBeNull();
+      expect(pass.querySelector('[data-left-open], [data-stop-program]')).toBeNull();
       expect(textOf(pass)).not.toContain('Pro until');
       expect(textOf(pass)).not.toContain('Get Pro');
     });
@@ -949,7 +969,7 @@ describe('HousePrograms', () => {
       const open = pass.querySelector('[data-open-training]')!;
       expect(textOf(open)).toBe('Open Training');
       expect(open.getAttribute('href')).toBe('/training/program');
-      expect(host.querySelector('[data-running-stranded]')).toBeNull();
+      expect(host.querySelector('[data-left-open], [data-finished]')).toBeNull();
       expect(housePlans.plans).not.toHaveBeenCalled();
       expect(profiles.getSelfProfile).not.toHaveBeenCalled();
     });
@@ -973,7 +993,7 @@ describe('HousePrograms', () => {
       expect(section.contains(hero)).toBe(true);
       // The starter is followed, never started as a program under the plan: no Start, no last day.
       expect(
-        hero.querySelector('[data-start-program], [data-last-start], [data-price-line]'),
+        hero.querySelector('[data-start-program], [data-start-by], [data-price-line]'),
       ).toBeNull();
       const start = hero.querySelector<HTMLButtonElement>('[data-follow-starter]')!;
       expect(textOf(start)).toBe('Start Full Body Starter today');
@@ -988,14 +1008,22 @@ describe('HousePrograms', () => {
       expect(api.start).not.toHaveBeenCalled();
     });
 
-    it('never says “runs until” for a program whose plan ended with a workout of it open', async () => {
+    it('never says “runs until” for a program whose plan was cancelled with a workout of it open (CX20b4)', async () => {
       const typed = programMax({ value: 140, from: 'Typed', on: '2026-11-12' });
       const { host } = await render({
         programs: read(
           underPass({
             // A new pass, booked after the one block 1 was started under was cancelled.
             pass: proPass(),
-            running: runningBlock({ startDate: '2026-11-07', endDateExclusive: '2026-11-21' }),
+            running: runningBlock({
+              startDate: '2026-11-07',
+              endDateExclusive: '2026-11-21',
+              planEnded: true,
+              planCancelled: true,
+              openWorkoutSessionId: 'session-day-b',
+              listingId: BASE_1_LISTING,
+              version: 5,
+            }),
             programs: [
               secondBlock({ maxes: [typed], refusal: 'house_program_block_not_open' }),
               powerbuilding({
@@ -1010,17 +1038,25 @@ describe('HousePrograms', () => {
       });
 
       const pass = host.querySelector('[data-pass]')!;
-      expect(textOf(pass.querySelector('[data-running-stranded]'))).toBe(
-        'Strength Base 1’s plan has ended, and a workout you started in it is still open.',
+      expect(textOf(pass.querySelector('.pass-title'))).toBe('Pro until Fri 11 Dec');
+      expect(textOf(pass.querySelector('[data-left-open]'))).toBe(
+        'Finish the workout you started in “Strength Base 1” first. Then you can start another program.',
       );
+      const finish = pass.querySelector<HTMLAnchorElement>('[data-finish-workout]')!;
+      expect(textOf(finish)).toBe('Finish that workout');
+      expect(finish.getAttribute('href')).toBe('/training/today?sessionId=session-day-b');
+      expect(finish.classList.contains('tb-button--outlined')).toBe(true);
       expect(textOf(pass)).not.toContain('runs until');
-      expect(pass.querySelector('[data-running]')).toBeNull();
-      expect(pass.querySelector('[data-open-training]')!.getAttribute('href')).toBe(
-        '/training/program',
+      expect(
+        pass.querySelector('[data-running], [data-stop-program], [data-open-training]'),
+      ).toBeNull();
+      // Each card it holds back says the same sentence, without the link (the lead's call L206).
+      const power = card(host, POWER_LISTING);
+      expect(textOf(power.querySelector('[data-refusal]'))).toBe(
+        'Finish the workout you started in “Strength Base 1” first. Then you can start another program.',
       );
-      expect(textOf(card(host, POWER_LISTING).querySelector('[data-refusal]'))).toBe(
-        'A workout you started in “Strength Base 1” is still open, and its plan has ended, so another program can’t start yet.',
-      );
+      expect(power.querySelector('[data-finish-workout]')).toBeNull();
+      expect(host.querySelectorAll('[data-finish-workout]')).toHaveLength(1);
     });
 
     it('offers Start with its last day, and says why the others wait', async () => {
@@ -1028,9 +1064,11 @@ describe('HousePrograms', () => {
 
       const first = card(host, BASE_1_LISTING);
       expect(textOf(first.querySelector('[data-start-program]'))).toBe('Start Strength Base 1');
-      expect(textOf(first.querySelector('[data-last-start]'))).toBe(
-        'Last day to start it under this plan: Fri 27 Nov',
+      expect(textOf(first.querySelector('[data-start-by]'))).toBe(
+        'Start by Fri 27 Nov. It has to end before your plan does.',
       );
+      // Past its last day (none here: the block is longer than the plan), a card keeps its refusal's words alone.
+      expect(card(host, POWER_LISTING).querySelector('[data-start-by]')).toBeNull();
       // Block 1 stands in block 2's way, so block 2 is one line, not a card with a refusal.
       expect(textOf(host.querySelector(`[data-later="${BASE_2_LISTING}"]`))).toBe(
         'Strength Base 2: comes after Strength Base 1.',
@@ -1699,8 +1737,8 @@ describe('HousePrograms', () => {
 
       const power = card(host, POWER_LISTING);
       expect(textOf(power.querySelector('[data-start-program]'))).toBe('Start Powerbuilding 6');
-      expect(textOf(power.querySelector('[data-last-start]'))).toBe(
-        'Last day to start it under this plan: Fri 8 Jan 2027',
+      expect(textOf(power.querySelector('[data-start-by]'))).toBe(
+        'Start by Fri 8 Jan 2027. It has to end before your plan does.',
       );
       expect(power.querySelector('[data-refusal]')).toBeNull();
 
@@ -1713,7 +1751,7 @@ describe('HousePrograms', () => {
         TestBed.resetTestingModule();
         const refused = await render({ programs: typing(code) });
         const other = card(refused.host, POWER_LISTING);
-        expect(other.querySelector('[data-start-program], [data-last-start]'), code).toBeNull();
+        expect(other.querySelector('[data-start-program]'), code).toBeNull();
         expect(other.querySelector('[data-refusal]'), code).not.toBeNull();
         if (code === 'house_program_daily_limit') {
           expect(textOf(other.querySelector('[data-refusal]'))).toBe(
@@ -2375,6 +2413,460 @@ describe('HousePrograms', () => {
         expect(underName(hero)!.querySelector('img')).toBeNull();
         expect(textOf(underName(hero))).toBe('by Rami');
       }
+    });
+  });
+
+  describe('Programs’ lines and Stop (the trainee fix plan’s CX20b4)', () => {
+    const typed = programMax({ value: 140, from: 'Typed', on: '2026-11-12' });
+    /** Strength Base 1 running, started from the list at version 5, its plan running. */
+    const fromList = runningBlock({ listingId: BASE_1_LISTING, version: 5 });
+    const PROGRAM_ID = fromList.programId;
+    /** Under the pass with Strength Base 1 running: its card held back by it until Fri 27 Nov, and Powerbuilding 6. */
+    const running = (overrides: Partial<HouseProgramsView> = {}) =>
+      underPass({
+        running: fromList,
+        programs: [
+          houseProgram({
+            maxes: [typed],
+            refusal: 'mesocycle_overlap',
+            opensOn: '2026-11-28',
+            lastStartDay: '2026-11-27',
+          }),
+          secondBlock({
+            maxes: [typed],
+            refusal: 'house_program_block_not_open',
+            opensOn: '2026-11-28',
+            lastStartDay: '2026-12-05',
+          }),
+          powerbuilding({
+            maxes: [typed],
+            refusal: 'mesocycle_overlap',
+            opensOn: '2026-11-28',
+            lastStartDay: '2026-11-20',
+          }),
+        ],
+        ...overrides,
+      });
+    const stopButton = (host: HTMLElement) =>
+      host.querySelector<HTMLButtonElement>('[data-stop-program]');
+    async function openStop(host: HTMLElement, settle: () => Promise<void>) {
+      press(host.querySelector('[data-pass]')!, 'Stop this program');
+      await settle();
+      await settle();
+      return dialog()!;
+    }
+
+    describe('the day to start by and the days to start', () => {
+      it('says the day to start by under every paid card under a plan that can start, can’t, or misses a max', async () => {
+        const { host } = await render({
+          programs: read(
+            underPass({
+              programs: [
+                houseProgram({
+                  maxes: [typed],
+                  canStart: true,
+                  refusal: null,
+                  lastStartDay: '2026-11-27',
+                }),
+                powerbuilding({
+                  maxes: [typed, programMax({ exerciseId: BENCH_ID, exerciseName: 'Bench press' })],
+                  refusal: 'house_program_needs_maxes',
+                  lastStartDay: HOUSE_TODAY,
+                }),
+                secondBlock({
+                  maxes: [typed],
+                  // Block 1 not on the list here, so block 2 is a card of its own with its refusal.
+                  runName: 'Another run',
+                  refusal: 'house_program_daily_limit',
+                  lastStartDay: '2026-12-05',
+                }),
+              ],
+            }),
+          ),
+        });
+
+        expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-start-by]'))).toBe(
+          'Start by Fri 27 Nov. It has to end before your plan does.',
+        );
+        // On its last day, under Start for a max missing.
+        const power = card(host, POWER_LISTING);
+        expect(power.querySelector('[data-start-program]')).not.toBeNull();
+        expect(textOf(power.querySelector('[data-start-by]'))).toBe(
+          'Start by Sat 14 Nov. It has to end before your plan does.',
+        );
+        // Under the refusal of a card that can't start today.
+        const second = card(host, BASE_2_LISTING);
+        const lines = [...second.querySelectorAll('[data-start-line] p')].map(textOf);
+        expect(lines).toEqual([
+          'You’ve started the most programs one day holds. Start the next one tomorrow.',
+          'Start by Sat 5 Dec. It has to end before your plan does.',
+        ]);
+        expect(host.querySelector('[data-last-start]')).toBeNull();
+        expect(textOf(host)).not.toContain('Last day to start it under this plan');
+      });
+
+      it('says none past the day, on the program running, on a later block’s line, or on Max', async () => {
+        const { host } = await render({ programs: read(running()) });
+
+        // The program running: its card keeps its words alone (L202).
+        expect(card(host, BASE_1_LISTING).querySelector('[data-start-by]')).toBeNull();
+        expect(textOf(card(host, POWER_LISTING).querySelector('[data-start-by]'))).toBe(
+          'Start by Fri 20 Nov. It has to end before your plan does.',
+        );
+        expect(host.querySelector(`[data-later="${BASE_2_LISTING}"] [data-start-by]`)).toBeNull();
+
+        TestBed.resetTestingModule();
+        const past = await render({
+          programs: read(
+            underPass({
+              programs: [
+                powerbuilding({
+                  maxes: [typed],
+                  refusal: 'house_program_does_not_fit',
+                  lastStartDay: '2026-11-13',
+                }),
+              ],
+            }),
+          ),
+        });
+        expect(past.host.querySelector('[data-start-by]')).toBeNull();
+        expect(past.host.querySelector('[data-refusal]')).not.toBeNull();
+
+        TestBed.resetTestingModule();
+        const max = await render({
+          self: () => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+          programs: read(
+            housePrograms({ programs: [houseProgram({ lastStartDay: '2026-11-27' })] }),
+          ),
+        });
+        expect(max.host.querySelector('[data-start-by], [data-start-days]')).toBeNull();
+      });
+
+      it('says on Free under the price line how many days the Pro option on sale leaves to start it', async () => {
+        const FIVE_WEEKS = '00000000-0000-4000-8000-0000000000e5';
+        const { host } = await render({
+          programs: read(
+            housePrograms({
+              startDaysOfferId: FIVE_WEEKS,
+              programs: [
+                starterProgram(),
+                houseProgram({ startDays: 22 }),
+                secondBlock({ startDays: 1 }),
+                powerbuilding({ startDays: 0 }),
+              ],
+            }),
+          ),
+          plans: () =>
+            of(
+              toHousePlans(
+                housePlansView({
+                  plans: [proPlusOffer({ offerId: FIVE_WEEKS, durationCount: 5, priceAmount: 10 })],
+                }),
+              ),
+            ),
+        });
+
+        const foot = card(host, BASE_1_LISTING).querySelector('[data-price-foot]')!;
+        expect([...foot.querySelectorAll('p')].map(textOf)).toEqual([
+          'With Pro · USD 10 for 5 weeks',
+          'With Pro for 5 weeks you have 22 days to start it.',
+        ]);
+        expect(textOf(card(host, POWER_LISTING).querySelector('[data-start-days]'))).toBe(
+          'With Pro for 5 weeks it can’t start: the block is longer than the plan.',
+        );
+        // A later block is one line, and the starter is free: neither says it.
+        expect(host.querySelector(`[data-later="${BASE_2_LISTING}"] [data-start-days]`)).toBeNull();
+        expect(card(host, STARTER_LISTING).querySelector('[data-start-days]')).toBeNull();
+        expect(host.querySelector('[data-start-by]')).toBeNull();
+      });
+
+      it('says none on Free with no days in the read, or when the option named is not in the plans read', async () => {
+        const { host } = await render({
+          programs: read(
+            housePrograms({
+              startDaysOfferId: '00000000-0000-4000-8000-0000000000ff',
+              programs: [houseProgram({ startDays: 8 }), powerbuilding({ startDays: null })],
+            }),
+          ),
+        });
+
+        expect(host.querySelector('[data-price-line]')).not.toBeNull();
+        expect(host.querySelector('[data-start-days]')).toBeNull();
+      });
+    });
+
+    describe('Stop', () => {
+      it('stands on the plan card’s running line, after Open Training, as a text button named with the program', async () => {
+        const { host } = await render({ programs: read(running()) });
+
+        const pass = host.querySelector('[data-pass]')!;
+        expect(textOf(pass.querySelector('[data-running]'))).toBe(
+          'Strength Base 1 runs until Fri 27 Nov.',
+        );
+        const actions = [...pass.querySelectorAll('.pass-actions > *')].map(textOf);
+        expect(actions).toEqual(['Open Training', 'Stop this program']);
+        const stop = stopButton(host)!;
+        expect(stop.classList.contains('tb-button--text')).toBe(true);
+        // Its name starts with the words seen, for voice control, and says the program (WCAG 2.5.3).
+        expect(stop.getAttribute('aria-label')).toBe('Stop this program, Strength Base 1');
+        // One filled button a page at most: Stop is text.
+        expect(host.querySelectorAll('.tb-button--filled')).toHaveLength(0);
+      });
+
+      it('stands nowhere for a program not started from the list, a plan not running, or a finished program', async () => {
+        for (const view of [
+          running({ running: runningBlock() }),
+          running({ running: { ...fromList, planEnded: true } }),
+          underPass({
+            finished: { programId: 'p1', name: 'Strength Base 1', endDateExclusive: '2026-11-28' },
+          }),
+        ]) {
+          TestBed.resetTestingModule();
+          const { host } = await render({ programs: read(view) });
+          expect(stopButton(host)).toBeNull();
+        }
+        TestBed.resetTestingModule();
+        // On Max the coach's program has no list entry: no Stop.
+        const max = await render({
+          self: () => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+          programs: read(housePrograms({ running: runningBlock() })),
+        });
+        expect(stopButton(max.host)).toBeNull();
+        expect(max.host.querySelector('[data-open-training]')).not.toBeNull();
+      });
+
+      it('asks in the kit’s dialog what the read shows, “Keep going” first, and sends nothing on Keep going', async () => {
+        const { host, api, settle } = await render({ programs: read(running()) });
+
+        const asked = await openStop(host, settle);
+        expect(textOf(asked.querySelector('.tb-modal__title'))).toBe('Stop Strength Base 1?');
+        expect([...asked.querySelectorAll('app-confirm .message')].map(textOf)).toEqual([
+          'Its sessions close today and can’t be reopened. Everything you logged stays in your history. You can start another program straight away, or this one again from week 1.',
+          'Your plan still ends on Fri 11 Dec. Block 2 of Strength Base opens only after block 1 has run to its last day.',
+        ]);
+        expect(document.activeElement?.textContent?.trim()).toBe('Keep going');
+        press(asked, 'Keep going');
+        await settle();
+        expect(api.stop).not.toHaveBeenCalled();
+        expect(dialog()).toBeNull();
+      });
+
+      it('stops after a fresh token with the version read, says so, reads again, tells the day’s store and focuses the heading', async () => {
+        const programs = vi
+          .fn<Answer<HouseProgramsRead>>()
+          .mockReturnValueOnce(of(toHousePrograms(running())))
+          .mockReturnValue(of(toHousePrograms(underPass())));
+        const { host, api, calls, toast, dayChanged, settle } = await render({ programs });
+
+        press(await openStop(host, settle), 'Stop program');
+        await settle();
+        await settle();
+
+        expect(calls).toEqual(['csrf', 'stop-program']);
+        expect(api.stop).toHaveBeenCalledWith(PROGRAM_ID, 5);
+        expect(toast.show).toHaveBeenCalledWith('Strength Base 1 stopped.', { tone: 'success' });
+        expect(dayChanged).toHaveBeenCalledTimes(1);
+        expect(programs).toHaveBeenCalledTimes(2);
+        expect(host.querySelector('[data-running], [data-stop-program]')).toBeNull();
+        expect(document.activeElement).toBe(host.querySelector('h1'));
+      });
+
+      it('sends nothing more while a stop is out, and opens no second question', async () => {
+        const answer = new Subject<HouseProgramStoppedView>();
+        const { host, api, settle } = await render({
+          programs: read(running()),
+          stopProgram: () => answer,
+        });
+
+        press(await openStop(host, settle), 'Stop program');
+        await settle();
+        expect(api.stop).toHaveBeenCalledTimes(1);
+        expect(stopButton(host)!.getAttribute('aria-disabled')).toBe('true');
+        stopButton(host)!.click();
+        await settle();
+        expect(dialog()).toBeNull();
+        expect(api.stop).toHaveBeenCalledTimes(1);
+        answer.next({ programId: PROGRAM_ID, name: 'Strength Base 1', stoppedOn: HOUSE_TODAY });
+        answer.complete();
+        await settle();
+      });
+
+      it('says the server’s sentence for a workout in progress under the running line, with the way to it (L208)', async () => {
+        const programs = vi
+          .fn<Answer<HouseProgramsRead>>()
+          .mockReturnValueOnce(of(toHousePrograms(running())))
+          .mockReturnValue(
+            of(
+              toHousePrograms(
+                running({ running: { ...fromList, openWorkoutSessionId: 'session-day-a' } }),
+              ),
+            ),
+          );
+        const { host, settle } = await render({
+          programs,
+          stopProgram: refuse(409, {
+            code: 'program_workout_open',
+            message: 'Finish the workout you started first.',
+          }),
+        });
+
+        press(await openStop(host, settle), 'Stop program');
+        await settle();
+        await settle();
+
+        expect(programs).toHaveBeenCalledTimes(2);
+        const pass = host.querySelector('[data-pass]')!;
+        const problem = pass.querySelector('[data-stop-problem]')!;
+        expect(textOf(problem)).toBe('Finish the workout you started first.');
+        expect(problem.getAttribute('role')).toBe('alert');
+        const finish = pass.querySelector<HTMLAnchorElement>('[data-finish-workout]')!;
+        expect(textOf(finish)).toBe('Finish that workout');
+        expect(finish.getAttribute('href')).toBe('/training/today?sessionId=session-day-a');
+        expect(host.querySelector('[data-notice]')).toBeNull();
+      });
+
+      it('reads the list again under “Your programs changed …”, focused, for a program changed, a version gone, or one not theirs', async () => {
+        for (const refused of [
+          conflict('lifecycle_conflict'),
+          conflict('concurrency_conflict'),
+          refuse(404),
+        ]) {
+          TestBed.resetTestingModule();
+          const programs = vi
+            .fn<Answer<HouseProgramsRead>>()
+            .mockReturnValueOnce(of(toHousePrograms(running())))
+            .mockReturnValue(of(toHousePrograms(underPass())));
+          const { host, settle } = await render({ programs, stopProgram: refused });
+
+          press(await openStop(host, settle), 'Stop program');
+          await settle();
+          await settle();
+
+          expect(programs).toHaveBeenCalledTimes(2);
+          const notice = host.querySelector<HTMLElement>('[data-notice]')!;
+          expect(textOf(notice)).toBe(
+            'Your programs changed since you read them. Here they are again.',
+          );
+          expect(document.activeElement).toBe(notice);
+          expect(host.querySelector('[data-stop-problem]')).toBeNull();
+        }
+      });
+
+      it('says Training’s closed words for a 403, and the starter’s Stop’s words with no answer, under the running line', async () => {
+        const closed = await render({
+          programs: read(running()),
+          stopProgram: refuse(403),
+        });
+        press(await openStop(closed.host, closed.settle), 'Stop program');
+        await closed.settle();
+        await closed.settle();
+        expect(textOf(closed.host.querySelector('[data-notice]'))).toBe(
+          'Training isn’t available right now.',
+        );
+
+        TestBed.resetTestingModule();
+        const lost = await render({ programs: read(running()), stopProgram: refuse(0) });
+        press(await openStop(lost.host, lost.settle), 'Stop program');
+        await lost.settle();
+        await lost.settle();
+        expect(textOf(lost.host.querySelector('[data-stop-problem]'))).toBe(
+          'Couldn’t stop it. Check your connection and try again.',
+        );
+        expect(lost.api.programs).toHaveBeenCalledTimes(1);
+        expect(lost.host.querySelector('[data-finish-workout]')).toBeNull();
+        // The stop can be asked again.
+        expect(stopButton(lost.host)).not.toBeNull();
+      });
+    });
+
+    describe('a workout left open and a finished program', () => {
+      const leftOpen = (planCancelled: boolean) =>
+        runningBlock({
+          listingId: BASE_1_LISTING,
+          version: 5,
+          planEnded: true,
+          planCancelled,
+          openWorkoutSessionId: 'session-day-b',
+        });
+
+      it('draws the plan card with no plan for a workout left open under a cancelled plan, with the way to it', async () => {
+        const { host } = await render({
+          programs: read(housePrograms({ running: leftOpen(true) })),
+        });
+
+        const pass = host.querySelector('[data-pass]')!;
+        expect(pass.querySelector('.pass-title')).toBeNull();
+        expect(textOf(pass.querySelector('[data-left-open]'))).toBe(
+          'Finish the workout you started in “Strength Base 1” first. Then you can start another program.',
+        );
+        expect(pass.querySelector('[data-finish-workout]')!.getAttribute('href')).toBe(
+          '/training/today?sessionId=session-day-b',
+        );
+        expect(pass.querySelector('[data-stop-program], [data-open-training]')).toBeNull();
+        // Free's cards keep Pro's price.
+        expect(card(host, BASE_1_LISTING).querySelector('[data-price-line]')).not.toBeNull();
+      });
+
+      it('says under a paused plan that the workout is still open, and changes no card (L209)', async () => {
+        const { host } = await render({
+          programs: read(
+            underPass({
+              running: leftOpen(false),
+              programs: [
+                powerbuilding({
+                  maxes: [typed],
+                  refusal: 'mesocycle_overlap',
+                  opensOn: '2026-11-21',
+                  lastStartDay: '2026-11-20',
+                }),
+              ],
+            }),
+          ),
+        });
+
+        const pass = host.querySelector('[data-pass]')!;
+        expect(textOf(pass.querySelector('[data-left-open]'))).toBe(
+          'A workout you started in “Strength Base 1” is still open. Its plan isn’t running now.',
+        );
+        expect(pass.querySelector('[data-finish-workout]')!.getAttribute('href')).toBe(
+          '/training/today?sessionId=session-day-b',
+        );
+        expect(textOf(card(host, POWER_LISTING).querySelector('[data-refusal]'))).toBe(
+          '“Strength Base 1” runs until Fri 20 Nov. One program at a time.',
+        );
+      });
+
+      it('says a finished program keeps its days, with Open Training and no Stop, and each card it holds back says so (L207)', async () => {
+        const { host } = await render({
+          programs: read(
+            underPass({
+              finished: {
+                programId: 'p1',
+                name: 'Strength Base 1',
+                endDateExclusive: '2026-11-28',
+              },
+              programs: [
+                powerbuilding({
+                  maxes: [typed],
+                  refusal: 'mesocycle_overlap',
+                  opensOn: '2026-11-28',
+                  lastStartDay: '2026-12-05',
+                }),
+              ],
+            }),
+          ),
+        });
+
+        const pass = host.querySelector('[data-pass]')!;
+        expect(textOf(pass.querySelector('[data-finished]'))).toBe(
+          'You finished Strength Base 1. It keeps its days until Fri 27 Nov.',
+        );
+        expect(pass.querySelector('[data-open-training]')).not.toBeNull();
+        expect(pass.querySelector('[data-stop-program], [data-running]')).toBeNull();
+        expect(textOf(card(host, POWER_LISTING).querySelector('[data-refusal]'))).toBe(
+          'You finished “Strength Base 1”, and it keeps its days until Fri 27 Nov. One program at a time: this one can start from Sat 28 Nov.',
+        );
+      });
     });
   });
 });

@@ -85,6 +85,13 @@ h1 {
 .pass-title {
   font-weight: 600;
 }
+// "Open Training" and "Stop this program" (CX20b4): one row, two at 360 px with 200% text.
+.pass-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+}
 .text-link {
   color: var(--tb-accent-ink);
   font-weight: 600;

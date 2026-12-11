@@ -18,6 +18,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import { HOUSE_COACH_PHOTO_SOURCE } from '../../core/house/house-coach-photo';
 import { HouseCoachStore } from '../../core/house/house-coach.store';
@@ -45,18 +46,24 @@ import {
   coachedOnMax,
   equipmentLine,
   factsLine,
+  freeStartDaysLine,
   homeAskShown,
   laterBlock,
+  leftOpenCancelledWords,
+  leftOpenPausedWords,
+  planCardProgram,
   priceLine,
   programDay,
+  programStopRefusal,
   refusalWords,
-  runningStranded,
   sessionLine,
   setsText,
   shelfHomeLead,
+  startByLine,
   startHerePrograms,
   starterStartDay,
   startOffered,
+  stopQuestion,
   suitsShown,
   trainingClosed,
   type HouseProgram,
@@ -95,7 +102,10 @@ interface MaxRead {
  * Pro's price (N9c5b), or, with no coach for now, that TB Gym will give them one (T3b). Since CX11b1 a start-here card
  * is TB Gym's starter, free on any plan (TRN-038): no price line and no Start, but "Start today", the sessions done
  * with the next one to open, "Run it again" once all are done, or the other start-here program followed; the follow
- * and its stop are the server's, read from `GET /api/training/me/starter`.
+ * and its stop are the server's, read from `GET /api/training/me/starter`. Since CX20b4 (D2, T16b) every paid card under
+ * a plan says the day to start it by, Free's say how many days the Pro option on sale leaves to start them, the plan
+ * card stops a program started from the list ("Stop this program", Programs alone), and a workout left open when its
+ * plan stopped is said there with the way to the player, with a plan or without one.
  */
 @Component({
   selector: 'app-house-programs',
@@ -136,11 +146,13 @@ export class HousePrograms extends GuardedSheets {
   private readonly destroyRef = inject(DestroyRef);
   /** What follows the start sheet: the health self-check (CX15), the token and Start under its key (CX20b1). */
   private readonly programStart = inject(HouseProgramStart);
+  /** The client's day in one place, which Today and the dock's plate read: told when a program stops (CX20b4). */
+  private readonly days = inject(ClientDayStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly noticeLine = viewChild<ElementRef<HTMLElement>>('notice');
   private readonly startSheet = viewChild.required<TemplateRef<unknown>>('startSheet');
-  /** The starter's Stop question, a kit dialog. */
+  /** The Stop question of the starter and of a program started from the list, a kit dialog. */
   private readonly startDialog = viewChild.required<TemplateRef<unknown>>('startDialog');
   private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmTemplate');
   private loadedTenantId: string | null = null;
@@ -189,12 +201,21 @@ export class HousePrograms extends GuardedSheets {
   protected readonly following = signal<string | null>(null);
   /** The Stop question is open: a second press opens no second one. */
   private confirmingStop = false;
+  /** The program whose Stop is on its way (CX20b4): a second tap sends nothing while the first is out. */
+  protected readonly stopping = signal<string | null>(null);
+  /** A Stop refused in words said under the plan card's running line, with the way to a workout open (L208). */
+  protected readonly stopProblem = signal<{
+    programId: string;
+    message: string;
+    finishWorkout: boolean;
+  } | null>(null);
   /** Said above the list after a Start found it out of date, once the list was read again. */
   protected readonly notice = signal<string | null>(null);
-  /** The starter's Stop question. */
+  /** The Stop question: the starter's, or a program's with the note under its message (CX20b4). */
   protected readonly question = signal<{
     title: string;
     message: string;
+    note: string | null;
     confirm: string;
     cancel: string;
   } | null>(null);
@@ -219,35 +240,46 @@ export class HousePrograms extends GuardedSheets {
     const read = this.read();
     return read ? this.contextOf(read) : null;
   });
-  /** On Max with no Pro+ pass: their coach picks their program, and the program running is named. */
+  /** On Max with no Pro+ pass: their coach picks their program, and the plan card names the one running. */
   protected readonly max = computed(() => {
     const read = this.read();
     if (!read || !coachedOnMax(read, this.coachedByTheHouse())) return null;
-    return {
-      waiting: this.waitingForCoach(),
-      running: read.running
-        ? {
-            name: read.running.name,
-            until: this.day(read.running.lastDay),
-            stranded: runningStranded(read),
-          }
-        : null,
-    };
+    return { waiting: this.waitingForCoach() };
   });
   protected readonly pass = computed(() => {
     const read = this.read();
     if (!read?.pass) return null;
-    return {
-      until: this.day(read.pass.lastDay),
-      running: read.running
-        ? {
-            name: read.running.name,
-            until: this.day(read.running.lastDay),
-            // Its plan ended with a workout of it open: no "runs until", the cards say what it holds.
-            stranded: runningStranded(read),
-          }
-        : null,
-    };
+    return { until: this.day(read.pass.lastDay) };
+  });
+  /**
+   * What the plan card says of the trainee's program (CX20b4): under Pro or on Max the program running (with Stop
+   * where it was started from the list and its plan runs) or a program finished that still holds its days; and,
+   * whatever the plan, a workout left open when its plan stopped, with the way to the player (TRN-040).
+   */
+  protected readonly standing = computed(() => {
+    const read = this.read();
+    const program = read ? planCardProgram(read) : null;
+    if (program === null) return null;
+    switch (program.kind) {
+      case 'left-open':
+        return {
+          kind: program.kind,
+          sentence: program.cancelled
+            ? leftOpenCancelledWords(program.name)
+            : leftOpenPausedWords(program.name),
+          sessionId: program.sessionId,
+        };
+      case 'running':
+        return this.pass() || this.max()
+          ? {
+              ...program,
+              until: this.day(program.lastDay),
+              stopName: $localize`Stop this program, ${program.name}:program:`,
+            }
+          : null;
+      case 'finished':
+        return this.pass() || this.max() ? { ...program, until: this.day(program.lastDay) } : null;
+    }
   });
   /** Free: no Pro plan, and Max not coaching them (a profile not read keeps Free's words, N9c5b). */
   protected readonly free = computed(() => {
@@ -294,7 +326,10 @@ export class HousePrograms extends GuardedSheets {
       // Under Pro, Start opens the start sheet where it can start or a max is all that is missing (E25).
       startOffered: startOffered(program),
       refusal: program.refusal === null ? null : refusalWords(program.refusal, program, context),
-      lastStart: program.lastStartDay ? this.day(program.lastStartDay) : null,
+      // Under a plan: the day to start it by (T16b's item 1, the lead's call L202).
+      startBy: startByLine(program, read, this.locale),
+      // On Free: how many days the Pro option on sale leaves to start it (L200, L201).
+      freeDays: freeStartDaysLine(program, read.startDaysOfferId, this.plans()),
       // A start-here card's foot, from the starter's read (CX11b1), on the first run's day (CX13c); drawn on Start
       // here's cards alone.
       starter:
@@ -339,6 +374,8 @@ export class HousePrograms extends GuardedSheets {
       this.waitingForCoach.set(false);
       this.starting.set(null);
       this.startProblem.set(null);
+      this.stopping.set(null);
+      this.stopProblem.set(null);
       this.notice.set(null);
       this.state.set('loading');
     });
@@ -549,6 +586,7 @@ export class HousePrograms extends GuardedSheets {
     this.question.set({
       title,
       message: $localize`Your workouts from it stay in your history. You can start it again from week 1 whenever you like.`,
+      note: null,
       confirm: $localize`Stop program`,
       cancel: $localize`Keep going`,
     });
@@ -579,6 +617,81 @@ export class HousePrograms extends GuardedSheets {
         if (owner.current) this.following.set(null);
       }
     });
+  }
+
+  /**
+   * "Stop this program" on the plan card (CX20b4, TRN-041): asks in the kit's dialog what the read shows to be true
+   * (L204), "Keep going" focused first; then, after a fresh antiforgery token, stops the version read. Stopped, the toast
+   * says so, the list and the day's store read again, and the heading takes focus. Refused, the words say why (L205,
+   * L208). A second tap opens no second question and sends nothing while the first is out.
+   */
+  protected async stopProgram(): Promise<void> {
+    const read = this.read();
+    const running = read?.running ?? null;
+    if (!read || !running || running.listingId === null || running.planEnded) return;
+    if (this.confirmingStop || this.stopping() !== null) return;
+    const asked = stopQuestion(read, this.locale);
+    if (asked === null) return;
+    this.question.set({
+      ...asked,
+      confirm: $localize`Stop program`,
+      cancel: $localize`Keep going`,
+    });
+    this.confirmingStop = true;
+    const dialog = this.dialogs.open<boolean>(this.startDialog(), {
+      title: asked.title,
+      closeLabel: $localize`Close`,
+      // "Keep going" first: the safe answer holds focus.
+      initialFocus: '[data-confirm-cancel]',
+    });
+    const answer = await firstValueFrom(dialog.closed);
+    this.confirmingStop = false;
+    if (answer !== true) return;
+
+    const { programId, name, version } = running;
+    await this.scope.run('stop', async (owner) => {
+      this.stopping.set(programId);
+      this.stopProblem.set(null);
+      this.startProblem.set(null);
+      this.notice.set(null);
+      try {
+        // A stop straight after sign-in needs the token read after it (as Start does).
+        await owner.wait(this.csrf.refresh());
+        const stopped = await owner.wait(firstValueFrom(this.api.stop(programId, version)));
+        this.toast.show($localize`${stopped.name || name}:program: stopped.`, { tone: 'success' });
+        this.days.changed();
+        this.stopping.set(null);
+        await this.load(true);
+        if (owner.current) this.focusHeading();
+      } catch (error) {
+        if (!owner.current) return;
+        const refused = programStopRefusal(error);
+        this.stopping.set(null);
+        if (refused.aboveList) {
+          this.notice.set(refused.message);
+          await this.load(true);
+          if (owner.current) this.focusNotice();
+          return;
+        }
+        this.stopProblem.set({
+          programId,
+          message: refused.message,
+          finishWorkout: refused.finishWorkout,
+        });
+        if (refused.stale) await this.load(true);
+      } finally {
+        if (owner.current) this.stopping.set(null);
+      }
+    });
+  }
+
+  /** The words of a Stop refused for the program on the plan card; null for any other. */
+  protected stopProblemOf(programId: string): {
+    message: string;
+    finishWorkout: boolean;
+  } | null {
+    const problem = this.stopProblem();
+    return problem?.programId === programId ? problem : null;
   }
 
   /** A follow or a stop refused: the server's words above the list read again, or under the card. */
@@ -694,6 +807,7 @@ export class HousePrograms extends GuardedSheets {
       locale: this.locale,
       pass: read.pass,
       running: read.running,
+      finished: read.finished,
       programs: read.programs,
     };
   }
@@ -709,6 +823,14 @@ export class HousePrograms extends GuardedSheets {
       () => (this.noticeLine()?.nativeElement ?? this.heading()?.nativeElement)?.focus(),
       { injector: this.injector },
     );
+  }
+
+  /** A program stopped: the page's heading takes focus once the list is read again (CX20b4). */
+  private focusHeading(): void {
+    if (this.destroyed) return;
+    afterNextRender(() => this.heading()?.nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
   }
 
   /** A new read can take away the button that had focus: the heading takes it, never the body. */

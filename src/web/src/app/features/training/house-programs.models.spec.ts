@@ -1,6 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
-import type { HousePlanOfferView, HouseProgramView } from '../../core/api/generated';
+import type {
+  HousePlanOfferView,
+  HouseProgramsView,
+  HouseProgramView,
+} from '../../core/api/generated';
 import {
   BASE_1_LISTING,
   BASE_2_LISTING,
@@ -24,7 +28,7 @@ import {
   startedView,
   underPass,
 } from '../../../testing/house-program-fixtures';
-import { toHouseOffer, toHousePlans } from '../account/house-plans.models';
+import { toHouseOffer, toHousePlans, type HousePlans } from '../account/house-plans.models';
 import type { ShelfFirstRun } from './house-programs.models';
 import {
   blockBefore,
@@ -33,30 +37,36 @@ import {
   equipmentLine,
   equipmentWord,
   factsLine,
+  freeStartDaysLine,
   homeAskShown,
   lastStartLine,
   laterBlock,
+  leftOpenCancelledWords,
+  leftOpenPausedWords,
   levelWords,
   liftList,
   maxHelp,
   maxProblem,
   maxRefusal,
   placeWord,
+  planCardProgram,
   priceLine,
   programDay,
+  programStopRefusal,
   proOfferOnSale,
   refusalWords,
   repsText,
   runKey,
-  runningStranded,
   sessionLine,
   setsText,
   shelfHomeLead,
+  startByLine,
   startHerePrograms,
   startDaysLine,
   starterStartDay,
   startOffered,
   startRefusal,
+  stopQuestion,
   suitsShown,
   toHouseProgram,
   toHouseProgramStarted,
@@ -81,6 +91,7 @@ function context(overrides: Partial<RefusalContext> = {}): RefusalContext {
     locale: LOCALE,
     pass: read.pass,
     running: read.running,
+    finished: read.finished,
     programs: read.programs,
     ...overrides,
   };
@@ -181,23 +192,68 @@ describe('toHousePrograms', () => {
     });
   });
 
-  it('knows a program running whose plan ended with a workout of it open, from a card refused with no day', () => {
-    const stranded = (programs: HouseProgramView[], running = runningBlock()) =>
-      runningStranded(toHousePrograms(underPass({ running, programs })));
-    expect(stranded([powerbuilding({ refusal: 'mesocycle_overlap', opensOn: null })])).toBe(true);
-    // Running to a known day: the program holds the days until then.
-    expect(stranded([powerbuilding({ refusal: 'mesocycle_overlap', opensOn: '2026-11-28' })])).toBe(
-      false,
+  it('reads the running program’s plan, its workout left open, its list entry and version (CX20a2, CX20a3)', () => {
+    const read = toHousePrograms(
+      underPass({
+        running: runningBlock({
+          planEnded: true,
+          planCancelled: true,
+          openWorkoutSessionId: 'session-b',
+          listingId: BASE_1_LISTING,
+          version: '7',
+        }),
+      }),
     );
-    // No card weighed against it (each refused before), or nothing running: nothing to say.
-    expect(stranded([secondBlock({ refusal: 'house_program_block_not_open' })])).toBe(false);
-    expect(
-      runningStranded(
-        toHousePrograms(
-          underPass({ programs: [powerbuilding({ refusal: 'mesocycle_overlap', opensOn: null })] }),
-        ),
-      ),
-    ).toBe(false);
+
+    expect(read.running).toEqual({
+      programId: expect.any(String),
+      name: 'Strength Base 1',
+      startDate: HOUSE_TODAY,
+      endDateExclusive: '2026-11-28',
+      lastDay: '2026-11-27',
+      planEnded: true,
+      planCancelled: true,
+      openWorkoutSessionId: 'session-b',
+      listingId: BASE_1_LISTING,
+      version: 7,
+    });
+    // An older server's read: a plan running, nothing open, not from the list (so no Stop), version 0.
+    expect(toHousePrograms(underPass({ running: runningBlock() })).running).toMatchObject({
+      planEnded: false,
+      planCancelled: false,
+      openWorkoutSessionId: null,
+      listingId: null,
+      version: 0,
+    });
+  });
+
+  it('reads a finished program with its last day held, the option the days are counted against, and each card’s days (CX20a1)', () => {
+    const read = toHousePrograms(
+      underPass({
+        finished: { programId: 'p1', name: 'Strength Base 1', endDateExclusive: '2026-11-28' },
+        startDaysOfferId: 'offer-5',
+        programs: [houseProgram({ startDays: '8' }), powerbuilding({ startDays: 0 })],
+      }),
+    );
+
+    expect(read.finished).toEqual({
+      programId: 'p1',
+      name: 'Strength Base 1',
+      endDateExclusive: '2026-11-28',
+      lastDay: '2026-11-27',
+    });
+    expect(read.startDaysOfferId).toBe('offer-5');
+    expect(read.programs.map((item) => item.startDays)).toEqual([8, 0]);
+    // A read without them (an older server): none.
+    const older = { ...housePrograms() } as Partial<HouseProgramsView>;
+    delete older.finished;
+    delete older.startDaysOfferId;
+    const bare = toHousePrograms(older as HouseProgramsView);
+    expect(bare.finished).toBeNull();
+    expect(bare.startDaysOfferId).toBeNull();
+    const card = { ...houseProgram() } as Partial<HouseProgramView>;
+    delete card.startDays;
+    expect(toHouseProgram(card as HouseProgramView).startDays).toBeNull();
   });
 
   it('speaks of Max with no Pro+ pass to a trainee Max coaches alone, never under a pass or unread (N9c5b)', () => {
@@ -593,16 +649,48 @@ describe('refusalWords', () => {
     );
   });
 
-  it('says a workout still open under a plan that ended holds the days, and never sends the trainee to finish it', () => {
-    const running = toHousePrograms(underPass({ running: runningBlock() })).running;
-    // No read lists that workout now (N9c3), so the line names no way to finish it.
+  it('says a workout left open under a cancelled plan holds the days, in T16b’s words, without the link (L206)', () => {
+    const running = toHousePrograms(
+      underPass({
+        running: runningBlock({
+          planEnded: true,
+          planCancelled: true,
+          openWorkoutSessionId: 'session-b',
+        }),
+      }),
+    ).running;
     expect(words('mesocycle_overlap', { opensOn: null }, { running })).toBe(
-      'A workout you started in “Strength Base 1” is still open, and its plan has ended, so another program can’t start yet.',
+      'Finish the workout you started in “Strength Base 1” first. Then you can start another program.',
     );
     expect(words('mesocycle_overlap', { opensOn: null }, { running: null })).toBe(
-      'A workout you started in the program you’re on is still open, and its plan has ended, so another program can’t start yet.',
+      'Finish the workout you started first. Then you can start another program.',
     );
-    expect(words('mesocycle_overlap', { opensOn: null }, { running })).not.toContain('Finish');
+  });
+
+  it('says a finished program that keeps its days, and when this one can start, as the running one is (item 8)', () => {
+    const finished = toHousePrograms(
+      underPass({
+        finished: { programId: 'p1', name: 'Strength Base 1', endDateExclusive: '2026-11-28' },
+      }),
+    ).finished;
+    expect(
+      words(
+        'mesocycle_overlap',
+        { opensOn: '2026-11-28', lastStartDay: '2026-12-05' },
+        { running: null, finished },
+      ),
+    ).toBe(
+      'You finished “Strength Base 1”, and it keeps its days until Fri 27 Nov. One program at a time: this one can start from Sat 28 Nov.',
+    );
+    expect(
+      words(
+        'mesocycle_overlap',
+        { opensOn: '2026-11-28', lastStartDay: '2026-11-20' },
+        { running: null, finished },
+      ),
+    ).toBe(
+      'You finished “Strength Base 1”, and it keeps its days until Fri 27 Nov. One program at a time.',
+    );
   });
 
   it('says a block that does not fit the plan, and when it no longer could, saying “plan” (T3b)', () => {
@@ -963,5 +1051,288 @@ describe('the shelf and the first run (the trainee fix plan’s CX13c2)', () => 
     expect(homeAskShown([], run())).toBe(false);
     expect(homeAskShown([gym], null)).toBe(false);
     expect(shelfHomeLead()).toBe('No home program yet.');
+  });
+});
+
+describe('Programs’ lines and Stop (the trainee fix plan’s CX20b4)', () => {
+  const read = (overrides: Partial<HouseProgramsView> = {}) =>
+    toHousePrograms(underPass(overrides));
+  const fromList = runningBlock({ listingId: BASE_1_LISTING, version: 7 });
+
+  describe('the day to start by, under Pro (L202)', () => {
+    const line = (lastStartDay: string | null, overrides: Partial<HouseProgramsView> = {}) =>
+      startByLine(toHouseProgram(powerbuilding({ lastStartDay })), read(overrides), LOCALE);
+
+    it('says the day on its last day and before it', () => {
+      expect(line(HOUSE_TODAY)).toBe('Start by Sat 14 Nov. It has to end before your plan does.');
+      expect(line('2026-11-15')).toBe('Start by Sun 15 Nov. It has to end before your plan does.');
+      expect(line('2027-01-04')).toBe(
+        'Start by Mon 4 Jan 2027. It has to end before your plan does.',
+      );
+    });
+
+    it('says nothing the day after, with no day, with no plan, or on the program running', () => {
+      expect(line('2026-11-13')).toBeNull();
+      expect(line(null)).toBeNull();
+      expect(
+        startByLine(
+          toHouseProgram(powerbuilding({ lastStartDay: '2026-11-20' })),
+          toHousePrograms(housePrograms()),
+          LOCALE,
+        ),
+      ).toBeNull();
+      expect(
+        startByLine(
+          toHouseProgram(houseProgram({ lastStartDay: '2026-11-20' })),
+          read({ running: fromList }),
+          LOCALE,
+        ),
+      ).toBeNull();
+      // Another card beside the program running keeps its line.
+      expect(line('2026-11-20', { running: fromList })).toBe(
+        'Start by Fri 20 Nov. It has to end before your plan does.',
+      );
+    });
+  });
+
+  describe('the days to start, on Free (L200, L201)', () => {
+    const FIVE_WEEKS = '00000000-0000-4000-8000-0000000000e5';
+    const plans = toHousePlans(
+      housePlansView({
+        plans: [
+          proPlusOffer(),
+          proPlusOffer({ offerId: FIVE_WEEKS, optionLabel: 'Five weeks', durationCount: 5 }),
+        ],
+      }),
+    );
+    const line = (
+      startDays: number | null,
+      offerId: string | null = FIVE_WEEKS,
+      from: HousePlans | null = plans,
+    ) => freeStartDaysLine({ startDays }, offerId, from);
+
+    it('names the option the read counts against as the price line names one, and its days', () => {
+      expect(line(8)).toBe('With Pro for 5 weeks you have 8 days to start it.');
+      expect(line(1)).toBe('With Pro for 5 weeks you have 1 day to start it.');
+      expect(line(0)).toBe(
+        'With Pro for 5 weeks it can’t start: the block is longer than the plan.',
+      );
+      expect(line(3, proPlusOffer().offerId)).toBe(
+        'With Pro for 4 weeks you have 3 days to start it.',
+      );
+    });
+
+    it('says nothing with no days, no option named, the option not in the plans read, or the plans unread', () => {
+      expect(line(null)).toBeNull();
+      expect(line(8, null)).toBeNull();
+      expect(line(8, '00000000-0000-4000-8000-0000000000ff')).toBeNull();
+      expect(line(8, FIVE_WEEKS, null)).toBeNull();
+      const max = toHousePlans(
+        housePlansView({ plans: [proPlusOffer({ offerId: FIVE_WEEKS, tier: 'Max' })] }),
+      );
+      expect(line(8, FIVE_WEEKS, max)).toBeNull();
+    });
+  });
+
+  describe('the plan card’s program', () => {
+    it('is the program running, with Stop where it was started from the list and its plan runs', () => {
+      expect(planCardProgram(read({ running: fromList }))).toEqual({
+        kind: 'running',
+        programId: fromList.programId,
+        name: 'Strength Base 1',
+        lastDay: '2026-11-27',
+        stop: true,
+        version: 7,
+        openWorkoutSessionId: null,
+      });
+      // A coach's program on Max, or an older read: no list entry, no Stop.
+      expect(planCardProgram(read({ running: runningBlock() }))).toMatchObject({ stop: false });
+      // Its plan not granting with nothing open: said running, with no Stop.
+      expect(planCardProgram(read({ running: { ...fromList, planEnded: true } }))).toMatchObject({
+        kind: 'running',
+        stop: false,
+      });
+    });
+
+    it('is a workout left open when its plan stopped: cancelled (L206) or paused (L209)', () => {
+      const open = { ...fromList, planEnded: true, openWorkoutSessionId: 'session-b' };
+      expect(planCardProgram(read({ running: { ...open, planCancelled: true } }))).toEqual({
+        kind: 'left-open',
+        name: 'Strength Base 1',
+        cancelled: true,
+        sessionId: 'session-b',
+      });
+      expect(planCardProgram(read({ running: open }))).toMatchObject({
+        kind: 'left-open',
+        cancelled: false,
+      });
+      expect(leftOpenCancelledWords('Strength Base 1')).toBe(
+        'Finish the workout you started in “Strength Base 1” first. Then you can start another program.',
+      );
+      expect(leftOpenPausedWords('Strength Base 1')).toBe(
+        'A workout you started in “Strength Base 1” is still open. Its plan isn’t running now.',
+      );
+    });
+
+    it('is a finished program that keeps its days, with none running, and else nothing (L207)', () => {
+      const finished = { programId: 'p1', name: 'Strength Base 1', endDateExclusive: '2026-11-28' };
+      expect(planCardProgram(read({ finished }))).toEqual({
+        kind: 'finished',
+        name: 'Strength Base 1',
+        lastDay: '2026-11-27',
+      });
+      expect(planCardProgram(read())).toBeNull();
+    });
+  });
+
+  describe('the Stop dialog (L204)', () => {
+    const CLOSES =
+      'Its sessions close today and can’t be reopened. Everything you logged stays in your history.';
+    const PLAN_ENDS = 'Your plan still ends on Fri 11 Dec.';
+    const BLOCK_2 = 'Block 2 of Strength Base opens only after block 1 has run to its last day.';
+    const NONE_FITS = 'No other program fits the days left on this plan.';
+    const PASSED = 'This one can’t start again on this plan: its last day to start has passed.';
+    const own = (lastStartDay: string | null) =>
+      houseProgram({ refusal: 'mesocycle_overlap', opensOn: '2026-11-28', lastStartDay });
+    const block2 = secondBlock({
+      refusal: 'house_program_block_not_open',
+      lastStartDay: '2026-12-05',
+    });
+    const ask = (programs: HouseProgramView[], running = fromList) =>
+      stopQuestion(read({ running, programs }), LOCALE);
+
+    it('says both halves where another program and this one could start once it is stopped', () => {
+      expect(
+        ask([
+          own('2026-11-27'),
+          block2,
+          powerbuilding({ refusal: 'mesocycle_overlap', lastStartDay: HOUSE_TODAY }),
+        ]),
+      ).toEqual({
+        title: 'Stop Strength Base 1?',
+        message: `${CLOSES} You can start another program straight away, or this one again from week 1.`,
+        note: `${PLAN_ENDS} ${BLOCK_2}`,
+      });
+    });
+
+    it('says another program alone, and that this one’s last day has passed', () => {
+      expect(
+        ask([
+          own('2026-11-13'),
+          block2,
+          powerbuilding({ refusal: 'mesocycle_overlap', lastStartDay: '2026-11-20' }),
+        ]),
+      ).toEqual({
+        title: 'Stop Strength Base 1?',
+        message: `${CLOSES} You can start another program straight away.`,
+        note: `${PLAN_ENDS} ${BLOCK_2} ${PASSED}`,
+      });
+    });
+
+    it('says this one alone where no other could start, though a later block still fits the days', () => {
+      expect(
+        ask([
+          own('2026-11-27'),
+          block2,
+          powerbuilding({ refusal: 'house_program_does_not_fit', lastStartDay: null }),
+        ]),
+      ).toEqual({
+        title: 'Stop Strength Base 1?',
+        message: `${CLOSES} You can start this one again from week 1.`,
+        note: `${PLAN_ENDS} ${BLOCK_2}`,
+      });
+    });
+
+    it('says neither where nothing could start, no other fits, and this one’s day has passed', () => {
+      expect(
+        ask([
+          own('2026-11-13'),
+          powerbuilding({ refusal: 'house_program_does_not_fit', lastStartDay: null }),
+          // The starter is followed free, never counted as a program that fits the plan.
+          starterProgram({ refusal: 'house_program_starter', lastStartDay: '2026-12-01' }),
+        ]),
+      ).toEqual({
+        title: 'Stop Strength Base 1?',
+        message: CLOSES,
+        note: `${PLAN_ENDS} ${NONE_FITS} ${PASSED}`,
+      });
+    });
+
+    it('says nothing of this one, nor of its run, when its card is not on the list', () => {
+      expect(
+        ask([block2, powerbuilding({ refusal: 'mesocycle_overlap', lastStartDay: '2026-11-20' })]),
+      ).toEqual({
+        title: 'Stop Strength Base 1?',
+        message: `${CLOSES} You can start another program straight away.`,
+        note: PLAN_ENDS,
+      });
+    });
+
+    it('says no block sentence for a block with no next one on the list, and asks nothing with none running', () => {
+      expect(ask([own('2026-11-27')])?.note).toBe(`${PLAN_ENDS} ${NONE_FITS}`);
+      expect(stopQuestion(read(), LOCALE)).toBeNull();
+    });
+  });
+
+  describe('Stop refused (L205, L208)', () => {
+    it('says the server’s sentence for a workout in progress, reads again and links the workout', () => {
+      expect(
+        programStopRefusal(
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              code: 'program_workout_open',
+              message: 'Finish the workout you started first.',
+            },
+          }),
+        ),
+      ).toEqual({
+        message: 'Finish the workout you started first.',
+        stale: true,
+        aboveList: false,
+        finishWorkout: true,
+      });
+      expect(
+        programStopRefusal(
+          new HttpErrorResponse({ status: 409, error: { code: 'program_workout_open' } }),
+        ).message,
+      ).toBe('Finish the workout you started first.');
+    });
+
+    it('reads the list again above it for a program changed, a version gone or a program not theirs', () => {
+      const changed = {
+        message: 'Your programs changed since you read them. Here they are again.',
+        stale: true,
+        aboveList: true,
+        finishWorkout: false,
+      };
+      expect(programStopRefusal(conflict('lifecycle_conflict'))).toEqual(changed);
+      expect(programStopRefusal(conflict('concurrency_conflict'))).toEqual(changed);
+      expect(programStopRefusal(new HttpErrorResponse({ status: 404 }))).toEqual(changed);
+    });
+
+    it('says Training’s closed words for a 403, and the starter’s Stop’s words with no answer or a fault', () => {
+      expect(programStopRefusal(new HttpErrorResponse({ status: 403 }))).toEqual({
+        message: 'Training isn’t available right now.',
+        stale: true,
+        aboveList: true,
+        finishWorkout: false,
+      });
+      expect(programStopRefusal(new HttpErrorResponse({ status: 0 }))).toEqual({
+        message: 'Couldn’t stop it. Check your connection and try again.',
+        stale: false,
+        aboveList: false,
+        finishWorkout: false,
+      });
+      expect(programStopRefusal(new Error('lost'))).toMatchObject({
+        message: 'Couldn’t stop it. Check your connection and try again.',
+      });
+      expect(programStopRefusal(new HttpErrorResponse({ status: 500 }))).toEqual({
+        message: 'Couldn’t stop it. Try again.',
+        stale: false,
+        aboveList: false,
+        finishWorkout: false,
+      });
+    });
   });
 });

@@ -590,7 +590,9 @@ test('the trainee asks again and the Owner books again: Strength Base 1 is not r
   await proCard.getByRole('link', { name: 'Choose a program' }).click();
   await expect(page).toHaveURL(/\/training\/house-programs$/);
   await expect(page.locator('[data-pass] .pass-title')).toHaveText(/^\s*Pro until /);
-  await expect(page.locator('[data-running], [data-running-stranded]')).toHaveCount(0);
+  await expect(page.locator('[data-running], [data-left-open], [data-stop-program]')).toHaveCount(
+    0,
+  );
   const base1 = programCard(page, 'Strength Base 1');
   await expect(base1.getByRole('button', { name: 'Start Strength Base 1' })).toBeVisible();
   // TRN-034: the next block opens "on the day its pass was cancelled", so under Pro block 2 is a card of its own.

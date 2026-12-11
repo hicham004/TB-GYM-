@@ -1958,7 +1958,16 @@ days if you start today: …" with how many days to choose, never under two, and
 the answers' own write, CLI-032), the last day to start ("Start today, or any day until {day}: all {n} weeks then fit
 inside your Pro."), the lifts to type (STR-021) and the over-45 line, then the health self-check. A program whose only
 refusal is `house_program_needs_maxes` still offers Start on the shelf, since the sheet is where the maxes are typed; the
-server's checks are unchanged, and the screen prints what the read sends.
+server's checks are unchanged, and the screen prints what the read sends. Since CX20b4 (D2: the app warns and tells, it
+never refuses at the door) every paid card under a plan says "Start by {day}. It has to end before your plan does."
+while its `lastStartDay` is the house's today or later, never on the card of the program running (the lead's call L202);
+on Free each card says under its price line how many days the Pro option the read names (`startDaysOfferId`) leaves to
+start it, or that the block is longer than that option (L200, L201). Stop (TRN-041) is on Programs alone, on the plan
+card's running line for a program started from the list whose plan runs (L203); its dialog says only what the read
+shows (L204), and a refused Stop says why (L205, L208). A workout left open when its plan stopped (TRN-040) is said on
+the plan card, with a plan or without one, with "Finish that workout" to the player: under a cancelled plan in T16b's
+words, which each card it holds back repeats without the link (L206), else that its plan isn't running (L209). A
+finished program that still holds its days is said as finished on the plan card and on each card it holds back (L207).
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a

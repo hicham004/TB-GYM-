@@ -661,8 +661,8 @@ test('under Pro the trainee types their maxes in the start sheet, starts Strengt
   await expect(page.locator('[data-price-line], [data-max], [data-type-maxes]')).toHaveCount(0);
   const start = base1.getByRole('button', { name: 'Start Strength Base 1' });
   await expect(start).toBeVisible();
-  await expect(base1.locator('[data-last-start]')).toHaveText(
-    /^\s*Last day to start it under this plan: /,
+  await expect(base1.locator('[data-start-by]')).toHaveText(
+    /^\s*Start by .+\. It has to end before your plan does\.\s*$/,
   );
   await checkPage(page, 'j4-21-programs-pro');
 

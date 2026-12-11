@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import type {
   HouseProgramStartedView,
+  HouseProgramStoppedView,
   HouseProgramsView,
   MaxFromSetView,
   OneRepMaxEstimateView,
@@ -10,6 +11,7 @@ import type {
   RecordOwnMaxFromSetRequest,
   RecordOwnMaxRequest,
   StartHouseProgramRequest,
+  StopHouseProgramRequest,
   StrengthMaxView,
 } from '../../core/api/generated';
 import {
@@ -21,7 +23,7 @@ import {
 
 /**
  * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034): the list with
- * whether each can start, the days a start today would take (CX20a6), Start under a Pro pass, and the trainee
+ * whether each can start, the days a start today would take (CX20a6), Start under a Pro pass, Stop (CX20b4), and the trainee
  * typing their own training max for a program in the start sheet (CX20b1) or working it out from a recent set (CX20b2).
  * Kept out of `ApiClient`, which is in every page's first download. The server answers 404 to anyone who is not a
  * current self-directed trainee of the house.
@@ -45,6 +47,18 @@ export class HouseProgramsApi {
         request,
       )
       .pipe(map(toHouseProgramStarted));
+  }
+
+  /**
+   * Stops a program the trainee started from the list (TRN-041): its sessions close today and what was logged stays.
+   * `version` is the running program's as read; a program already stopped answers the same.
+   */
+  stop(programId: string, version: number): Observable<HouseProgramStoppedView> {
+    const request: StopHouseProgramRequest = { version };
+    return this.http.post<HouseProgramStoppedView>(
+      `/api/training/me/house-programs/started/${encodeURIComponent(programId)}/stop`,
+      request,
+    );
   }
 
   /**
