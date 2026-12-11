@@ -595,6 +595,21 @@ public static class TrainingEndpoints
         .Produces<HouseProgramsView>()
         .Produces(StatusCodes.Status404NotFound);
 
+        // A program's page by its listing (TRN-043, trainee plan CX20a5): the shelf's own item, week 1 in full, one word on
+        // the later weeks and Day A's try. Not found outside the house, for anyone but a current self-directed trainee and
+        // for a listing the shelf leaves out.
+        client.MapGet("/house-programs/{listingId:guid}", async (
+            Guid listingId,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            var page = await service.GetMyHouseProgramAsync(listingId, cancellationToken);
+            return page is null ? Results.NotFound() : Results.Ok(page);
+        })
+        .WithName("GetMyHouseProgram")
+        .Produces<HouseProgramPageView>()
+        .Produces(StatusCodes.Status404NotFound);
+
         client.MapPost("/house-programs/{listingId:guid}/start", async (
             Guid listingId,
             StartHouseProgramRequest request,

@@ -318,60 +318,17 @@ internal sealed partial class TrainingApplicationService
             .OrderBy(item => item.Position)
             .ThenBy(item => item.Id)
             .ToListAsync(cancellationToken);
-        var ids = exercises.Select(item => item.ExerciseId).Distinct().ToArray();
-        // The library's name now and whether it is in use (LIB-004); demos, words and last time as a workout of one's own
-        // reads them (MED-017, TRN-012, TRN-029), last time before the house's today.
-        var library = ids.Length == 0
-            ? new Dictionary<Guid, (string Name, bool InUse)>()
-            : (await dbContext.Exercises.AsNoTracking()
-                    .Where(item => ids.Contains(item.Id))
-                    .Select(item => new { item.Id, item.Name, item.IsArchived })
-                    .ToListAsync(cancellationToken))
-                .ToDictionary(item => item.Id, item => (item.Name, InUse: !item.IsArchived));
-        var demos = ids.Length == 0
-            ? Array.Empty<PoolDemo>().ToLookup(item => item.ExerciseId)
-            : await HousePool.DemosAsync(dbContext, ids, cancellationToken);
-        var instructions = ids.Length == 0
-            ? new Dictionary<Guid, string>()
-            : await HousePool.InstructionsAsync(dbContext, ids, cancellationToken);
-        var previous = ids.Length == 0
-            ? new Dictionary<Guid, PreviousExercisePerformanceView>()
-            : await LoadPreviousPerformancesAsync(client.Id, today, ids, cancellationToken);
-        HouseSessionExerciseView[] views =
-        [
-            .. exercises.Select(exercise =>
-            {
-                var known = library.TryGetValue(exercise.ExerciseId, out var entry);
-                return new HouseSessionExerciseView(
-                    exercise.ExerciseId,
-                    known ? entry.Name : exercise.ExerciseNameSnapshot,
-                    known && entry.InUse,
-                    [.. demos[exercise.ExerciseId].Select(demo => demo.MediaAssetId)],
-                    instructions.GetValueOrDefault(exercise.ExerciseId),
-                    previous.GetValueOrDefault(exercise.ExerciseId),
-                    SessionGuide.Of(exercise));
-            }),
-        ];
+        var moves = await HouseSessionMovesAsync(client.Id, today, exercises, cancellationToken);
+        HouseSessionExerciseView[] views = [.. exercises.Select(moves)];
 
         // This follow's workout of the session, or the try's of the program, while it is in the record.
         var held = found.Follow is { } follow
             ? dbContext.WorkoutExecutions.AsNoTracking()
                 .Where(item => item.StarterFollowId == follow.Id && item.SourceTemplateSessionId == sessionId)
             : found.Kind == CoachWorkoutKind.Try
-                ? dbContext.WorkoutExecutions.AsNoTracking()
-                    .Where(item => item.ClientProfileId == client.Id &&
-                                   item.SourceTemplateId == row.TemplateId &&
-                                   item.SourceTemplateSessionId != null &&
-                                   item.StarterFollowId == null)
+                ? TryWorkouts(client.Id, row.TemplateId)
                 : null;
-        var workout = held is null
-            ? null
-            : await held
-                .Where(item => item.Status == WorkoutExecutionStatus.InProgress ||
-                               item.Status == WorkoutExecutionStatus.Completed)
-                .OrderByDescending(item => item.StartedAtUtc)
-                .Select(item => new HouseSessionWorkoutView(item.Id, item.Status, item.StartedOn))
-                .FirstOrDefaultAsync(cancellationToken);
+        var workout = held is null ? null : await HeldWorkoutAsync(held, cancellationToken);
         var tried = found.Kind == CoachWorkoutKind.Try && await TriedAsync(client.Id, row.TemplateId, cancellationToken);
 
         // The code a start would answer now, in the start's order (CX11a2), so the page can say why before a tap.
@@ -399,6 +356,82 @@ internal sealed partial class TrainingApplicationService
             refusal is null,
             refusal);
     }
+
+    /// <summary>
+    /// How a house session's moves read before a start (TRN-038, CX11a3), the one helper the page before a session and a
+    /// program's page (TRN-043, CX20a5) both call, so a move reads the same on both: the library's name now and whether
+    /// it is in use (LIB-004), its demos that open now (MED-017), how to do it (TRN-012), last time before the house's
+    /// today (TRN-029) and its guide (<see cref="SessionGuide"/>). Set-based: one query each for names, demos, words and
+    /// last time, however many moves and sessions are asked; a move the library no longer holds in use reads its
+    /// program's name, with no demo and no words.
+    /// </summary>
+    private async Task<Func<ProgramTemplateExercise, HouseSessionExerciseView>> HouseSessionMovesAsync(
+        Guid clientProfileId,
+        DateOnly today,
+        IReadOnlyCollection<ProgramTemplateExercise> exercises,
+        CancellationToken cancellationToken)
+    {
+        var ids = exercises.Select(item => item.ExerciseId).Distinct().ToArray();
+        // The library's name now and whether it is in use (LIB-004); demos, words and last time as a workout of one's own
+        // reads them (MED-017, TRN-012, TRN-029), last time before the house's today.
+        var library = ids.Length == 0
+            ? new Dictionary<Guid, (string Name, bool InUse)>()
+            : (await dbContext.Exercises.AsNoTracking()
+                    .Where(item => ids.Contains(item.Id))
+                    .Select(item => new { item.Id, item.Name, item.IsArchived })
+                    .TagWith(HouseSessionMovesTag)
+                    .ToListAsync(cancellationToken))
+                .ToDictionary(item => item.Id, item => (item.Name, InUse: !item.IsArchived));
+        var demos = ids.Length == 0
+            ? Array.Empty<PoolDemo>().ToLookup(item => item.ExerciseId)
+            : await HousePool.DemosAsync(dbContext, ids, cancellationToken);
+        var instructions = ids.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await HousePool.InstructionsAsync(dbContext, ids, cancellationToken);
+        var previous = ids.Length == 0
+            ? new Dictionary<Guid, PreviousExercisePerformanceView>()
+            : await LoadPreviousPerformancesAsync(clientProfileId, today, ids, cancellationToken);
+        return exercise =>
+        {
+            var known = library.TryGetValue(exercise.ExerciseId, out var entry);
+            return new HouseSessionExerciseView(
+                exercise.ExerciseId,
+                known ? entry.Name : exercise.ExerciseNameSnapshot,
+                known && entry.InUse,
+                [.. demos[exercise.ExerciseId].Select(demo => demo.MediaAssetId)],
+                instructions.GetValueOrDefault(exercise.ExerciseId),
+                previous.GetValueOrDefault(exercise.ExerciseId),
+                SessionGuide.Of(exercise));
+        };
+    }
+
+    /// <summary>The tag of the read of a house session's moves in the library (<see cref="HouseSessionMovesAsync"/>).</summary>
+    internal const string HouseSessionMovesTag = "House sessions: the moves' names in the library";
+
+    /// <summary>
+    /// The trainee's tries of a program, whatever became of each (the coachless plan's R15): the rows
+    /// <see cref="TriedAsync"/> counts, by the program and not its version, on the trainee's current profile alone.
+    /// </summary>
+    private IQueryable<WorkoutExecution> TryWorkouts(Guid clientProfileId, Guid templateId) =>
+        dbContext.WorkoutExecutions.AsNoTracking()
+            .Where(item => item.ClientProfileId == clientProfileId &&
+                           item.SourceTemplateId == templateId &&
+                           item.SourceTemplateSessionId != null &&
+                           item.StarterFollowId == null);
+
+    /// <summary>
+    /// Of these workouts, the newest that runs or is finished, as the page before a session and a program's page send it
+    /// (CX11a3, CX20a5); null while none is in the record (one discarded or removed counts nothing here).
+    /// </summary>
+    private static Task<HouseSessionWorkoutView?> HeldWorkoutAsync(
+        IQueryable<WorkoutExecution> held,
+        CancellationToken cancellationToken) =>
+        held
+            .Where(item => item.Status == WorkoutExecutionStatus.InProgress ||
+                           item.Status == WorkoutExecutionStatus.Completed)
+            .OrderByDescending(item => item.StartedAtUtc)
+            .Select(item => new HouseSessionWorkoutView(item.Id, item.Status, item.StartedOn))
+            .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
     /// The starter's read (CX11a3): with Training closed the reason alone; else the live follow and, set-based, its version's

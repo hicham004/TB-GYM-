@@ -237,18 +237,7 @@ internal sealed partial class TrainingApplicationService
         var pass = access.IsAllowed
             ? await HouseProgramPlans.GrantingPassAsync(dbContext, client.Id, today, cancellationToken)
             : null;
-        var listings = await dbContext.HouseProgramListings.AsNoTracking()
-            .Where(item => item.IsOffered)
-            .ToListAsync(cancellationToken);
-        var templateIds = listings.Select(item => item.TemplateId).Distinct().ToArray();
-        var archived = await dbContext.ProgramTemplates.AsNoTracking()
-            .Where(item => templateIds.Contains(item.Id) && item.IsArchived)
-            .Select(item => item.Id)
-            .ToListAsync(cancellationToken);
-        var versions = await LatestPublishedVersionsAsync(templateIds, cancellationToken);
-        var shown = listings
-            .Where(item => !archived.Contains(item.TemplateId) && versions.ContainsKey(item.TemplateId))
-            .ToArray();
+        var (shown, versions) = await ShownListingsAsync(null, cancellationToken);
         var facts = await TraineeFactsAsync(
             client.Id,
             today,
@@ -261,51 +250,103 @@ internal sealed partial class TrainingApplicationService
 
         // TRN-034 (trainee plan CX19a): the shelf's one order, the start-here programs first.
         var views = shown
-            .Select(listing =>
-            {
-                var version = versions[listing.TemplateId];
-                var verdict = Evaluate(listing, version, null, access.IsAllowed, pass, facts, today);
-                return new HouseProgramView(
-                    listing.Id,
-                    listing.TemplateId,
-                    version.Id,
-                    version.NameSnapshot,
-                    // TRN-042 (the lead's call L160): what the house wrote for trainees, never the builder's description.
-                    listing.About,
-                    listing.Suits,
-                    listing.Promise,
-                    listing.MinutesPerSession,
-                    listing.Level,
-                    listing.Place,
-                    StartsHereNow(listing, version),
-                    listing.RunName,
-                    listing.RunPosition,
-                    version.Weeks.Count,
-                    verdict.Unit,
-                    SampleWeek(version),
-                    verdict.Maxes,
-                    EquipmentOf(version, kinds),
-                    verdict.Code is null,
-                    verdict.Code,
-                    verdict.OpensOn,
-                    verdict.LastStartDay,
-                    facts.Starts.Count(start => start.ListingId == listing.Id),
-                    StartDaysOf(listing, version, shortest));
-            })
+            .Select(listing => ShelfItem(
+                listing,
+                versions[listing.TemplateId],
+                new ShelfFacts(access.IsAllowed, pass, facts, kinds, shortest, today)))
             .ToDictionary(view => view.ListingId);
         var programs = HouseProgramRules.OrderShelf(shown.Select(listing => ShelfEntry(listing, versions[listing.TemplateId], null)))
             .Select(entry => views[entry.ListingId])
             .ToArray();
-        // E5 (trainee plan CX20a1): a program whose every session is done is finished, never running, though it keeps
-        // its days (TRN-013).
-        var running = facts.Holding.FirstOrDefault(item => !item.IsFinished);
-        var finished = facts.Holding.FirstOrDefault(item => item.IsFinished);
+        var standing = await ShelfStandingAsync(pass, facts, today, cancellationToken);
         return new HouseProgramsView(
             today,
-            pass is null ? null : new HouseProgramPassView(pass.EnrollmentId, pass.Name, pass.StartDate, pass.EndDateExclusive),
-            running is null ? null : await RunningViewAsync(running, today, cancellationToken),
+            standing.Pass,
+            standing.Running,
             programs,
             shortest?.OfferId,
+            standing.Finished);
+    }
+
+    /// <summary>
+    /// The offered listings the trainees' shelf shows (TRN-034), with each one's latest published version: offered now,
+    /// its program not archived and published at least once. With <paramref name="listingId"/> that one listing alone, or
+    /// none (a program's page, TRN-043, the lead's call L173), its read tagged as the page's.
+    /// </summary>
+    private async Task<(HouseProgramListing[] Shown, Dictionary<Guid, ProgramTemplateVersion> Versions)> ShownListingsAsync(
+        Guid? listingId,
+        CancellationToken cancellationToken)
+    {
+        var query = dbContext.HouseProgramListings.AsNoTracking().Where(item => item.IsOffered);
+        if (listingId is { } id)
+        {
+            query = query.Where(item => item.Id == id).TagWith(HouseProgramPageTag);
+        }
+
+        var listings = await query.ToListAsync(cancellationToken);
+        var templateIds = listings.Select(item => item.TemplateId).Distinct().ToArray();
+        var archived = await dbContext.ProgramTemplates.AsNoTracking()
+            .Where(item => templateIds.Contains(item.Id) && item.IsArchived)
+            .Select(item => item.Id)
+            .ToListAsync(cancellationToken);
+        var versions = await LatestPublishedVersionsAsync(templateIds, cancellationToken);
+        return (
+            [.. listings.Where(item => !archived.Contains(item.TemplateId) && versions.ContainsKey(item.TemplateId))],
+            versions);
+    }
+
+    /// <summary>
+    /// One program as the shelf reads it (TRN-034): the one builder the shelf and a program's page both call (TRN-043,
+    /// trainee plan CX20a5), so <c>canStart</c>, <c>refusal</c>, <c>opensOn</c>, <c>lastStartDay</c>, <c>startDays</c>,
+    /// <c>maxes</c>, <c>equipment</c>, <c>timesStarted</c> and <c>description</c> cannot differ between them.
+    /// </summary>
+    private static HouseProgramView ShelfItem(HouseProgramListing listing, ProgramTemplateVersion version, ShelfFacts shelf)
+    {
+        var verdict = Evaluate(listing, version, null, shelf.TrainingOpen, shelf.Pass, shelf.Facts, shelf.Today);
+        return new HouseProgramView(
+            listing.Id,
+            listing.TemplateId,
+            version.Id,
+            version.NameSnapshot,
+            // TRN-042 (the lead's call L160): what the house wrote for trainees, never the builder's description.
+            listing.About,
+            listing.Suits,
+            listing.Promise,
+            listing.MinutesPerSession,
+            listing.Level,
+            listing.Place,
+            StartsHereNow(listing, version),
+            listing.RunName,
+            listing.RunPosition,
+            version.Weeks.Count,
+            verdict.Unit,
+            SampleWeek(version),
+            verdict.Maxes,
+            EquipmentOf(version, shelf.Kinds),
+            verdict.Code is null,
+            verdict.Code,
+            verdict.OpensOn,
+            verdict.LastStartDay,
+            shelf.Facts.Starts.Count(start => start.ListingId == listing.Id),
+            StartDaysOf(listing, version, shelf.Shortest));
+    }
+
+    /// <summary>
+    /// The shelf's pass, running program and finished program (TRN-034), the one helper the shelf and a program's page
+    /// both call. E5 (trainee plan CX20a1): a program whose every session is done is finished, never running, though it
+    /// keeps its days (TRN-013).
+    /// </summary>
+    private async Task<(HouseProgramPassView? Pass, HouseProgramRunningView? Running, HouseProgramFinishedView? Finished)> ShelfStandingAsync(
+        HouseProgramPlans.Pass? pass,
+        TraineeFacts facts,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var running = facts.Holding.FirstOrDefault(item => !item.IsFinished);
+        var finished = facts.Holding.FirstOrDefault(item => item.IsFinished);
+        return (
+            pass is null ? null : new HouseProgramPassView(pass.EnrollmentId, pass.Name, pass.StartDate, pass.EndDateExclusive),
+            running is null ? null : await RunningViewAsync(running, today, cancellationToken),
             finished is null ? null : new HouseProgramFinishedView(finished.Id, finished.Name, finished.EndDateExclusive));
     }
 
@@ -1466,4 +1507,13 @@ internal sealed partial class TrainingApplicationService
         IReadOnlyList<RecordedMax> Recorded,
         PreviousProgram? Previous,
         IReadOnlyList<OfferedEntry> Offered);
+
+    /// <summary>What the shelf's builder reads beside a listing and its version: the same for every program of one read.</summary>
+    private sealed record ShelfFacts(
+        bool TrainingOpen,
+        HouseProgramPlans.Pass? Pass,
+        TraineeFacts Facts,
+        Dictionary<Guid, HouseProgramEquipment> Kinds,
+        HouseProgramPlans.ShortestPlan? Shortest,
+        DateOnly Today);
 }

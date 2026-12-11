@@ -224,12 +224,7 @@ internal sealed partial class TrainingApplicationService
 
     /// <summary>Whether the trainee holds a try of the program, whatever became of it (the coachless plan's R15).</summary>
     private Task<bool> TriedAsync(Guid clientProfileId, Guid templateId, CancellationToken cancellationToken) =>
-        dbContext.WorkoutExecutions.AsNoTracking().AnyAsync(
-            item => item.ClientProfileId == clientProfileId &&
-                    item.SourceTemplateId == templateId &&
-                    item.SourceTemplateSessionId != null &&
-                    item.StarterFollowId == null,
-            cancellationToken);
+        TryWorkouts(clientProfileId, templateId).AnyAsync(cancellationToken);
 
     /// <summary>
     /// 409 <c>starter_session_done</c>, naming the session and the next one not done (by week, then place in the week),

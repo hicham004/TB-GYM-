@@ -724,3 +724,128 @@ public static class HouseProgramCodes
     /// <summary>Stop while a workout of the program is in progress (TRN-041, the lead's call L163).</summary>
     public const string WorkoutOpen = "program_workout_open";
 }
+
+/// <summary>What a program's page says of its weeks after the first (TRN-043, <see cref="HouseProgramLaterWeeks"/>).</summary>
+public enum HouseProgramLaterWeeksAnswer
+{
+    /// <summary>Every later week has week 1's sessions and lifts, and nothing says they get heavier.</summary>
+    SameLifts = 1,
+
+    /// <summary>The same sessions and lifts, and the program's own numbers rise every week.</summary>
+    SameLiftsHeavier = 2,
+
+    /// <summary>A later week holds another session or lift, or the same in another order.</summary>
+    Changes = 3,
+}
+
+/// <summary>
+/// <c>HouseProgramLaterWeeks</c> 1.0 (TRN-043, the trainee fix plan's CX20a5, the lead's call L171): one true word on a
+/// program's weeks after the first, read from its published version alone, so a page says "heavier" only where the
+/// program's own numbers say it. Pure and explainable: it reads, never works a weight out from a max.
+/// </summary>
+public static class HouseProgramLaterWeeks
+{
+    public const string Key = "HouseProgramLaterWeeks";
+
+    public const string Version = "1.0";
+
+    /// <summary>
+    /// None for a program of one week. <see cref="HouseProgramLaterWeeksAnswer.Changes"/> unless every later week has
+    /// week 1's sessions, by place, each with week 1's lifts in week 1's order. Then
+    /// <see cref="HouseProgramLaterWeeksAnswer.SameLiftsHeavier"/> where, from each week to the next, no lift's weight
+    /// falls, no lift changes its kind or unit, and at least one rises; else
+    /// <see cref="HouseProgramLaterWeeksAnswer.SameLifts"/>. A lift's weight in a week is read from its sets in that week
+    /// that are not warm-ups: the highest share where each is a share of the max, the highest typed weight where each is
+    /// a typed weight in one unit, and none otherwise (by RPE, last time + step, no load, a mix, or no such set).
+    /// </summary>
+    public static HouseProgramLaterWeeksAnswer? Of(ProgramTemplateVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        var weeks = version.Weeks.OrderBy(week => week.WeekNumber).ToArray();
+        if (weeks.Length <= 1)
+        {
+            return null;
+        }
+
+        var shapes = weeks.Select(Shape).ToArray();
+        if (shapes.Skip(1).Any(shape => !SameShape(shapes[0], shape)))
+        {
+            return HouseProgramLaterWeeksAnswer.Changes;
+        }
+
+        var lifts = shapes[0].SelectMany(session => session).Distinct().ToArray();
+        var weights = weeks.Select(week => WeightsOf(week, lifts)).ToArray();
+        for (var index = 1; index < weights.Length; index++)
+        {
+            var (before, after) = (weights[index - 1], weights[index]);
+            var rises = false;
+            foreach (var lift in lifts)
+            {
+                var (was, now) = (before[lift], after[lift]);
+                if (was.Kind != now.Kind || was.Unit != now.Unit || now.Value < was.Value)
+                {
+                    return HouseProgramLaterWeeksAnswer.SameLifts;
+                }
+
+                rises |= now.Value > was.Value;
+            }
+
+            if (!rises)
+            {
+                return HouseProgramLaterWeeksAnswer.SameLifts;
+            }
+        }
+
+        return HouseProgramLaterWeeksAnswer.SameLiftsHeavier;
+    }
+
+    /// <summary>A week's sessions by place, each its lifts in their order.</summary>
+    private static Guid[][] Shape(ProgramTemplateWeek week) =>
+        [.. week.Sessions.OrderBy(session => session.Position)
+            .Select(session => session.Exercises
+                .OrderBy(exercise => exercise.Position)
+                .ThenBy(exercise => exercise.Id)
+                .Select(exercise => exercise.ExerciseId)
+                .ToArray())];
+
+    private static bool SameShape(Guid[][] first, Guid[][] other) =>
+        first.Length == other.Length && first.Zip(other).All(pair => pair.First.SequenceEqual(pair.Second));
+
+    private static Dictionary<Guid, LiftWeight> WeightsOf(ProgramTemplateWeek week, Guid[] lifts)
+    {
+        var sets = week.Sessions
+            .SelectMany(session => session.Exercises)
+            .SelectMany(exercise => exercise.Sets
+                .Where(set => set.SetType != TrainingSetType.WarmUp)
+                .Select(set => (exercise.ExerciseId, Set: set)))
+            .ToLookup(item => item.ExerciseId, item => item.Set);
+        return lifts.ToDictionary(lift => lift, lift => WeightOf([.. sets[lift]]));
+    }
+
+    private static LiftWeight WeightOf(ProgramTemplateSet[] working)
+    {
+        if (working.Length > 0 &&
+            working.All(set => set.LoadStrategy == TrainingLoadStrategy.PercentageWorkingMax && set.PercentageWorkingMax is not null))
+        {
+            return new LiftWeight(LiftWeightKind.Share, null, working.Max(set => set.PercentageWorkingMax!.Value));
+        }
+
+        if (working.Length > 0 &&
+            working.All(set => set.LoadStrategy == TrainingLoadStrategy.Direct && set.DirectLoad is not null && set.LoadUnit is not null) &&
+            working.Select(set => set.LoadUnit).Distinct().Count() == 1)
+        {
+            return new LiftWeight(LiftWeightKind.Typed, working[0].LoadUnit, working.Max(set => set.DirectLoad!.Value));
+        }
+
+        return new LiftWeight(LiftWeightKind.None, null, 0m);
+    }
+
+    private enum LiftWeightKind
+    {
+        None = 1,
+        Share = 2,
+        Typed = 3,
+    }
+
+    private readonly record struct LiftWeight(LiftWeightKind Kind, TrainingLoadUnit? Unit, decimal Value);
+}

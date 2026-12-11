@@ -1940,7 +1940,8 @@ of a block the trainee started leaves it open (TRN-013), so it holds no days and
 (`HouseProgramStart` 1.2, TRN-041) a trainee stops a program they started, Start counts three starts a house day, and
 `running` also names `listingId` (null for a program not started from the list, such as a coach's on Max) and `version`,
 the program's own, which Stop sends, read in the same tagged query; the trainee's `description` is the listing's About,
-never the template's description (TRN-042).
+never the template's description (TRN-042). Since CX20a5 the shelf's item and a program's page's `program` (TRN-043)
+come from one builder, and `pass`, `running` and `finished` from one helper, so the two reads never differ.
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a
@@ -2066,7 +2067,9 @@ workout of one's own with no routine, and a workout exercise's source on an exer
 trainee's own live follow of that version, a try the first session of week 1, and the row in the house; the history
 triggers freeze the new columns; `UX_WorkoutExecutions_StarterSessionOnce` holds a follow's session once while running
 or finished and `UX_WorkoutExecutions_OneTryPerProgram` a try once a program, every status counted. Try Day A's server
-half waits for its button (CX20, the coachless plan's Q7).
+half waits for its button (CX20, the coachless plan's Q7). Since CX20a5 a program's page (TRN-043) lists a paid
+program's every week 1 session with its moves, by the same helper as the session's read, and says the day of the
+caller's try; the session's read stays as it is, so Day B of a paid program still answers 404 there before a start.
 The starter's days (CX11a3, the coachless plan's default 10). `GET /api/training/me/starter` reads the live follow
 (`StarterView`): each session of its version by week and place, with its `dayOffset`, the moves a start would take now,
 its state (`NotStarted`, `InProgress`, `Done`: this follow's workout of it decides, a discarded or removed one counting
@@ -2219,6 +2222,26 @@ what trainees read about it to 600 characters or fewer.") or for any other contr
 trainees read about it."). The trainee's `description` on the house's programs is the listing's About and never the
 template's description, which is written for the team: null while the house wrote none, on Free, Pro and Max alike. A
 coach's own programs keep their description; no screen writes an About before CX20b9.
+
+**TRN-043** A program's page (the trainee fix plan's CX20a5; the coachless review's L14 and L20; the lead's calls L169
+to L173). `GET /api/training/me/house-programs/{listingId}` (`GetMyHouseProgram`) reads one offered program for a current
+self-directed trainee of the house: 404 outside the house and for anyone else (a coach's client, a client the house
+invited; a trainee who left is refused 403 at the workspace), and 404 for a listing the shelf leaves out (withdrawn, its
+program archived or never published, of another space, of nothing). With Training closed it answers 200 with
+`isAllowed` false, the reason and every other field empty. Else it sends the house's `today` and `weekStartsOn`; the
+shelf's own `pass`, `running`, `finished`, `startDaysOfferId` and item for that listing (`program`, from the one builder
+the shelf calls, so no field can differ); `weekOne`, every session of week 1 of the latest published version by place
+(id, name, note, day) with each move built by the page before a session's own helper (the library's name now, `inUse`,
+demos, "How to do it", last time before the house's today and the guide, with `guideRule` and `guideVersion`), so Day B of
+a paid program reads here while its own session read stays 404; `laterWeeks` by `HouseProgramLaterWeeks` 1.0: null for
+one week, `Changes` unless every later week holds week 1's sessions by place with week 1's lifts in week 1's order,
+`SameLiftsHeavier` where from each week to the next no lift's weight falls or changes its kind or unit and one rises (a
+lift's weight in a week is the highest share of its working sets when each is a share of the max, the highest typed
+weight when each is typed in one unit, else none), `SameLifts` otherwise; and `tryDay`, null for a start-here program,
+else Day A (week 1's first session) with the house day the caller's earliest try of the program was started, whatever
+became of it (by the program, not its version, once a profile, L54), and the try's workout while it is in progress or
+finished, as the session's read sends it. The read writes nothing, logs only ids, and costs the same tagged queries
+whatever the week holds or how many weeks.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

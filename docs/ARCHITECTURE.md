@@ -545,7 +545,10 @@ page lists a program's workouts left open under a plan that stopped, finish-only
 Training read's `ClientProgramView.planClosed` reuses the closed-program check. Since CX20a3 (TRN-041, TRN-042,
 ADR 0046) the trainee stops a program at `/api/training/me/house-programs/started/{programId}/stop`, under Start's lock on
 the profile row, and a listing holds the About trainees read (`training."HouseProgramListings"."About"`, kept by
-`CK_HouseProgramListings_About`). A listing's facts and the shelf's one order
+`CK_HouseProgramListings_About`). Since CX20a5 (TRN-043) `/api/training/me/house-programs/{listingId}` reads one
+program's page: the shelf's item and standing from the builders the shelf calls, week 1 in full from the page before a
+session's own helper, Training's pure `HouseProgramLaterWeeks` 1.0 on the later weeks and Day A's try, in the same tagged
+queries whatever the program holds. A listing's facts and the shelf's one order
 (trainee plan CX19a, `HouseProgramRules.OrderShelf`) are Training's too, as is `StarterMatch` 1.0 (TRN-037), a pure rule
 with no route: Infrastructure composes it (CX13a's first run) from Training's listings and their latest versions and the
 person's answers, mapped by name from their own module. A trainee's own max (STR-021) is the Strength module's route

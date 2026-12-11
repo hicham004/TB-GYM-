@@ -375,6 +375,13 @@ public interface ITrainingApplicationService
     /// </summary>
     Task<HouseProgramsView?> GetHouseProgramsAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// A program's page (TRN-043, the trainee fix plan's CX20a5): the shelf's own item for one listing with the shelf's
+    /// pass, running and finished program, week 1 in full, one word on the later weeks and the caller's try of Day A. Null
+    /// outside the house, for anyone but a current self-directed trainee and for a listing the shelf leaves out.
+    /// </summary>
+    Task<HouseProgramPageView?> GetMyHouseProgramAsync(Guid listingId, CancellationToken cancellationToken);
+
     /// <summary>A self-directed trainee starts one of the house's programs under their Pro+ pass (TRN-034).</summary>
     Task<TrainingCommandResult> StartHouseProgramAsync(
         Guid listingId,
@@ -680,6 +687,57 @@ public sealed record HouseSessionExerciseView(
 
 /// <param name="StartedOn">The house day it was started, which is the day it is done (TRN-035).</param>
 public sealed record HouseSessionWorkoutView(Guid WorkoutExecutionId, WorkoutExecutionStatus Status, DateOnly StartedOn);
+
+/// <summary>
+/// A program's page (TRN-043, the trainee fix plan's CX20a5; the coachless plan's 3.5): one read by listing for a current
+/// self-directed trainee of the house. <c>Program</c> is the shelf's own item for the listing, built by the same code, and
+/// <c>Pass</c>, <c>Running</c>, <c>Finished</c> and <c>StartDaysOfferId</c> are the shelf's (TRN-034), so nothing here can
+/// differ from it. <c>WeekOne</c> is every session of week 1 of the latest published version, by place, each move as the
+/// page before a session reads it; <c>LaterWeeks</c> is <c>HouseProgramLaterWeeks</c> 1.0's word on the weeks after it
+/// (null for a program of one week); <c>TryDay</c> is Day A and the caller's try of it (null for a start-here program,
+/// which is followed and never tried). With Training closed it carries the reason and nothing else (the lead's call L170).
+/// </summary>
+/// <param name="Today">The house's day.</param>
+/// <param name="WeekStartsOn">The first day of the house's week.</param>
+/// <param name="GuideRule">The guide each move carries (<c>SessionGuide</c>), as the page before a session sends it.</param>
+public sealed record HouseProgramPageView(
+    bool IsAllowed,
+    string AccessReason,
+    DateOnly? Today,
+    DayOfWeek? WeekStartsOn,
+    HouseProgramPassView? Pass,
+    HouseProgramRunningView? Running,
+    HouseProgramFinishedView? Finished,
+    Guid? StartDaysOfferId,
+    HouseProgramView? Program,
+    IReadOnlyList<HouseProgramPageSessionView> WeekOne,
+    HouseProgramLaterWeeksAnswer? LaterWeeks,
+    string? GuideRule,
+    int? GuideVersion,
+    HouseProgramTryView? TryDay);
+
+/// <summary>A session of week 1 on a program's page (TRN-043), its moves as the page before a session reads them.</summary>
+/// <param name="Note">The session's own note.</param>
+/// <param name="DayOffset">The program's own day for it, counted from its week's first day.</param>
+public sealed record HouseProgramPageSessionView(
+    Guid SessionId,
+    string Name,
+    string? Note,
+    int DayOffset,
+    IReadOnlyList<HouseSessionExerciseView> Exercises);
+
+/// <summary>
+/// Day A of a program and the caller's try of it (TRN-043, the lead's call L172): the facts alone. Whether a try can
+/// start now stays the page before a session's answer and the start's own.
+/// </summary>
+/// <param name="SessionId">Week 1's first session, the one a try starts from.</param>
+/// <param name="TriedOn">The house day the caller's earliest try of this program was started, whatever became of it.</param>
+/// <param name="Workout">The try's workout while it is in progress or finished, as the page before a session sends it.</param>
+public sealed record HouseProgramTryView(
+    Guid SessionId,
+    string Name,
+    DateOnly? TriedOn,
+    HouseSessionWorkoutView? Workout);
 
 /// <summary>
 /// The house's programs for a self-directed trainee (TRN-034). <c>Pass</c> is the Pro+ plan that grants today (none
