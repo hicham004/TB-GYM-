@@ -1133,6 +1133,7 @@ public sealed partial class GymDbContext(
         RejectAppendOnlyMutations<LegalConsentAcceptance>("Legal consent acceptances are append-only.");
         RejectAppendOnlyMutations<AccountClosure>("Account closures are append-only.");
         RejectAppendOnlyMutations<HouseProgramStart>("Programs started from the house's list are append-only.");
+        RejectAppendOnlyMutations<TraineeOfferAnswer>("Answers to TB Gym's offers are append-only.");
         RejectLegalDocumentWordChanges();
         RejectCoachCertificateLineMutations();
         RejectAppendOnlyMutations<StrengthMaxRecord>("Strength max history is append-only.");

@@ -508,6 +508,23 @@ public static class HouseProgramRules
             .ToArray();
     }
 
+    /// <summary>
+    /// The program after TB Gym's starter (TRN-047, the trainee fix plan's CX21a, the lead's call L254): the first entry of
+    /// the shelf's one order (<see cref="OrderShelf"/>'s list) that does not start here, is in no run or is its run's first
+    /// block, and whose place is the starter's or is not set on one of the two; null with none. The starter's offer, the
+    /// starter's finish and Today's card that day all name this one program.
+    /// </summary>
+    public static HouseProgramShelfEntry? AfterStarter(
+        IEnumerable<HouseProgramShelfEntry> shelfInOrder,
+        HouseProgramPlace? starterPlace)
+    {
+        ArgumentNullException.ThrowIfNull(shelfInOrder);
+        return shelfInOrder.FirstOrDefault(entry =>
+            !entry.StartsHere &&
+            (entry.RunKey is null || entry.RunPosition is null or 1) &&
+            (entry.Place is null || starterPlace is null || entry.Place == starterPlace));
+    }
+
     private static int ShelfTier(HouseProgramShelfEntry first) =>
         first.StartsHere && first.RunKey is null ? 0 : first.ShelfOrder is not null ? 1 : 2;
 

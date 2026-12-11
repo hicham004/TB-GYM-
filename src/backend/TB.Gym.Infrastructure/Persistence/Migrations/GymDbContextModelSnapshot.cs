@@ -13374,6 +13374,64 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.ToTable("StarterFollowPauses", "training");
                 });
 
+            modelBuilder.Entity("TB.Gym.Modules.Training.TraineeOfferAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("AnsweredOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ClientProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex(new[] { "TenantId", "ClientProfileId", "Kind", "SubjectId", "AnsweredOn" }, "UX_TraineeOfferAnswers_OneADay")
+                        .IsUnique();
+
+                    b.ToTable("TraineeOfferAnswers", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_TraineeOfferAnswers_Kind", "\"Kind\" IN ('ProOn', 'AfterStarter', 'Stall')");
+                        });
+                });
+
             modelBuilder.Entity("TB.Gym.Modules.Training.TrainingMesocycle", b =>
                 {
                     b.Property<Guid>("Id")
@@ -16895,6 +16953,16 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.HasOne("TB.Gym.Modules.Training.StarterFollow", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "StarterFollowId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Training.TraineeOfferAnswer", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Clients.ClientProfile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClientProfileId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

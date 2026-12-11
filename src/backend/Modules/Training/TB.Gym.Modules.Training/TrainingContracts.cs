@@ -382,6 +382,22 @@ public interface ITrainingApplicationService
     /// </summary>
     Task<HouseProgramPageView?> GetMyHouseProgramAsync(Guid listingId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// TB Gym's one offer from the trainee's log (TRN-047, the trainee fix plan's CX21a): Pro on, the program after the
+    /// starter, or a stalled lift (`TraineeOffers` 1.0). Null outside the house and for anyone but its current self-directed
+    /// trainee.
+    /// </summary>
+    Task<TraineeOffersView?> GetMyOffersAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// "Not interested" to one of TB Gym's offers (TRN-049, the trainee fix plan's CX21a), kept as a kind, a subject and the
+    /// house's day; the same answer again that day writes nothing more.
+    /// </summary>
+    Task<TrainingCommandResult> DeclineMyOfferAsync(
+        string kind,
+        Guid subjectId,
+        CancellationToken cancellationToken);
+
     /// <summary>A self-directed trainee starts one of the house's programs under their Pro+ pass (TRN-034).</summary>
     Task<TrainingCommandResult> StartHouseProgramAsync(
         Guid listingId,
@@ -754,6 +770,59 @@ public sealed record HouseProgramsView(
     IReadOnlyList<HouseProgramView> Programs,
     Guid? StartDaysOfferId,
     HouseProgramFinishedView? Finished);
+
+/// <summary>
+/// TB Gym's one offer from the trainee's log (TRN-047, the trainee fix plan's CX21a), as Today reads it when it opens:
+/// <c>Rule</c> and <c>RuleVersion</c> are `TraineeOffers` 1.0, and <c>Offer</c> is null or the one offer that stands. With
+/// Training closed to them <c>IsAllowed</c> is false and no offer is sent; on Max, and on no tier, no offer either. The read
+/// writes nothing and logs nothing.
+/// </summary>
+public sealed record TraineeOffersView(
+    bool IsAllowed,
+    string AccessReason,
+    DateOnly Today,
+    string Rule,
+    string RuleVersion,
+    TraineeOfferView? Offer);
+
+/// <summary>
+/// One offer: its kind, the subject "Not interested" names (the Pro plan's enrollment, the program's listing, or the
+/// exercise) and the one part its kind fills.
+/// </summary>
+public sealed record TraineeOfferView(
+    TraineeOfferKind Kind,
+    Guid SubjectId,
+    TraineeProOnOfferView? ProOn,
+    TraineeAfterStarterOfferView? AfterStarter,
+    TraineeStallOfferView? Stall);
+
+/// <param name="LastDay">The Pro plan's last day: its exclusive end less a day.</param>
+public sealed record TraineeProOnOfferView(DateOnly LastDay);
+
+/// <param name="StarterFinished">The followed starter is finished, so it may be run again (CX21b1 links it only then).</param>
+/// <param name="ListingId">The program's listing, for its page.</param>
+/// <param name="ProgramName">Its name as the shelf reads it (its latest published version's).</param>
+/// <param name="DaysAWeek">The distinct days of its week 1 that hold a session.</param>
+public sealed record TraineeAfterStarterOfferView(
+    bool StarterFinished,
+    Guid ListingId,
+    string ProgramName,
+    int Weeks,
+    int DaysAWeek,
+    HouseProgramLevel? Level);
+
+/// <param name="ExerciseName">The lift under the library's name now.</param>
+/// <param name="Repetitions">The set `LiftStall` named: its reps.</param>
+/// <param name="Load">That set's load, in <paramref name="Unit"/>.</param>
+/// <param name="Rule">`LiftStall`.</param>
+public sealed record TraineeStallOfferView(
+    Guid ExerciseId,
+    string ExerciseName,
+    int Repetitions,
+    decimal Load,
+    TrainingLoadUnit Unit,
+    string Rule,
+    string RuleVersion);
 
 public sealed record HouseProgramPassView(
     Guid EnrollmentId,
@@ -2363,22 +2432,43 @@ public sealed record RemoveWorkoutRoutineRequest(uint Version);
 /// <param name="Limit">The most they may keep now: the house's number on Free, 50 under a paid plan.</param>
 /// <param name="IsFreeLimit">The limit is Free's, so a screen can say "Free keeps {n} routines".</param>
 /// <param name="CanSave">Another routine may be saved now: fewer are kept than the limit.</param>
+/// <param name="PaidLimit">
+/// What a paid plan keeps (the trainee fix plan's CX21a, the lead's call L259), on every plan, so a screen says "Pro keeps
+/// 50" without typing a number.
+/// </param>
 public sealed record WorkoutRoutinesView(
     IReadOnlyList<WorkoutRoutineView> Routines,
     int Limit,
     bool IsFreeLimit,
-    bool CanSave);
+    bool CanSave,
+    int PaidLimit);
 
 /// <param name="LastStartedOn">
 /// The house's day a workout was last started from it (TRN-035's day), one discarded or removed left out; null when none.
 /// </param>
 /// <param name="Version">The version a change or removal sends back.</param>
+/// <param name="Best">
+/// The strongest set of the routine's first exercise in use that the trainee lifted with a weight, in the unit lifted
+/// most recently (the trainee fix plan's CX21a, the lead's call L260); null with none.
+/// </param>
 public sealed record WorkoutRoutineView(
     Guid RoutineId,
     string Name,
     uint Version,
     IReadOnlyList<WorkoutRoutineExerciseView> Exercises,
-    DateOnly? LastStartedOn);
+    DateOnly? LastStartedOn,
+    WorkoutRoutineBestView? Best);
+
+/// <summary>
+/// A routine's best (TRN-036, TRN-019): one counted weighted set, the strongest by `SetStrength` 1, the heavier on a tie,
+/// under the library's name now.
+/// </summary>
+public sealed record WorkoutRoutineBestView(
+    Guid ExerciseId,
+    string ExerciseName,
+    int Repetitions,
+    decimal Load,
+    TrainingLoadUnit Unit);
 
 /// <param name="ExerciseName">The library's name for it now.</param>
 /// <param name="Sets">The empty sets it starts with.</param>

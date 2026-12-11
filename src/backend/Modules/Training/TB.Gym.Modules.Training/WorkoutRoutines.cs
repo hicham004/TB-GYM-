@@ -98,12 +98,16 @@ public static class WorkoutRoutineRule
             ? null
             : onFree ? Math.Min(routinesOnFree.Value, MaximumPerTrainee) : MaximumPerTrainee;
 
-    /// <summary>The refusal of a save past the ceiling: Free's words on Free, the plain limit under a paid plan.</summary>
+    /// <summary>
+    /// The refusal of a save past the ceiling: Free's words on Free, ending with what a paid plan keeps (the trainee fix
+    /// plan's CX21a, the lead's call L259), so a save refused in a race reads as the screen does; the plain limit under a
+    /// paid plan.
+    /// </summary>
     public static string LimitRefusal(int ceiling, bool onFree) =>
         onFree
             ? ceiling == 1
-                ? "Free keeps 1 routine. Remove it to save another."
-                : $"Free keeps {ceiling} routines. Remove one to save another."
+                ? $"Free keeps 1 routine. Remove it to save another. Pro keeps {MaximumPerTrainee}."
+                : $"Free keeps {ceiling} routines. Remove one to save another. Pro keeps {MaximumPerTrainee}."
             : $"You can keep {ceiling} routines. Remove one to save another.";
 }
 

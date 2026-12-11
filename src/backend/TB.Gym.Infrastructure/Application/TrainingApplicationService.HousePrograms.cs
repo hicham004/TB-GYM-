@@ -966,24 +966,7 @@ internal sealed partial class TrainingApplicationService
                     false)
                 : new TraineeStart(row.ListingId, row.RunKey, row.RunPosition, row.StartDate, row.EndDateExclusive, row.ProgramCancelled))
             .ToArray();
-        var stranded = await StrandedProgramsAsync(clientProfileId, today, cancellationToken);
-        // The programs that hold their dates (TRN-011, TRN-013): a cancelled one alone frees them, and Start closes a
-        // block whose pass was cancelled unless a workout of it is still open.
-        var holding = (await dbContext.TrainingMesocycles.AsNoTracking()
-                .Where(item => item.ClientProfileId == clientProfileId && item.Kind == MesocycleKind.Primary &&
-                    item.BlocksPrimaryOverlap && item.EndDateExclusive > today)
-                .OrderBy(item => item.StartDate).ThenBy(item => item.Id)
-                .Select(item => new { item.Id, item.Name, item.StartDate, item.EndDateExclusive, item.Status })
-                .ToListAsync(cancellationToken))
-            .Where(item => !stranded.TryGetValue(item.Id, out var hasOpenWorkout) || hasOpenWorkout)
-            .Select(item => new HoldingProgram(
-                item.Id,
-                item.Name,
-                item.StartDate,
-                item.EndDateExclusive,
-                stranded.ContainsKey(item.Id),
-                item.Status == MesocycleStatus.Completed))
-            .ToArray();
+        var holding = await HoldingProgramsAsync(clientProfileId, today, cancellationToken);
         var offered = await dbContext.HouseProgramListings.AsNoTracking()
             .Where(item => item.IsOffered)
             .Select(item => new OfferedEntry(item.Id, item.RunKey, item.RunPosition))
@@ -1001,6 +984,33 @@ internal sealed partial class TrainingApplicationService
     }
 
     private static DateOnly Earlier(DateOnly first, DateOnly second) => first <= second ? first : second;
+
+    /// <summary>
+    /// The programs that hold their dates (TRN-011, TRN-013), in two queries: a cancelled one alone frees them, and Start
+    /// closes a block whose pass was cancelled unless a workout of it is still open. A finished one keeps its days.
+    /// </summary>
+    private async Task<HoldingProgram[]> HoldingProgramsAsync(
+        Guid clientProfileId,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var stranded = await StrandedProgramsAsync(clientProfileId, today, cancellationToken);
+        return (await dbContext.TrainingMesocycles.AsNoTracking()
+                .Where(item => item.ClientProfileId == clientProfileId && item.Kind == MesocycleKind.Primary &&
+                    item.BlocksPrimaryOverlap && item.EndDateExclusive > today)
+                .OrderBy(item => item.StartDate).ThenBy(item => item.Id)
+                .Select(item => new { item.Id, item.Name, item.StartDate, item.EndDateExclusive, item.Status })
+                .ToListAsync(cancellationToken))
+            .Where(item => !stranded.TryGetValue(item.Id, out var hasOpenWorkout) || hasOpenWorkout)
+            .Select(item => new HoldingProgram(
+                item.Id,
+                item.Name,
+                item.StartDate,
+                item.EndDateExclusive,
+                stranded.ContainsKey(item.Id),
+                item.Status == MesocycleStatus.Completed))
+            .ToArray();
+    }
 
     /// <summary>
     /// A trainee's started blocks whose Pro+ pass was cancelled while they still hold days (not cancelled, not finished,

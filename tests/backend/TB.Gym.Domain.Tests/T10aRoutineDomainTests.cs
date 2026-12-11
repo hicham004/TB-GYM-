@@ -65,8 +65,13 @@ public sealed class T10aRoutineDomainTests
         Assert.AreEqual((int?)50, WorkoutRoutineRule.Ceiling(50, onFree: true));
         Assert.AreEqual((int?)50, WorkoutRoutineRule.Ceiling(80, onFree: true), "Free never keeps more than a paid plan.");
 
-        Assert.AreEqual("Free keeps 3 routines. Remove one to save another.", WorkoutRoutineRule.LimitRefusal(3, onFree: true));
-        Assert.AreEqual("Free keeps 1 routine. Remove it to save another.", WorkoutRoutineRule.LimitRefusal(1, onFree: true));
+        // CX21a (the lead's call L259): Free's words end with what a paid plan keeps; the paid sentence is unchanged.
+        Assert.AreEqual(
+            "Free keeps 3 routines. Remove one to save another. Pro keeps 50.",
+            WorkoutRoutineRule.LimitRefusal(3, onFree: true));
+        Assert.AreEqual(
+            "Free keeps 1 routine. Remove it to save another. Pro keeps 50.",
+            WorkoutRoutineRule.LimitRefusal(1, onFree: true));
         Assert.AreEqual("You can keep 50 routines. Remove one to save another.", WorkoutRoutineRule.LimitRefusal(50, onFree: false));
         Assert.AreEqual(
             (50, 40, 20),

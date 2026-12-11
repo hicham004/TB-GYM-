@@ -51,7 +51,10 @@ internal sealed partial class TrainingApplicationService
         return new TraineeToday(program, starter, finished);
     }
 
-    /// <summary>The trainee's live follow of the starter, its program's name and its listing's minutes; null with none.</summary>
+    /// <summary>
+    /// The trainee's live follow of the starter, its program's name and its listing's minutes and place (the offer after the
+    /// starter reads the place, CX21a); null with none.
+    /// </summary>
     private Task<LiveStarterFollow?> LiveStarterFollowAsync(Guid clientProfileId, CancellationToken cancellationToken) =>
         (from follow in dbContext.StarterFollows.AsNoTracking()
          join version in dbContext.ProgramTemplateVersions.AsNoTracking()
@@ -60,7 +63,11 @@ internal sealed partial class TrainingApplicationService
              on new { follow.TenantId, Id = follow.ListingId } equals new { listing.TenantId, listing.Id } into listings
          from listing in listings.DefaultIfEmpty()
          where follow.ClientProfileId == clientProfileId && follow.EndedAtUtc == null
-         select new LiveStarterFollow(follow, version.NameSnapshot, listing == null ? null : listing.MinutesPerSession))
+         select new LiveStarterFollow(
+             follow,
+             version.NameSnapshot,
+             listing == null ? null : listing.MinutesPerSession,
+             listing == null ? null : listing.Place))
         .TagWith(StarterDayFollowTag)
         .SingleOrDefaultAsync(cancellationToken);
 

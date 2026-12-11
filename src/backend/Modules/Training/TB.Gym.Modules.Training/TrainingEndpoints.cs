@@ -648,6 +648,37 @@ public static class TrainingEndpoints
         .Produces(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // TB Gym's one offer from the trainee's log and "Not interested" (TRN-047, TRN-049, the trainee fix plan's CX21a). Not
+        // found outside the house and for anyone but its current self-directed trainee; the write is not found on Max too.
+        client.MapGet("/offers", async (
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            var offers = await service.GetMyOffersAsync(cancellationToken);
+            return offers is null ? Results.NotFound() : Results.Ok(offers);
+        })
+        .WithName("GetMyOffers")
+        .Produces<TraineeOffersView>()
+        .Produces(StatusCodes.Status404NotFound);
+
+        client.MapPut("/offers/{kind}/{subjectId:guid}/not-interested", async (
+            string kind,
+            Guid subjectId,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            var result = await service.DeclineMyOfferAsync(kind, subjectId, cancellationToken);
+            return result.Status == TrainingCommandStatus.Success ? Results.NoContent() : ToResult(result);
+        })
+        .WithName("DeclineMyOffer")
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
         // The trainee follows TB Gym's starter, the program marked Start here, with no plan, and stops it (TRN-038,
         // trainee plan CX11a1). Not found outside the house and for anyone but its own self-directed trainee. Since CX11a3
         // both answer with the starter's read, as every change of the follow's days does.

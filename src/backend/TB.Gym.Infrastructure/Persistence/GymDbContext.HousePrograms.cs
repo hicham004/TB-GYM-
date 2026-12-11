@@ -17,6 +17,8 @@ public sealed partial class GymDbContext
 
     public DbSet<StarterFollowMove> StarterFollowMoves => Set<StarterFollowMove>();
 
+    public DbSet<TraineeOfferAnswer> TraineeOfferAnswers => Set<TraineeOfferAnswer>();
+
     /// <summary>
     /// The house's programs for its trainees (TRN-034, notes plan N9c3): the Training module's, tenant-owned like any
     /// other row and kept in the house alone by a trigger. A listing is a mutable setting with a row version; a start
@@ -24,7 +26,9 @@ public sealed partial class GymDbContext
     /// TB Gym's starter (TRN-038, trainee plan CX11a1) names an offered start-here listing and a published version of its
     /// program; a trigger keeps it in the house, lets a live one change only its first day and its end, and freezes an
     /// ended one. A follow's paused weeks and moved days (trainee plan CX11a3) are kept beside it as dates alone, one a week
-    /// and one a session; a trigger keeps them in the house and freezes them once the follow ends.
+    /// and one a session; a trigger keeps them in the house and freezes them once the follow ends. A trainee's "Not
+    /// interested" to one of TB Gym's offers (TRN-049, trainee plan CX21a) is an append-only row of a kind, a subject and a
+    /// house day, one a day for each, kept in the house by a trigger.
     /// </summary>
     private void ConfigureHousePrograms(ModelBuilder builder)
     {
@@ -196,6 +200,27 @@ public sealed partial class GymDbContext
                 .WithMany()
                 .HasForeignKey(item => new { item.TenantId, item.StarterFollowId })
                 .HasPrincipalKey(follow => new { follow.TenantId, follow.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            ConfigureTenantEntity(entity);
+        });
+
+        builder.Entity<TraineeOfferAnswer>(entity =>
+        {
+            entity.ToTable("TraineeOfferAnswers", "training", table =>
+                table.HasCheckConstraint(
+                    "CK_TraineeOfferAnswers_Kind",
+                    "\"Kind\" IN ('ProOn', 'AfterStarter', 'Stall')"));
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Kind).HasConversion<string>().HasMaxLength(16);
+            entity.Property(item => item.AnsweredOn).HasColumnType("date");
+            entity.HasIndex(
+                    item => new { item.TenantId, item.ClientProfileId, item.Kind, item.SubjectId, item.AnsweredOn },
+                    DatabaseConstraintNames.OneTraineeOfferAnswerADay)
+                .IsUnique();
+            entity.HasOne<ClientProfile>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
+                .HasPrincipalKey(client => new { client.TenantId, client.Id })
                 .OnDelete(DeleteBehavior.Restrict);
             ConfigureTenantEntity(entity);
         });

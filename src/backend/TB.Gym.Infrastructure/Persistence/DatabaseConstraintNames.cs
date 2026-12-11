@@ -119,6 +119,13 @@ internal static class DatabaseConstraintNames
     public const string OneStarterMovePerSession =
         "UX_StarterFollowMoves_OneASession";
 
+    /// <summary>
+    /// A trainee's "Not interested" to one offer's subject is kept once a house day (TRN-049, trainee plan CX21a): the same
+    /// answer again that day, or two at once, leaves one row and answers 204.
+    /// </summary>
+    public const string OneTraineeOfferAnswerADay =
+        "UX_TraineeOfferAnswers_OneADay";
+
     /// <summary>The guard a follow's paused week and moved day pass (TRN-038, CX11a3), named in its refusals.</summary>
     public const string StarterFollowDayGuard =
         "guard_starter_follow_day";

@@ -319,8 +319,8 @@ internal sealed partial class TrainingApplicationService
             : StarterWeekInputOf(follow, facts, today, weekStartsOn, TraineeAnswersRule.FromBits(client.TrainingDays));
     }
 
-    /// <summary>The trainee's live follow of the starter, its program's name and its listing's minutes.</summary>
-    private sealed record LiveStarterFollow(StarterFollow Follow, string Name, int? Minutes);
+    /// <summary>The trainee's live follow of the starter, its program's name and its listing's minutes and place.</summary>
+    private sealed record LiveStarterFollow(StarterFollow Follow, string Name, int? Minutes, HouseProgramPlace? Place);
 
     /// <summary>The live follow on the house's day, as `StarterWeek` 2.0 read it.</summary>
     private sealed record StarterToday(LiveStarterFollow Live, StarterFacts Facts, StarterWeekInput Input, StarterWeekReading Reading)

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
+using TB.Gym.Infrastructure.Application;
 using TB.Gym.Infrastructure.Security;
 using TB.Gym.Modules.Clients;
 using TB.Gym.Modules.Training;
@@ -14,8 +15,9 @@ namespace TB.Gym.Api.IntegrationTests;
 /// The trainee fix plan's T10a (TRN-036, decision D9) through its routes: a trainee of the house saves a finished
 /// workout of their own as a routine, renames it, gives it another workout's exercises, deletes it and starts a workout
 /// from it, which takes its name; a workout of one's own takes a name at its finish. The house's setting switches
-/// routines on and caps them on Free; under a paid plan the ceiling is 50, and when it ends every routine stays. Every
-/// name and address here is invented.
+/// routines on and caps them on Free; under a paid plan the ceiling is 50, and when it ends every routine stays. Since
+/// CX21a the read says what Pro keeps and each routine's best set, in one grouped query. Every name and address here is
+/// invented.
 /// </summary>
 public sealed partial class Phase3TrainingWorkflowTests
 {
@@ -292,10 +294,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         await T10aSavedAsync(client, "Routine 2", from);
 
         // On Free, the third is refused in Free's words and nothing is stored.
-        var freeFull = ("routine_limit", "Free keeps 2 routines. Remove one to save another.");
+        var freeFull = ("routine_limit", "Free keeps 2 routines. Remove one to save another. Pro keeps 50.");
         Assert.AreEqual(freeFull, await A7ConflictAsync(await T10aSaveAsync(client, "Routine 3", from)));
         var list = await T10aListAsync(client);
-        Assert.AreEqual((2, 2, true, false), (list.Routines.Count, list.Limit, list.IsFreeLimit, list.CanSave));
+        Assert.AreEqual((2, 2, true, false, 50), (list.Routines.Count, list.Limit, list.IsFreeLimit, list.CanSave, list.PaidLimit));
 
         // A Pro+ plan booked and not yet paid leaves the trainee on Free.
         var proPlus = await N9b1FProductAsync(house.Owner, "Pro+ Programs", 4, 45m, "ProPlus");
@@ -305,8 +307,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         // Paid: the ceiling is fifty, and past it the plain limit is refused.
         await A7PayAsync(house.Owner, plan.Id, 45m, today, Guid.NewGuid());
         list = await T10aListAsync(client);
-        Assert.AreEqual((50, false, true), (list.Limit, list.IsFreeLimit, list.CanSave));
-        for (var number = 3; number <= WorkoutRoutineRule.MaximumPerTrainee; number++)
+        Assert.AreEqual((50, false, true, 50), (list.Limit, list.IsFreeLimit, list.CanSave, list.PaidLimit));
+        for (var number = 3;number <= WorkoutRoutineRule.MaximumPerTrainee; number++)
         {
             await T10aSavedAsync(client, $"Routine {number}", from);
         }
@@ -336,7 +338,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(await T10aRemoveAsync(client, list.Routines[0].RoutineId, list.Routines[0].Version), HttpStatusCode.NoContent);
         await N9a1SettingAsync(house.Admin, T10aSetting, "1");
         Assert.AreEqual(
-            ("routine_limit", "Free keeps 1 routine. Remove it to save another."),
+            ("routine_limit", "Free keeps 1 routine. Remove it to save another. Pro keeps 50."),
             await A7ConflictAsync(await T10aSaveAsync(client, "Routine 51", from)));
         Assert.AreEqual(49L, await Phase6CountAsync(
             RequiredDatabaseConnection,
@@ -513,7 +515,7 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         await AssertStatusAsync(first, HttpStatusCode.OK);
         Assert.AreEqual(
-            ("routine_limit", "Free keeps 2 routines. Remove one to save another."),
+            ("routine_limit", "Free keeps 2 routines. Remove one to save another. Pro keeps 50."),
             await A7ConflictAsync(second));
         CollectionAssert.AreEqual(
             T10aRaceKept,
@@ -573,7 +575,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var done = await T9bFinishedOwnAsync(client, new N9b2ALift(library.Squat.Id, [new N9b2ADone(5, 100m)]));
         var from = done.Own!.WorkoutExecutionId;
         await T10aSavedAsync(client, "Routine 1", from);
-        var freeFull = ("routine_limit", "Free keeps 1 routine. Remove it to save another.");
+        var freeFull = ("routine_limit", "Free keeps 1 routine. Remove it to save another. Pro keeps 50.");
 
         // Booked and part paid: still Free (SUB-008).
         var untiered = await N9b1FProductAsync(house.Owner, "Strength Coaching", 4, 30m, houseTier: null);
@@ -634,6 +636,71 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((heavy.WorkoutExecutionId, "Heavy day"), (overview.LastWorkout!.SubjectId, overview.LastWorkout.Title));
         var row = await B4aRowAsync(house.Coach!, ranaId);
         Assert.AreEqual((CoachActivityKind.WorkoutCompleted, "Heavy day"), (row.LastActivityKind, row.LastActivityTitle));
+    }
+
+    [TestMethod]
+    public async Task CX21aEachRoutineCarriesTheBestSetOfItsFirstLiftedExerciseInOneQuery()
+    {
+        var dayZero = N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("t10a-best", withCoach: true, withExercise: false);
+        var library = await N9b1PLibraryAsync(house.Coach!);
+        using var dalia = await N9a1TraineeAsync(house.TenantId, "t10a-best-dalia@example.test", address: "203.0.113.231");
+        using var omar = await N9a1TraineeAsync(house.TenantId, "t10a-best-omar@example.test", "Omar", "Aziz", address: "203.0.113.232");
+        var client = dalia.Client;
+        await N9a1SettingAsync(house.Admin, T10aSetting, "5");
+
+        // The hold with no weight first, then the squat: 100 kg × 5 is stronger than 90 kg × 8 (SetStrength 1).
+        N9b1FSetHouseDay(dayZero.AddDays(1));
+        await T12aFinishedOwnAsync(client, (library.Hold.Id, [(30, null)]), (library.Squat.Id, [(8, 90m), (5, 100m)]));
+        var squatRoutine = await T10aSavedAsync(client, "Hold then squat", await CX21aNewestWorkoutAsync(client));
+
+        // Nothing lifted with a weight: no best.
+        N9b1FSetHouseDay(dayZero.AddDays(2));
+        await T12aFinishedOwnAsync(client, (library.Hold.Id, [(40, null)]));
+        var holdRoutine = await T10aSavedAsync(client, "Hold", await CX21aNewestWorkoutAsync(client));
+
+        // The raise in kilograms, then in pounds: the best is read in pounds, the unit lifted last.
+        N9b1FSetHouseDay(dayZero.AddDays(3));
+        await T12aFinishedOwnAsync(client, (library.Raise.Id, [(12, 10m)]));
+        N9b1FSetHouseDay(dayZero.AddDays(4));
+        await CX42aFinishedInPoundsAsync(client, library.Raise.Id, 10, 20m);
+        var raiseRoutine = await T10aSavedAsync(client, "Raise", await CX21aNewestWorkoutAsync(client));
+
+        // Another trainee's heavier squat never counts.
+        await T12aFinishedOwnAsync(omar.Client, (library.Squat.Id, [(5, 200m)]));
+
+        RequiredTodayQueryCounter.Reset();
+        var list = await T10aListAsync(client);
+        Assert.AreEqual(
+            (1, 0),
+            (RequiredTodayQueryCounter.ReadsTagged(WorkoutRecordsReader.BestsTag).Commands, RequiredTodayQueryCounter.ReadsTagged(WorkoutRecordsReader.RecentSetsTag).Commands),
+            "One grouped query for the three routines' bests.");
+        Assert.AreEqual(50, list.PaidLimit);
+        var bests = list.Routines.ToDictionary(item => item.RoutineId, item => item.Best);
+        Assert.AreEqual(
+            new WorkoutRoutineBestView(library.Squat.Id, "Back Squat", 5, 100m, TrainingLoadUnit.Kilogram),
+            bests[squatRoutine.RoutineId]);
+        Assert.IsNull(bests[holdRoutine.RoutineId]);
+        Assert.AreEqual(
+            new WorkoutRoutineBestView(library.Raise.Id, "Élévations latérales", 10, 20m, TrainingLoadUnit.Pound),
+            bests[raiseRoutine.RoutineId]);
+
+        // A save answers with its best too; with one routine left, still one query.
+        Assert.AreEqual(bests[squatRoutine.RoutineId], squatRoutine.Best);
+        foreach (var removed in new[] { holdRoutine, raiseRoutine })
+        {
+            await AssertStatusAsync(await T10aRemoveAsync(client, removed.RoutineId, removed.Version), HttpStatusCode.NoContent);
+        }
+
+        RequiredTodayQueryCounter.Reset();
+        var one = await T10aListAsync(client);
+        Assert.AreEqual(1, RequiredTodayQueryCounter.ReadsTagged(WorkoutRecordsReader.BestsTag).Commands);
+        Assert.AreEqual(bests[squatRoutine.RoutineId], one.Routines.Single().Best);
+
+        // No routine: no query.
+        RequiredTodayQueryCounter.Reset();
+        Assert.IsEmpty((await T10aListAsync(omar.Client)).Routines);
+        Assert.AreEqual(0, RequiredTodayQueryCounter.ReadsTagged(WorkoutRecordsReader.BestsTag).Commands);
     }
 
     [TestMethod]
@@ -700,6 +767,10 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static Task<WorkoutRoutinesView> T10aListAsync(HttpClient client) =>
         ReadSliceAsync<WorkoutRoutinesView>(client, T10aRoutinesUrl);
+
+    /// <summary>The id of the newest workout on history's first page.</summary>
+    private static async Task<Guid> CX21aNewestWorkoutAsync(HttpClient client) =>
+        (await ReadSliceAsync<ClientWorkoutHistoryPage>(client, "/api/training/me/history")).Items[0].WorkoutExecutionId;
 
     /// <summary>A routine as read, whole: its id, name, version, exercises and the day it was last started.</summary>
     private static string T10aRead(WorkoutRoutineView routine) =>

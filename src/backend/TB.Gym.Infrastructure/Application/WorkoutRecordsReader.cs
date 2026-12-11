@@ -25,6 +25,14 @@ internal static class WorkoutRecordsReader
 
     internal const string StartingLineTag = "Workout records: whether a client's counted sets are one workout's";
 
+    internal const string BestsTag = "Workout records: a client's best weighted sets of some lifts";
+
+    /// <summary>
+    /// One lift's best weighted set (TRN-036, TRN-019): the strongest by `SetStrength` 1, the heavier on a tie, in the unit
+    /// of its most recently finished counted set.
+    /// </summary>
+    internal sealed record LiftBest(Guid ExerciseId, int Repetitions, decimal Load, TrainingLoadUnit Unit);
+
     /// <summary>A workout to read the records of: its client, when it began, and its completed sets in the rule's order.</summary>
     internal sealed record RecordWorkout(
         Guid Id,
@@ -250,6 +258,56 @@ internal static class WorkoutRecordsReader
             .Take(2)
             .TagWith(StartingLineTag)
             .CountAsync(cancellationToken) == 1;
+
+    /// <summary>
+    /// The best weighted set of each of these lifts this client has lifted (a routine's best, the trainee fix plan's CX21a,
+    /// the lead's call L260): over the sets the rule counts, one grouped, tagged command whatever the number of lifts, none
+    /// for no lift. Each lift is read in the unit of its most recently finished counted set, and its strongest set there by
+    /// `SetStrength` 1, the heavier on a tie. A lift never lifted with a weight is absent.
+    /// </summary>
+    internal static async Task<IReadOnlyDictionary<Guid, LiftBest>> ReadBestsAsync(
+        GymDbContext dbContext,
+        Guid clientProfileId,
+        IReadOnlyCollection<Guid> exerciseIds,
+        CancellationToken cancellationToken)
+    {
+        if (exerciseIds.Count == 0)
+        {
+            return new Dictionary<Guid, LiftBest>();
+        }
+
+        var ids = exerciseIds.Distinct().ToArray();
+        var rows = await CountedSets(dbContext)
+            .Where(item => item.ClientProfileId == clientProfileId && item.Weighted && ids.Contains(item.ExerciseId))
+            .GroupBy(item => new { item.ExerciseId, item.Unit, item.Repetitions })
+            .Select(best => new
+            {
+                best.Key.ExerciseId,
+                best.Key.Unit,
+                best.Key.Repetitions,
+                Load = best.Max(item => item.Load),
+                LastAtUtc = best.Max(item => item.CompletedAtUtc),
+            })
+            .TagWith(BestsTag)
+            .ToListAsync(cancellationToken);
+        var bests = new Dictionary<Guid, LiftBest>();
+        foreach (var lift in rows.GroupBy(item => item.ExerciseId))
+        {
+            // The unit lifted most recently; kilograms first should both stand in one workout.
+            var unit = lift.GroupBy(item => item.Unit!.Value)
+                .OrderByDescending(group => group.Max(item => item.LastAtUtc))
+                .ThenBy(group => group.Key)
+                .First();
+            var strongest = unit
+                .Select(item => (item.Repetitions, Load: item.Load!.Value, Strength: SetStrength.Of(item.Load!.Value, item.Repetitions)))
+                .OrderByDescending(item => item.Strength)
+                .ThenByDescending(item => item.Load)
+                .First();
+            bests[lift.Key] = new LiftBest(lift.Key, strongest.Repetitions, strongest.Load, unit.Key);
+        }
+
+        return bests;
+    }
 
     /// <summary>A grouped read's row: the heaviest load at one rep count of one lift, in one workout or over many.</summary>
     private sealed record GroupedRow(

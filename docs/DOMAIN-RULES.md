@@ -1527,6 +1527,8 @@ finish summary's question for that one set (audit A3, BEA-4). Earlier bests are 
 heaviest load at each rep count and unit), never read set by set (E28). Records are worked out on read, so a removed workout's
 sets leave every record and a corrected set counts with its new numbers at once, later workouts compared with what
 remains (T9b); a max recorded from a set keeps its own numbers (STR-017).
+Since CX21a `LiftStall` 1.0 (TRN-048) and a routine's best (TRN-036) read the same counted sets and marks, through
+`WorkoutRecordsReader`.
 A removed workout can also make a later workout a lift's starting line, taking its record away.
 The client's workout history (R2.5b) shows, for each finished workout, the records it set against
 the workouts finished before it started, through the same rule, and since CX42a the lines it started (`startingLines`,
@@ -2015,8 +2017,11 @@ on", Coach Today and the client page read a workout under its own name. The hous
 the routines saved stay. A trainee held to Free (Free by the tier read and no paid plan of the house covering the
 day, as PRG-015 reads it) keeps that many; anyone else, a client on no tier too, 50. Only saving a new one is
 measured, one save at a time per trainee: past the limit 409 `routine_limit`, "Free keeps {n} routines. Remove one to
-save another." ("Free keeps 1 routine. Remove it to save another.") or, under a paid plan, "You can keep 50 routines.
-Remove one to save another." When a plan ends every routine stays and is renamed, replaced and started as before.
+save another. Pro keeps 50." ("Free keeps 1 routine. Remove it to save another. Pro keeps 50.", since CX21a) or, under a
+paid plan, "You can keep 50 routines. Remove one to save another." Since CX21a the list also sends `paidLimit` (50, on
+every plan) and each routine's `best`: for its first exercise in order still in use that the trainee has a counted
+weighted set of, the strongest set (`SetStrength` v1, the heavier on a tie) in the unit of the most recently finished
+set, from one grouped query for all the routines read and none when there is no routine. When a plan ends every routine stays and is renamed, replaced and started as before.
 Training closed: 403; the same person in a coach's space: 404. Routines are tenant-owned rows of the house, and
 `platform-admin house clear` refuses while one exists. On screen (T10b) a 404 from the list reads as routines switched
 off and shows none of them; while they are on, a workout of one's own is named in its "Finish workout?", and "Update
@@ -2343,6 +2348,51 @@ state (L233, L239); under Pro "Start this program" where the item can start or l
 sheet through `HouseProgramStart`, else the card's refusal words; "{program} runs until {day}." with "Open Training";
 CX20b4's sentence and "Finish that workout" for a workout left open; "Start it on Programs" to a start-here card (L235).
 The page asks nothing to be paid and starts nothing itself.
+
+**TRN-047** TB Gym's offers from the log (`TraineeOffers` 1.0, the trainee fix plan's CX21a; the coachless plan's 3.4;
+the lead's calls L252 to L258; ADR 0047). `GET /api/training/me/offers` answers only the house's current self-directed
+trainee (404 for a coach's client, a client the house invited and any coaching space; 401 signed out, 403 staff), with
+one offer at most. On Pro (`HouseTier.ProPlus`): `ProOn`, the Pro plan granting on the house's day and its last day,
+while no program holds days (started or to come) and no answer names that plan; nothing else on Pro. On Free: nothing
+while an answer to `AfterStarter` or `Stall` is younger than 28 house days, and nothing on the day the starter is
+finished; else `AfterStarter`, the program after the starter, from the first day of the starter's last week with a
+session done and once it is finished, while no answer names that listing, with its weeks, the days of its week 1, its
+level and whether the starter is finished; else nothing while a followed starter is unfinished; else, while the shelf
+holds a program that does not start here, a stalled lift (TRN-048). The program after the starter is
+`HouseProgramRules.AfterStarter`: the first entry of the shelf's one order (TRN-034) that does not start here, is in no
+run or is its run's first block, and whose place is the starter's or is unset on one of the two. On Max and on no tier
+nothing is offered (200); with Training closed the read is 200 with `isAllowed` false and no offer. It does not ask
+whether Pro is on sale: the screen holds the starter's offer and a stall back then (L257). An offer is a card on Today
+read when Today opens, never a notification, an email or a notice in the bell (NOT-006, NOT-010). The read asks only
+what the standing needs (on Pro nothing of the starter or the log, in Free's quiet time the answers alone, the stall's
+reads only when it is to be read, the same commands for three workouts and for forty), writes nothing, logs no lift,
+program or plan, and tells the staff nothing. A coaching space never reaches it.
+
+**TRN-048** A stalled lift (`LiftStall` 1.0, CX21a; the lead's calls L249 to L251). It reads the trainee's ten most
+recently finished workouts in history's order, of every kind (one's own, the starter's sessions, a program's), each with
+its counted sets in order and the marks `StrengthRecords` 2 gave it (TRN-019, one reader), and the lifts that count: the
+house library's exercises in use, never a trainee's own. The candidates are the newest workout's weighted lines, in the
+order of their first counted set. A line is stalled when the three newest workouts in the window holding a counted set
+of it all pass three checks: no record on the line there, not its starting line, and the same strongest set
+(`SetStrength` v1, the heavier on a tie, then the first), the same load for the same reps. Fewer than three is never a
+stall, and kilograms and pounds are two lines never compared. The first stalled candidate is named with that set; the
+offer suggests no weight and works out no max. A removed or discarded workout is never read, so a removal can make or
+end a stall. "Three" is `LiftStall.Workouts`, typed in the card's words, so another number is a new version. Reference
+cases: `CX21aLiftStallDomainTests`.
+
+**TRN-049** "Not interested" (CX21a; the lead's calls L255 and L256). `PUT
+/api/training/me/offers/{kind}/{subjectId}/not-interested` (the kind `ProOn`, `AfterStarter` or `Stall`, read ignoring
+case; antiforgery; no body) keeps a row of `training."TraineeOfferAnswers"`: the kind, a subject (the Pro plan's
+enrollment, the program's listing, the exercise) and the house's day, one a day for each (unique index), the house's
+alone (trigger) and never changed or deleted (trigger and application). It answers 204 and refuses in this order: 404
+for anyone but the house's current self-directed trainee, for an unknown kind and on Max; 403 with Training closed; 409
+`client_released` when a release lands first (ADR 0027; a trainee already released gets the tenant check's 403); 404 for
+a subject not theirs to answer (not their own Pro plan, no listing of the house, no exercise of the house's library). The
+same answer again that day, two at once included, leaves one row and answers 204; it does not check that the offer is
+the one showing. An answer to `ProOn` holds for that plan only; the program answered is never the starter's offer again;
+either of Free's answers holds every Free offer for 28 house days (`QuietDays`: the answer's day and the 27 after it). An
+answer belongs to the profile `ClientProfiles.CurrentFor` finds, so a trainee who comes back is offered again. It holds
+ids and a day, no words, and reaches no log, notice, email or staff screen.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

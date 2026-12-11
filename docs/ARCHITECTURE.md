@@ -601,6 +601,15 @@ The first download was 482.64 kB before and 482.64 kB after.
 In the player (CX11b2) a coach's workout's guide is mapped from the server's view in `ownWorkoutAsPlayed`; its words
 are the lazy `features/training/session-guide.models.ts`, shared with the page before a session. The first download was
 482.64 kB before and 482.64 kB after; the player's lazy chunk went from 198.99 kB to 200.84 kB.
+TB Gym's offers from the log (CX21a, TRN-047 to TRN-049, ADR 0047) are Training's too: two pure rules, `TraineeOffers`
+1.0 (which offer stands) and `LiftStall` 1.0 (a stalled lift, over the marks `WorkoutRecordsReader` reads), and
+`training."TraineeOfferAnswers"` beside the starter's tables, an append-only "Not interested" row (a kind, a subject, a
+house day; `UX_TraineeOfferAnswers_OneADay`, `CK_TraineeOfferAnswers_Kind`, a composite key to the profile,
+`tenancy.assert_house_row()` and `platform.reject_append_only_mutation()`). `TrainingApplicationService.Offers.cs`
+composes the read (`/api/training/me/offers`) from the plan Infrastructure reads, the starter's day and the shelf, each
+only when the rule can use it, in tagged queries; the write is `.../{kind}/{subjectId}/not-interested`. Neither reads
+another module's tables, and neither raises a notice. The routines read adds one grouped, tagged query
+(`WorkoutRecordsReader.ReadBestsAsync`) for each routine's best.
 
 Closing an account (CLI-027, notes plan N9e) is Identity's route, record (`identity."AccountClosures"`) and port
 (`IAccountClosureService`), composed by `AccountClosureService` in Infrastructure, because it reaches every module that

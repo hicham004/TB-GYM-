@@ -40,7 +40,8 @@ internal sealed partial class TrainingApplicationService
                 await ReadRoutinesAsync(client.Id, routines, cancellationToken),
                 limit,
                 isFreeLimit,
-                routines.Count < limit));
+                routines.Count < limit,
+                WorkoutRoutineRule.MaximumPerTrainee));
     }
 
     public async Task<TrainingCommandResult> SaveMyRoutineAsync(
@@ -363,7 +364,9 @@ internal sealed partial class TrainingApplicationService
     /// <summary>
     /// Routines as the trainee reads them: each exercise under the library's name now, or its own name for one of the
     /// client's own (LIB-008), whether a start would take it, and the house's day a workout was last started from each
-    /// (one discarded or removed left out, ADR 0042).
+    /// (one discarded or removed left out, ADR 0042). Since the trainee fix plan's CX21a (the lead's call L260) each carries
+    /// its best: the strongest weighted set of its first exercise in use that the trainee lifted with a weight, from one
+    /// grouped, tagged read for every routine read.
     /// </summary>
     private async Task<IReadOnlyList<WorkoutRoutineView>> ReadRoutinesAsync(
         Guid clientProfileId,
@@ -393,6 +396,24 @@ internal sealed partial class TrainingApplicationService
             .GroupBy(item => item.SourceRoutineId!.Value)
             .Select(group => new { RoutineId = group.Key, Day = group.Max(item => item.StartedOn) })
             .ToDictionaryAsync(item => item.RoutineId, item => item.Day, cancellationToken);
+        bool InUse(Guid exerciseId) =>
+            exercises.GetValueOrDefault(exerciseId) is { IsArchived: false } exercise && (!exercise.IsOwn || ownOn);
+        var bests = await WorkoutRecordsReader.ReadBestsAsync(
+            dbContext,
+            clientProfileId,
+            exercises.Keys.Where(InUse).ToArray(),
+            cancellationToken);
+        WorkoutRoutineBestView? BestOf(WorkoutRoutine routine) =>
+            routine.Exercises.OrderBy(item => item.Position)
+                .Where(item => InUse(item.ExerciseId) && bests.ContainsKey(item.ExerciseId))
+                .Select(item => bests[item.ExerciseId])
+                .Select(best => new WorkoutRoutineBestView(
+                    best.ExerciseId,
+                    exercises[best.ExerciseId].Name,
+                    best.Repetitions,
+                    best.Load,
+                    best.Unit))
+                .FirstOrDefault();
         return
         [
             .. routines.Select(routine => new WorkoutRoutineView(
@@ -408,10 +429,11 @@ internal sealed partial class TrainingApplicationService
                             exercise?.Name ?? string.Empty,
                             item.Position,
                             item.SetCount,
-                            exercise is { IsArchived: false } && (!exercise.IsOwn || ownOn));
+                            InUse(item.ExerciseId));
                     }),
                 ],
-                lastStarted.TryGetValue(routine.Id, out var day) ? day : null)),
+                lastStarted.TryGetValue(routine.Id, out var day) ? day : null,
+                BestOf(routine))),
         ];
     }
 
