@@ -255,6 +255,12 @@ internal sealed partial class TrainingApplicationService
         // How to do each lift done, from its program's copy (TRN-012, T7), in one query for every workout.
         var instructions = await ReadProgramInstructionsAsync(
             executions.Values.SelectMany(InstructionLifts).Distinct().ToArray(), cancellationToken);
+        // The share of the max behind a set (STR-024, CX20a6), in one query for every workout: the client's own reads
+        // alone, in the house alone, never the coach's workout read that shares this loader.
+        var maxShares = clientRead
+            ? await ReadMaxSharesAsync(
+                [.. executions.Values.SelectMany(execution => MaxShareCandidates(execution))], cancellationToken)
+            : NoMaxShares;
         var details = new List<DatedWorkoutView>();
         foreach (var id in workoutExecutionIds)
         {
@@ -274,7 +280,7 @@ internal sealed partial class TrainingApplicationService
             }
 
             details.Add(new(execution.ScheduledDateSnapshot, timeZones[blockId],
-                ToClientWorkout(execution, page, names, previous, weightNotes, instructions),
+                ToClientWorkout(execution, page, names, previous, weightNotes, instructions, maxShares),
                 notes.Count > notesPageSize));
         }
         return details;

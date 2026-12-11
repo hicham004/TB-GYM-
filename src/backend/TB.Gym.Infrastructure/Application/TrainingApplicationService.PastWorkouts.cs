@@ -99,9 +99,9 @@ internal sealed partial class TrainingApplicationService
     }
 
     /// <summary>
-    /// A program's workout with what was done alone (TRN-031): no prescribed numbers or weight choice, no coach's
-    /// notes, no approved swaps, no weight note and no program's copy of how to do a lift. The workout's notes stay, as
-    /// history keeps them.
+    /// A program's workout with what was done alone (TRN-031): no prescribed numbers or weight choice, no share of a max
+    /// (STR-024), no coach's notes, no approved swaps, no weight note and no program's copy of how to do a lift. The
+    /// workout's notes stay, as history keeps them.
     /// </summary>
     private static ClientWorkoutView WithoutPrescription(ClientWorkoutView workout) =>
         workout with
@@ -130,6 +130,7 @@ internal sealed partial class TrainingApplicationService
                             RestSeconds = null,
                             Tempo = null,
                             CoachNotes = null,
+                            MaxShare = null,
                         }),
                     ],
                 }),

@@ -1750,8 +1750,8 @@ moves: a running or next program and a program shown early (TRN-023) stay, the c
 keep their program's name, records and progress read as before, the workout that finishes a program
 still says so in its finish summary, and Today, the week strip and every coach screen do not change. The
 client's page of one workout (TRN-015, the trainee fix plan's T9a) follows the choice: off, a workout of a
-finished or stopped program sends what was done alone (no prescribed numbers or weight choice, no coach's
-notes, swaps, weight note or program's instructions), keeping its notes and its program's name as history
+finished or stopped program sends what was done alone (no prescribed numbers or weight choice, no share of a
+max (STR-024), no coach's notes, swaps, weight note or program's instructions), keeping its notes and its program's name as history
 does. The client is told nothing, as their wording never blames the coach (TRN-018). The choice opens and closes
 with the coach's read (TRN-023): closed, the read leaves it out and a change answers 403. A change carries
 the version that read gave, 0 before the first choice, and an older one answers 409
@@ -2570,6 +2570,20 @@ for anyone but a current self-directed trainee and (the write alone) for a lift 
 then the key and its retry (the write alone); 403 with Training closed; 409 `house_program_needs_pass` with no Pro plan
 granting today (on Free and on Max); then the set's 400s. The coach's routes do not change: their preview keeps the choice
 of formula and their write the day the set was done. Nothing is suggested from the log (decision 19's note).
+
+**STR-024** The share of the max on a set (trainee plan CX20a6, its CX20a6b half; the lead's call L178). The client's own
+reads, Today (`/api/training/me/today`), Upcoming's workouts left open (`/me/upcoming`) and a workout's page
+(`/me/workouts/{id}`), send each set's `maxShare` {`percent`, `max`, `unit`}: the share of the max its weight was worked
+out from, as stored (70, or 72.5), and the block's max for that lift as it stood for that set (the snapshot the set names,
+STR-002, so a week worked out from a newer max reads the newer one), for a session not started and a workout started
+alike. It is sent in the house alone, for a block a trainee started from the shelf (a `HouseProgramStart` row, TRN-034).
+It is null where the weight choice is not a share of the max (typed, last time + step, by RPE, none), where the weight was
+set by hand, where the max's unit is not the set's, on a swapped lift, on a started workout's set whose weight or unit is
+no longer its prescription's, on a workout kept back (TRN-031, with the rest of the prescription), for a coach's client,
+for a client the house's staff gave a program (Assign program), for a coach's program on Max, and on every coach's read.
+The weight beside it is the rounded one (70 % of 140 kg reads 97.5 kg); a warm-up worked out from the max carries its
+share; the stored explanation of a weight stays the staff's. A read asks one query for it, only in the house and only
+when a set shown is a share of a max, and no weight or max is logged.
 
 ## 6. Nutrition, recipes, and calorie targets
 

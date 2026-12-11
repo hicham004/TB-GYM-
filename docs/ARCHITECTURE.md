@@ -551,7 +551,11 @@ session's own helper, Training's pure `HouseProgramLaterWeeks` 1.0 on the later 
 queries whatever the program holds. Since CX20a6 (TRN-044) Start places a block on the weekdays the trainee chose by
 Training's pure `HouseProgramDays` 1.0, the days read from Clients by value and handed to the snapshot step in its terms
 (Assign program hands none), and the shelf's one builder sends `firstWeekDays`, `followsOwnDays` and `daysNeeded` on
-each `HouseProgramView`, from the profile and the version it already holds, at no query. A listing's facts and the shelf's one order
+each `HouseProgramView`, from the profile and the version it already holds, at no query. Since CX20a6b (STR-024) the
+client's reads (Today, Upcoming's workouts left open, a workout's page) send `ClientSetView.maxShare`, a set's share of its
+block's max and that max, from one query tagged `ClientSetMaxShareTag` that joins the set's prescription to the working-max
+snapshot it names for a block with a `HouseProgramStart` row, asked only in the house and only when a set shown is a share
+of a max; the coach's workout read, which shares the loader, never asks it. A listing's facts and the shelf's one order
 (trainee plan CX19a, `HouseProgramRules.OrderShelf`) are Training's too, as is `StarterMatch` 1.0 (TRN-037), a pure rule
 with no route: Infrastructure composes it (CX13a's first run) from Training's listings and their latest versions and the
 person's answers, mapped by name from their own module. A trainee's own max (STR-021) is the Strength module's route

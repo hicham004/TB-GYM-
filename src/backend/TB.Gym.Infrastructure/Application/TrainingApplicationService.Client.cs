@@ -293,19 +293,27 @@ internal sealed partial class TrainingApplicationService
                 ? InstructionLifts(started)
                 : InstructionLifts(item.MesocycleId, item.Session)).Distinct().ToArray(),
             cancellationToken);
+        // The share of the max behind a set (STR-024, CX20a6): a query only in the house, when a set shown is a share.
+        var maxShares = await ReadMaxSharesAsync(
+            [.. scheduled.SelectMany(item => executions.TryGetValue(item.Session.Id, out var started)
+                ? MaxShareCandidates(started)
+                : MaxShareCandidates(item.Session))],
+            cancellationToken);
 
         var workouts = scheduled.Select(item =>
         {
             executions.TryGetValue(item.Session.Id, out var execution);
             return execution is null
-                ? ToClientWorkout(item.MesocycleId, item.Session, exerciseNames, previousByDay[today], weightNotes, instructions)
+                ? ToClientWorkout(
+                    item.MesocycleId, item.Session, exerciseNames, previousByDay[today], weightNotes, instructions, maxShares)
                 : ToClientWorkout(
                     execution,
                     notes.Where(note => note.WorkoutExecutionId == execution.Id).ToArray(),
                     exerciseNames,
                     previousByDay[execution.StartedOn],
                     weightNotes,
-                    instructions);
+                    instructions,
+                    maxShares);
         }).ToArray();
         return new ClientTrainingDayResult(true, access.Reason.ToString(), today, workouts, ownWorkout, starter, houseWeek);
     }
@@ -1174,7 +1182,8 @@ internal sealed partial class TrainingApplicationService
         IReadOnlyDictionary<Guid, string> names,
         IReadOnlyDictionary<Guid, PreviousExercisePerformanceView> previous,
         IReadOnlyDictionary<Guid, ClientWeightNoteView> weightNotes,
-        IReadOnlyDictionary<(Guid MesocycleId, Guid ExerciseId), string> instructions) =>
+        IReadOnlyDictionary<(Guid MesocycleId, Guid ExerciseId), string> instructions,
+        IReadOnlyDictionary<Guid, SetMaxShare> maxShares) =>
         new(
             session.Id,
             mesocycleId,
@@ -1197,7 +1206,8 @@ internal sealed partial class TrainingApplicationService
                 exercise.CoachNotes,
                 exercise.Media.OrderBy(item => item.DisplayOrder).Select(item => item.MediaAssetId).ToArray(),
                 previous.GetValueOrDefault(exercise.ExerciseId),
-                exercise.Sets.OrderBy(item => item.Position).Select(ToClientSet).ToArray(),
+                exercise.Sets.OrderBy(item => item.Position)
+                    .Select(set => ToClientSet(set, MaxShareOf(mesocycleId, set, maxShares))).ToArray(),
                 weightNotes.GetValueOrDefault(exercise.Id),
                 instructions.GetValueOrDefault((mesocycleId, exercise.ExerciseId)))).ToArray(),
             [],
@@ -1210,7 +1220,8 @@ internal sealed partial class TrainingApplicationService
         IReadOnlyDictionary<Guid, string> names,
         IReadOnlyDictionary<Guid, PreviousExercisePerformanceView> previous,
         IReadOnlyDictionary<Guid, ClientWeightNoteView> weightNotes,
-        IReadOnlyDictionary<(Guid MesocycleId, Guid ExerciseId), string> instructions) =>
+        IReadOnlyDictionary<(Guid MesocycleId, Guid ExerciseId), string> instructions,
+        IReadOnlyDictionary<Guid, SetMaxShare> maxShares) =>
         new(
             execution.TrainingSessionId ?? throw new InvalidOperationException("A workout of one's own has no session."),
             execution.MesocycleId ?? throw new InvalidOperationException("A workout of one's own has no program."),
@@ -1233,7 +1244,8 @@ internal sealed partial class TrainingApplicationService
                 exercise.CoachNotesSnapshot,
                 exercise.Media.OrderBy(item => item.DisplayOrder).Select(item => item.MediaAssetId).ToArray(),
                 previous.GetValueOrDefault(exercise.ActualExerciseId),
-                exercise.Sets.OrderBy(item => item.Position).Select(ToClientSet).ToArray(),
+                exercise.Sets.OrderBy(item => item.Position)
+                    .Select(set => ToClientSet(set, MaxShareOf(execution, exercise, set, maxShares))).ToArray(),
                 exercise.WasSubstituted || exercise.ExercisePrescriptionId is not { } prescriptionId
                     ? null
                     : weightNotes.GetValueOrDefault(prescriptionId),
@@ -1245,7 +1257,7 @@ internal sealed partial class TrainingApplicationService
             execution.StartedAtUtc,
             FinishedDurationSeconds(execution));
 
-    private static ClientSetView ToClientSet(SetPrescription set) =>
+    private static ClientSetView ToClientSet(SetPrescription set, ClientSetMaxShareView? maxShare) =>
         new(
             set.Id,
             null,
@@ -1268,9 +1280,10 @@ internal sealed partial class TrainingApplicationService
             null,
             null,
             false,
-            null);
+            null,
+            maxShare);
 
-    private static ClientSetView ToClientSet(WorkoutSetPerformance set) =>
+    private static ClientSetView ToClientSet(WorkoutSetPerformance set, ClientSetMaxShareView? maxShare) =>
         new(
             set.SetPrescriptionId ?? Guid.Empty,
             set.Id,
@@ -1293,7 +1306,8 @@ internal sealed partial class TrainingApplicationService
             set.ActualRpe,
             set.ActualRpe is null ? null : TrainingExertion.RirFromRpe(set.ActualRpe.Value),
             set.IsCompleted,
-            set.ClientNote);
+            set.ClientNote,
+            maxShare);
 
     private static WorkoutNoteView ToView(WorkoutNote note) =>
         new(

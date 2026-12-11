@@ -1905,6 +1905,10 @@ public sealed record ExerciseAlternativeOptionView(Guid ExerciseId, string Name)
 /// The set's weight choice; null only for a workout started before N6a, whose snapshot kept no choice.
 /// </param>
 /// <param name="LoadStep">The set's step, in its unit: present exactly on a "Last time + step" set (N6a).</param>
+/// <param name="MaxShare">
+/// The share of the max the set's weight was worked out from, and that max (STR-024, trainee plan CX20a6): sent on the
+/// client's own reads in the house alone, for a program the trainee started from the shelf; null on every other set.
+/// </param>
 public sealed record ClientSetView(
     Guid PrescriptionId,
     Guid? PerformanceId,
@@ -1927,7 +1931,15 @@ public sealed record ClientSetView(
     decimal? ActualRpe,
     decimal? ActualRir,
     bool IsCompleted,
-    string? ClientNote);
+    string? ClientNote,
+    ClientSetMaxShareView? MaxShare = null);
+
+/// <summary>
+/// Where a set's weight came from (STR-024): <paramref name="Percent"/> of the block's max for the lift as it stood for
+/// that set, as stored (70, or 72.5). The set's weight is the rounded one, so 70% of 140 kg reads 97.5 kg beside it.
+/// </summary>
+/// <param name="Unit">The set's unit, which is the max's: a max in another unit sends no share.</param>
+public sealed record ClientSetMaxShareView(decimal Percent, decimal Max, TrainingLoadUnit Unit);
 
 public sealed record PreviousExercisePerformanceView(
     DateOnly Date,
