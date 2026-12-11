@@ -141,6 +141,13 @@ day. A coach who programs from the single itself unticks it, or types a training
 version: another share is v2, never an edit. Both records are append-only, and the training max names its
 estimate through a key holding the client, the lift, the unit and the estimate's value (STR-017).
 
+**Amended 2026-12-11 (trainee plan CX20a4, decision D18).** A self-directed trainee of the house gets the same calculator
+(STR-023): `POST /api/strength/me/maxes/from-set` records both records, always, dated the house's today, and its preview
+records nothing. The trainee's routes keep a typed max's bounds (a weight of at most 500 kg or 1,100 lb with two decimals,
+and a training max within the same ceiling), not the coach's 2,000, so no trainee records through the calculator a max
+they could not type; Epley v1 is the only formula and the day is the house's today. Each trainee write goes under an
+idempotency key on the max's own row (STR-022). The coach's routes do not change.
+
 **Telling the client about changes** (the owner's open question from P3a, P3b and P4a, decided by Claude
 on the same day). TB Gym sends no training notices at all today, not even for a new program or a shared
 week, and the coaching apps notify on new workouts and programs rather than on edits (TrueCoach; Trainerize,

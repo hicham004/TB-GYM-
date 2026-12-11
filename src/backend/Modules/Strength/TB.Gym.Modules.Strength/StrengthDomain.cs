@@ -11,6 +11,10 @@ public sealed class StrengthMaxRecord : TenantEntity
     /// </summary>
     public const int MaximumSetRepetitions = 10;
 
+    /// <summary>Why a set past <see cref="MaximumSetRepetitions"/> gives no max, the coach's sheet and the trainee's alike.</summary>
+    public const string SetRepetitionsRule =
+        "A max from a set takes 1 to 10 reps: past 10, an estimate from reps is too rough to use.";
+
     private StrengthMaxRecord()
     {
     }
@@ -96,6 +100,29 @@ public sealed class StrengthMaxRecord : TenantEntity
     public decimal? SharePercent { get; private set; }
 
     /// <summary>
+    /// The idempotency key a trainee's own max was written under (STR-022): a typed max's, or the estimate's of a max
+    /// from a set. Null on every max a coach records and on the training max set from an estimate. Set before the
+    /// insert, never after.
+    /// </summary>
+    public Guid? IdempotencyKey { get; private set; }
+
+    /// <summary>Puts the trainee's idempotency key on a max not yet recorded (STR-022), once.</summary>
+    internal void KeyedBy(Guid idempotencyKey)
+    {
+        if (idempotencyKey == Guid.Empty)
+        {
+            throw new ArgumentException("A non-empty idempotency key is required.", nameof(idempotencyKey));
+        }
+
+        if (IdempotencyKey is not null)
+        {
+            throw new InvalidOperationException("A max keeps the idempotency key it was written under.");
+        }
+
+        IdempotencyKey = idempotencyKey;
+    }
+
+    /// <summary>
     /// A max as a coach records it by hand: a training max or a tested one. An estimate is never typed
     /// (STR-001): it is worked out from a set they did, by <see cref="EstimateFromSet"/>, and a calculated
     /// max always keeps the numbers it was calculated from.
@@ -159,9 +186,7 @@ public sealed class StrengthMaxRecord : TenantEntity
     {
         if (repetitions is < 1 or > MaximumSetRepetitions)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(repetitions),
-                "A max from a set takes 1 to 10 reps: past 10, an estimate from reps is too rough to use.");
+            throw new ArgumentOutOfRangeException(nameof(repetitions), SetRepetitionsRule);
         }
 
         if (load is <= 0m or > 2_000m)

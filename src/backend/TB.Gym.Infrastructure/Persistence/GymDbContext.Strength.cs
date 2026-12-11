@@ -30,6 +30,11 @@ public sealed partial class GymDbContext
                 item.EffectiveDate,
                 item.CreatedAtUtc,
             });
+
+            // A trainee's own max under an idempotency key (STR-022), once in a space; a coach's max holds none.
+            entity.HasIndex(item => new { item.TenantId, item.IdempotencyKey }, DatabaseConstraintNames.OneTraineeMaxPerKey)
+                .IsUnique()
+                .HasFilter("\"IdempotencyKey\" IS NOT NULL");
             entity.HasOne<ClientProfile>()
                 .WithMany()
                 .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
@@ -78,6 +83,11 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_StrengthMaxHistory_Value",
                     "\"Value\" > 0 AND \"Value\" <= 2000");
+
+                // A key is a real id or none (STR-022).
+                table.HasCheckConstraint(
+                    "CK_StrengthMaxHistory_Key",
+                    "\"IdempotencyKey\" IS NULL OR \"IdempotencyKey\" <> '00000000-0000-0000-0000-000000000000'::uuid");
 
                 // An estimate from a set they did keeps the set, 1 to 10 reps, all or nothing; Epley v1 never
                 // gives less than the weight lifted, nor more than 4/3 of it at 10 reps.

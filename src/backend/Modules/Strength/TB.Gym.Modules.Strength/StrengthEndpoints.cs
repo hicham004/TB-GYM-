@@ -135,7 +135,8 @@ public static class StrengthEndpoints
             .Produces<RpeChartMaxEstimateView>()
             .ProducesValidationProblem();
 
-        // A self-directed trainee of the house types their own training max before a program needs it (STR-021).
+        // A self-directed trainee of the house types their own training max before a program needs it (STR-021), under an
+        // idempotency key when the screen sends one (STR-022).
         var client = endpoints
             .MapGroup("/api/strength/me")
             .RequireAuthorization(AuthorizationPolicies.TenantClient)
@@ -161,6 +162,58 @@ public static class StrengthEndpoints
         })
         .WithName("RecordMyStrengthMax")
         .Produces<StrengthMaxView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // The coaches' calculator, opened to the trainee (decision D18, STR-023): a set they did gives the estimate and the
+        // training max at 90 %, both recorded under their key; the preview shows the same numbers and records nothing.
+        client.MapPost("/maxes/from-set", async (
+            RecordOwnMaxFromSetRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            IStrengthApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            var result = await service.RecordOwnFromSetAsync(request, cancellationToken);
+            return result.Status switch
+            {
+                StrengthCommandStatus.Success => Results.Ok(result.Records),
+                StrengthCommandStatus.NotFound => Results.NotFound(),
+                StrengthCommandStatus.Forbidden => Results.Forbid(),
+                StrengthCommandStatus.Conflict => Results.Conflict(new { code = result.Code, message = result.Message }),
+                _ => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
+            };
+        })
+        .WithName("RecordMyStrengthMaxFromSet")
+        .Produces<MaxFromSetView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        client.MapPost("/maxes/from-set/preview", async (
+            PreviewOwnMaxFromSetRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            IStrengthApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            var result = await service.PreviewOwnFromSetAsync(request, cancellationToken);
+            return result.Status switch
+            {
+                StrengthCommandStatus.Success => Results.Ok(result.Preview),
+                StrengthCommandStatus.NotFound => Results.NotFound(),
+                StrengthCommandStatus.Forbidden => Results.Forbid(),
+                StrengthCommandStatus.Conflict => Results.Conflict(new { code = result.Code, message = result.Message }),
+                _ => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
+            };
+        })
+        .WithName("PreviewMyStrengthMaxFromSet")
+        .Produces<OneRepMaxEstimateView>()
         .ProducesValidationProblem()
         .Produces(StatusCodes.Status403Forbidden)
         .Produces(StatusCodes.Status404NotFound)

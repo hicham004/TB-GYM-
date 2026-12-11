@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TB.Gym.Infrastructure.Persistence;
+using TB.Gym.Modules.Clients;
 using TB.Gym.Modules.Strength;
 using TB.Gym.Modules.Subscriptions;
 using TB.Gym.SharedKernel;
@@ -21,56 +23,258 @@ internal sealed class StrengthApplicationService(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var calendar = await WorkspaceCalendarReader.ReadAsync(dbContext, clock, tenantContext.TenantId, cancellationToken);
-        var client = !calendar.IsHouse || currentUser.UserId is not { } userId
-            ? null
-            : await dbContext.ClientProfiles.AsNoTracking().CurrentFor(userId).SingleOrDefaultAsync(cancellationToken);
-        // The house's own trainee alone: a coach's client, or one the house invited, has a coach to type it (STR-021).
-        if (client is not { IsSelfDirected: true })
+        var trainee = await OwnTraineeAsync(cancellationToken);
+        var exerciseName = trainee is null ? null : await HouseLiftNameAsync(request.ExerciseId, cancellationToken);
+        if (trainee is null || exerciseName is null)
         {
             return new StrengthCommandResult(StrengthCommandStatus.NotFound);
         }
 
-        // Any lift of the house, an archived one too: a program on the list may still work its weights out from it.
-        var exerciseName = await dbContext.Exercises.AsNoTracking()
-            .Where(item => item.Id == request.ExerciseId)
-            .Select(item => item.Name)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (exerciseName is null)
+        var clientId = trainee.Value.Client.Id;
+        // The key is optional on this route through phase C (the lead's call L164); with one, a retry answers the first
+        // record before the access checks, so a save that went through answers the same after the plan stops (STR-022).
+        if (request.IdempotencyKey is { } key)
         {
-            return new StrengthCommandResult(StrengthCommandStatus.NotFound);
+            if (key == Guid.Empty)
+            {
+                return Invalid("idempotencyKey", OwnMaxKeyRequired);
+            }
+
+            var earlier = await KeyedMaxAsync(key, cancellationToken);
+            if (earlier is not null)
+            {
+                return TypedAnswer(earlier, clientId, request, exerciseName);
+            }
         }
 
-        var access = await featureAccessService.EvaluateAsync(
-            tenantContext.TenantId, client.Id, CoachingFeature.Training, cancellationToken);
-        if (!access.IsAllowed)
+        if (await OwnMaxRefusalAsync(trainee.Value, cancellationToken) is { } refusal)
         {
-            return new StrengthCommandResult(StrengthCommandStatus.Forbidden);
-        }
-
-        // Typing one's max is for a program, which needs Pro (TRN-034); Free has no calculations (decision 26).
-        if (await HouseProgramPlans.GrantingPassAsync(dbContext, client.Id, calendar.Today, cancellationToken) is null)
-        {
-            return new StrengthCommandResult(
-                StrengthCommandStatus.Conflict,
-                Code: "house_program_needs_pass",
-                Message: $"Typing your max is for a program, which needs {HouseTierNames.Pro}.");
+            return new StrengthCommandResult(refusal.Status, Code: refusal.Code, Message: refusal.Message);
         }
 
         var problems = TraineeMaxRule.Problems(request.Value, request.Unit);
         if (problems.Count > 0)
         {
-            return new StrengthCommandResult(
-                StrengthCommandStatus.Invalid,
-                Errors: problems.ToDictionary(item => item.Key, item => new[] { item.Value }, StringComparer.Ordinal));
+            return new StrengthCommandResult(StrengthCommandStatus.Invalid, Errors: ErrorsOf(problems));
         }
 
         var record = TraineeMaxRule.Record(
-            tenantContext.TenantId, client.Id, request.ExerciseId, request.Value, request.Unit, calendar.Today);
+            tenantContext.TenantId,
+            clientId,
+            request.ExerciseId,
+            request.Value,
+            request.Unit,
+            trainee.Value.Today,
+            request.IdempotencyKey);
         dbContext.StrengthMaxRecords.Add(record);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsKeyViolation(exception))
+        {
+            // Two saves at once under one key: the second meets the index, reads the first and answers as a retry.
+            dbContext.ChangeTracker.Clear();
+            var first = await KeyedMaxAsync(request.IdempotencyKey!.Value, cancellationToken);
+            return first is null ? OwnMaxKeyConflict() : TypedAnswer(first, clientId, request, exerciseName);
+        }
+
         return new StrengthCommandResult(StrengthCommandStatus.Success, ToView(record, exerciseName));
     }
+
+    public async Task<MaxFromSetCommandResult> RecordOwnFromSetAsync(
+        RecordOwnMaxFromSetRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var trainee = await OwnTraineeAsync(cancellationToken);
+        var exerciseName = trainee is null ? null : await HouseLiftNameAsync(request.ExerciseId, cancellationToken);
+        if (trainee is null || exerciseName is null)
+        {
+            return new MaxFromSetCommandResult(StrengthCommandStatus.NotFound);
+        }
+
+        // The key is required on this route, which is new (L164); a retry is answered before the access checks.
+        if (request.IdempotencyKey is not { } key || key == Guid.Empty)
+        {
+            return InvalidFromSet("idempotencyKey", OwnMaxKeyRequired);
+        }
+
+        var clientId = trainee.Value.Client.Id;
+        var earlier = await KeyedMaxAsync(key, cancellationToken);
+        if (earlier is not null)
+        {
+            return await SetAnswerAsync(earlier, clientId, request, exerciseName, cancellationToken);
+        }
+
+        if (await OwnMaxRefusalAsync(trainee.Value, cancellationToken) is { } refusal)
+        {
+            return new MaxFromSetCommandResult(refusal.Status, Code: refusal.Code, Message: refusal.Message);
+        }
+
+        var problems = TraineeMaxRule.SetProblems(request.Load, request.Repetitions, request.Unit);
+        if (problems.Count > 0)
+        {
+            return new MaxFromSetCommandResult(StrengthCommandStatus.Invalid, Errors: ErrorsOf(problems));
+        }
+
+        // The coach's two factories, in one save: a training max never stands without the estimate it names (STR-017).
+        var recorded = TraineeMaxRule.FromSet(
+            tenantContext.TenantId,
+            clientId,
+            request.ExerciseId,
+            request.Load,
+            request.Repetitions,
+            request.Unit,
+            trainee.Value.Today,
+            key);
+        dbContext.StrengthMaxRecords.Add(recorded.Estimate);
+        dbContext.StrengthMaxRecords.Add(recorded.TrainingMax);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsKeyViolation(exception))
+        {
+            dbContext.ChangeTracker.Clear();
+            var first = await KeyedMaxAsync(key, cancellationToken);
+            return first is null
+                ? OwnSetKeyConflict()
+                : await SetAnswerAsync(first, clientId, request, exerciseName, cancellationToken);
+        }
+
+        return new MaxFromSetCommandResult(
+            StrengthCommandStatus.Success,
+            new MaxFromSetView(ToView(recorded.Estimate, exerciseName), ToView(recorded.TrainingMax, exerciseName)));
+    }
+
+    public async Task<MaxPreviewCommandResult> PreviewOwnFromSetAsync(
+        PreviewOwnMaxFromSetRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var trainee = await OwnTraineeAsync(cancellationToken);
+        if (trainee is null)
+        {
+            return new MaxPreviewCommandResult(StrengthCommandStatus.NotFound);
+        }
+
+        if (await OwnMaxRefusalAsync(trainee.Value, cancellationToken) is { } refusal)
+        {
+            return new MaxPreviewCommandResult(refusal.Status, Code: refusal.Code, Message: refusal.Message);
+        }
+
+        var problems = TraineeMaxRule.SetProblems(request.Load, request.Repetitions, request.Unit);
+        return problems.Count > 0
+            ? new MaxPreviewCommandResult(StrengthCommandStatus.Invalid, Errors: ErrorsOf(problems))
+            : new MaxPreviewCommandResult(
+                StrengthCommandStatus.Success,
+                EstimateView(new EpleyOneRepMaxEstimator(), request.Load, request.Repetitions, request.Unit));
+    }
+
+    private const string OwnMaxKeyRequired = "A non-empty idempotency key is required.";
+
+    /// <summary>
+    /// The current self-directed trainee of the house and the house's today; null outside the house and for anyone
+    /// else, whom a coach's maxes belong to (STR-021).
+    /// </summary>
+    private async Task<(ClientProfile Client, DateOnly Today)?> OwnTraineeAsync(CancellationToken cancellationToken)
+    {
+        var calendar = await WorkspaceCalendarReader.ReadAsync(dbContext, clock, tenantContext.TenantId, cancellationToken);
+        var client = !calendar.IsHouse || currentUser.UserId is not { } userId
+            ? null
+            : await dbContext.ClientProfiles.AsNoTracking().CurrentFor(userId).SingleOrDefaultAsync(cancellationToken);
+        // The house's own trainee alone: a coach's client, or one the house invited, has a coach to record it (STR-021).
+        return client is { IsSelfDirected: true } ? (client, calendar.Today) : null;
+    }
+
+    /// <summary>
+    /// A lift of the house's library by id, its name; any lift, an archived one too, since a program on the list may
+    /// still work its weights out from it. Null for a lift of no such id here.
+    /// </summary>
+    private Task<string?> HouseLiftNameAsync(Guid exerciseId, CancellationToken cancellationToken) =>
+        dbContext.Exercises.AsNoTracking()
+            .Where(item => item.Id == exerciseId)
+            .Select(item => item.Name)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// Why the trainee may not record a max now: Training closed (403), or no Pro plan granting today (409), since
+    /// typing a max is for a program, which needs Pro (TRN-034); Free has no calculations (decision 26), and on Max the
+    /// coach records the maxes. Null when they may.
+    /// </summary>
+    private async Task<(StrengthCommandStatus Status, string? Code, string? Message)?> OwnMaxRefusalAsync(
+        (ClientProfile Client, DateOnly Today) trainee,
+        CancellationToken cancellationToken)
+    {
+        var access = await featureAccessService.EvaluateAsync(
+            tenantContext.TenantId, trainee.Client.Id, CoachingFeature.Training, cancellationToken);
+        if (!access.IsAllowed)
+        {
+            return (StrengthCommandStatus.Forbidden, null, null);
+        }
+
+        return await HouseProgramPlans.GrantingPassAsync(dbContext, trainee.Client.Id, trainee.Today, cancellationToken) is null
+            ? (StrengthCommandStatus.Conflict, "house_program_needs_pass",
+                $"Typing your max is for a program, which needs {HouseTierNames.Pro}.")
+            : null;
+    }
+
+    /// <summary>The max recorded under a key in this space (the query filter hides another space's), if any (STR-022).</summary>
+    private Task<StrengthMaxRecord?> KeyedMaxAsync(Guid key, CancellationToken cancellationToken) =>
+        dbContext.StrengthMaxRecords.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.IdempotencyKey == key, cancellationToken);
+
+    /// <summary>A typed max sent again under a key: the first record when it is the same, else a conflict (L167).</summary>
+    private static StrengthCommandResult TypedAnswer(
+        StrengthMaxRecord earlier,
+        Guid clientId,
+        RecordOwnMaxRequest request,
+        string exerciseName) =>
+        TraineeMaxRule.IsTypedRetry(earlier, clientId, request.ExerciseId, request.Value, request.Unit)
+            ? new StrengthCommandResult(StrengthCommandStatus.Success, ToView(earlier, exerciseName))
+            : OwnMaxKeyConflict();
+
+    /// <summary>A max from a set sent again under a key: both first records when it is the same set, else a conflict.</summary>
+    private async Task<MaxFromSetCommandResult> SetAnswerAsync(
+        StrengthMaxRecord earlier,
+        Guid clientId,
+        RecordOwnMaxFromSetRequest request,
+        string exerciseName,
+        CancellationToken cancellationToken)
+    {
+        if (!TraineeMaxRule.IsSetRetry(earlier, clientId, request.ExerciseId, request.Load, request.Repetitions, request.Unit))
+        {
+            return OwnSetKeyConflict();
+        }
+
+        var trainingMax = await dbContext.StrengthMaxRecords.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.SourceEstimateId == earlier.Id, cancellationToken);
+        return trainingMax is null
+            ? OwnSetKeyConflict()
+            : new MaxFromSetCommandResult(
+                StrengthCommandStatus.Success,
+                new MaxFromSetView(ToView(earlier, exerciseName), ToView(trainingMax, exerciseName)));
+    }
+
+    private static StrengthCommandResult OwnMaxKeyConflict() =>
+        new(StrengthCommandStatus.Conflict, Code: "idempotency_conflict", Message: OwnMaxKeyUsed);
+
+    private static MaxFromSetCommandResult OwnSetKeyConflict() =>
+        new(StrengthCommandStatus.Conflict, Code: "idempotency_conflict", Message: OwnMaxKeyUsed);
+
+    private const string OwnMaxKeyUsed = "This idempotency key was already used for another max.";
+
+    private static bool IsKeyViolation(DbUpdateException exception) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: DatabaseConstraintNames.OneTraineeMaxPerKey,
+        };
+
+    private static Dictionary<string, string[]> ErrorsOf(IReadOnlyDictionary<string, string> problems) =>
+        problems.ToDictionary(item => item.Key, item => new[] { item.Value }, StringComparer.Ordinal);
+
     private const string ProgramMaxMethodKey = "ProgramMax";
 
     public async Task<StrengthMaxPage?> ListAsync(
@@ -263,14 +467,27 @@ internal sealed class StrengthApplicationService(
             _ => throw new ArgumentException("Supported estimate methods are Epley and Brzycki.", nameof(request)),
         };
 
-        var estimate = estimator.Estimate(request.Load, request.Repetitions);
+        return EstimateView(estimator, request.Load, request.Repetitions, request.Unit);
+    }
+
+    /// <summary>
+    /// An estimate with its sentence and the training max at 90 % it would set, for the coach's calculator and the
+    /// trainee's preview alike (STR-017, STR-023).
+    /// </summary>
+    private static OneRepMaxEstimateView EstimateView(
+        IOneRepMaxEstimator estimator,
+        decimal load,
+        int repetitions,
+        LoadUnit unit)
+    {
+        var estimate = estimator.Estimate(load, repetitions);
         return new OneRepMaxEstimateView(
             estimate,
-            request.Unit,
+            unit,
             estimator.MethodKey,
             estimator.Version,
             "Population-level estimate only; individual response varies and the value is not physiologically exact.",
-            estimator.Explain(request.Load, request.Repetitions, request.Unit),
+            estimator.Explain(load, repetitions, unit),
             // What "Also set their training max at 90 %" would record, so the screen shows the server's number.
             estimate <= 2_000m
                 ? new TrainingMaxShareView(
@@ -278,7 +495,7 @@ internal sealed class StrengthApplicationService(
                     TrainingMaxShare.Percent,
                     TrainingMaxShare.Key,
                     TrainingMaxShare.CurrentVersion,
-                    TrainingMaxShare.Explain(estimate, request.Unit))
+                    TrainingMaxShare.Explain(estimate, unit))
                 : null);
     }
 

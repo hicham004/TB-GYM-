@@ -9753,6 +9753,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ExerciseId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -9823,9 +9826,15 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "ClientProfileId", "ExerciseId", "Unit", "EstimateValue", "SourceEstimateId");
 
+                    b.HasIndex(new[] { "TenantId", "IdempotencyKey" }, "UX_StrengthMaxHistory_Key")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
                     b.ToTable("MaxHistory", "strength", t =>
                         {
                             t.HasCheckConstraint("CK_StrengthMaxHistory_FromEstimate", "(\"SourceEstimateId\" IS NULL AND \"EstimateValue\" IS NULL AND \"SharePercent\" IS NULL) OR (\"SourceEstimateId\" IS NOT NULL AND \"EstimateValue\" > 0 AND \"EstimateValue\" <= 2000 AND \"SharePercent\" > 0 AND \"SharePercent\" <= 100 AND \"Kind\" = 'CoachWorkingMax' AND \"Source\" = 'Calculation' AND \"BasisLoad\" IS NULL AND \"Value\" = round(\"EstimateValue\" * \"SharePercent\" / 100, 3))");
+
+                            t.HasCheckConstraint("CK_StrengthMaxHistory_Key", "\"IdempotencyKey\" IS NULL OR \"IdempotencyKey\" <> '00000000-0000-0000-0000-000000000000'::uuid");
 
                             t.HasCheckConstraint("CK_StrengthMaxHistory_SetBasis", "(\"BasisLoad\" IS NULL AND \"BasisRepetitions\" IS NULL) OR (\"BasisLoad\" > 0 AND \"BasisLoad\" <= 2000 AND \"BasisRepetitions\" >= 1 AND \"BasisRepetitions\" <= 10 AND \"Kind\" = 'EstimatedOneRepMax' AND \"Source\" = 'Calculation' AND \"Value\" >= \"BasisLoad\" AND \"Value\" <= round(\"BasisLoad\" * 40 / 30, 3))");
 

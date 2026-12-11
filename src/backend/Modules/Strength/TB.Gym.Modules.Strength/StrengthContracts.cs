@@ -32,6 +32,19 @@ public interface IStrengthApplicationService
         RecordOwnMaxRequest request,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// A self-directed trainee of the house records their max from a set they did (STR-023): the estimate by Epley v1
+    /// under their idempotency key and the training max at 90 % of it, in one save, dated the house's today.
+    /// </summary>
+    Task<MaxFromSetCommandResult> RecordOwnFromSetAsync(
+        RecordOwnMaxFromSetRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>What a trainee's max from a set would record (STR-023), under the same conditions; records nothing.</summary>
+    Task<MaxPreviewCommandResult> PreviewOwnFromSetAsync(
+        PreviewOwnMaxFromSetRequest request,
+        CancellationToken cancellationToken);
+
     OneRepMaxEstimateView Estimate(EstimateOneRepMaxRequest request);
 
     RpeChartMaxEstimateView EstimateFromRpeChart(EstimateRpeChartMaxRequest request);
@@ -106,10 +119,21 @@ public sealed record RecordMaxFromSetRequest(
 /// <summary>What a max from a set recorded: the estimate, and the training max set from it when asked.</summary>
 public sealed record MaxFromSetView(StrengthMaxView Estimate, StrengthMaxView? TrainingMax);
 
+/// <summary>A max from a set's outcome; a code and a message for a trainee's 409s (STR-023), which the coach's route never sets.</summary>
 public sealed record MaxFromSetCommandResult(
     StrengthCommandStatus Status,
     MaxFromSetView? Records = null,
-    IReadOnlyDictionary<string, string[]>? Errors = null);
+    IReadOnlyDictionary<string, string[]>? Errors = null,
+    string? Code = null,
+    string? Message = null);
+
+/// <summary>A trainee's preview of a max from a set (STR-023): the estimate and the training max it would record.</summary>
+public sealed record MaxPreviewCommandResult(
+    StrengthCommandStatus Status,
+    OneRepMaxEstimateView? Preview = null,
+    IReadOnlyDictionary<string, string[]>? Errors = null,
+    string? Code = null,
+    string? Message = null);
 
 public sealed record EstimateOneRepMaxRequest(decimal Load, int Repetitions, LoadUnit Unit, string MethodKey);
 
@@ -160,5 +184,22 @@ public enum StrengthCommandStatus
     Conflict = 5,
 }
 
-/// <summary>A trainee's own training max (STR-021): the lift, the number and its unit; the day is the house's today.</summary>
-public sealed record RecordOwnMaxRequest(Guid ExerciseId, decimal Value, LoadUnit Unit);
+/// <summary>
+/// A trainee's own training max (STR-021): the lift, the number and its unit; the day is the house's today. The
+/// idempotency key is optional through phase C (STR-022, the lead's call L164): with it a retry answers the first record.
+/// </summary>
+public sealed record RecordOwnMaxRequest(Guid ExerciseId, decimal Value, LoadUnit Unit, Guid? IdempotencyKey = null);
+
+/// <summary>
+/// A trainee's max from a set they did (STR-023): the lift, the set's weight × reps (1 to 10) and its unit, under an
+/// idempotency key, which is required; the day is the house's today.
+/// </summary>
+public sealed record RecordOwnMaxFromSetRequest(
+    Guid ExerciseId,
+    decimal Load,
+    int Repetitions,
+    LoadUnit Unit,
+    Guid? IdempotencyKey);
+
+/// <summary>A set a trainee works a max out from before recording it (STR-023): no lift, no formula, Epley v1 alone.</summary>
+public sealed record PreviewOwnMaxFromSetRequest(decimal Load, int Repetitions, LoadUnit Unit);

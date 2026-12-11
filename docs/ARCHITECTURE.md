@@ -549,7 +549,10 @@ the profile row, and a listing holds the About trainees read (`training."HousePr
 (trainee plan CX19a, `HouseProgramRules.OrderShelf`) are Training's too, as is `StarterMatch` 1.0 (TRN-037), a pure rule
 with no route: Infrastructure composes it (CX13a's first run) from Training's listings and their latest versions and the
 person's answers, mapped by name from their own module. A trainee's own max (STR-021) is the Strength module's route
-(`/api/strength/me/maxes`), composed the same way. Following TB Gym's starter (TRN-038, CX11a1) is Training's too: its record
+(`/api/strength/me/maxes`), composed the same way; since CX20a4 (STR-022, STR-023) its siblings `/maxes/from-set` and
+`/maxes/from-set/preview` open the coach's calculator to the trainee, and a trainee's max is written under an idempotency
+key held on its own row (`strength."MaxHistory"."IdempotencyKey"`, `UX_StrengthMaxHistory_Key` unique per tenant where
+set, `CK_StrengthMaxHistory_Key`), so a retry reads the first record. Following TB Gym's starter (TRN-038, CX11a1) is Training's too: its record
 (`StarterFollow`, `training."StarterFollows"`, beside the listings), its rule (`StarterFollowRule`) and its routes
 (`/api/training/me/starter`, `.../{followId}/stop`), under the same row lock as Start. A follow names no enrollment and
 no mesocycle, so `TrainingCoveragePolicy` never weighs it. Its table carries `tenancy.assert_house_row()` and a guard

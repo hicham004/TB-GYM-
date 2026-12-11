@@ -87,6 +87,13 @@ internal static class DatabaseConstraintNames
         "UX_StarterFollows_Key";
 
     /// <summary>
+    /// A trainee's own max is written once per idempotency key in a workspace (STR-022): a retry that loses the race
+    /// reads the first and answers it, and another max under the key is refused.
+    /// </summary>
+    public const string OneTraineeMaxPerKey =
+        "UX_StrengthMaxHistory_Key";
+
+    /// <summary>
     /// A session of a follow of TB Gym's starter is done once while its workout runs or is finished (TRN-038, trainee plan
     /// CX11a2); a second start answers <c>starter_session_done</c>, and a discarded or removed one frees the session.
     /// </summary>

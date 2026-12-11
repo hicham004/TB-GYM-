@@ -57,6 +57,12 @@ session was done read as "running" until its last day (E5).
   stop-and-start loop is bounded; every start of the day counts, a stopped one too.
 - **Trainees read what the house wrote for them** (L160, L161, TRN-042): the listing's own About, at most 600 characters
   of plain text, never the template's description, which is the team's.
+- **Trainees get the coaches' max calculator (D18), and a max goes under a key** (CX20a4, L164 to L168, STR-022,
+  STR-023): a set's weight × reps gives the estimate (Epley v1) and the training max at 90 %, both recorded as the coach's
+  sheet records them, with a preview that records nothing, under a typed max's bounds. Nothing is suggested from the log.
+  The key is a column of the max's own row, as Start's is, rather than a table of commands: both writes are small and
+  their rows already hold every number sent. It stays optional on the typed route through phase C, so the built screen
+  works until CX20b1 sends one.
 
 ## Consequences
 

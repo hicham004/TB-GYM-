@@ -2405,7 +2405,8 @@ training max of exactly its share of the estimate, and a key tying it to the sam
 the same lift, unit and value; both are append-only. `POST /api/strength/estimate-one-rep-max` (audit
 INV-9) gives the sheet the estimate, its sentence and the training max at 90 % while the coach types;
 nothing is worked out in the browser. Programs read neither directly: Assign program starts from the
-training max as from any recorded one (STR-014).
+training max as from any recorded one (STR-014). A self-directed trainee of the house reaches the same calculator
+through STR-023 (trainee plan CX20a4), with both records always and a typed max's bounds.
 
 **STR-018** Where a coach reads a weight (critique B15, built 2026-10-31; the owner's choice of
 2026-10-31, ADR 0036). On a client's program every set worked out from a max shows its weight, the
@@ -2483,7 +2484,39 @@ recorded as a coach's training max is (STR-001: a training max, typed, append-on
 so the coach's max history says who typed it. Elsewhere, for a client the house invited, or for a lift not of the house,
 the route answers 404; with Training closed 403; on Free 409 `house_program_needs_pass` (Free has no calculations,
 decision 26; a record's estimate is hidden there too, TRN-019). A program the trainee starts reads it (TRN-034); a
-program already running keeps its maxes (STR-002), so a new max reaches the next block.
+program already running keeps its maxes (STR-002), so a new max reaches the next block. Since trainee plan CX20a4 the
+typed max goes under an idempotency key when the screen sends one (STR-022), and beside typing it the trainee may work it
+out from a set they did (STR-023); on Max the coach records the maxes, so both answer Max as Free.
+
+**STR-022** A trainee's own max under a key (trainee plan CX20a4, the lead's calls L164, L165 and L167). A max a
+self-directed trainee of the house records (STR-021, STR-023) is written under an idempotency key bound to the trainee,
+the lift and the numbers. The key is a column of the max's own row (`IdempotencyKey`, unique in a space where set, never
+the empty id, set at the insert and never after): a typed max's row holds it, and so does the estimate of a max from a
+set, never the training max set from it. After the two 404s and before every other check, a key already held in the
+space answers 200 with the first record and writes nothing when it is the caller's typed max of the same lift with the
+same number and unit, or the caller's estimate of the same lift from the same weight, reps and unit (with its training
+max); anything else under it, another trainee's use of it or a key a typed max used on a set included, answers 409
+`idempotency_conflict`, "This idempotency key was already used for another max.". A retry is so answered after the plan
+stops. Two saves at once under one key leave one record: the second meets the index, reads the first and answers as a
+retry. The key is optional on the typed route through phase C (a max with none is recorded as before) and required on
+the set's; the empty id answers 400 under `idempotencyKey`, "A non-empty idempotency key is required.". A coach's max
+holds no key.
+
+**STR-023** The trainee's calculator (trainee plan CX20a4, decision D18 of 15 Nov 2026, the lead's calls L166 and L168).
+STR-017 whole for a self-directed trainee of the house under STR-021's conditions: `POST /api/strength/me/maxes/from-set`
+(the lift, the set's weight × reps and its unit, under a required key, STR-022) records in one save the estimate by Epley
+v1 from the set and the training max at 90 % of it by `TrainingMaxShare` v1, both always, dated the house's today, with
+no note and the coach's method names; the answer holds both. `POST /api/strength/me/maxes/from-set/preview` (the set
+alone: no lift, no formula) answers the coach's estimate view with the training max the write would record, and records
+nothing. A set keeps a typed max's bounds (`TraineeMaxRule.SetProblems`): kg or lb ("Choose kg or lb."), 1 to 10 reps in
+the coach's sentence, a weight above 0 and at most 500 kg or 1,100 lb with two decimals at most ("Enter a weight above 0
+and at most 500 kg, with two decimals at most."), and a training max within the same ceiling ("That set works out to a
+training max above 500 kg. Enter a lighter set."), so the calculator never records a max the trainee could not type; the
+estimate may pass it, and a training max may have three decimals. The order is the typed route's: 404 outside the house,
+for anyone but a current self-directed trainee and (the write alone) for a lift not of the house, an archived one taken;
+then the key and its retry (the write alone); 403 with Training closed; 409 `house_program_needs_pass` with no Pro plan
+granting today (on Free and on Max); then the set's 400s. The coach's routes do not change: their preview keeps the choice
+of formula and their write the day the set was done. Nothing is suggested from the log (decision 19's note).
 
 ## 6. Nutrition, recipes, and calorie targets
 
