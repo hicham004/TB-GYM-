@@ -17,6 +17,10 @@ internal sealed partial class TrainingApplicationService
 {
     private const string TraineeStartReason = "Started by the trainee from the house's programs.";
 
+    /// <summary>Start's Assigned reason where the block follows the trainee's own days (TRN-044, the lead's call L179).</summary>
+    private const string TraineeStartOwnDaysReason =
+        "Started by the trainee from the house's programs, on their own days (HouseProgramDays 1.0).";
+
     /// <summary>The reason a trainee's Stop gives its Cancelled event (TRN-041); Start's closing of a block keeps its own.</summary>
     private const string TraineeStopReason = "Stopped by the trainee.";
 
@@ -233,6 +237,7 @@ internal sealed partial class TrainingApplicationService
         }
 
         var (client, today) = trainee.Value;
+        var calendar = await CalendarAsync(cancellationToken);
         var access = await GetTrainingAccessAsync(client.Id, cancellationToken);
         var pass = access.IsAllowed
             ? await HouseProgramPlans.GrantingPassAsync(dbContext, client.Id, today, cancellationToken)
@@ -253,7 +258,7 @@ internal sealed partial class TrainingApplicationService
             .Select(listing => ShelfItem(
                 listing,
                 versions[listing.TemplateId],
-                new ShelfFacts(access.IsAllowed, pass, facts, kinds, shortest, today)))
+                new ShelfFacts(access.IsAllowed, pass, facts, kinds, shortest, today, OwnDaysOf(client), calendar.WeekStartsOn)))
             .ToDictionary(view => view.ListingId);
         var programs = HouseProgramRules.OrderShelf(shown.Select(listing => ShelfEntry(listing, versions[listing.TemplateId], null)))
             .Select(entry => views[entry.ListingId])
@@ -303,6 +308,7 @@ internal sealed partial class TrainingApplicationService
     private static HouseProgramView ShelfItem(HouseProgramListing listing, ProgramTemplateVersion version, ShelfFacts shelf)
     {
         var verdict = Evaluate(listing, version, null, shelf.TrainingOpen, shelf.Pass, shelf.Facts, shelf.Today);
+        var days = ProgramDaysOf(listing, version, shelf);
         return new HouseProgramView(
             listing.Id,
             listing.TemplateId,
@@ -328,7 +334,43 @@ internal sealed partial class TrainingApplicationService
             verdict.OpensOn,
             verdict.LastStartDay,
             shelf.Facts.Starts.Count(start => start.ListingId == listing.Id),
-            StartDaysOf(listing, version, shelf.Shortest));
+            StartDaysOf(listing, version, shelf.Shortest),
+            days.FirstWeek,
+            days.Follows,
+            days.Needed);
+    }
+
+    /// <summary>The weekdays a trainee chose (CLI-032), Monday first; none for a count of days alone, "Not sure yet" or no answer.</summary>
+    private static IReadOnlyList<DayOfWeek> OwnDaysOf(ClientProfile client) => TraineeAnswersRule.FromBits(client.TrainingDays);
+
+    /// <summary>
+    /// The days a program needs and where its week 1 falls if started today (TRN-044, trainee plan CX20a6): for a program
+    /// Start copies, <see cref="HouseProgramDays"/> 1.0 from today, else its own days counted from today, as Start places
+    /// it; for one marked Start here, the starter's placement from the day a follow would start, as the first run's reveal
+    /// places it (TRN-039). No query: the days are the profile's and the sessions the version's.
+    /// </summary>
+    private static (IReadOnlyList<DateOnly> FirstWeek, bool Follows, int Needed) ProgramDaysOf(
+        HouseProgramListing listing,
+        ProgramTemplateVersion version,
+        ShelfFacts shelf)
+    {
+        var weeks = version.Weeks.OrderBy(week => week.WeekNumber).ToArray();
+        var perWeek = weeks.Select(week => week.Sessions.Count).ToArray();
+        var needed = HouseProgramDays.DaysNeeded(perWeek);
+        int[] offsets = weeks.Length == 0
+            ? []
+            : [.. weeks[0].Sessions.OrderBy(session => session.Position).ThenBy(session => session.Id).Select(session => session.DayOffset)];
+        var (today, chosen) = (shelf.Today, shelf.OwnDays);
+        if (listing.StartsHere)
+        {
+            // The lead's call L180: its busiest week's sessions all the same, though the starter follows any days chosen.
+            var startsOn = StarterWeek.StartDay(today, chosen) ?? today;
+            return (StarterWeek.Place(startsOn, shelf.WeekStartsOn, chosen, offsets), chosen.Count > 0, needed);
+        }
+
+        var follows = HouseProgramDays.Follows(chosen, perWeek);
+        var placed = follows ? HouseProgramDays.Offsets(today, chosen, offsets.Length) : offsets;
+        return ([.. placed.Select(today.AddDays)], follows, needed);
     }
 
     /// <summary>
@@ -673,7 +715,9 @@ internal sealed partial class TrainingApplicationService
             new MesocycleSnapshotTerms(
                 PublishEveryWeek: true,
                 LifecycleReason: TraineeStartReason,
-                WorkingMaxReason: TraineeMaxReason),
+                WorkingMaxReason: TraineeMaxReason,
+                // TRN-044: the weekdays read under the lock; a count of days or "Not sure yet" keeps none.
+                OwnDays: new MesocycleOwnDays(TraineeAnswersRule.FromBits(client.TrainingDays), TraineeStartOwnDaysReason)),
             cancellationToken);
         dbContext.HouseProgramStarts.Add(HouseProgramStart.Record(listing, mesocycle, version.Id));
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -1508,12 +1552,17 @@ internal sealed partial class TrainingApplicationService
         PreviousProgram? Previous,
         IReadOnlyList<OfferedEntry> Offered);
 
-    /// <summary>What the shelf's builder reads beside a listing and its version: the same for every program of one read.</summary>
+    /// <summary>
+    /// What the shelf's builder reads beside a listing and its version: the same for every program of one read, the
+    /// trainee's chosen weekdays and the house's week start among them (TRN-044).
+    /// </summary>
     private sealed record ShelfFacts(
         bool TrainingOpen,
         HouseProgramPlans.Pass? Pass,
         TraineeFacts Facts,
         Dictionary<Guid, HouseProgramEquipment> Kinds,
         HouseProgramPlans.ShortestPlan? Shortest,
-        DateOnly Today);
+        DateOnly Today,
+        IReadOnlyList<DayOfWeek> OwnDays,
+        DayOfWeek WeekStartsOn);
 }

@@ -784,7 +784,9 @@ first chosen day the read gives (StarterFollow's window, TRN-038) and asks "I wa
 A logger (CX14d: a trainee off Max with no starter followed and no program, whose answers keep no days, count or
 mark) is asked at a workout's finish "How many days a week do you want to train?", 2, 3, 4 or "Not sure yet", sent
 through `PUT …/me/answers` as the count or the mark with every other answer as kept, under the profile's version (a
-stale one read again and sent once more); Today's week line then counts toward it and Me's answers say it.
+stale one read again and sent once more); Today's week line then counts toward it and Me's answers say it. Since CX20a6
+the weekdays chosen also place a program the trainee starts from the house's programs (TRN-044); a count of days or
+"Not sure yet" names no weekday and places nothing.
 
 ## 3. Products, enrollments, payments, programs, and access
 
@@ -1576,7 +1578,9 @@ start takes; null for anyone else. For a follower of the starter whom no program
 the starter's next placed session with its `letter` (TRN-039). A trainee's finish (a program's or one's own; never the
 past workout's read) names `next`, the next session of whose week it is (a program covering today first, else the
 starter: today's if one is still to do, else the next placed; a logger none), a coach's workout's `starterLetter`, and
-`cameBack` (done later than placed or planned, or carried from an earlier house week; never for one's own).
+`cameBack` (done later than placed or planned, or carried from an earlier house week; never for one's own). Since
+CX20a6 a trainee's Start may place a program's sessions on the weekdays they chose (TRN-044): a session's day is where
+it is shown, never a lock, and a self-directed trainee still starts any session of the current week before it.
 
 **TRN-021** Training signals v1 (`MissedSinceLastWorkoutAndUnsharedWeek`, R3.1) tell a coach about a
 client's training. Missed sessions are those TRN-020 calls Missed, scheduled after the day the
@@ -1941,7 +1945,14 @@ of a block the trainee started leaves it open (TRN-013), so it holds no days and
 `running` also names `listingId` (null for a program not started from the list, such as a coach's on Max) and `version`,
 the program's own, which Stop sends, read in the same tagged query; the trainee's `description` is the listing's About,
 never the template's description (TRN-042). Since CX20a5 the shelf's item and a program's page's `program` (TRN-043)
-come from one builder, and `pass`, `running` and `finished` from one helper, so the two reads never differ.
+come from one builder, and `pass`, `running` and `finished` from one helper, so the two reads never differ. Since CX20a6
+Start places the block on the weekdays the trainee chose where `HouseProgramDays` 1.0 follows them (TRN-044), its
+Assigned event then reading "Started by the trainee from the house's programs, on their own days (HouseProgramDays
+1.0).", and that one builder sends three more fields: `firstWeekDays`, the house's dates week 1's sessions fall on if
+the program started today, in the sessions' order (for a program marked Start here, the starter's placement from the
+day a follow would start, TRN-039); `followsOwnDays`, whether those are the trainee's own weekdays (for a start-here
+program, any day chosen); and `daysNeeded`, the sessions of the latest published version's busiest week, the same for
+every trainee (a start-here program's too, the lead's call L180). They cost no query.
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a
@@ -2171,6 +2182,8 @@ rest of their days a week; its line names the program's week and what is done of
 score. From the house week holding the start day until the starter is finished, the bar's options pause this week or
 carry it on, and a session still here moves to `moveTo` ("Move it to {Monday}"); each is sent through CX11a3's routes
 with the follow's version read, after a fresh antiforgery token, and Today reads the day and the week again after it.
+Since CX20a6 the spread (the placement whose smallest gap is largest) is shared with `HouseProgramDays` 1.0 (TRN-044);
+`StarterWeek` 2.0 does not change.
 
 **TRN-040** A program's workout left open when its plan stops is finish-only (the trainee fix plan's CX20a2; decision D2,
 the lead's call L13: finished by the trainee, never closed for them). In the house, a program's workout in progress
@@ -2242,6 +2255,23 @@ else Day A (week 1's first session) with the house day the caller's earliest try
 became of it (by the program, not its version, once a profile, L54), and the try's workout while it is in progress or
 finished, as the session's read sends it. The read writes nothing, logs only ids, and costs the same tagged queries
 whatever the week holds or how many weeks.
+
+**TRN-044** A started program on the trainee's days (`HouseProgramDays` 1.0, the trainee fix plan's CX20a6; the
+coachless plan's 3.5 and 4.3 step 6; the lead's calls L174 to L177 and L179). A pure, named and versioned rule in
+Training (`Key` "HouseProgramDays", `Version` "1.0") with fixed reference tests; Infrastructure feeds it the weekdays the
+trainee chose (from Clients, by value, CLI-032), the block's first day and each week's count of sessions. `DaysNeeded`
+is the sessions of the busiest week (0 for none). `Follows` holds when at least one weekday is chosen and they number at
+least `DaysNeeded`: all or nothing for a block. `Offsets` gives a week's days, one a session in order, each 0 to 6 days
+after the start day: the chosen weekdays counted from the start day, earliest first, the first session on the first and
+the others spread as TRN-039 spreads a starter's week (the largest smallest gap, the gap to the next week's first session
+counted, the earliest on a tie). A trainee's Start (TRN-034) places every week's sessions, by place, on those days
+before the snapshot is made, where the weekdays it reads under the trainee's lock are followed; else every week keeps
+the program's own days counted from today. A count of days, "Not sure yet" or no answer names no weekday and places
+nothing, whatever the count. The block's first day, last day and weeks do not move, so its fit inside the plan, the last
+day to start and the days to start (TRN-034) stay as counted. With today a chosen day Day A is today, else it waits for
+the first chosen day, six days on at most. A later change of days moves no session of a started block, and Start's key
+replayed answers the program as it was placed; a staff swap keeps a session's day, and moving one stays Edit weeks'
+(TRN-028). Assign program never uses the rule, in the house or elsewhere.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

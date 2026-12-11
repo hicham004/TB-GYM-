@@ -181,19 +181,24 @@ internal sealed partial class DemoWorkspaceGenerator
     /// <summary>
     /// Pro from an ask: the Whish number filled for the ask alone, the money said sent, the plan booked with its exact
     /// receipt, the maxes typed and Strength Base 1 started ten days ago, so it is in its week 2; weigh-ins over three
-    /// weeks and a target worked out (CX39a).
+    /// weeks and a target worked out (CX39a). The first run answers the start day's weekday and the weekday three days on,
+    /// so Start places Day A and Day B on the days the program's own offsets give them (TRN-044, trainee plan CX20a6).
     /// </summary>
     private void PlanPro(DemoHouseTraineeState state)
     {
+        const int booked = -10;
         var joined = HouseDay(state.Trainee.JoinWeeksAgo, state.Trainee.JoinWeekday);
         PlanSignUp(state, calendar.At(joined, 9, 0), calendar.At(joined, 9, 5));
         timeline.At(calendar.At(joined, 9, 15), $"{state.Name}: the first run", () => EndFirstRunAsync(
             state,
-            new FirstRunAnswers(TraineeExperience.MoreThanThreeYears, null, [DayOfWeek.Monday, DayOfWeek.Thursday], TraineeGoal.GetStronger),
+            new FirstRunAnswers(
+                TraineeExperience.MoreThanThreeYears,
+                null,
+                [calendar.Day(booked).DayOfWeek, calendar.Day(booked + 3).DayOfWeek],
+                TraineeGoal.GetStronger),
             followStarter: false));
         PlanWeighIns(state, HouseProWeighIns);
 
-        const int booked = -10;
         timeline.At(calendar.At(booked, 8, 30), "the house's Whish number for an ask",
             () => SetHouseSettingAsync(HouseSetting.WhishNumber, HouseWhishNumber));
         timeline.At(calendar.At(booked, 9, 0), $"{state.Name}: asks for {HouseTierNames.Pro}", () => AskForHousePlanAsync(state, HouseTier.ProPlus));

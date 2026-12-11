@@ -286,9 +286,10 @@ public static class StarterWeek
     /// <summary>
     /// Of the ways to put <paramref name="count"/> sessions on <paramref name="slots"/>, in order, the one whose smallest
     /// gap (from <paramref name="first"/> through to <paramref name="nextFirst"/>) is largest; the earliest on a tie, as
-    /// the ways are tried earliest first and only a strictly larger gap replaces the best.
+    /// the ways are tried earliest first and only a strictly larger gap replaces the best. Shared with
+    /// <see cref="HouseProgramDays"/> 1.0 (TRN-044), which spreads a started program's week the same way.
     /// </summary>
-    private static DateOnly[] WidestPlacement(DateOnly first, List<DateOnly> slots, int count, DateOnly nextFirst)
+    internal static DateOnly[] WidestPlacement(DateOnly first, List<DateOnly> slots, int count, DateOnly nextFirst)
     {
         DateOnly[]? best = null;
         var bestGap = -1;

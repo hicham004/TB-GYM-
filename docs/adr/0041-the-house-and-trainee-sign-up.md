@@ -193,6 +193,14 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   the five as codes, the first run's end and key, and the first tap on "I want one", which the platform admin's House
   read counts. Infrastructure maps the answers to StarterMatch's codes by name (`FirstRunService`), so the modules
   still reference only the SharedKernel.
+- A program a trainee starts falls on the weekdays they chose (11 Dec 2026, the trainee fix plan's CX20a6, the lead's
+  call L174, TRN-044), as the coachless plan's start sheet draws it ("Your days: Thu and Sat", "Day A waits for
+  Thursday"). Start places every week's sessions by `HouseProgramDays` 1.0, a pure rule in Training fed the weekdays
+  from Clients by value through the snapshot step's terms, all or nothing for a block (L175); a count of days or "Not
+  sure yet" places nothing, and Assign program never uses it. The other way was no placement: Start keeping the
+  program's own days counted from today, as it did, with the shelf only saying which days those are and no "Change".
+  The block's dates do not move, so no coverage, overlap or money rule changes, and a later change of days moves no
+  started block (L177): moving sessions not started is rescheduling, with its own checks (TRN-011).
 
 ## Migration and recovery
 

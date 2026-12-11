@@ -548,7 +548,10 @@ the profile row, and a listing holds the About trainees read (`training."HousePr
 `CK_HouseProgramListings_About`). Since CX20a5 (TRN-043) `/api/training/me/house-programs/{listingId}` reads one
 program's page: the shelf's item and standing from the builders the shelf calls, week 1 in full from the page before a
 session's own helper, Training's pure `HouseProgramLaterWeeks` 1.0 on the later weeks and Day A's try, in the same tagged
-queries whatever the program holds. A listing's facts and the shelf's one order
+queries whatever the program holds. Since CX20a6 (TRN-044) Start places a block on the weekdays the trainee chose by
+Training's pure `HouseProgramDays` 1.0, the days read from Clients by value and handed to the snapshot step in its terms
+(Assign program hands none), and the shelf's one builder sends `firstWeekDays`, `followsOwnDays` and `daysNeeded` on
+each `HouseProgramView`, from the profile and the version it already holds, at no query. A listing's facts and the shelf's one order
 (trainee plan CX19a, `HouseProgramRules.OrderShelf`) are Training's too, as is `StarterMatch` 1.0 (TRN-037), a pure rule
 with no route: Infrastructure composes it (CX13a's first run) from Training's listings and their latest versions and the
 person's answers, mapped by name from their own module. A trainee's own max (STR-021) is the Strength module's route

@@ -50,7 +50,11 @@ internal sealed partial class TrainingApplicationService
         var facts = await TraineeFactsAsync(client.Id, today, LiftsNeedingMax(version).ToArray(), cancellationToken);
         var kinds = await EquipmentKindsAsync([version], cancellationToken);
         var shortest = await HouseProgramPlans.ShortestOnSaleAsync(dbContext, cancellationToken);
-        var program = ShelfItem(listing, version, new ShelfFacts(true, pass, facts, kinds, shortest, today));
+        var weekStartsOn = (await CalendarAsync(cancellationToken)).WeekStartsOn;
+        var program = ShelfItem(
+            listing,
+            version,
+            new ShelfFacts(true, pass, facts, kinds, shortest, today, OwnDaysOf(client), weekStartsOn));
         var standing = await ShelfStandingAsync(pass, facts, today, cancellationToken);
 
         // Week 1 of the version on offer now, by place, every move as the page before a session reads it, set-based.
@@ -67,7 +71,7 @@ internal sealed partial class TrainingApplicationService
             true,
             access.Reason.ToString(),
             today,
-            (await CalendarAsync(cancellationToken)).WeekStartsOn,
+            weekStartsOn,
             standing.Pass,
             standing.Running,
             standing.Finished,

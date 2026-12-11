@@ -725,6 +725,75 @@ public static class HouseProgramCodes
     public const string WorkoutOpen = "program_workout_open";
 }
 
+/// <summary>
+/// <c>HouseProgramDays</c> 1.0 (TRN-044, the trainee fix plan's CX20a6, the lead's calls L174 to L176): the days of each week
+/// a program a self-directed trainee starts falls on. Pure: Infrastructure feeds it the weekdays the trainee chose (from
+/// their own module, as plain values), the block's first day and each week's count of sessions. All or nothing for a block:
+/// the chosen weekdays are followed only when at least one is chosen and they number at least the sessions of the busiest
+/// week; else every week keeps the program's own days. Assign program never uses it.
+/// </summary>
+public static class HouseProgramDays
+{
+    public const string Key = "HouseProgramDays";
+
+    public const string Version = "1.0";
+
+    /// <summary>The sessions of the busiest week: the fewest chosen weekdays a program follows; 0 for no session.</summary>
+    public static int DaysNeeded(IEnumerable<int> sessionsPerWeek)
+    {
+        ArgumentNullException.ThrowIfNull(sessionsPerWeek);
+        return sessionsPerWeek.DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>
+    /// Whether a block is placed on <paramref name="chosenDays"/> (the lead's call L175): at least one weekday is chosen
+    /// and they number at least <see cref="DaysNeeded"/>.
+    /// </summary>
+    public static bool Follows(IReadOnlyCollection<DayOfWeek> chosenDays, IEnumerable<int> sessionsPerWeek)
+    {
+        var chosen = Chosen(chosenDays);
+        return chosen.Count > 0 && chosen.Count >= DaysNeeded(sessionsPerWeek);
+    }
+
+    /// <summary>
+    /// A week's days for <paramref name="sessions"/> sessions, one for each in order, each 0 to 6 days after the weekday of
+    /// <paramref name="startsOn"/> (the lead's call L176). The chosen weekdays are counted from the start day, earliest
+    /// first; the first session takes the first, and the others are spread over the rest to leave the largest smallest
+    /// gap, the gap to the next week's first session counted, the earliest winning a tie (<c>StarterWeek</c>'s own spread).
+    /// </summary>
+    public static IReadOnlyList<int> Offsets(DateOnly startsOn, IReadOnlyCollection<DayOfWeek> chosenDays, int sessions)
+    {
+        var chosen = Chosen(chosenDays);
+        ArgumentOutOfRangeException.ThrowIfNegative(sessions);
+        if (sessions == 0)
+        {
+            return [];
+        }
+
+        if (chosen.Count < sessions)
+        {
+            throw new ArgumentException("A week is placed on as many chosen days as it has sessions, or more.", nameof(chosenDays));
+        }
+
+        var slots = Enumerable.Range(0, 7).Select(startsOn.AddDays).Where(day => chosen.Contains(day.DayOfWeek)).ToList();
+        var first = slots[0];
+        slots.RemoveAt(0);
+        var rest = StarterWeek.WidestPlacement(first, slots, sessions - 1, first.AddDays(7));
+        return [.. new[] { first }.Concat(rest).Select(day => day.DayNumber - startsOn.DayNumber)];
+    }
+
+    private static HashSet<DayOfWeek> Chosen(IReadOnlyCollection<DayOfWeek> chosenDays)
+    {
+        ArgumentNullException.ThrowIfNull(chosenDays);
+        if (chosenDays.Any(day => !Enum.IsDefined(day)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(chosenDays), "A weekday the rule does not know.");
+        }
+
+        return [.. chosenDays];
+    }
+}
+
 /// <summary>What a program's page says of its weeks after the first (TRN-043, <see cref="HouseProgramLaterWeeks"/>).</summary>
 public enum HouseProgramLaterWeeksAnswer
 {

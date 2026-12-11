@@ -799,7 +799,11 @@ public sealed record HouseProgramFinishedView(
 /// on sale leaves to start it (SUB-022, trainee plan CX20a1), on Free, Pro and Max alike; null for a program marked
 /// Start here and with no option on sale. <c>Description</c> is what the house wrote for trainees about it, the
 /// listing's About (trainee plan CX20a3, TRN-042, the lead's call L160), never the template's description; null while
-/// the house wrote none.
+/// the house wrote none. <c>FirstWeekDays</c> are the house's dates week 1's sessions fall on if the program started
+/// today, in the sessions' order; <c>FollowsOwnDays</c> whether those are the trainee's own chosen weekdays; and
+/// <c>DaysNeeded</c> the sessions of the latest published version's busiest week, the same for every trainee
+/// (<c>HouseProgramDays</c> 1.0, TRN-044, trainee plan CX20a6). A start-here program reads the starter's placement
+/// (<c>StarterWeek</c>, TRN-039) from the day a follow would start.
 /// </summary>
 public sealed record HouseProgramView(
     Guid ListingId,
@@ -825,7 +829,10 @@ public sealed record HouseProgramView(
     DateOnly? OpensOn,
     DateOnly? LastStartDay,
     int TimesStarted,
-    int? StartDays);
+    int? StartDays,
+    IReadOnlyList<DateOnly> FirstWeekDays,
+    bool FollowsOwnDays,
+    int DaysNeeded);
 
 /// <summary>
 /// A kind of equipment a house program needs (TRN-034, trainee plan CX16a). Training references no other module, so

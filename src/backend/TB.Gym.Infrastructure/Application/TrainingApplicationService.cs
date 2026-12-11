@@ -403,6 +403,26 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
             };
         }
 
+        // TRN-044 (trainee plan CX20a6, the lead's calls L174 and L175): a trainee's Start places every week's sessions, by
+        // place, on the weekdays they chose, all or nothing for the block; the block's dates do not move.
+        var followed = terms.OwnDays is { } own &&
+                       HouseProgramDays.Follows(own.Chosen, snapshot.Weeks.Select(week => week.Sessions.Count));
+        if (followed)
+        {
+            var chosen = terms.OwnDays!.Chosen;
+            snapshot = snapshot with
+            {
+                Weeks = snapshot.Weeks.Select(week =>
+                {
+                    var offsets = HouseProgramDays.Offsets(request.StartDate, chosen, week.Sessions.Count);
+                    return week with
+                    {
+                        Sessions = week.Sessions.Select((session, place) => session with { DayOffset = offsets[place] }).ToArray(),
+                    };
+                }).ToArray(),
+            };
+        }
+
         var mesocycle = TrainingMesocycle.CreateSnapshot(
             tenantContext.TenantId,
             clientProfileId,
@@ -430,13 +450,23 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
             MesocycleLifecycleEventType.Assigned,
             null,
             mesocycle.GetEffectiveStatus(clock.UtcNow),
-            terms.LifecycleReason,
+            followed ? terms.OwnDays!.Reason : terms.LifecycleReason,
             clock.UtcNow));
         return (mesocycle, timeZoneId);
     }
 
-    /// <summary>How a program's snapshot is made: every week shown, and the words its records keep.</summary>
-    private sealed record MesocycleSnapshotTerms(bool PublishEveryWeek, string LifecycleReason, string WorkingMaxReason);
+    /// <summary>
+    /// How a program's snapshot is made: every week shown, the words its records keep, and the trainee's own days to place
+    /// it on (TRN-044), none for Assign program.
+    /// </summary>
+    private sealed record MesocycleSnapshotTerms(
+        bool PublishEveryWeek,
+        string LifecycleReason,
+        string WorkingMaxReason,
+        MesocycleOwnDays? OwnDays = null);
+
+    /// <summary>The weekdays a trainee chose, and the Assigned event's reason where the block follows them (the lead's call L179).</summary>
+    private sealed record MesocycleOwnDays(IReadOnlyCollection<DayOfWeek> Chosen, string Reason);
 
     public Task<TrainingCommandResult> UpdateMesocycleVisibilityAsync(
         Guid mesocycleId,

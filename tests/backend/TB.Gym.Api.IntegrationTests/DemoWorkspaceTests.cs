@@ -482,6 +482,29 @@ public sealed class DemoWorkspaceTests
         // Pro: Strength Base 1's week 2, its Day B today, and a worked-out target with no weekly check yet.
         var sami = await TodayOf(DemoHouseStory.Pro);
         Assert.AreEqual("Day B", sami.Workouts.Single().Name);
+
+        // CX20a6 (TRN-044): Start followed the days Sami answered, the start day's weekday and three days on, so Day A falls
+        // on the start day's weekday and Day B three days on in each of the four weeks, and the shelf says they are hers.
+        var samiShelf = (await requests.AsAsync<ITrainingApplicationService, HouseProgramsView?>(
+            new DemoActor(house[DemoHouseStory.Pro], houseId), service => service.GetHouseProgramsAsync(CancellationToken.None)))!;
+        var strengthBase = samiShelf.Programs.Single(item => item.Name == "Strength Base 1");
+        Assert.AreEqual((true, 2), (strengthBase.FollowsOwnDays, strengthBase.DaysNeeded));
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+            var programId = samiShelf.Running!.ProgramId;
+            var started = await db.TrainingMesocycles.IgnoreQueryFilters()
+                .Where(item => item.Id == programId).Select(item => item.StartDate).SingleAsync();
+            var placed = await (
+                from week in db.MesocycleWeeks.IgnoreQueryFilters()
+                join session in db.TrainingSessions.IgnoreQueryFilters() on week.Id equals session.MesocycleWeekId
+                where week.MesocycleId == programId
+                orderby week.WeekNumber, session.Position
+                select session.ScheduledDate).ToListAsync();
+            CollectionAssert.AreEqual(
+                Enumerable.Range(0, 4).SelectMany(week => new[] { started.AddDays(7 * week), started.AddDays((7 * week) + 3) }).ToArray(),
+                placed.ToArray());
+        }
         var samiNumbers = await requests.AsAsync<INutritionApplicationService, OwnTargetResult>(
             new DemoActor(house[DemoHouseStory.Pro], houseId), service => service.GetOwnTargetAsync(CancellationToken.None));
         Assert.AreEqual((true, false), (samiNumbers.Numbers!.Target is not null, samiNumbers.Numbers.WeeklyCheckDue));
