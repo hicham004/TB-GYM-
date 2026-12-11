@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import type { OwnWorkoutView } from '../src/app/core/api/generated';
+import { housePrograms, starterView } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
   coachSourceView,
@@ -527,9 +528,13 @@ test('a trainee with no program starts their own workouts on Training, and finds
 // Notes plan N9c4: a trainee's started program of TB Gym's, its early start, its closed plan, and the way
 // to TB Gym's programs; a coach's client's Training never asks about any of it.
 
-/** A program of TB Gym's the trainee started: this week holds a later session they may start before its day. */
-function houseProgram() {
+/**
+ * A program of TB Gym's the trainee started: this week holds a later session they may start before its day. Its own
+ * plan grants unless told; the read says when it does not (CX20a2's `planClosed`).
+ */
+function houseProgram(planGrants = true) {
   const view = programView();
+  view.program!.planClosed = !planGrants;
   const week = view.program!.weeks[2];
   view.program!.weeks[2] = {
     ...week,
@@ -542,8 +547,14 @@ function houseProgram() {
   return view;
 }
 
-/** What the upcoming read says: the trainee's program counts while its plan grants (TRN-034). */
-const upcoming = (hasAssignedProgram: boolean) => ({
+/** The session of the workout left open when its plan stopped (CX20b5): Upper A, started on Tue 29 Sep. */
+const LEFT_OPEN_SESSION = 's5-left-open';
+
+/**
+ * What the upcoming read says: the trainee's program counts while its plan grants (TRN-034); under a stopped plan its
+ * first page lists a workout left open first, marked finish-only (TRN-040, CX20a2), when `leftOpen` says so.
+ */
+const upcoming = (hasAssignedProgram: boolean, leftOpen = false) => ({
   isAllowed: true,
   accessReason: 'Granted',
   localDate: '2026-09-30',
@@ -552,7 +563,29 @@ const upcoming = (hasAssignedProgram: boolean) => ({
   hasVisibleSessions: hasAssignedProgram,
   searchThrough: '2026-12-29',
   nextSession: null,
-  unfinishedWorkouts: [],
+  unfinishedWorkouts: leftOpen
+    ? [
+        {
+          date: '2026-09-29',
+          timeZoneId: 'Asia/Beirut',
+          workout: {
+            sessionId: LEFT_OPEN_SESSION,
+            mesocycleId: 'block-1',
+            workoutExecutionId: 'w-left-open',
+            name: 'Upper A',
+            coachNotes: null,
+            status: 'InProgress',
+            startedAtUtc: '2026-09-29T07:00:00Z',
+            executionVersion: 3,
+            exercises: [],
+            notes: [],
+          },
+          hasMoreNotes: false,
+          finishOnly: true,
+          programName: 'Strength Foundations',
+        },
+      ]
+    : [],
   nextSkip: null,
   todayCoverage: null,
 });
@@ -635,6 +668,10 @@ async function openHouseProgram(
   height: number,
   options: {
     planGrants?: boolean;
+    /** Under a stopped plan, Upcoming lists a workout left open in it (CX20b5). */
+    leftOpen?: boolean;
+    /** The house's tier the trainee's own profile names (SUB-019); none unless told. */
+    tier?: 'Free' | 'ProPlus' | 'Max';
     extra?: Record<string, (route: Route) => Promise<void> | void>;
     /** This phone has not answered the health self-check (CX15); it keeps the day's date unless told. */
     asksHealthCheck?: boolean;
@@ -652,13 +689,21 @@ async function openHouseProgram(
     user,
     extra: {
       'GET /api/client-access/me': (route: Route) => json(route, 200, traineeDecisions),
-      'GET /api/training/me/program': (route: Route) => json(route, 200, houseProgram()),
+      'GET /api/training/me/program': (route: Route) =>
+        json(route, 200, houseProgram(options.planGrants ?? true)),
       'GET /api/training/me/history': (route: Route) =>
         json(route, 200, historyPage([ownFinished, historyItem()])),
       'GET /api/client-profile/me': (route: Route) =>
-        json(route, 200, finishedProfile({ selfDirected: true })),
+        json(
+          route,
+          200,
+          finishedProfile({
+            selfDirected: true,
+            ...(options.tier ? { houseTier: options.tier } : {}),
+          }),
+        ),
       'GET /api/training/me/upcoming': (route: Route) =>
-        json(route, 200, upcoming(options.planGrants ?? true)),
+        json(route, 200, upcoming(options.planGrants ?? true, options.leftOpen ?? false)),
       ...houseWorkspace('2026-09-30'),
       ...options.extra,
     },
@@ -1942,4 +1987,196 @@ test('at 390px a coach’s client’s Training keeps Finished workouts, and thei
     path: test.info().outputPath('cx42b-coach-client-past-workout-390.png'),
     fullPage: true,
   });
+});
+
+// The trainee fix plan's CX20b5 (TRN-040, T16b's item 2): Training's closed hero says a workout left open with
+// "Finish it", and a Pro plan running again with "Choose a program"; the week under it stays closed.
+test.describe('the closed hero: a workout left open, and a plan running again (CX20b5)', () => {
+  const CLOSED =
+    'This program came with a plan that isn’t running now, so its sessions are closed. What you logged stays yours.';
+  const shelf = {
+    'GET /api/training/me/house-programs': (route: Route) => json(route, 200, housePrograms()),
+    'GET /api/training/me/starter': (route: Route) => json(route, 200, starterView()),
+  };
+
+  /** No two lines of words in the hero cross (CX06a's check, read for the hero). */
+  async function expectNoOverlappingWords(page: Page): Promise<void> {
+    const crossings = await page.evaluate(() => {
+      const hero = document.querySelector('section.hero');
+      const boxes = [...(hero?.querySelectorAll<HTMLElement>('h2, p, a, li') ?? [])]
+        .filter((element) => element.getClientRects().length > 0)
+        .map((element) => ({ element, box: element.getBoundingClientRect() }));
+      const found: string[] = [];
+      for (const [index, a] of boxes.entries()) {
+        for (const b of boxes.slice(index + 1)) {
+          if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+          const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+          const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+          if (across > 1 && down > 1) {
+            found.push(`${a.element.textContent?.trim()} / ${b.element.textContent?.trim()}`);
+          }
+        }
+      }
+      return found;
+    });
+    expect(crossings).toEqual([]);
+  }
+
+  /** The hero's own paragraphs and links in order, after the week's bars. */
+  const heroLines = (page: Page) =>
+    page.locator('section.hero > p:not(.hero-eyebrow), section.hero > a').allTextContents();
+
+  for (const [width, height, look] of [
+    [390, 844, 'light'],
+    [390, 844, 'dark'],
+    [360, 800, '200% dark'],
+  ] as const) {
+    test(`at ${width}px${look === 'light' ? '' : `, ${look},`} with a workout left open and Pro running, Finish it leads and Choose a program is quiet, each reached by keyboard`, async ({
+      page,
+    }) => {
+      if (look !== 'light') await page.emulateMedia({ colorScheme: 'dark' });
+      await openHouseProgram(page, width, height, {
+        planGrants: false,
+        leftOpen: true,
+        tier: 'ProPlus',
+        extra: shelf,
+      });
+      if (look === '200% dark') {
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      }
+
+      const hero = page.locator('section.hero');
+      expect((await heroLines(page)).map((line) => line.replace(/\s+/g, ' ').trim())).toEqual([
+        CLOSED,
+        'One workout is still open.',
+        'Finish it',
+        'Your plan is running.',
+        'Choose a program',
+      ]);
+      const finish = hero.getByRole('link', { name: 'Finish it: Upper A', exact: true });
+      await expect(finish).toHaveAttribute(
+        'href',
+        `/training/today?sessionId=${LEFT_OPEN_SESSION}`,
+      );
+      await expect(finish).toHaveClass(/tb-button--accent/);
+      const choose = hero.getByRole('link', { name: 'Choose a program', exact: true });
+      await expect(choose).toHaveAttribute('href', '/training/house-programs');
+      await expect(choose).not.toHaveClass(/tb-button/);
+      expect((await choose.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // The week stays closed: no row opens the player, nor starts early.
+      const week = page.locator('section[aria-labelledby="focus-heading"]');
+      await expect(week.getByRole('link')).toHaveCount(0);
+      await expect(page.locator('[data-start-early]')).toHaveCount(0);
+
+      await expectNoHorizontalOverflow(page);
+      await expectNoOverlappingWords(page);
+      await axe(page);
+      // The hero's top too: its heading at large text (a line in section 3's Waiting for the owner).
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(
+            `cx20b5-training-left-open-pro-${width}-${look.replace(/\W+/g, '-')}-top.png`,
+          ),
+      });
+      await page
+        .locator('[data-plan-closed]')
+        .evaluate((element) => element.scrollIntoView({ block: 'start' }));
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`cx20b5-training-left-open-pro-${width}-${look.replace(/\W+/g, '-')}.png`),
+      });
+
+      // By keyboard: Finish it, then Choose a program, each clear of the dock.
+      const dock = (await page.locator('app-client-tabs nav.client-tabs').boundingBox())!;
+      await finish.focus();
+      let box = (await finish.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+      await page.keyboard.press('Tab');
+      await expect(choose).toBeFocused();
+      box = (await choose.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(
+            `cx20b5-training-left-open-pro-${width}-${look.replace(/\W+/g, '-')}-choose-focused.png`,
+          ),
+      });
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/training/house-programs');
+      await expect(page.getByRole('heading', { level: 1, name: 'Programs' })).toBeVisible();
+
+      // And back: Finish it opens the player at that session.
+      await page.goBack();
+      await expect(page.locator('section.hero a[data-finish-it]')).toBeVisible();
+      await page.locator('section.hero a[data-finish-it]').focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(`/training/today?sessionId=${LEFT_OPEN_SESSION}`);
+    });
+  }
+
+  test('at 390px a workout left open on Free: Finish it alone, the accent action', async ({
+    page,
+  }) => {
+    await openHouseProgram(page, 390, 844, { planGrants: false, leftOpen: true, tier: 'Free' });
+    expect((await heroLines(page)).map((line) => line.replace(/\s+/g, ' ').trim())).toEqual([
+      CLOSED,
+      'One workout is still open.',
+      'Finish it',
+    ]);
+    await expect(
+      page.locator('section.hero [data-plan-running], [data-choose-program]'),
+    ).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx20b5-training-left-open-free-390.png'),
+      fullPage: true,
+    });
+  });
+
+  for (const [width, height, look] of [
+    [390, 844, 'light'],
+    [360, 800, '200% dark'],
+  ] as const) {
+    test(`at ${width}px${look === 'light' ? '' : `, ${look},`} Pro running with no workout open: Choose a program is the accent action, to Programs by keyboard`, async ({
+      page,
+    }) => {
+      if (look !== 'light') await page.emulateMedia({ colorScheme: 'dark' });
+      await openHouseProgram(page, width, height, {
+        planGrants: false,
+        tier: 'ProPlus',
+        extra: shelf,
+      });
+      if (look === '200% dark') {
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      }
+
+      expect((await heroLines(page)).map((line) => line.replace(/\s+/g, ' ').trim())).toEqual([
+        CLOSED,
+        'Your plan is running.',
+        'Choose a program',
+      ]);
+      const choose = page.locator('section.hero').getByRole('link', { name: 'Choose a program' });
+      await expect(choose).toHaveClass(/tb-button--accent/);
+      await expect(page.locator('[data-finish-it]')).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+      await expectNoOverlappingWords(page);
+      await axe(page);
+      await page
+        .locator('[data-plan-closed]')
+        .evaluate((element) => element.scrollIntoView({ block: 'start' }));
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`cx20b5-training-pro-running-${width}-${look.replace(/\W+/g, '-')}.png`),
+      });
+
+      await choose.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/training/house-programs');
+    });
+  }
 });

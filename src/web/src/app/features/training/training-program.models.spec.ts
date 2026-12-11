@@ -61,6 +61,22 @@ describe('mapTrainingProgram', () => {
     expect(mapTrainingProgram(programView()).nextProgram).toBeNull();
   });
 
+  it('reads planClosed from the program’s read, a missing one as false (CX20b5)', () => {
+    const closed = programView();
+    closed.program!.planClosed = true;
+    expect(program(closed).planClosed).toBe(true);
+    const open = programView();
+    open.program!.planClosed = false;
+    expect(program(open).planClosed).toBe(false);
+    // A read from before CX20a2 carries no flag.
+    const older = programView();
+    delete older.program!.planClosed;
+    expect(program(older).planClosed).toBe(false);
+    expect(
+      mapTrainingProgram(programView({ nextProgram: nextProgramView() })).nextProgram?.planClosed,
+    ).toBe(false);
+  });
+
   it('gives each week its last day, seven days from its first (CLIENT-4)', () => {
     expect(program().weeks.map((week) => [week.startDate, week.lastDate])).toEqual([
       ['2026-09-14', '2026-09-20'],

@@ -48,6 +48,14 @@
 .today-card--hero .summary {
   opacity: 0.85;
 }
+// A workout left open when its plan stopped (CX20b5): T16b's sentence, in the hero's own ink.
+.today-card .today-finish-only {
+  color: var(--tb-on-brand);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  max-inline-size: 29rem;
+  overflow-wrap: anywhere;
+}
 .today-card--hero .note {
   border-inline-start: 3px solid var(--tb-accent);
   padding-inline-start: 0.75rem;

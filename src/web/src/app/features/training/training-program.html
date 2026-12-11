@@ -96,6 +96,43 @@
         @if (planClosed()) {
           <!-- A trainee's program of TB Gym's whose plan stopped (TRN-034): nothing new starts. -->
           <p class="hero-problem" data-plan-closed>{{ planClosedWords }}</p>
+          @if (leftOpen(); as open) {
+            <!-- Its workout left open, finished in the player (TRN-040, CX20b5): Training's one way in, the
+                 accent action while it is open (L213). -->
+            <p class="hero-today" data-left-open i18n>One workout is still open.</p>
+            <a
+              appButton
+              variant="accent"
+              size="touch"
+              class="hero-action"
+              routerLink="/training/today"
+              [queryParams]="{ sessionId: open.sessionId }"
+              [attr.aria-label]="finishItLabel()"
+              data-finish-it
+              i18n
+              >Finish it</a
+            >
+          }
+          @if (planRunning()) {
+            <!-- A Pro plan runs now (CX20b5): Programs, quiet beside Finish it, else the accent action. -->
+            <p class="hero-today" data-plan-running i18n>Your plan is running.</p>
+            @if (leftOpen()) {
+              <a class="hero-quiet" routerLink="/training/house-programs" data-choose-program i18n
+                >Choose a program</a
+              >
+            } @else {
+              <a
+                appButton
+                variant="accent"
+                size="touch"
+                class="hero-action"
+                routerLink="/training/house-programs"
+                data-choose-program
+                i18n
+                >Choose a program</a
+              >
+            }
+          }
         } @else {
           @switch (next.kind) {
             @case ('start') {

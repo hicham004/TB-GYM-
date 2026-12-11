@@ -27,6 +27,8 @@ export interface DatedWorkout {
    * finished and nothing more logged. Missing reads as false.
    */
   finishOnly?: boolean;
+  /** Its program's name, on a finish-only item alone (CX20a2's L152); missing reads as none. */
+  programName?: string | null;
 }
 
 export interface UpcomingTraining {
@@ -79,7 +81,11 @@ export function mapUpcomingTraining(value: ClientTrainingUpcomingView): Upcoming
           name: value.stillHere.name,
         }
       : null,
-    unfinishedWorkouts: value.unfinishedWorkouts.map((item) => ({ ...item })),
+    unfinishedWorkouts: value.unfinishedWorkouts.map((item) => ({
+      ...item,
+      finishOnly: item.finishOnly === true,
+      programName: item.programName ?? null,
+    })),
     nextSkip: value.nextSkip == null ? null : Number(value.nextSkip),
     todayCoverage: value.todayCoverage
       ? {
@@ -242,6 +248,13 @@ export type TrainingCard =
       /** An earlier workout outranks today's session, which is then offered as a link. */
       alsoToday: ClientWorkoutView | null;
       moreToday: number;
+      /**
+       * Upcoming's first unfinished workout is a program's left open when its plan stopped (TRN-040, CX20b5): it can
+       * only be finished. The card and the plate keep a workout begun's kind; only the card's words change.
+       */
+      finishOnly: boolean;
+      /** That workout's program, which the card names; null otherwise. */
+      programName: string | null;
     }
   | {
       kind: 'completed';
@@ -336,6 +349,9 @@ export function trainingCard(
       },
       alsoToday: openToday[0] ?? null,
       moreToday: Math.max(0, openToday.length - 1),
+      // The order stays (L212): a workout of one's own in progress still leads it.
+      finishOnly: earlier.finishOnly === true,
+      programName: earlier.finishOnly === true ? (earlier.programName ?? null) : null,
     };
   }
 
@@ -352,6 +368,8 @@ export function trainingCard(
           earlier: null,
           alsoToday: null,
           moreToday,
+          finishOnly: false,
+          programName: null,
         }
       : { kind: 'scheduled', workout: primary, summary: workoutSummary(primary), moreToday, week };
   }

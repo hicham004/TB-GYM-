@@ -284,6 +284,60 @@ describe('plateOf: the plate’s look, word, name, address and current page (UI 
       else expect(view.current).toBe(true);
     }
   });
+
+  // The trainee fix plan's CX20b5 (L210): a program's workout left open when its plan stopped is a workout begun.
+  it('reads a workout that can only be finished as a workout begun: CONTINUE, its arc, its name, and it opens it', () => {
+    const leftOpen = {
+      sessionId: 'session-d',
+      mesocycleId: 'block-1',
+      workoutExecutionId: 'run-d',
+      name: 'Day B',
+      coachNotes: null,
+      status: 'InProgress',
+      startedAtUtc: '2026-09-18T07:00:00.000Z',
+      exercises: [
+        { sets: [{ isCompleted: true }, { isCompleted: true }, { isCompleted: false }] },
+        { sets: [{ isCompleted: false }] },
+      ],
+      notes: [],
+      executionVersion: 4,
+    } as never;
+    const closed = upcoming({
+      todayCoverage: { activeBlock: null, nextBlockStartDate: null },
+      unfinishedWorkouts: [
+        {
+          date: '2026-09-18',
+          workout: leftOpen,
+          hasMoreNotes: false,
+          finishOnly: true,
+          programName: 'Strength Base 1',
+        },
+      ],
+    });
+    const kept = keptDayOf(trainingCard(day(), closed, false), '2026-09-20', false);
+    expect(kept).toMatchObject({
+      kind: 'in-progress',
+      sessionId: 'session-d',
+      setsLogged: 2,
+      sets: 4,
+    });
+    expect(plateOf(kept, true)).toMatchObject({
+      look: 'continue',
+      word: 'continue',
+      arc: { logged: 2, sets: 4 },
+      name: 'Continue workout: Day B, 2 of 4 sets logged',
+      link: '/training/today',
+      sessionId: 'session-d',
+      current: false,
+    });
+    expect(plateOf(kept, false)).toMatchObject({
+      look: 'today',
+      word: 'today',
+      arc: { logged: 2, sets: 4 },
+      name: 'Today: Day B, in progress',
+      ...TO_TODAY,
+    });
+  });
 });
 
 /** A house day `days` after another, counted at UTC noon. */

@@ -2968,7 +2968,7 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   | --- | --- | --- | --- |
   | A session due (the card's `scheduled`) | START on Today, TODAY elsewhere | opens the workout | goes to Today |
   | TB Gym's starter, a session placed today or still here from an earlier day of this week (`starter-due`, the trainee fix plan's CX14b, the owner's Q4 (a)) | START on Today, TODAY elsewhere; named "Start workout: {Day A}" and "Today: {Day A} is due" | opens the session's page, `/training/house-sessions/{id}`, which never starts it (its "Start Day A" does) | goes to Today |
-  | A workout begun (`in-progress`, an earlier day's included, or one's own) | CONTINUE on Today, TODAY elsewhere; on both, the sets logged of its sets as an arc from the top, where the rim's hairline was; no arc for a workout of one's own or before the first set | opens the workout | goes to Today |
+  | A workout begun (`in-progress`, an earlier day's included, a program's that can only be finished since its plan stopped included (CX20b5, L210: no look of its own), or one's own) | CONTINUE on Today, TODAY elsewhere; on both, the sets logged of its sets as an arc from the top, where the rim's hairline was; no arc for a workout of one's own or before the first set | opens the workout | goes to Today |
   | Finished: every session of today done, a starter session done today (`starter-done`), or, with no session today, a workout of one's own finished today | a night disc with a ring and a tick in the accent | Today's own tab: it is the page, so the tap does nothing, as a tap on the current place does today | goes to Today |
   | The week done: finished on the day a trainee of TB Gym's own space reached their week (the day read's `week.weekDoneOn` is today; the trainee fix plan's CX14c, the owner's Q4 (a)) | `week`: the night disc and the tick, its accent ring drawn full at radius 39 and 10 wide, reaching the plate's edge; named "Today: week done"; flat, the done drawing with its ring 3.2 wide, "Done". The next day the plate is the day's again | Today's own tab | goes to Today |
   | A trainee's day with nothing due and a next session one to six days ahead: the starter's rest day (`starter-rest`), a program's rest day with no session still here, between programs (CX14c, the lead's call L90) | `next`: the quiet plate's night disc and centre ring with a solid rim (1.6 wide, `--tb-on-brand-muted`), and on every page the next session's weekday in capitals on the rim, in `--tb-on-brand` ("THU"); named "{Thursday}: your next session"; flat, the quiet drawing with a solid ring, labelled with the day's short name in the app's locale. The weekday is the date's own (at UTC noon), never the device's today | Today's own tab | goes to Today |
@@ -3202,6 +3202,11 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   Food**", its link a 44 px target to `/food`; the same on a training day and a rest day, numbers on or off. Free, a
   coach's client and a profile not yet known show nothing there. While "I'm fasting" is on (CX38b) it reads "Your
   plate while you fast: the same plate at iftar and suhoor, with protein at both. **More in Food**", the same link.
+- Trainee fix plan CX20b5 (2026-12-11, TRN-040): a program's workout left open when its plan stopped, Upcoming's first
+  item marked `finishOnly`, is the card's workout begun, after a workout of one's own in progress (L212): the state line
+  "Finish your workout" (L214), the session's name as the link, the sets line, then "“{session}” in {program} is still
+  open. Its plan isn't running now, so nothing more can be logged. Finish it to keep what you logged in your history."
+  and the text link "Open workout" to the player (L211). No coach's note, "Also scheduled today" or more sessions.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3376,6 +3381,11 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   records, said and never marked. Every client's past workout's page lists the lines it started after its exercises,
   as the finish does ("3 sets · best 60 kg × 8"), headed "Your starting line" (with the counts in TB Gym's own space)
   and with no "Next time" line. A coach's client's Training keeps "Finished workouts" and no line.
+- Trainee fix plan CX20b5 (2026-12-11): a program whose own plan stopped is told by the program's read (`planClosed`),
+  no longer guessed from Upcoming. Its hero keeps the closed sentence, then "One workout is still open." with "Finish
+  it" (the accent action, named "Finish it: {session}") to the player at the workout Upcoming marks finish-only, and,
+  while the trainee's own profile says Pro runs, "Your plan is running." with "Choose a program" to Programs: a quiet
+  link beside Finish it, the accent action without it (L213). The week under the hero stays closed; never on Max.
 
 **M4. Nutrition day**
 - A **day strip** instead of a date input.
@@ -3924,7 +3934,11 @@ one can't start again on this plan: its last day to start has passed.", "Stop pr
 Stop's); "Finish the workout you started in "{program}" first. Then you can start another program."; "A workout you
 started in "{program}" is still open. Its plan isn't running now."; "Finish that workout"; "You finished {program}. It
 keeps its days until {day}." and on a card "You finished "{program}", and it keeps its days until {day}. One program at
-a time…". Gone: "Last day to start it under this plan: {day}" and the two "…its plan has ended…" sentences.
+a time…". Gone: "Last day to start it under this plan: {day}" and the two "…its plan has ended…" sentences. Since CX20b5,
+on Today's card: "Finish your workout"; "“{session}” in {program} is still open. Its plan isn't running now, so nothing
+more can be logged. Finish it to keep what you logged in your history." (without a program's name "“{session}” is still
+open. …"); "Open workout". On Training's closed hero: "One workout is still open."; "Finish it" ("Finish it: {session}");
+"Your plan is running."; "Choose a program".
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

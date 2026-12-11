@@ -247,12 +247,31 @@ export class TrainingProgram extends GuardedSheets {
       : $localize`Your coach will put your program here. Until then, start a workout of your own.`,
   }));
   /**
-   * A trainee's program of TB Gym's whose Pro+ plan no longer grants (TRN-034, notes plan N9c3): its
-   * sessions are closed and what was logged stays. None opens the player, not even one already started:
-   * the player's reads no longer list a closed program's workout, so a link would open on nothing.
+   * A trainee's program of TB Gym's whose own plan no longer grants (TRN-034, notes plan N9c3), as the program's read
+   * says it (CX20a2's `planClosed`): its sessions are closed and what was logged stays. No row of its week opens the
+   * player; a workout left open in it is reached by the hero's "Finish it" alone (CX20b5).
    */
-  protected readonly planClosed = signal(false);
+  protected readonly planClosed = computed(() => this.program()?.planClosed === true);
   protected readonly planClosedWords = $localize`This program came with a plan that isn’t running now, so its sessions are closed. What you logged stays yours.`;
+  /**
+   * Its workout left open when the plan stopped (TRN-040, CX20b5): Upcoming's first item marked finish-only, read only
+   * under a closed plan; null when none is open or the read failed, when the hero says its sentence alone.
+   */
+  protected readonly leftOpen = signal<{
+    readonly sessionId: string;
+    readonly name: string;
+  } | null>(null);
+  protected readonly finishItLabel = computed(() => {
+    const open = this.leftOpen();
+    return open ? $localize`Finish it: ${open.name}:session:` : null;
+  });
+  /**
+   * A Pro plan runs now by the trainee's own profile (SUB-019's `houseTier`): the closed hero says so and leads to
+   * Programs (CX20b5). Never on Max, nor for a coach's client.
+   */
+  protected readonly planRunning = computed(
+    () => this.profile() === 'trainee' && this.self.profile()?.houseTier === 'ProPlus',
+  );
   /**
    * A trainee starts workouts of their own whenever no program runs (TRN-033): with none, beside one
    * that is finished or yet to begin, and beside one whose plan stopped. Only a running program leads.
@@ -548,17 +567,16 @@ export class TrainingProgram extends GuardedSheets {
           this.profile.set(who.profile);
           this.waitingForCoach.set(who.waiting);
         }
-        // Only a trainee's program can lose its plan while it runs; a coach's client never asks.
         const profile = this.profile();
+        const houseTrainee = profile === 'trainee' || profile === 'max';
         // A trainee's routines, read beside the rest; a coach's client has none to ask for (T10b).
-        if (profile === 'trainee' || profile === 'max') void this.loadRoutines();
+        if (houseTrainee) void this.loadRoutines();
         else this.routinesSettled.set(true);
-        this.planClosed.set(
-          (profile === 'trainee' || profile === 'max') &&
-            read.isAllowed &&
-            read.program?.phase === 'Current'
-            ? await owner.wait(this.readPlanClosed())
-            : false,
+        // Only a trainee's program can lose its plan; a coach's client never asks. Read before the hero is drawn.
+        this.leftOpen.set(
+          houseTrainee && read.program?.planClosed === true
+            ? await owner.wait(this.readLeftOpen())
+            : null,
         );
         this.read.set(read);
         this.openWeeks.set(new Set());
@@ -597,16 +615,16 @@ export class TrainingProgram extends GuardedSheets {
   }
 
   /**
-   * Whether the trainee's running program of TB Gym's lost its plan (TRN-034): the upcoming read counts
-   * an open program only while its plan grants. When it cannot be read the page offers what it would,
-   * and the server still refuses a start and says why under the session.
+   * The workout left open in a program whose plan stopped (TRN-040): Upcoming's first page lists it first, marked
+   * finish-only (CX20a2). When it cannot be read the closed hero says its sentence alone.
    */
-  private async readPlanClosed(): Promise<boolean> {
+  private async readLeftOpen(): Promise<{ sessionId: string; name: string } | null> {
     try {
       const upcoming = await firstValueFrom(this.api.getMyUpcomingTraining());
-      return upcoming.isAllowed && !upcoming.hasAssignedProgram;
+      const open = upcoming.unfinishedWorkouts.find((item) => item.finishOnly === true);
+      return open ? { sessionId: open.workout.sessionId, name: open.workout.name } : null;
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -874,7 +892,7 @@ export class TrainingProgram extends GuardedSheets {
     this.startProblem.set(null);
     this.profile.set(null);
     this.waitingForCoach.set(false);
-    this.planClosed.set(false);
+    this.leftOpen.set(null);
     this.startingOwn.set(null);
     this.ownProblem.set(null);
     this.routines.set(null);

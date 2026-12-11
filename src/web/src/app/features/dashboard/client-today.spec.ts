@@ -4991,3 +4991,123 @@ describe('ClientToday: the plate line while fasting (trainee fix plan CX38b)', (
     expect(plateLine(client.host)).toBeNull();
   });
 });
+
+// The trainee fix plan's CX20b5 (TRN-040, T16b's item 2): a program's workout left open when its plan stopped, which
+// Upcoming's first page marks finish-only (CX20a2), said on Today's card with its way to the player.
+describe('ClientToday: a workout left open when its plan stopped (CX20b5)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const SENTENCE =
+    '“Day B” in Strength Base 1 is still open. Its plan isn’t running now, so nothing more can be logged. Finish it to keep what you logged in your history.';
+  const leftOpen = workout({
+    sessionId: 'session-d',
+    name: 'Day B',
+    status: 'InProgress',
+    workoutExecutionId: 'run-d',
+    startedAtUtc: '2026-09-18T07:00:00.000Z',
+    exercises: [
+      { sets: [{ isCompleted: true }, { isCompleted: false }, { isCompleted: false }] },
+    ] as never,
+  });
+  const closed = (finishOnly = true, programName: string | null = 'Strength Base 1') =>
+    upcoming({
+      timeZoneId: 'Asia/Beirut',
+      hasAssignedProgram: false,
+      todayCoverage: { activeBlock: null, nextBlockStartDate: null },
+      unfinishedWorkouts: [
+        { date: '2026-09-18', workout: leftOpen, hasMoreNotes: false, finishOnly, programName },
+      ],
+    });
+  const card = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-day-card]')!;
+
+  it('reads Finish your workout, the session’s name as its link, T16b’s sentence and Open workout', async () => {
+    const { host } = await render({ ...trainee(), day: day([]), upcoming: closed() });
+
+    const today = card(host);
+    expect(today.classList).toContain('today-card--hero');
+    expect(textOf(today.querySelector('.today-state'))).toBe('Finish your workout');
+    expect(textOf(today)).not.toContain('Started');
+    const name = today.querySelector<HTMLAnchorElement>('h2 a.today-open')!;
+    expect(textOf(name)).toBe('Day B');
+    expect(name.getAttribute('href')).toBe('/training/today?sessionId=session-d');
+    // The sets line stays, under the name.
+    expect(textOf(today.querySelector('h2 + .summary'))).toBe('1 exercise · 3 sets');
+    const sentence = today.querySelector('[data-finish-only]')!;
+    expect(textOf(sentence)).toBe(SENTENCE);
+    expect(sentence.getAttribute('role')).toBeNull();
+    expect(
+      [...sentence.querySelectorAll('bdi')].map((bdi) => [bdi.getAttribute('dir'), textOf(bdi)]),
+    ).toEqual([
+      ['auto', 'Day B'],
+      ['auto', 'Strength Base 1'],
+    ]);
+    const open = today.querySelector<HTMLAnchorElement>('a[data-open-workout]')!;
+    expect(textOf(open)).toBe('Open workout');
+    expect(open.classList).toContain('text-link');
+    expect(open.getAttribute('href')).toBe('/training/today?sessionId=session-d');
+    // The sentence comes before its link, after the sets line.
+    expect(sentence.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The coach's note (the fixture's "Top set first.") does not show, nor does any filled button.
+    expect(today.querySelector('.note')).toBeNull();
+    expect(textOf(today)).not.toContain('Top set first.');
+    expect(today.querySelector('a[appButton], button')).toBeNull();
+  });
+
+  it('says it without a program’s name when the read gives none', async () => {
+    const { host } = await render({ ...trainee(), day: day([]), upcoming: closed(true, null) });
+    expect(textOf(card(host).querySelector('[data-finish-only]'))).toBe(
+      '“Day B” is still open. Its plan isn’t running now, so nothing more can be logged. Finish it to keep what you logged in your history.',
+    );
+    expect(card(host).querySelectorAll('[data-finish-only] bdi')).toHaveLength(1);
+  });
+
+  it('offers no Also scheduled today, nor more sessions, beside it', async () => {
+    const { host } = await render({
+      ...trainee(),
+      day: day([workout(), workout({ sessionId: 'session-c', name: 'Conditioning' })]),
+      upcoming: closed(),
+    });
+    expect(textOf(card(host))).not.toContain('Also scheduled today');
+    expect(textOf(card(host))).not.toContain('more session');
+    expect(card(host).querySelectorAll('a.text-link')).toHaveLength(1);
+    expect(textOf(card(host).querySelector('[data-finish-only]'))).toBe(SENTENCE);
+  });
+
+  it('hands the day’s store a workout begun, so the plate reads CONTINUE with its arc (L210)', async () => {
+    await render({ ...trainee(), day: day([]), upcoming: closed() });
+    expect(TestBed.inject(ClientDayStore).day()).toMatchObject({
+      kind: 'in-progress',
+      sessionId: 'session-d',
+      name: 'Day B',
+      setsLogged: 1,
+      sets: 3,
+    });
+  });
+
+  it('leaves an earlier session left open under a running plan as it was', async () => {
+    const { host } = await render({
+      ...trainee(),
+      day: day([workout()]),
+      upcoming: closed(false, null),
+    });
+    const today = card(host);
+    expect(textOf(today.querySelector('.today-state'))).toBe('Started Fri 18 Sep');
+    expect(today.querySelector('[data-finish-only], [data-open-workout]')).toBeNull();
+    expect(textOf(today)).toContain('Top set first.');
+    expect(textOf(today)).toContain('Also scheduled today: Upper Body — Strength B');
+  });
+
+  it('leaves a coach’s client’s earlier session as it was', async () => {
+    const { host } = await render({ day: day([]), upcoming: closed(false, null) });
+    const today = card(host);
+    expect(textOf(today.querySelector('.today-state'))).toBe('Started Fri 18 Sep');
+    expect(today.querySelector('[data-finish-only], [data-open-workout]')).toBeNull();
+    expect(textOf(today)).not.toContain('Finish your workout');
+  });
+
+  it('shows the same card on Max where the read marks the workout', async () => {
+    const { host } = await render({ ...maxTrainee(), day: day([]), upcoming: closed() });
+    expect(textOf(card(host).querySelector('.today-state'))).toBe('Finish your workout');
+    expect(textOf(card(host).querySelector('[data-finish-only]'))).toBe(SENTENCE);
+  });
+});

@@ -287,7 +287,11 @@
               }
             }
             @case ('in-progress') {
-              @if (current.earlier; as earlier) {
+              @if (current.finishOnly) {
+                <!-- A program's workout left open when its plan stopped (TRN-040, CX20b5, L214): it can only be
+                     finished, and the plate keeps a workout begun's look (L210). -->
+                <p class="today-state" i18n>Finish your workout</p>
+              } @else if (current.earlier; as earlier) {
                 @if (earlier.startedOn === earlier.plannedOn) {
                   <p class="today-state" i18n>
                     Started {{ earlier.startedOn + 'T12:00:00' | date: 'EEE d MMM' }}
@@ -335,27 +339,56 @@
                   other {{{ current.summary.sets }} sets}
                 }</span>
               </p>
-              @if (current.workout.coachNotes) {
-                <p class="note">
-                  <ng-container i18n>Coach’s note:</ng-container>
-                  <bdi dir="auto"> {{ current.workout.coachNotes }}</bdi>
+              @if (current.finishOnly) {
+                <!-- T16b's sentence, then the way to the player as a text link (L211): the plate stays the one
+                     button. Nothing else today is offered until this one is finished. -->
+                <p class="today-finish-only" data-finish-only>
+                  @if (current.programName; as program) {
+                    <ng-container i18n
+                      >“<bdi dir="auto">{{ current.workout.name }}</bdi
+                      >” in <bdi dir="auto">{{ program }}</bdi> is still open. Its plan isn’t
+                      running now, so nothing more can be logged. Finish it to keep what you logged
+                      in your history.</ng-container
+                    >
+                  } @else {
+                    <ng-container i18n
+                      >“<bdi dir="auto">{{ current.workout.name }}</bdi
+                      >” is still open. Its plan isn’t running now, so nothing more can be logged.
+                      Finish it to keep what you logged in your history.</ng-container
+                    >
+                  }
                 </p>
-              }
-              @if (current.alsoToday; as also) {
                 <a
                   class="text-link"
                   routerLink="/training/today"
-                  [queryParams]="{ sessionId: also.sessionId }"
+                  [queryParams]="{ sessionId: current.workout.sessionId }"
+                  data-open-workout
+                  i18n
+                  >Open workout</a
                 >
-                  <ng-container i18n>Also scheduled today:</ng-container>
-                  <bdi dir="auto"> {{ also.name }}</bdi>
-                </a>
-              }
-              @if (current.moreToday > 0) {
-                <a class="text-link" routerLink="/training/today" i18n>{current.moreToday, plural,
-                  =1 {1 more session today}
-                  other {{{ current.moreToday }} more sessions today}
-                }</a>
+              } @else {
+                @if (current.workout.coachNotes) {
+                  <p class="note">
+                    <ng-container i18n>Coach’s note:</ng-container>
+                    <bdi dir="auto"> {{ current.workout.coachNotes }}</bdi>
+                  </p>
+                }
+                @if (current.alsoToday; as also) {
+                  <a
+                    class="text-link"
+                    routerLink="/training/today"
+                    [queryParams]="{ sessionId: also.sessionId }"
+                  >
+                    <ng-container i18n>Also scheduled today:</ng-container>
+                    <bdi dir="auto"> {{ also.name }}</bdi>
+                  </a>
+                }
+                @if (current.moreToday > 0) {
+                  <a class="text-link" routerLink="/training/today" i18n>{current.moreToday, plural,
+                    =1 {1 more session today}
+                    other {{{ current.moreToday }} more sessions today}
+                  }</a>
+                }
               }
             }
             @case ('completed') {

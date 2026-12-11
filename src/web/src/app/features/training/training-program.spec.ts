@@ -1505,6 +1505,8 @@ describe('TrainingProgram', () => {
 
     it('says a program whose plan stopped has its sessions closed, and offers nothing new to start', async () => {
       const view = early();
+      // The program's read says its plan does not grant (CX20a2); no guess from Upcoming (CX20b5).
+      view.program!.planClosed = true;
       // Week 1 holds a workout left open, which may still be finished.
       view.program!.weeks[0] = {
         ...view.program!.weeks[0],
@@ -1516,13 +1518,15 @@ describe('TrainingProgram', () => {
           },
         ],
       };
-      const getMyUpcomingTraining = vi.fn(() => of(upcomingView({ hasAssignedProgram: false })));
+      // Upcoming still counts the program (an older server's guess would read it open): the read decides.
+      const getMyUpcomingTraining = vi.fn(() => of(upcomingView({ hasAssignedProgram: true })));
       const { host, settle, textOf } = await render({
         getMyTrainingProgram: vi.fn(() => of(view)),
         getSelfProfile: trainee(),
         getMyUpcomingTraining,
       });
 
+      // Asked once, for a workout left open, which it does not list here.
       expect(getMyUpcomingTraining).toHaveBeenCalledTimes(1);
       const hero = host.querySelector('.hero')!;
       expect(textOf(hero.querySelector('[data-plan-closed]'))).toBe(closedWords);
@@ -1538,8 +1542,8 @@ describe('TrainingProgram', () => {
         'DIV',
       ]);
       expect(host.querySelector('button[data-start-early]')).toBeNull();
-      // The missed one offers no Do it now, and the one left open is no link either: the player's reads
-      // no longer list a closed program's workout, so it would open on nothing.
+      // The missed one offers no Do it now, and the one left open is no link either: the hero's "Finish it" is the
+      // one way in, once Upcoming lists it finish-only (CX20b5).
       host.querySelector<HTMLButtonElement>('#week-row-2 .week-row')!.click();
       host.querySelector<HTMLButtonElement>('#week-row-1 .week-row')!.click();
       await settle();
@@ -1730,11 +1734,12 @@ describe('TrainingProgram', () => {
       });
 
       it('offers them beside a program whose plan stopped, and says under them why one could not start', async () => {
+        const closed = early();
+        closed.program!.planClosed = true;
         const { host, settle, textOf } = await render(
           {
-            getMyTrainingProgram: vi.fn(() => of(early())),
+            getMyTrainingProgram: vi.fn(() => of(closed)),
             getSelfProfile: trainee(),
-            getMyUpcomingTraining: vi.fn(() => of(upcomingView({ hasAssignedProgram: false }))),
           },
           fakeClientAccess(),
           '/',
@@ -1794,10 +1799,25 @@ describe('TrainingProgram', () => {
       });
     });
 
-    it('asks about the plan only for a trainee’s running program, and offers what it would when it cannot', async () => {
+    it('reads a closed plan from the program’s read alone, and asks Upcoming only under it (CX20b5)', async () => {
+      // A coach's client, and a trainee whose program's plan grants, ask nothing more and see their program as it was.
       const coached = await render({ getMyTrainingProgram: vi.fn(() => of(early())) });
       expect(coached.client.getMyUpcomingTraining).not.toHaveBeenCalled();
       expect(coached.host.querySelector('[data-plan-closed]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const running = await render({
+        getMyTrainingProgram: vi.fn(() => of(early())),
+        getSelfProfile: trainee(),
+        // An older server's guess would have read this as closed: the program's read decides now.
+        getMyUpcomingTraining: vi.fn(() => of(upcomingView({ hasAssignedProgram: false }))),
+      });
+      expect(running.client.getMyUpcomingTraining).not.toHaveBeenCalled();
+      expect(running.host.querySelector('[data-plan-closed]')).toBeNull();
+      expect(running.host.querySelector('a.hero-action')?.getAttribute('href')).toBe(
+        '/training/today?sessionId=s6',
+      );
+      expect(running.host.querySelector('button[data-start-early]')).not.toBeNull();
       TestBed.resetTestingModule();
 
       const finished = programView();
@@ -1810,19 +1830,156 @@ describe('TrainingProgram', () => {
       expect(done.client.getMyUpcomingTraining).not.toHaveBeenCalled();
       TestBed.resetTestingModule();
 
+      // Under a closed plan Upcoming is asked; when it cannot be read the hero says its sentence alone.
+      const closed = early();
+      closed.program!.planClosed = true;
       const unread = await render({
-        getMyTrainingProgram: vi.fn(() => of(early())),
+        getMyTrainingProgram: vi.fn(() => of(closed)),
         getSelfProfile: trainee(),
         getMyUpcomingTraining: vi.fn(() =>
           throwError(() => new HttpErrorResponse({ status: 503 })),
         ),
       });
       expect(unread.client.getMyUpcomingTraining).toHaveBeenCalledTimes(1);
-      expect(unread.host.querySelector('[data-plan-closed]')).toBeNull();
-      expect(unread.host.querySelector('a.hero-action')?.getAttribute('href')).toBe(
-        '/training/today?sessionId=s6',
-      );
-      expect(unread.host.querySelector('button[data-start-early]')).not.toBeNull();
+      expect(unread.host.querySelector('[data-plan-closed]')).not.toBeNull();
+      expect(unread.host.querySelector('.hero a, .hero button')).toBeNull();
+      expect(unread.host.querySelector('button[data-start-early]')).toBeNull();
+    });
+
+    describe('a workout left open, and a plan running again (CX20b5)', () => {
+      /** The program's read under a stopped plan (CX20a2's `planClosed`). */
+      const closedProgram = () => {
+        const view = early();
+        view.program!.planClosed = true;
+        return view;
+      };
+      /** Upcoming's first page under it: the workout left open first, marked finish-only (CX20a2). */
+      const withLeftOpen = () =>
+        upcomingView({
+          hasAssignedProgram: false,
+          unfinishedWorkouts: [
+            {
+              date: '2026-09-29',
+              timeZoneId: 'Asia/Beirut',
+              workout: {
+                sessionId: 's5',
+                mesocycleId: 'block-1',
+                workoutExecutionId: 'run-5',
+                name: 'Upper A',
+                coachNotes: null,
+                status: 'InProgress',
+                startedAtUtc: '2026-09-29T07:00:00Z',
+                exercises: [],
+                notes: [],
+                executionVersion: 3,
+              },
+              hasMoreNotes: false,
+              finishOnly: true,
+              programName: 'Strength Foundations',
+            },
+          ],
+        });
+      const onPro = () =>
+        vi.fn(() => of(finishedProfile({ selfDirected: true, houseTier: 'ProPlus' })));
+      const heroLines = (host: HTMLElement, textOf: (element: Element | null) => string) =>
+        [...host.querySelectorAll('.hero > p, .hero > a')].map((node) => textOf(node));
+      const weekLinks = (host: HTMLElement) =>
+        host.querySelectorAll('section[aria-labelledby="focus-heading"] a');
+
+      it('says one workout is still open, with Finish it, the accent action, to the player at that session', async () => {
+        const { host, textOf } = await render({
+          getMyTrainingProgram: vi.fn(() => of(closedProgram())),
+          getSelfProfile: trainee(),
+          getMyUpcomingTraining: vi.fn(() => of(withLeftOpen())),
+        });
+
+        expect(heroLines(host, textOf).slice(-3)).toEqual([
+          closedWords,
+          'One workout is still open.',
+          'Finish it',
+        ]);
+        const finish = host.querySelector<HTMLAnchorElement>('.hero a[data-finish-it]')!;
+        expect(finish.getAttribute('href')).toBe('/training/today?sessionId=s5');
+        expect(finish.getAttribute('aria-label')).toBe('Finish it: Upper A');
+        expect(finish.classList).toContain('tb-button--accent');
+        expect(finish.classList).toContain('hero-action');
+        expect(host.querySelector('[data-plan-running], [data-choose-program]')).toBeNull();
+        // The week stays closed: no row opens the player.
+        expect(weekLinks(host)).toHaveLength(0);
+        expect(host.querySelectorAll('a[href^="/training/today?sessionId="]')).toHaveLength(1);
+      });
+
+      it('says the plan runs with Choose a program as the accent action when no workout is open', async () => {
+        const { host, textOf } = await render({
+          getMyTrainingProgram: vi.fn(() => of(closedProgram())),
+          getSelfProfile: onPro(),
+        });
+
+        expect(heroLines(host, textOf).slice(-3)).toEqual([
+          closedWords,
+          'Your plan is running.',
+          'Choose a program',
+        ]);
+        const choose = host.querySelector<HTMLAnchorElement>('.hero a[data-choose-program]')!;
+        expect(choose.getAttribute('href')).toBe('/training/house-programs');
+        expect(choose.classList).toContain('tb-button--accent');
+        expect(host.querySelector('[data-left-open], [data-finish-it]')).toBeNull();
+        expect(weekLinks(host)).toHaveLength(0);
+      });
+
+      it('with both, Finish it stays the accent action and Choose a program a quiet link', async () => {
+        const { host, textOf } = await render({
+          getMyTrainingProgram: vi.fn(() => of(closedProgram())),
+          getSelfProfile: onPro(),
+          getMyUpcomingTraining: vi.fn(() => of(withLeftOpen())),
+        });
+
+        expect(heroLines(host, textOf).slice(-5)).toEqual([
+          closedWords,
+          'One workout is still open.',
+          'Finish it',
+          'Your plan is running.',
+          'Choose a program',
+        ]);
+        const choose = host.querySelector<HTMLAnchorElement>('.hero a[data-choose-program]')!;
+        expect(choose.classList).toContain('hero-quiet');
+        expect(choose.className).not.toContain('tb-button');
+        expect(choose.getAttribute('href')).toBe('/training/house-programs');
+        expect(host.querySelectorAll('.hero .tb-button--accent')).toHaveLength(1);
+        expect(host.querySelector('.hero .tb-button--accent')?.hasAttribute('data-finish-it')).toBe(
+          true,
+        );
+        expect(weekLinks(host)).toHaveLength(0);
+      });
+
+      it('on Max, the same hero for a marked workout, never the Programs line', async () => {
+        const { host, textOf } = await render({
+          getMyTrainingProgram: vi.fn(() => of(closedProgram())),
+          getSelfProfile: vi.fn(() =>
+            of(finishedProfile({ selfDirected: true, coachedByTheHouse: true, houseTier: 'Max' })),
+          ),
+          getOwnCoach: vi.fn(() => of({ name: 'Nadim Khoury' })),
+          getMyUpcomingTraining: vi.fn(() => of(withLeftOpen())),
+        });
+
+        expect(heroLines(host, textOf).slice(-3)).toEqual([
+          closedWords,
+          'One workout is still open.',
+          'Finish it',
+        ]);
+        expect(host.querySelector('[data-plan-running], [data-choose-program]')).toBeNull();
+      });
+
+      it('leaves a coach’s client’s Training as it was: no question, no lines', async () => {
+        const { host, client } = await render({
+          getMyTrainingProgram: vi.fn(() => of(early())),
+          getMyUpcomingTraining: vi.fn(() => of(withLeftOpen())),
+        });
+        expect(client.getMyUpcomingTraining).not.toHaveBeenCalled();
+        expect(
+          host.querySelector('[data-plan-closed], [data-left-open], [data-plan-running]'),
+        ).toBeNull();
+      });
     });
 
     it('dates a workout started early or late by the day it was started', async () => {

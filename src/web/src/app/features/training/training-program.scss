@@ -178,6 +178,22 @@ h1 {
 .hero-link:hover {
   color: var(--tb-on-brand);
 }
+// The closed hero's quiet "Choose a program" beside Finish it (CX20b5): the hero's own ink and ring, a 44px target.
+.hero-quiet {
+  align-items: center;
+  color: var(--tb-on-brand);
+  display: inline-flex;
+  font-weight: 600;
+  justify-self: start;
+  margin-block-start: calc(-1 * var(--space-8));
+  min-block-size: 44px;
+  text-underline-offset: 3px;
+}
+.hero-quiet:focus-visible {
+  border-radius: var(--radius-4);
+  outline: var(--focus-ring-width) solid var(--tb-on-brand);
+  outline-offset: var(--focus-separation-gap);
+}
 
 .state-card {
   background: var(--tb-surface);

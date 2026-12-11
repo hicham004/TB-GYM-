@@ -62,6 +62,11 @@ export interface TrainingProgram {
   readonly completedCount: number;
   readonly missedCount: number;
   readonly weeks: readonly ProgramWeek[];
+  /**
+   * In TB Gym's own space, the program covering today whose own plan does not grant Training today (TRN-034,
+   * CX20a2): its sessions are shut. From the read, never worked out here; a missing one reads as false.
+   */
+  readonly planClosed: boolean;
 }
 
 export interface TrainingProgramRead {
@@ -187,6 +192,7 @@ function mapProgram(program: ClientProgramView, today: string): TrainingProgram 
         missed: sessions.filter((session) => session.state === 'Missed').length,
       };
     }),
+    planClosed: program.planClosed === true,
   };
 }
 

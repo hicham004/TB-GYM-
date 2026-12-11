@@ -2214,7 +2214,10 @@ On Max one path serves all: a coach's program whose Max plan stopped is listed t
 The player (CX20b3) draws such a workout, or one whose write was just refused `program_plan_closed`, with its boxes,
 ticks, unit switch, swap and note switched off (numbers typed stay in them, L195) under "This program's plan isn't
 running now…"; its Finish waits for no number typed, sends no typed note (L196), and after a 409 conflict reads the
-workout by its address for the version (or its finish).
+workout by its address for the version (or its finish). Today's card (CX20b5) keeps a workout begun's kind for the first
+item marked so, after a workout of one's own in progress (L212): "Finish your workout", T16b's sentence and "Open
+workout", the plate unchanged (L210, L211, L214). Training reads `planClosed` from the program's read, no longer a guess
+from Upcoming, and its closed hero adds "One workout is still open." with "Finish it", Training's one way to it (L213).
 
 **TRN-041** A trainee stops a program, and starts three a house day at most (the trainee fix plan's CX20a3; section 3's
 lead's calls L12 and L157 to L159, L162 and L163; `HouseProgramStart` 1.2). A current self-directed trainee of the house

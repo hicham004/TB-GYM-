@@ -4,6 +4,7 @@ import type {
   ClientWorkoutView,
   OwnPlansView,
 } from '../../core/api/generated';
+import { mapUpcomingTraining } from '../../core/client-day/client-day.models';
 import type { Conversation } from '../messaging/messaging.models';
 import type { NutritionDay } from '../nutrition/nutrition.models';
 import { dayWithOwn, ownWorkout, trainingWeek } from '../../../testing/own-workout-day-fixtures';
@@ -205,6 +206,117 @@ describe('Today training card', () => {
     const outside = day([], false, 'NoEntitlement');
     expect(trainingCard(outside, upcoming(), true)).toEqual({ kind: 'hidden' });
     expect(trainingCard(outside, upcoming(), false)).toEqual({ kind: 'nothing-assigned' });
+  });
+});
+
+// The trainee fix plan's CX20b5 (TRN-040): a program's workout left open when its plan stopped, which Upcoming's first
+// page lists first and marks finish-only (CX20a2). The card keeps a workout begun's kind; only its words change.
+describe('Today’s card for a workout left open when its plan stopped (CX20b5)', () => {
+  const leftOpen = workout({
+    sessionId: 'session-d',
+    name: 'Day B',
+    status: 'InProgress',
+    workoutExecutionId: 'x',
+    startedAtUtc: '2026-09-18T07:00:00.000Z',
+  });
+  const closed = upcoming({
+    timeZoneId: 'Asia/Beirut',
+    hasAssignedProgram: false,
+    todayCoverage: { activeBlock: null, nextBlockStartDate: null },
+    unfinishedWorkouts: [
+      {
+        date: '2026-09-18',
+        workout: leftOpen,
+        hasMoreNotes: false,
+        finishOnly: true,
+        programName: 'Strength Base 1',
+      },
+    ],
+  });
+
+  it('marks the card finish-only and carries its program’s name', () => {
+    const card = trainingCard(day(), closed, false);
+    expect(card).toMatchObject({
+      kind: 'in-progress',
+      finishOnly: true,
+      programName: 'Strength Base 1',
+      earlier: { plannedOn: '2026-09-18', startedOn: '2026-09-18' },
+      alsoToday: null,
+      moreToday: 0,
+    });
+    expect(card.kind === 'in-progress' && card.workout.sessionId).toBe('session-d');
+  });
+
+  it('marks none for an earlier workout not marked, nor names a program for it', () => {
+    const unmarked = upcoming({
+      unfinishedWorkouts: [
+        { date: '2026-09-18', workout: leftOpen, hasMoreNotes: false, programName: 'Stray' },
+      ],
+    });
+    expect(trainingCard(day(), unmarked, false)).toMatchObject({
+      kind: 'in-progress',
+      finishOnly: false,
+      programName: null,
+    });
+    // A session started today, in no list of earlier ones, is never finish-only.
+    const today = workout({ status: 'InProgress', workoutExecutionId: 'y' });
+    expect(trainingCard(day([today]), upcoming(), false)).toMatchObject({
+      kind: 'in-progress',
+      earlier: null,
+      finishOnly: false,
+      programName: null,
+    });
+  });
+
+  it('a marked item with no program’s name keeps the flag and names none', () => {
+    const nameless = upcoming({
+      unfinishedWorkouts: [
+        { date: '2026-09-18', workout: leftOpen, hasMoreNotes: false, finishOnly: true },
+      ],
+    });
+    expect(trainingCard(day(), nameless, false)).toMatchObject({
+      kind: 'in-progress',
+      finishOnly: true,
+      programName: null,
+    });
+  });
+
+  it('lets a workout of one’s own in progress lead it (L212)', () => {
+    const own = ownWorkout();
+    expect(trainingCard(dayWithOwn(own), closed, false)).toMatchObject({
+      kind: 'own-in-progress',
+      workout: own,
+    });
+  });
+
+  it('leads a session of today, which stays the card’s also-today as it was', () => {
+    const card = trainingCard(day([workout()]), closed, false);
+    expect(card).toMatchObject({ kind: 'in-progress', finishOnly: true, moreToday: 0 });
+    expect(card.kind === 'in-progress' && card.workout.name).toBe('Day B');
+    expect(card.kind === 'in-progress' && card.alsoToday?.name).toBe('Upper Body — Strength B');
+  });
+
+  it('maps the two fields from the read, a missing one as false and as no name', () => {
+    const view = {
+      ...closed,
+      timeZoneId: 'Asia/Beirut',
+      stillHere: null,
+      unfinishedWorkouts: [
+        {
+          date: '2026-09-18',
+          timeZoneId: 'Asia/Beirut',
+          workout: leftOpen,
+          hasMoreNotes: false,
+          finishOnly: true,
+          programName: 'Strength Base 1',
+        },
+        { date: '2026-09-19', timeZoneId: 'Asia/Beirut', workout: leftOpen, hasMoreNotes: false },
+      ],
+    };
+    expect(mapUpcomingTraining(view).unfinishedWorkouts).toEqual([
+      expect.objectContaining({ finishOnly: true, programName: 'Strength Base 1' }),
+      expect.objectContaining({ finishOnly: false, programName: null }),
+    ]);
   });
 });
 

@@ -15,8 +15,10 @@ import {
   starterDay,
   starterDue,
   starterSession,
+  sets,
   starterStanding,
   STATES,
+  strengthB,
   TODAY,
   trainingWeek,
   upcoming,
@@ -2934,5 +2936,173 @@ test.describe('Today’s plate line while I’m fasting (the trainee fix plan’
     await expect(page.locator('app-today-plan-line')).toBeAttached();
     await expect(page.locator('[data-plate-line]')).toHaveCount(0);
     await expect(page.locator('app-client-today')).not.toContainText('Your plate');
+  });
+});
+
+// The trainee fix plan's CX20b5 (TRN-040, T16b's item 2): a program's workout left open when its plan stopped, which
+// Upcoming's first page marks finish-only (CX20a2), said on Today's card with its way to the player; the plate keeps a
+// workout begun's look (L210).
+test.describe('a workout left open when its plan stopped (CX20b5)', () => {
+  const LEFT_OPEN_ID = '00000000-0000-4000-8000-00000000b009';
+  const SENTENCE =
+    '“Day B” in Strength Base 1 is still open. Its plan isn’t running now, so nothing more can be logged. Finish it to keep what you logged in your history.';
+  const leftOpen = (extra: Record<string, unknown> = {}) =>
+    upcoming({
+      hasAssignedProgram: false,
+      hasVisibleSessions: false,
+      todayCoverage: null,
+      unfinishedWorkouts: [
+        {
+          date: '2026-09-18',
+          timeZoneId: 'Asia/Beirut',
+          workout: strengthB({
+            sessionId: LEFT_OPEN_ID,
+            name: 'Day B',
+            coachNotes: null,
+            status: 'InProgress',
+            workoutExecutionId: '00000000-0000-4000-8000-00000000e009',
+            startedAtUtc: '2026-09-18T07:00:00Z',
+            executionVersion: 3,
+            exercises: [{ sets: sets(4, 2) }, { sets: sets(3) }],
+          }),
+          hasMoreNotes: false,
+          finishOnly: true,
+          programName: 'Strength Base 1',
+          ...extra,
+        },
+      ],
+    });
+
+  /** No two lines of words on Today's card cross (CX06a's check, read for the card). */
+  async function expectNoOverlappingWords(page: Page): Promise<void> {
+    const crossings = await page.evaluate(() => {
+      const card = document.querySelector('section.today-card');
+      const boxes = [...(card?.querySelectorAll<HTMLElement>('h2, p, a') ?? [])]
+        .filter((element) => element.getClientRects().length > 0)
+        .map((element) => ({ element, box: element.getBoundingClientRect() }));
+      const found: string[] = [];
+      for (const [index, a] of boxes.entries()) {
+        for (const b of boxes.slice(index + 1)) {
+          if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+          const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+          const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+          if (across > 1 && down > 1) {
+            found.push(`${a.element.textContent?.trim()} / ${b.element.textContent?.trim()}`);
+          }
+        }
+      }
+      return found;
+    });
+    expect(crossings).toEqual([]);
+  }
+
+  for (const [width, height, look] of [
+    [390, 844, 'light'],
+    [390, 844, 'dark'],
+    [360, 800, '200% dark'],
+  ] as const) {
+    test(`at ${width}px${look === 'light' ? '' : `, ${look},`} Today says Finish your workout with T16b’s sentence and Open workout, and the plate reads it as a workout begun`, async ({
+      page,
+    }) => {
+      if (look !== 'light') await page.emulateMedia({ colorScheme: 'dark' });
+      await openTraineeToday(page, width, height, {
+        heading: 'Day B',
+        tier: 'Free',
+        extra: { 'GET /api/training/me/upcoming': (route: Route) => json(route, 200, leftOpen()) },
+      });
+      if (look === '200% dark') {
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      }
+
+      const card = page.locator('section.today-card');
+      await expect(card).toHaveClass(/today-card--hero/);
+      await expect(card.locator('.today-state')).toHaveText('Finish your workout');
+      await expect(card.locator('.summary')).toHaveText('2 exercises · 7 sets');
+      await expect(card.locator('[data-finish-only]')).toHaveText(SENTENCE);
+      const name = card.getByRole('link', { name: 'Day B', exact: true });
+      await expect(name).toHaveAttribute('href', `/training/today?sessionId=${LEFT_OPEN_ID}`);
+      const open = card.getByRole('link', { name: 'Open workout', exact: true });
+      await expect(open).toHaveAttribute('href', `/training/today?sessionId=${LEFT_OPEN_ID}`);
+      await expect(card).not.toContainText('Also scheduled today');
+      await expect(card.locator('button, a.tb-button')).toHaveCount(0);
+      // A 44px target, as the card's other text links.
+      expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      // The plate: a workout begun, CONTINUE with its arc on Today, flat at 200% text (L210).
+      const plate = page.locator('app-client-tabs app-today-plate a.plate');
+      await expect(plate).toHaveAttribute(
+        'aria-label',
+        'Continue workout: Day B, 2 of 7 sets logged',
+      );
+      await expect(plate).toHaveAttribute('href', `/training/today?sessionId=${LEFT_OPEN_ID}`);
+      if (look === '200% dark') {
+        await expect(page.locator('app-client-tabs app-today-plate .flat .label')).toHaveText(
+          'Continue',
+        );
+      }
+
+      await expectNoHorizontalOverflow(page);
+      await expectNoOverlappingWords(page);
+      await expectNoAxeViolations(page);
+      await card.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`cx20b5-today-left-open-${width}-${look.replace(/\W+/g, '-')}.png`),
+      });
+
+      // By keyboard from the card's name to Open workout, clear of the dock, and into the player.
+      await name.focus();
+      await page.keyboard.press('Tab');
+      await expect(open).toBeFocused();
+      const dock = (await page.locator('app-client-tabs nav.client-tabs').boundingBox())!;
+      const box = (await open.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(`/training/today?sessionId=${LEFT_OPEN_ID}`);
+    });
+  }
+
+  test('without a program’s name the sentence starts at the session, and an unmarked one reads Started as before', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      heading: 'Day B',
+      extra: {
+        'GET /api/training/me/upcoming': (route: Route) =>
+          json(route, 200, leftOpen({ programName: null })),
+      },
+    });
+    await expect(page.locator('section.today-card [data-finish-only]')).toHaveText(
+      '“Day B” is still open. Its plan isn’t running now, so nothing more can be logged. Finish it to keep what you logged in your history.',
+    );
+
+    await openTraineeToday(page, 390, 844, {
+      heading: 'Day B',
+      extra: {
+        'GET /api/training/me/upcoming': (route: Route) =>
+          json(route, 200, leftOpen({ finishOnly: false, programName: null })),
+      },
+    });
+    const card = page.locator('section.today-card');
+    await expect(card.locator('.today-state')).toHaveText('Started Fri 18 Sep');
+    await expect(card.locator('[data-finish-only], [data-open-workout]')).toHaveCount(0);
+  });
+
+  test('a workout of one’s own in progress leads it, as it leads any earlier session (L212)', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      day: () => ({ ...STATES['nothing assigned'].day, ownWorkout: ownWorkout() }),
+      carryOn: true,
+      extra: { 'GET /api/training/me/upcoming': (route: Route) => json(route, 200, leftOpen()) },
+    });
+    const card = page.locator('section.today-card');
+    await expect(card.locator('.today-state')).toHaveText('In progress · 1 of 3 sets logged');
+    await expect(card.locator('[data-finish-only]')).toHaveCount(0);
+    await expect(page.locator('app-client-tabs app-today-plate a.plate')).toHaveAttribute(
+      'href',
+      `/training/today?sessionId=${OWN_WORKOUT_ID}`,
+    );
   });
 });
