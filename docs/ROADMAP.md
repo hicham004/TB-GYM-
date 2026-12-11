@@ -1159,12 +1159,16 @@ Work follows this order; anything outside it needs the user's approval first.
   nothing lost on the gym floor, `/train` and its door, the sign-up and email steps, staying signed in,
   a Programs place with prices that wait for paying, the first weeks counted, the first set never refused, trainees shown as trainees to staff, a dock that never covers a control, and the player's and profile's small slips. It absorbs T13a, T13b
   and parts of T14a, T14b and T23, and was built by 2026-12-04. Phase B (the owner's go 2026-12-04, after the answers
-  of 2026-12-03 to Q2 and on food) is open as rows CX10a to CXB.g: video links in the library sheet, listing facts
+  of 2026-12-03 to Q2 and on food) was built by 2026-12-10 as rows CX10a to CXB.g: video links in the library sheet, listing facts
   and {Coach}'s card, the coach's starter program followed session by session, a health self-check, a rest clock,
   a four-question first run with Today as the week, Ramadan, Training and Progress for a trainee, a yes before body
   data is kept, Food (a calorie log on Free; protein, carbs and fat, a daily target and the plate guide on Pro),
-  the dinner face, TB Gym's WhatsApp, and the whole journey walked again. Phases C to H are written into that table
-  when the owner opens each one.
+  the dinner face, TB Gym's WhatsApp, and the whole journey walked again. Phase C (the owner's go and Q7 (a) of
+  2026-12-10) is open as rows CX20a1 to CXC.g, programs in depth: a program's page with week 1 in full, "Try Day A
+  free", a start sheet that says the days and the last day to start, the trainee's max calculator, Stop, a workout
+  left open that can still be finished, workouts of one's own beside a program, offers on Today with "Not
+  interested", honest limits, a program's end, and the phase walked again. It absorbs T16a and T16b. Phases D to H
+  are written into that table when the owner opens each one.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.
 - Suggested follow-up, not scheduled (owner, 2026-10-13): show the client what their coach changed

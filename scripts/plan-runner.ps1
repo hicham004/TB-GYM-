@@ -5,11 +5,12 @@ Runs a plan's status table unattended: one fresh Claude chat per row.
 .DESCRIPTION
 -Plan trainee (the default since 2026-11-17) runs the Open rows in section 0 of
 docs/TRAINEE-FIX-PLAN-2026-11.md, the fixes from the two trainee reviews of 2026-11-15, each
-chat built as the notes plan's were, with ultracode on (rows CX10a to CX17b2 were built alone,
-the owner's word of 2026-12-04 to save tokens; on again from 2026-12-10). The owner's go of 2026-11-17 covered its
-first group (T0 to T12b, Done); the go of 2026-12-02 opened the coachless plan's phase A (T18 to
-CX45b2, Done) and the go of 2026-12-04 its phase B (CX10a to CXB.g). Rows the owner has not opened
-read Waits.
+chat built as the notes plan's were, with ultracode on until phase A's end. Phase B's rows CX10a
+to CX17b2 were built alone (the owner's word of 2026-12-04, to save tokens) and CX17c to T24c2 with
+ultracode on again (2026-12-10); from phase C each chat works alone again (the owner, 2026-12-10).
+The owner's go of 2026-11-17 covered its first group (T0 to T12b, Done); the go of 2026-12-02 opened
+the coachless plan's phase A (T18 to CX45b2, Done), the go of 2026-12-04 its phase B (CX10a to CXB.g,
+Done) and the go of 2026-12-10 its phase C (CX20a1 to CXC.g). Rows the owner has not opened read Waits.
 -Plan notes runs the rows in section 0 of
 docs/NOTES-PLAN-2026-11.md, the builds the two owners decided on 2026-11-05 from the plan for
 the owner's notes of 2026-11-03, each chat with ultracode on (the owner's word that evening),
@@ -369,21 +370,11 @@ This chat runs unattended. scripts/plan-runner.ps1 started it, and nobody will s
 answer anything until it has finished. The runner expects the next step to be <<ROW>>.
 If section 0 gives a different row, change nothing and say why.
 
-ultracode: every row of this plan is built the way the notes plan's rows were, with
-ultracode on (the owner's word of 2026-11-05 for that plan, kept for this one by its
-section 1, and again on 2026-12-10 after phase B's rows CX10a to CX17b2 were built alone).
-Use the Workflow tool as the workflow-authoring skill's Ultracode section says: understand
-the area with parallel readers, build, then review your own diff adversarially before the
-checks. Solo only for trivial edits. The owner's limits of 2026-11-10 come before that
-section's "token cost is not a constraint": the review's agents were half of every row's
-tokens.
-- At most four readers, each on its own part of the area.
-- One adversarial review of the diff, with at most four finder lenses (correctness and
-  the domain rules; security, tenancy and money; the tests; the screens and the words).
-  One skeptic checks each finding, and a second only a finding on security, tenant
-  isolation or money. No second review round: the focused tests check the fixes.
-- Every agent runs on this chat's model and effort, Opus 5.5 at extra-high (the owner's
-  word of 2026-11-17; the runner sets both): give no agent another model.
+Work alone (the owner's word of 2026-12-10 for phase C, as on 2026-12-04 for phase B's
+first rows, to save tokens): do not use the Workflow tool and start no subagents. Read
+the area yourself, build, then read your own diff once against the row's spec, section 1
+and the domain rules before the checks. This chat runs on Opus 5.5 at extra-high effort
+(the runner sets both).
 
 Traps on this laptop (your memory notes have more):
 - A backend test run started between 00:00 and 01:00 Beirut time fails R34a and R25b on
@@ -398,15 +389,16 @@ Traps on this laptop (your memory notes have more):
   database you did not create; name yours in your report.
 - The owner's bin/Debug may be locked: build and run Release or a scratch output of your
   own for the API you start.
-- The first download is 482.64 kB against a 520 kB error budget (510 kB warning): measure
+- The first download is 483.46 kB against a 520 kB error budget (510 kB warning): measure
   it before and after a web change and name both numbers. New trainee code goes in lazy
   files, as section 1 says.
 
-The owner's decisions for this run (2026-12-04, the owner's go on the coachless plan's
-phase B, CX10a to CXB.g, once phase A, T18 to CX45b2, was built):
+The owner's decisions for this run (2026-12-10, the owner's go on the coachless plan's
+phase C, CX20a1 to CXC.g, once phase B, CX10a to T24c2, was built and looked at):
 - The rows follow the owner's decisions of 15 and 17 November 2026 (D1 to D21), of
   2 December 2026 (the coachless plan's Q1, Q3, Q4, Q5, Q8, Q9 and Q14; a row quotes each of that plan's defaults
-  it uses) and of 3 December 2026 (Q2 (a), the coach's card and WhatsApp; the food ladder), the lawyer note (a
+  it uses), of 3 December 2026 (Q2 (a), the coach's card and WhatsApp; the food ladder) and of 10 December 2026
+  (Q7 (a): Try Day A free, once per program), the lawyer note (a
   feature opens once built; no chat writes legal wording), and the lead's calls, all in section 3; section 2 names each row's decisions. The row's third
   column is the owner's word; an item it leaves out is not built. A row marked "Waits" is
   not yours: the owner opens it.
@@ -424,7 +416,7 @@ phase B, CX10a to CXB.g, once phase A, T18 to CX45b2, was built):
 - Tests in proportion (the owner, 2026-11-10; for a row this replaces AGENTS.md's full
   backend suite). Never run the whole backend suite or the whole of Vitest in a row.
   While you build, run only the tests you are writing or changing. Once at the end,
-  after the review's fixes: a row that changed server code builds the backend, runs the
+  after your own read of the diff: a row that changed server code builds the backend, runs the
   domain and architecture test projects whole (seconds), and runs the integration test
   classes it added or changed plus every class that calls an endpoint, service or table
   its diff changed (search the test project for them), inside
@@ -479,12 +471,11 @@ $resumePrompt = 'The run stopped ({0}). Servers you started may still be running
 $stoppedResumePrompt = 'A usage limit, a lost connection or the owner stopped this chat and ended that run of the runner. A new run resumes you now, so the clock has moved on: read it before a backend test run. Servers you started may still be running, test runs you started have ended, and other commits may have reached main. An agent or workflow that was running then may have ended with an error instead of its findings: read what it left before relying on it, and run again what did not finish. Uncommitted changes another session made in files outside your step may have been set aside since: commit only your own files. Carry on with step {0} from where you stopped. The unattended-run rules in the first message still apply.'
 # After -OnWeeklyLimit wait: the same run waited, possibly for days, while the chat was stopped.
 $weeklyResumePrompt = 'A weekly usage limit stopped this chat, and the runner waited for it to reset, so the clock has moved on: read it before a backend test run. Servers you started may still be running, and test runs you started have ended. Carry on with step {0} from where you stopped. The unattended-run rules in the first message still apply.'
-# A resumed chat runs in a new process: name ultracode again, as the notes and trainee plans' first message does.
-# The trainee plan's rows CX10a to CX17b2 were built alone (the owner, 2026-12-04, to save tokens) and ultracode is
-# back from 2026-12-10, so its suffix also gives the limits that a chat begun alone never read.
+# A resumed chat runs in a new process: name ultracode again, as the notes plan's first message does.
+# The trainee plan's chats work alone again from phase C (the owner, 2026-12-10, to save tokens; they did for
+# CX10a to CX17b2, and had ultracode on from CX17c to T24c2), so a resumed trainee chat gets no suffix.
 $ultraSuffix = ''
 if ($Plan -eq 'notes') { $ultraSuffix = ' ultracode stays on.' }
-if ($Plan -eq 'trainee') { $ultraSuffix = ' ultracode is on (the owner''s word of 2026-12-10): at most four readers, one adversarial review of the diff with at most four finder lenses, and every agent on this chat''s model and effort.' }
 $resumePrompt += $ultraSuffix
 $stoppedResumePrompt += $ultraSuffix
 $weeklyResumePrompt += $ultraSuffix

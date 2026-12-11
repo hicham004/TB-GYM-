@@ -159,7 +159,9 @@ CX16b), My plan reads Membership to TB Gym's own trainees, Max included (CX02b),
 gains its door to it (CX06a, CX06b), the player and the sign-in steps change their words, and staff screens change too: Clients, a trainee's page and This month (T15), Needs you and the coach's plate (CX02b), Billing and the admin's list (T18), First weeks (CX23b) and every date field (CX45b2). Each row updates
 the §5 paragraphs it changes, as its spec says. Phase B (rows CX10a to CXB.g, opened 2026-12-04) changes Today and
 the plate, the shelf, `/train`, Me, Food, Progress, Training, the player, Get help, and the staff's House page and
-lists, the same way.
+lists, the same way. Phase C (rows CX20a1 to CXC.g, opened 2026-12-10) adds a program's page and the start sheet,
+and changes the shelf, Today's card and its one offer, Training's hero, the player, the finish, the exercise
+picker, and the house's staff screens for Programs and Plans you sell, the same way.
 
 ### Follow-ups
 
