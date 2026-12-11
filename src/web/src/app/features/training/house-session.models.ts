@@ -140,7 +140,22 @@ export function sessionLede(exercises: readonly HouseSessionExerciseView[]): str
     : $localize`${moves}:moves: Pick weights you could lift about ${shared}:times: times.`;
 }
 
-function toMove(
+/**
+ * "Pick weights you could lift about 12 times.": the lede's second sentence, when every move in use gives one number
+ * (a program's page says it under each day, CX20b7); null otherwise, when each move says its own.
+ */
+export function sharedCouldLiftLine(exercises: readonly HouseSessionExerciseView[]): string | null {
+  const shared = sharedCouldLift(exercises);
+  return shared === null
+    ? null
+    : $localize`Pick weights you could lift about ${shared}:times: times.`;
+}
+
+/**
+ * One move as the page before a session reads it, and a program's page (CX20b7) too, so a move reads the same on both:
+ * its own "could lift" line only where the session's moves do not share one number (`shared`).
+ */
+export function toMove(
   exercise: HouseSessionExerciseView,
   index: number,
   shared: number | null,

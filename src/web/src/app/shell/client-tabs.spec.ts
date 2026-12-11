@@ -304,6 +304,10 @@ describe('clientTabState', () => {
     expect(clientTabState('/training/house-programs', programs)).toBe('page');
     expect(clientTabState('/training/house-programs/?from=today', programs)).toBe('page');
     expect(clientTabState('/training/house-programs/strength-base', programs)).toBe('section');
+    // A program's page (CX20b7) is under the shelf: Programs is lit there.
+    expect(
+      clientTabState('/training/house-programs/00000000-0000-4000-8000-00000000d101', programs),
+    ).toBe('section');
     expect(clientTabState('/training/house-programs', training)).toBeNull();
     expect(clientTabState('/training/house-programs/strength-base', training)).toBeNull();
     // Elsewhere under /training, Training stays lit and Programs is not.

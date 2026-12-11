@@ -74,6 +74,34 @@ export function guideSetsCount(guide: SessionGuideExerciseView): string | null {
   return null;
 }
 
+/**
+ * A move's sets explained once (trainee fix plan CX20b7, the lead's call L224), its working sets alone: "3 × 5: lift it 5
+ * times, rest, then do that twice more."; "2 × 10: lift it 10 times, rest, then 10 more."; "1 × 10: lift it 10
+ * times."; "4 × 5: lift it 5 times, rest, then do that 3 more times."; a range reads "8 to 10 times". Null with no
+ * working set or no reps.
+ */
+export function setsExplained(guide: SessionGuideExerciseView): string | null {
+  const working = Number(guide.workingSetCount);
+  const low = nullableNumber(guide.repetitionsLow);
+  const high = nullableNumber(guide.repetitionsHigh);
+  const reps = repsText(low, high);
+  if (!(working > 0) || reps === null) return null;
+  const head = `${working} × ${reps}`;
+  const once = reps === '1';
+  const count =
+    low !== null && high !== null && low !== high ? $localize`${low}:low: to ${high}:high:` : reps;
+  const times = once ? $localize`once` : $localize`${count}:reps: times`;
+  if (working === 1) return $localize`${head}:sets:: lift it ${times}:times:.`;
+  if (working === 2) {
+    const again = once ? $localize`once` : count;
+    return $localize`${head}:sets:: lift it ${times}:times:, rest, then ${again}:again: more.`;
+  }
+  if (working === 3) {
+    return $localize`${head}:sets:: lift it ${times}:times:, rest, then do that twice more.`;
+  }
+  return $localize`${head}:sets:: lift it ${times}:times:, rest, then do that ${working - 1}:more: more times.`;
+}
+
 /** "Pick a weight you could lift about 12 times." */
 export function couldLiftWords(times: number): string {
   return $localize`Pick a weight you could lift about ${times}:times: times.`;

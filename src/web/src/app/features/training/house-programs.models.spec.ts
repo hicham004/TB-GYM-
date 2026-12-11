@@ -57,7 +57,6 @@ import {
   refusalWords,
   repsText,
   runKey,
-  sessionLine,
   setsText,
   shelfHomeLead,
   startByLine,
@@ -394,10 +393,10 @@ describe('a card’s lines', () => {
     expect(needs([])).toBeNull();
   });
 
-  it('counts a session’s day from 1', () => {
+  it('keeps each sample session’s id, which a try’s link names (CX20b8)', () => {
     const [dayA, dayB] = program().sampleWeek;
-    expect(sessionLine(dayA)).toBe('Day 1 · Day A');
-    expect(sessionLine(dayB)).toBe('Day 4 · Day B');
+    expect(dayA.sessionId).toBe('00000000-0000-4000-8000-000000005001');
+    expect(dayB.sessionId).toBe('00000000-0000-4000-8000-000000005002');
   });
 
   it('writes reps as one number, a range, or nothing', () => {

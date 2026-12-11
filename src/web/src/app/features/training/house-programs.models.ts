@@ -53,6 +53,8 @@ export interface HouseSampleExercise {
 }
 
 export interface HouseSampleSession {
+  /** The session's id, which a try's link names (CX20b8). */
+  readonly sessionId: string;
   readonly name: string;
   /** Days after the week's first: 0 is its first day. */
   readonly dayOffset: number;
@@ -193,6 +195,7 @@ function toExercise(view: HouseProgramSampleExerciseView): HouseSampleExercise {
 
 function toSession(view: HouseProgramSampleSessionView): HouseSampleSession {
   return {
+    sessionId: view.sessionId,
     name: view.name,
     dayOffset: Number(view.dayOffset),
     exercises: view.exercises.map(toExercise),
@@ -417,7 +420,7 @@ export function equipmentWord(kind: HouseProgramEquipment): string | null {
  * "What you need: a barbell, dumbbells and gym machines", in the read's order; "What you need: no equipment"
  * when every exercise needs none or the body alone; null when there is nothing to say (no kind, or Other).
  */
-export function equipmentLine(program: HouseProgram): string | null {
+export function equipmentLine(program: Pick<HouseProgram, 'equipment'>): string | null {
   const kinds = [...new Set(program.equipment)];
   const words = kinds.map(equipmentWord).filter((word): word is string => word !== null);
   if (words.length > 0) return $localize`What you need: ${liftList(words)}:equipment:`;
@@ -564,11 +567,6 @@ export function startByLine(
   if (read.pass === null || last === null || last < read.today) return null;
   if (read.running !== null && read.running.listingId === program.listingId) return null;
   return $localize`Start by ${programDay(last, read.today, locale)}:day:. It has to end before your plan does.`;
-}
-
-/** "Day 4 · Upper B": the week's first day is day 1. */
-export function sessionLine(session: HouseSampleSession): string {
-  return $localize`Day ${session.dayOffset + 1}:day: · ${session.name}:session:`;
 }
 
 /** A set's reps: "5", "8–12", or null when the program asks for none (the guide's words share it, CX11b2). */

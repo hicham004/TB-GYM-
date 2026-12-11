@@ -161,4 +161,16 @@ describe('Training, typed', () => {
     await navigation;
     expect(TestBed.inject(Router).url).toBe('/training/program');
   });
+
+  it('opens a program’s page under the shelf for a client, and Today for anyone else (CX20b7)', async () => {
+    const page = trainingRoutes.find((route) => route.path === 'house-programs/:listingId');
+    expect(page?.title).toBe('Program | TB Gym');
+    setUp('Client', { house: true, profile: finishedProfile({ selfDirected: true }) });
+    expect(await landing('/training/house-programs/listing-1')).toBe(
+      '/training/house-programs/listing-1',
+    );
+    TestBed.resetTestingModule();
+    setUp('Coach', { house: true });
+    expect(await landing('/training/house-programs/listing-1')).toBe('/');
+  });
 });

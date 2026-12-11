@@ -1,0 +1,167 @@
+<div class="program-page tb-theme">
+  @if (state() !== 'not-offered' && state() !== 'gone') {
+    <!-- The way back to the shelf, in the app: the browser's Back returns there too. -->
+    <a class="back" routerLink="/training/house-programs" data-back>
+      <app-icon name="chevron-right" class="back-icon" />
+      <span i18n>Programs</span>
+    </a>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel pad" aria-busy="true">
+        <app-skeleton [label]="loadingLabel" [lines]="6" />
+      </div>
+    }
+    @case ('error') {
+      <div class="panel pad load-failed" data-page-failed>
+        <p role="alert" i18n>This program couldn’t be loaded.</p>
+        <button appButton type="button" variant="outlined" size="touch" (click)="load()" i18n>
+          Try again
+        </button>
+      </div>
+    }
+    @case ('closed') {
+      <!-- Training closed: the reason in the trainee's words, and nothing else of the page. -->
+      <app-empty-state
+        class="panel"
+        [headingLevel]="1"
+        heading="Training is closed for now"
+        i18n-heading
+        [description]="closedWords()"
+        data-page-closed
+      />
+    }
+    @case ('not-offered') {
+      <!-- A listing TB Gym does not offer now (withdrawn, archived, never published, of nothing): L227. -->
+      <div class="panel pad not-offered" data-not-offered>
+        <h1 i18n>TB Gym doesn’t offer this program now.</h1>
+        <a appButton variant="outlined" size="touch" routerLink="/training/house-programs" i18n
+          >Programs</a
+        >
+      </div>
+    }
+    @case ('gone') {
+      <!-- No self-directed trainee of TB Gym's own space: the shelf's own words for it. -->
+      <app-empty-state
+        class="panel"
+        [headingLevel]="1"
+        heading="Programs aren’t open here"
+        i18n-heading
+        description="TB Gym’s programs are for people who train with TB Gym on their own."
+        i18n-description
+        data-programs-gone
+      >
+        <a
+          appButton
+          empty-state-action
+          variant="outlined"
+          size="touch"
+          routerLink="/training/program"
+          i18n
+          >Back to Training</a
+        >
+      </app-empty-state>
+    }
+    @default {
+      @if (page(); as read) {
+        <!-- The head on the green hero: the name, "by {Coach}", the promise, and "Free" on a start-here program. -->
+        <header class="hero" data-hero>
+          <h1 #heading class="name" tabindex="-1">
+            <bdi dir="auto">{{ read.program.name }}</bdi>
+          </h1>
+          @if (coachName(); as coach) {
+            <p class="by" data-by-coach>
+              <bdi dir="auto">{{ byCoach(coach) }}</bdi>
+            </p>
+          }
+          @if (read.program.promise; as promise) {
+            <p class="promise" dir="auto" data-promise>{{ promise }}</p>
+          }
+          @if (read.program.startsHere) {
+            <p class="free" data-free i18n>Free</p>
+          }
+        </header>
+
+        <!-- "Who it's for" always (L46), then the fact line and what it needs. -->
+        <section class="about" aria-labelledby="program-who" data-who>
+          <h2 id="program-who" i18n>Who it’s for</h2>
+          <p dir="auto" data-suits>{{ read.program.suits }}</p>
+          <p class="facts" data-facts>{{ facts() }}</p>
+          @if (needs(); as line) {
+            <p data-needs>{{ line }}</p>
+          }
+        </section>
+
+        @if (bar(); as placed) {
+          <!-- Week 1 as a start today would place it (L225): a picture, with its days in a list for a screen reader. -->
+          <div class="week" role="group" aria-labelledby="program-week-caption" data-week-bar>
+            <app-week-bar
+              [days]="week()"
+              [chosen]="placed.chosen"
+              [sessions]="placed.sessions"
+              [planned]="placed.planned"
+            />
+            <p class="caption" id="program-week-caption" data-week-caption>{{ placed.caption }}</p>
+            <ul class="tb-visually-hidden" data-week-days>
+              @for (spoken of placed.spoken; track $index) {
+                <li>{{ spoken }}</li>
+              }
+            </ul>
+          </div>
+        }
+
+        @if (read.days.length > 0) {
+          <section class="week-one" aria-labelledby="program-week-one" data-week-one>
+            <h2 id="program-week-one" i18n>Week 1, in full</h2>
+            @if (setsLine(); as line) {
+              <p class="sets-explained" data-sets-explained>{{ line }}</p>
+            }
+            @for (day of read.days; track day.key; let index = $index) {
+              <section class="day" [attr.aria-labelledby]="'program-day-' + index" data-program-day>
+                <h3 class="day-name" [id]="'program-day-' + index" dir="auto">{{ day.name }}</h3>
+                @if (day.note; as note) {
+                  <p class="day-note" dir="auto" data-day-note>{{ note }}</p>
+                }
+                @if (day.lede; as lede) {
+                  <p class="day-lede" data-day-lede>{{ lede }}</p>
+                }
+                <app-house-session-moves [moves]="day.moves" [level]="4" plain />
+              </section>
+            }
+          </section>
+        }
+
+        @if (later(); as weeks) {
+          <section class="later" aria-labelledby="program-later" data-later-weeks>
+            <h2 id="program-later">{{ weeks.heading }}</h2>
+            <p>{{ weeks.sentence }}</p>
+          </section>
+        }
+
+        @if (read.program.description; as words) {
+          <!-- The words the house wrote for trainees, the listing's About (SR3, L222), as written. -->
+          <section class="words" aria-labelledby="program-words" data-from-coach>
+            <h2 id="program-words">
+              <bdi dir="auto">{{ fromHeading() }}</bdi>
+            </h2>
+            <p class="words-text" dir="auto">{{ words }}</p>
+          </section>
+        }
+
+        <!-- Six closed questions, named for a screen reader with no visible heading (L228). -->
+        <section class="questions" aria-label="Questions" i18n-aria-label data-questions>
+          @for (question of questions(); track question.key) {
+            <app-disclosure [label]="question.title" [attr.data-question]="question.key">
+              <ng-template appDisclosureContent>
+                @for (line of question.answer; track $index) {
+                  <p class="answer" dir="auto">{{ line }}</p>
+                }
+              </ng-template>
+            </app-disclosure>
+          }
+        </section>
+      }
+    }
+  }
+</div>

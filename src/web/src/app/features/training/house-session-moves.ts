@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
 import { Icon } from '../../ui/icon';
@@ -8,12 +9,12 @@ import type { HouseSessionMove } from './house-session.models';
  * A session's moves as TB Gym's program writes them (TRN-038, trainee fix plan CX11b1, a part of its own since
  * CX13c): each with its sets, reps, rest and weight from its guide, "could lift about", its note, last time, its
  * demo and how it is done; a move no longer in the library says so. The page before a session draws them as cards
- * under headings of the second level; the first run's reveal as plain rows under its day's heading, where a move's
- * name itself opens its demo.
+ * under headings of the second level; the first run's reveal and a program's page (CX20b7) as plain rows under a
+ * day's heading, where a move's name itself opens its demo and a move with none is a plain name.
  */
 @Component({
   selector: 'app-house-session-moves',
-  imports: [ExerciseDemo, Icon, UiDisclosure, UiDisclosureContent],
+  imports: [ExerciseDemo, Icon, NgTemplateOutlet, UiDisclosure, UiDisclosureContent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ol class="moves" [class.plain]="plain()" role="list">
@@ -23,17 +24,17 @@ import type { HouseSessionMove } from './house-session.models';
             <h2 class="name" dir="auto">{{ move.name }}</h2>
           } @else if (plain() && move.inUse && move.mediaAssetIds.length > 0) {
             <!-- The name opens its demo in a sheet. -->
-            <h3 class="name">
-              <app-exercise-demo
-                touch
-                inline
-                [assetIds]="move.mediaAssetIds"
-                [exerciseName]="move.name"
-              >
-                <span class="demo-name" dir="auto">{{ move.name }}</span>
-                <app-icon name="play" class="demo-icon" />
-              </app-exercise-demo>
-            </h3>
+            @if (level() === 4) {
+              <h4 class="name">
+                <ng-container *ngTemplateOutlet="demoName; context: { $implicit: move }" />
+              </h4>
+            } @else {
+              <h3 class="name">
+                <ng-container *ngTemplateOutlet="demoName; context: { $implicit: move }" />
+              </h3>
+            }
+          } @else if (level() === 4) {
+            <h4 class="name" dir="auto">{{ move.name }}</h4>
           } @else {
             <h3 class="name" dir="auto">{{ move.name }}</h3>
           }
@@ -77,6 +78,13 @@ import type { HouseSessionMove } from './house-session.models';
         </li>
       }
     </ol>
+
+    <ng-template #demoName let-move>
+      <app-exercise-demo touch inline [assetIds]="move.mediaAssetIds" [exerciseName]="move.name">
+        <span class="demo-name" dir="auto">{{ move.name }}</span>
+        <app-icon name="play" class="demo-icon" />
+      </app-exercise-demo>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -91,7 +99,8 @@ import type { HouseSessionMove } from './house-session.models';
     ol,
     p,
     h2,
-    h3 {
+    h3,
+    h4 {
       margin: 0;
     }
 
@@ -215,8 +224,11 @@ import type { HouseSessionMove } from './house-session.models';
 })
 export class HouseSessionMoves {
   readonly moves = input.required<readonly HouseSessionMove[]>();
-  /** The moves' heading level: the second on the page before a session, the third under a day's heading. */
-  readonly level = input<2 | 3>(2);
+  /**
+   * The moves' heading level: the second on the page before a session, the third under a day's heading on the first
+   * run's reveal, the fourth under a day of "Week 1, in full" on a program's page (CX20b7).
+   */
+  readonly level = input<2 | 3 | 4>(2);
   /** Plain rows rather than cards, each name opening its demo (the first run's reveal). */
   readonly plain = input(false, { transform: booleanAttribute });
 }

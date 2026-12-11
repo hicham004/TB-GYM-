@@ -2871,7 +2871,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   "Keep going" focused first; stopped, a toast, the shelf read again and the heading focused. A workout left open when
   its plan stopped is said on the plan card, drawn with a plan or without one, with an outlined "Finish that workout" to
   the player (finish-only, §5 M2); a finished program that holds its days reads "You finished {program}. It keeps its
-  days until {day}." with "Open Training" and no Stop. `ui/icon.ts` keeps its glyphs for the
+  days until {day}." with "Open Training" and no Stop. Since CX20b7 a card has no "Week 1" fold and no description:
+  after what it needs, a text link "See week 1" ("See the week" on a start-here card, in the hero's ink there; named
+  "See week 1, {program}"), 44 px tall, opens the program's page. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -2879,6 +2881,23 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   It pops, with W8's keyframes and switch, only when the count goes from none to some after its first
   answer and while the dock is on screen; drawn with the dock it is still (W8's rule as written also runs
   on a mark's first showing). The coach's sidebar keeps its number.
+- **A program's page (trainee fix plan CX20b7, TRN-046).** `/training/house-programs/{listingId}`, under the shelf, so
+  Programs stays lit. In order: the way back "Programs"; the head on the shelf's hero gradient in `--tb-on-brand` in
+  either mode (the name as the page's heading, which takes focus as the page opens and wraps whole words; "by {Coach}"
+  in the serif italic while the house names one; the promise; "Free" on a start-here program); "Who it's for" always,
+  the fact line and "What you need: …"; week 1 on the kit's bar, still, a pair of plates and a letter a session on the
+  weekday a start today gives it, its days circled, captioned "Your days." or "Its days if you start today." and heard as
+  a list ("Saturday: Day A"), left out where it could not be drawn truly or while this program runs; "Week 1, in full"
+  with the sets explained once on a tinted line, then each session as a card (its name, its note, its shared "could
+  lift" line) holding `HouseSessionMoves`'s plain rows, whose names open their demos and whose "How to do it" unfolds;
+  "Weeks 2 to {n}" ("Week 2") and one sentence; "From {Coach}" ("About this program" with no coach named) over the
+  house's words as written, nothing while they are empty; and six closed kit folds between hairlines in a region named
+  "Questions", with no visible heading. Headings run name, then the second level, each day at the third, each move at
+  the fourth. It has no price and no foot until CX20b8: the way back, the demos and the folds are all there is to
+  press. Its states: the kit's skeleton; "This program couldn't be loaded." with "Try again"; Training closed, the
+  heading "Training is closed for now" over the reason alone; a listing not offered, "TB Gym doesn't offer this program
+  now." with an outlined "Programs"; a reader the programs are not open to, the shelf's "Programs aren't open here"
+  with "Back to Training". The last two leave out the way back at the top.
 - **The coach's place (R7.1c).** The Messages place shows the coach only while the client has one to write
   to: Messaging is open to the client and `GET /api/client-profile/me/coach` names one. Then it is a 24 px
   disc in `--tb-on-brand-soft` holding the coach's initials (`initialsOf`, in `--tb-brand`, at 9.5 px and weight 600, as on the frame: a mark, not a label;
@@ -3954,7 +3973,14 @@ open. …"); "Open workout". On Training's closed hero: "One workout is still op
 "Your plan is running."; "Choose a program". Since CX20b6, beside a running program: "Start a workout of your own" (Training's
 foot and Today's program card, "At the gym today anyway?" before it where nothing is due); "Also scheduled today:
 {session}" on the card of a workout of one's own; the shelf's lede "… Follow one at a time; your own workouts stay open
-beside it." Gone: "You follow one at a time."
+beside it." Gone: "You follow one at a time." Since CX20b7, on a shelf card: "See week 1" ("See week 1, {program}"),
+"See the week" on a start-here card (gone: the card's "Week 1" fold and "· main lift"); on a program's page: "Week 1,
+in full"; "3 × 5: lift it 5 times, rest, then do that twice more." ("2 × 10: … then 10 more."; "1 × 10: lift it 10
+times."; "4 × 5: … then do that 3 more times."; "8 to 10 times" for a range); "Your days." and "Its days if you start
+today."; "Weeks 2 to {n}" ("Week 2") with "The same lifts, a little heavier each week.", "The same lifts." or "They are
+on Training once you start it."; "From {Coach}" ("About this program"); the six questions "What if I miss a day?", "Can I
+stop?", "I've never done these lifts", "What if it's too heavy?", "Can I do it at home?" and "What comes after?" with
+the lead's call L221's answers; "This program couldn't be loaded."; "TB Gym doesn't offer this program now."
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

@@ -124,6 +124,16 @@ export const trainingRoutes: Routes = [
     loadComponent: () => import('./house-programs').then((module) => module.HousePrograms),
   },
   {
+    // One program of TB Gym's, read before starting or paying (trainee fix plan CX20b7, TRN-046): week 1 in full, the
+    // later weeks in one sentence, the house's words and six questions. The server answers 404 for anyone but a
+    // self-directed trainee of the house. Under the shelf's path, so Programs stays the lit place.
+    path: 'house-programs/:listingId',
+    canActivate: [clientGuard],
+    title: $localize`Program | TB Gym`,
+    data: REDESIGNED,
+    loadComponent: () => import('./house-program-page').then((module) => module.HouseProgramPage),
+  },
+  {
     // A session of TB Gym's program before it starts (trainee fix plan CX11b1, TRN-038): its moves with their sets,
     // reps and rest, and Start. The server answers 404 for anyone but its self-directed trainee. Training stays the
     // lit place: only the shelf's own path lights Programs.

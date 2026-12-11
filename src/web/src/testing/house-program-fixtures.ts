@@ -1,4 +1,6 @@
 import type {
+  HouseProgramPageSessionView,
+  HouseProgramPageView,
   HouseSessionExerciseView,
   HouseSessionView,
   HousePlanAskView,
@@ -576,6 +578,97 @@ export function houseSessionView(overrides: Partial<HouseSessionView> = {}): Hou
     tried: false,
     canStart: true,
     refusal: null,
+    ...overrides,
+  };
+}
+
+// ---------- a program's page (CX20b7, on CX20a5's read) ----------
+
+export const SQUAT_DEMO_ID = '00000000-0000-4000-8000-00000000ad11';
+
+/**
+ * Strength Base 1's week 1 in full, as its page reads it: Day A, a back squat 3 × 5 with its demo and steps and a
+ * barbell row 2 × 8–12 with neither, each with its own "could lift" number; Day B, the same two moves, which share one,
+ * with a note.
+ */
+export function pageWeekOne(): HouseProgramPageSessionView[] {
+  const squat = (guide: Partial<HouseSessionExerciseView['guide']> = {}) =>
+    sessionMove(
+      {
+        exerciseId: SQUAT_ID,
+        name: 'Back squat',
+        mediaAssetIds: [SQUAT_DEMO_ID],
+        instructions: 'Bar on your upper back.\nSit down between your heels.',
+      },
+      {
+        programExerciseId: '00000000-0000-4000-8000-00000000ab11',
+        workingSetCount: 3,
+        warmUpSetCount: 1,
+        repetitionsLow: 5,
+        repetitionsHigh: 5,
+        restSeconds: 180,
+        couldLiftAbout: 7,
+        ...guide,
+      },
+    );
+  const row = (guide: Partial<HouseSessionExerciseView['guide']> = {}) =>
+    sessionMove(
+      { exerciseId: ROW_ID, name: 'Barbell row', mediaAssetIds: [], instructions: null },
+      {
+        programExerciseId: '00000000-0000-4000-8000-00000000ab12',
+        workingSetCount: 2,
+        repetitionsLow: 8,
+        repetitionsHigh: 12,
+        restSeconds: 120,
+        couldLiftAbout: 14,
+        ...guide,
+      },
+    );
+  return [
+    {
+      sessionId: '00000000-0000-4000-8000-000000005001',
+      name: 'Day A',
+      note: null,
+      dayOffset: 0,
+      exercises: [squat(), row()],
+    },
+    {
+      sessionId: '00000000-0000-4000-8000-000000005002',
+      name: 'Day B',
+      note: 'Same lifts, a touch heavier than Day A.',
+      dayOffset: 3,
+      exercises: [squat({ couldLiftAbout: 10 }), row({ couldLiftAbout: 10 })],
+    },
+  ];
+}
+
+/**
+ * Strength Base 1's page on Free, read on the house's day: the shelf's item, a week that starts on Monday, week 1 in
+ * full, the later weeks the same lifts a little heavier, and Day A's try not taken.
+ */
+export function houseProgramPageView(
+  overrides: Partial<HouseProgramPageView> = {},
+): HouseProgramPageView {
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    today: HOUSE_TODAY,
+    weekStartsOn: 'Monday',
+    pass: null,
+    running: null,
+    finished: null,
+    startDaysOfferId: null,
+    program: houseProgram(),
+    weekOne: pageWeekOne(),
+    laterWeeks: 'SameLiftsHeavier',
+    guideRule: 'SessionGuide',
+    guideVersion: 1,
+    tryDay: {
+      sessionId: '00000000-0000-4000-8000-000000005001',
+      name: 'Day A',
+      triedOn: null,
+      workout: null,
+    },
     ...overrides,
   };
 }

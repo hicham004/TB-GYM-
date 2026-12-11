@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import type {
+  HouseProgramPageView,
   HouseProgramStartedView,
   HouseProgramStoppedView,
   HouseProgramsView,
@@ -23,7 +24,7 @@ import {
 
 /**
  * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034): the list with
- * whether each can start, the days a start today would take (CX20a6), Start under a Pro pass, Stop (CX20b4), and the trainee
+ * whether each can start, one program's page (CX20b7), the days a start today would take (CX20a6), Start under a Pro pass, Stop (CX20b4), and the trainee
  * typing their own training max for a program in the start sheet (CX20b1) or working it out from a recent set (CX20b2).
  * Kept out of `ApiClient`, which is in every page's first download. The server answers 404 to anyone who is not a
  * current self-directed trainee of the house.
@@ -37,6 +38,17 @@ export class HouseProgramsApi {
     return this.http
       .get<HouseProgramsView>('/api/training/me/house-programs')
       .pipe(map(toHousePrograms));
+  }
+
+  /**
+   * One program's page (CX20a5's read, TRN-043): the shelf's item for it, week 1 in full, the later weeks' word and Day
+   * A's try. The page maps it with the house's locale (CX20b7). 404 for a listing not offered now and for anyone who is
+   * not a current self-directed trainee of the house.
+   */
+  page(listingId: string): Observable<HouseProgramPageView> {
+    return this.http.get<HouseProgramPageView>(
+      `/api/training/me/house-programs/${encodeURIComponent(listingId)}`,
+    );
   }
 
   /** Starts one as the trainee's own program from the house's day; the same key answers the same start. */

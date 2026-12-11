@@ -1968,6 +1968,8 @@ shows (L204), and a refused Stop says why (L205, L208). A workout left open when
 the plan card, with a plan or without one, with "Finish that workout" to the player: under a cancelled plan in T16b's
 words, which each card it holds back repeats without the link (L206), else that its plan isn't running (L209). A
 finished program that still holds its days is said as finished on the plan card and on each card it holds back (L207).
+Since CX20b7 a card no longer lists week 1 or prints the house's words: "See week 1" ("See the week" on a start-here card)
+opens the program's page (TRN-046), which holds both (L226).
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a
@@ -2311,6 +2313,20 @@ and refusals, after "At the gym today anyway?" on a day with nothing due (L217, 
 progress; the card of a workout of one's own open says "Also scheduled today: {session}", today's first program session
 not finished, linked to the player (L219); and the shelf's lede says "Follow one at a time; your own workouts stay open
 beside it." (L220).
+
+**TRN-046** A program's page on screen (the trainee fix plan's CX20b7; the coachless plan's 3.5 and 5.8; the coachless
+review's L14 and L20; the lead's calls L221 to L229). A self-directed trainee of the house reads a program before starting
+or paying at `/training/house-programs/{listingId}`, from TRN-043's read: the name, "by {Coach}" while the house names one
+(Q2 (a)), the promise and "Free" on a start-here program; "Who it's for" always (L46); week 1 on the bar where a start
+today would place it (`firstWeekDays`, TRN-044), captioned "Your days." or "Its days if you start today.", and not drawn
+where it could not be drawn truly (no days, two sessions on one weekday, dates past seven days, or this program running,
+L225); week 1 in full, every session open, each move with its demo and "How to do it" as the page before a session reads
+it, the first move's sets explained once (L224); the later weeks in one sentence `HouseProgramLaterWeeks` decides (L223);
+the words the house wrote for trainees, the listing's About (TRN-042), under "From {Coach}" (L222); and six questions whose
+answers say only what a rule already keeps (L221). The page starts nothing, follows nothing, writes nothing and promises
+nothing the rules do not keep: whether a program can start stays the server's verdict on the shelf's item. A listing not
+offered now reads "TB Gym doesn't offer this program now."; a reader the programs are not open to reads the shelf's own
+words; Training closed is said alone (L227).
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

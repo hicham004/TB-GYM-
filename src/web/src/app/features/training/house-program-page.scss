@@ -1,0 +1,217 @@
+// A program's page (trainee fix plan CX20b7): the way back, the head on the green hero, "Who it's for", the week on
+// the bar, week 1 in full, the later weeks, the house's words and six folds.
+// Brand v2 tokens only, so the body follows light or dark mode; logical properties only, so it reads right to left.
+:host {
+  color: var(--tb-ink);
+  display: block;
+}
+* {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.program-page {
+  display: grid;
+  gap: var(--space-24);
+  margin-inline: auto;
+  max-inline-size: 44rem;
+}
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+p {
+  overflow-wrap: anywhere;
+}
+h1:focus {
+  outline: none;
+}
+h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+// The way back, as the page before a session has it.
+.back {
+  align-items: center;
+  color: var(--tb-muted);
+  display: inline-flex;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  gap: var(--space-4);
+  justify-self: start;
+  margin-block-end: calc(-1 * var(--space-12));
+  margin-inline-start: -0.375rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.375rem;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--tb-ink);
+  }
+
+  &:focus-visible {
+    border-radius: var(--tb-radius-control);
+    outline: 3px solid var(--tb-focus);
+  }
+}
+.back-icon {
+  transform: scaleX(-1);
+}
+:host-context([dir='rtl']) .back-icon {
+  transform: none;
+}
+
+// ---------- the hero ----------
+
+// The shelf's hero card, written again here (not shared through the shelf's file): the brand's gradient in either
+// mode, its words in the brand's own ink.
+.hero {
+  background: linear-gradient(135deg, var(--tb-brand), var(--tb-brand-strong));
+  border-radius: var(--tb-radius-card);
+  box-shadow: 0 16px 32px -20px rgb(0 0 0 / 55%);
+  color: var(--tb-on-brand);
+  display: grid;
+  gap: var(--space-8);
+  overflow: hidden;
+  padding: 1.5rem 1.25rem;
+  position: relative;
+}
+.hero::after {
+  block-size: 15rem;
+  border: 1px solid color-mix(in srgb, var(--tb-on-brand) 18%, transparent);
+  border-radius: 50%;
+  content: '';
+  inline-size: 15rem;
+  inset-block-start: -6rem;
+  inset-inline-end: -5rem;
+  pointer-events: none;
+  position: absolute;
+}
+.name {
+  font-size: clamp(1.95rem, 7vw, 2.4rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.by {
+  color: var(--tb-on-brand-soft);
+  font-family: var(--tb-font-serif);
+  font-size: 1.125rem;
+  font-style: italic;
+}
+.promise,
+.free {
+  font-weight: 600;
+}
+
+// ---------- the body ----------
+
+.about,
+.later,
+.words {
+  display: grid;
+  gap: var(--space-8);
+}
+.facts,
+.caption {
+  color: var(--tb-muted);
+}
+.facts {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.week {
+  display: grid;
+  gap: var(--space-8);
+}
+.caption {
+  font-size: 0.9375rem;
+  text-align: center;
+}
+.week-one {
+  display: grid;
+  gap: var(--space-16);
+}
+.sets-explained {
+  background: var(--tb-surface-2);
+  border-radius: var(--tb-radius-control);
+  font-variant-numeric: tabular-nums;
+  padding: 0.75rem 1rem;
+}
+.day {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card);
+  box-shadow: var(--tb-shadow-card);
+  display: grid;
+  gap: var(--space-8);
+  padding: 1rem 1.25rem 0.25rem;
+}
+.day-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.day-note,
+.words-text,
+.answer {
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.day-lede {
+  font-weight: 600;
+}
+.questions {
+  border-block-start: 1px solid var(--tb-line);
+  display: grid;
+  padding-block-start: var(--space-8);
+}
+.questions app-disclosure + app-disclosure {
+  border-block-start: 1px solid var(--tb-line);
+}
+.answer {
+  padding-block-end: var(--space-8);
+}
+
+// ---------- the states ----------
+
+.panel {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card);
+  box-shadow: var(--tb-shadow-card);
+}
+.pad {
+  padding: 1.25rem;
+}
+.load-failed {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+.not-offered {
+  display: grid;
+  gap: var(--space-16);
+  justify-items: start;
+}
+.not-offered h1 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@media (forced-colors: active) {
+  .hero,
+  .sets-explained {
+    border: 1px solid CanvasText;
+  }
+}

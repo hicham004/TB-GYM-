@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BASE_1_LISTING,
   HOUSE_TODAY,
+  houseProgramPageView,
   SQUAT_ID,
   startedView,
   typedMaxView,
@@ -51,6 +52,17 @@ describe('HouseProgramsApi', () => {
       followsOwnDays: false,
       daysNeeded: 2,
     });
+  });
+
+  it('reads one program’s page by its listing (CX20b7), leaving its mapping to the page', async () => {
+    const read = firstValueFrom(api.page(BASE_1_LISTING));
+    const request = http.expectOne(`/api/training/me/house-programs/${BASE_1_LISTING}`);
+    expect(request.request.method).toBe('GET');
+    request.flush(houseProgramPageView());
+
+    const page = await read;
+    expect(page.program?.name).toBe('Strength Base 1');
+    expect(page.weekOne.map((session) => session.name)).toEqual(['Day A', 'Day B']);
   });
 
   it('starts one with the version read and the press’s key', async () => {

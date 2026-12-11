@@ -61,7 +61,7 @@ import {
 /**
  * TB Gym's programs page (notes plan N9c4, TRN-034; trainee fix plans CX16b and CX19b) in a real browser: a
  * self-directed trainee of the house reads the programs, the starter first under "Start here." on the hero, with
- * what each promises, how long it runs, whom it is for, what it needs and their week 1; on Free each card ends with Pro's price ("paying opens soon" while
+ * what each promises, how long it runs, whom it is for, what it needs and a link to its page (CX20b7); on Free each card ends with Pro's price ("paying opens soon" while
  * asks are closed, or Get Pro to Membership); under a pass Start opens the start sheet (CX20b1), which names the days a
  * start today takes and the last day to start, takes their own max and starts the block, which opens Training. TB Gym's starter is free on any plan (CX11b1): its card says Free and Start today, which follows it and
  * opens its first session's page, then how many sessions are done and the next one to open. A trainee this phone has not
@@ -552,15 +552,17 @@ for (const [width, height] of SIZES) {
       'With Pro · USD 47.50 for 4 weeks',
     ]);
 
-    await first.locator('summary', { hasText: 'Week 1' }).click();
-    await expect(first.getByRole('heading', { level: 3 })).toHaveText([
-      'Day 1 · Day A',
-      'Day 4 · Day B',
-    ]);
-    await expect(first.locator('.exercises').first().locator('li')).toHaveText([
-      'Back squat · 3 × 5 · main lift',
-      'Barbell row · 2 × 8–12',
-    ]);
+    // Week 1 and the house's words are on the program's page (CX20b7, L226): one link a card.
+    await expect(first.locator('details, .description')).toHaveCount(0);
+    const seeWeek = first.getByRole('link', { name: 'See week 1, Strength Base 1', exact: true });
+    await expect(seeWeek).toHaveText('See week 1');
+    await expect(seeWeek).toHaveAttribute('href', `/training/house-programs/${BASE_1_LISTING}`);
+    const seeTheWeek = starter.getByRole('link', {
+      name: 'See the week, Full Body Starter',
+      exact: true,
+    });
+    await expect(seeTheWeek).toHaveText('See the week');
+    await expect(seeTheWeek).toHaveAttribute('href', `/training/house-programs/${STARTER_LISTING}`);
     // No Pro program starts on Free, nothing is typed, and the staff's count is never shown.
     await expect(page.locator('[data-start-program], [data-type-maxes]')).toHaveCount(0);
     await expect(page.getByText(/Started \d/)).toHaveCount(0);
@@ -731,14 +733,12 @@ test('on Free at 360px with 200% text in dark, the hero wraps and its words keep
 
   const hero = card(page, STARTER_LISTING);
   await expect(hero.locator('[data-promise]')).toBeVisible();
-  // Keyboard: the hero's week opens from the keyboard, its ring in the brand's ink.
-  await hero.locator('summary', { hasText: 'Week 1' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(hero.locator('.sessions h4')).toHaveCount(3);
+  // Keyboard: the hero's "See the week" takes focus, its ring in the brand's ink (CX20b7).
+  const seeTheWeek = hero.locator('[data-see-week]');
+  await seeTheWeek.focus();
+  await expect(seeTheWeek).toBeFocused();
   expect(
-    await hero
-      .locator('summary')
-      .evaluate((element) => getComputedStyle(element).outlineStyle !== 'none'),
+    await seeTheWeek.evaluate((element) => getComputedStyle(element).outlineStyle !== 'none'),
   ).toBe(true);
   expect((await heroContrast(page)).words).toBeGreaterThanOrEqual(4.5);
   await expectNoHorizontalOverflow(page);
@@ -1666,7 +1666,6 @@ test('at 390px the page and its sheet follow dark mode and stay on the screen at
     (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255,
     'a card is drawn dark',
   ).toBeLessThan(0.2);
-  await first.locator('summary', { hasText: 'Week 1' }).click();
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
   await page.screenshot({

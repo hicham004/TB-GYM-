@@ -337,7 +337,8 @@ const heading = (name: string) => (page: Page) =>
 
 interface Screen {
   readonly key: string;
-  readonly path: string;
+  /** A fixed address, or one read once the page is signed in (after Today). */
+  readonly path: string | ((page: Page) => Promise<string>);
   readonly ready: (page: Page) => Locator;
 }
 
@@ -351,6 +352,24 @@ const PROGRAMS: Screen = {
   key: 'programs',
   path: '/training/house-programs',
   ready: heading('Programs'),
+};
+/** Strength Base 1's page (the trainee fix plan's CX20b7), its listing read from the shelf as the trainee reads it. */
+const PROGRAM_PAGE: Screen = {
+  key: 'program-page',
+  path: async (page) => {
+    const tenantId = await houseTenantId(page);
+    const shelf = await api<{ programs?: { listingId: string; name: string }[] }>(
+      page,
+      'GET',
+      '/api/training/me/house-programs',
+      { tenantId },
+    );
+    expect(shelf.status, JSON.stringify(shelf.body)).toBe(200);
+    const listing = shelf.body.programs?.find((program) => program.name === 'Strength Base 1');
+    expect(listing, 'Strength Base 1 on the shelf').toBeDefined();
+    return `/training/house-programs/${listing!.listingId}`;
+  },
+  ready: (page) => page.locator('[data-hero] h1'),
 };
 const PROGRESS: Screen = {
   key: 'progress',
@@ -419,7 +438,17 @@ const PEOPLE: readonly Person[] = [
     key: 'free-rima',
     email: ACCOUNTS.houseRestDay,
     tier: 'free',
-    screens: [TODAY, TRAINING, PROGRAMS, PROGRESS, MEMBERSHIP, ME, YOUR_ANSWERS, NOTIFICATIONS],
+    screens: [
+      TODAY,
+      TRAINING,
+      PROGRAMS,
+      PROGRAM_PAGE,
+      PROGRESS,
+      MEMBERSHIP,
+      ME,
+      YOUR_ANSWERS,
+      NOTIFICATIONS,
+    ],
     food: true,
     look: 'dinner',
   },
@@ -430,18 +459,39 @@ const PEOPLE: readonly Person[] = [
     key: 'pro-sami',
     email: ACCOUNTS.housePro,
     tier: 'pro',
-    screens: [TODAY, TRAINING, PROGRAMS, PROGRESS, MEMBERSHIP, ME, YOUR_ANSWERS, NOTIFICATIONS],
+    screens: [
+      TODAY,
+      TRAINING,
+      PROGRAMS,
+      PROGRAM_PAGE,
+      PROGRESS,
+      MEMBERSHIP,
+      ME,
+      YOUR_ANSWERS,
+      NOTIFICATIONS,
+    ],
     food: true,
     player: true,
     look: 'start',
     plan: 'Pro',
   },
-  // Max: coached by Joelle, a meal plan and no program yet; no Programs place, My profile for Your answers.
+  // Max: coached by Joelle, a meal plan and no program yet; no Programs place, My profile for Your answers, and a
+  // program's page reached by its address (CX20b7).
   {
     key: 'max-mira',
     email: ACCOUNTS.houseMax,
     tier: 'max',
-    screens: [TODAY, TRAINING, PROGRESS, MEMBERSHIP, ME, MY_PROFILE, NOTIFICATIONS, MESSAGES],
+    screens: [
+      TODAY,
+      TRAINING,
+      PROGRAM_PAGE,
+      PROGRESS,
+      MEMBERSHIP,
+      ME,
+      MY_PROFILE,
+      NOTIFICATIONS,
+      MESSAGES,
+    ],
     food: true,
     player: true,
   },
@@ -644,7 +694,9 @@ for (const person of PEOPLE) {
           try {
             const page = await context.newPage();
             for (const screen of person.screens) {
-              await page.goto(screen.path);
+              await page.goto(
+                typeof screen.path === 'string' ? screen.path : await screen.path(page),
+              );
               await settle(page, screen.ready(page), true);
               await expectTheDemosDay(page, person, screen);
               await sweepPage(page, `${person.key}/${screen.key}/${variant.name}`, {

@@ -16,7 +16,7 @@ import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UiToast } from '../../ui/toast';
-import { button, fill, field, formSummary, press, settle, toggleFold } from '../../../testing/dom';
+import { button, fill, field, formSummary, press, settle } from '../../../testing/dom';
 import {
   BASE_1_LISTING,
   BASE_2_LISTING,
@@ -434,7 +434,7 @@ describe('HousePrograms', () => {
     });
 
     it('lists the starter first, then each program with its facts, whom it suits, what it needs and its week 1', async () => {
-      const { host, fixture } = await render();
+      const { host } = await render();
 
       // The read's order: the program that needs no max first, then the run, its block 2 as one line.
       expect(
@@ -462,23 +462,26 @@ describe('HousePrograms', () => {
       );
       expect(first.querySelector('.suits bdi')?.getAttribute('dir')).toBe('auto');
       expect(textOf(first.querySelector('[data-needs]'))).toBe('What you need: a barbell');
-      expect(textOf(first.querySelector('.description'))).toBe(
-        'Squat and row twice a week, adding a little each week.',
-      );
+      // The words the house wrote and week 1 are the program's page's (CX20b7, L226): a link to it.
+      expect(first.querySelector('.description, [data-sample-week], details')).toBeNull();
+      expect(textOf(first)).not.toContain('Squat and row twice a week');
+      const seeWeek = first.querySelector('[data-see-week]')!;
+      expect(textOf(seeWeek)).toBe('See week 1');
+      expect(seeWeek.getAttribute('aria-label')).toBe('See week 1, Strength Base 1');
+      expect(seeWeek.getAttribute('href')).toBe(`/training/house-programs/${BASE_1_LISTING}`);
       expect(textOf(card(host, POWER_LISTING).querySelector('[data-facts]'))).toBe(
         '6 weeks · 2 days a week',
       );
       expect(textOf(host)).not.toContain('Block 1 of');
       expect(textOf(host)).not.toContain('· kg');
 
-      // Top to bottom: the name, the facts, whom it suits, what it needs, the description, week 1, the maxes.
+      // Top to bottom: the name, the facts, whom it suits, what it needs, the page's link, the maxes.
       const order = [
         'h2',
         '[data-facts]',
         '.suits',
         '[data-needs]',
-        '.description',
-        '[data-sample-week]',
+        '[data-see-week]',
         '[data-from-best]',
         '[data-price-foot]',
       ].map((selector) => first.querySelector(selector)!);
@@ -487,17 +490,6 @@ describe('HousePrograms', () => {
           order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
       }
-
-      await toggleFold(fixture, first, 'Week 1');
-      const sessions = [...first.querySelectorAll('.sessions > li')];
-      expect(sessions.map((session) => textOf(session.querySelector('h3')))).toEqual([
-        'Day 1 · Day A',
-        'Day 4 · Day B',
-      ]);
-      expect([...sessions[0].querySelectorAll('.exercises li')].map(textOf)).toEqual([
-        'Back squat · 3 × 5 · main lift',
-        'Barbell row · 2 × 8–12',
-      ]);
 
       // On Free the maxes are no list to type: one sentence, and never "not typed yet".
       expect(textOf(first.querySelector('[data-from-best]'))).toBe(
@@ -584,7 +576,7 @@ describe('HousePrograms', () => {
       });
 
       const starter = card(host, STARTER_LISTING);
-      const order = ['h3', '[data-promise]', '[data-facts]', '[data-needs]', '.description'].map(
+      const order = ['h3', '[data-promise]', '[data-facts]', '[data-needs]', '[data-see-week]'].map(
         (selector) => starter.querySelector(selector)!,
       );
       for (let i = 1; i < order.length; i++) {
@@ -976,7 +968,7 @@ describe('HousePrograms', () => {
 
     it('stands the starter under “Start here.”, free with Start today in the hero’s accent, the others’ Start filled (CX11b1)', async () => {
       const typed = programMax({ value: 140, from: 'Typed', on: '2026-11-12' });
-      const { host, api, fixture } = await render({
+      const { host, api } = await render({
         programs: read(
           underPass({
             programs: [
@@ -1001,10 +993,13 @@ describe('HousePrograms', () => {
       const other = card(host, BASE_1_LISTING).querySelector('[data-start-program]')!;
       expect(other.classList.contains('tb-button--filled')).toBe(true);
       expect(host.querySelectorAll('.tb-button--accent')).toHaveLength(1);
-      // The hero's sample week opens as any card's, its sessions a level under its name.
-      await toggleFold(fixture, hero, 'Week 1');
-      expect(hero.querySelectorAll('.sessions h4')).toHaveLength(3);
-      expect(hero.querySelector('.sessions h3')).toBeNull();
+      // The hero's week is on its page (CX20b7): "See the week", in the hero's ink, named with the program.
+      const seeWeek = hero.querySelector('[data-see-week]')!;
+      expect(textOf(seeWeek)).toBe('See the week');
+      expect(seeWeek.getAttribute('aria-label')).toBe('See the week, Full Body Starter');
+      expect(seeWeek.getAttribute('href')).toBe(`/training/house-programs/${STARTER_LISTING}`);
+      expect(seeWeek.classList.contains('text-link')).toBe(true);
+      expect(hero.querySelector('details, .description')).toBeNull();
       expect(api.start).not.toHaveBeenCalled();
     });
 

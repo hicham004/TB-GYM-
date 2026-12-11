@@ -173,7 +173,7 @@ h1 {
   font-weight: 400;
 }
 // Today's hero: the brand's gradient, its words in the brand's own ink. The kit's tokens are set again inside,
-// so the week's fold, the links and the focus rings follow it with no rules of their own.
+// so the links and the focus rings follow it with no rules of their own.
 .program.hero {
   --tb-ink: var(--tb-on-brand);
   --tb-muted: var(--tb-on-brand-soft);
@@ -216,26 +216,12 @@ h1 {
   padding-inline: 1.25rem;
 }
 
-.sessions {
-  display: grid;
-  gap: var(--space-12);
-  padding-block: var(--space-4) var(--space-8);
-}
-.session {
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-.exercises {
-  display: grid;
-  gap: var(--space-4);
-  margin-block-start: var(--space-4);
-}
-.exercises li {
-  font-variant-numeric: tabular-nums;
-}
-.main {
-  color: var(--tb-muted);
-  font-size: 0.875rem;
+// "See week 1" ("See the week" on a start-here card, in the hero's ink there): the program's page (CX20b7).
+.see-week {
+  align-items: center;
+  display: inline-flex;
+  justify-self: start;
+  min-block-size: 2.75rem;
 }
 
 .start {

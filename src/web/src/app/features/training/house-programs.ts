@@ -30,7 +30,6 @@ import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenan
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink } from '../../ui/button';
 import { UiConfirm } from '../../ui/confirm';
-import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
 import { EmptyState } from '../../ui/empty-state';
 import { Skeleton } from '../../ui/skeleton';
 import { HousePlansApi } from '../account/house-plans-api';
@@ -56,8 +55,6 @@ import {
   programDay,
   programStopRefusal,
   refusalWords,
-  sessionLine,
-  setsText,
   shelfHomeLead,
   startByLine,
   startHerePrograms,
@@ -92,8 +89,8 @@ interface MaxRead {
  * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034; trainee fix plans CX16b
  * and CX19b): under Pro the pass first (and when it ends), then on Free and under Pro the programs to start here
  * under "Start here.", drawn on Today's hero; then each program the house offers with what it promises, how long
- * it runs, on how many days and for how long a session, whom it is for, what it needs, its sample week and the
- * maxes it reads, and Start. The page draws the read's order and sorts nothing. Start opens the start sheet (CX20b1),
+ * it runs, on how many days and for how long a session, whom it is for, what it needs, a link to its
+ * page with week 1 in full (CX20b7), the maxes it reads, and Start. The page draws the read's order and sorts nothing. Start opens the start sheet (CX20b1),
  * where the trainee reads the days and the last day to start and types their own maxes. On Free nothing stands above the programs but an ask already waiting on TB
  * Gym, and each card ends with what Pro costs ("paying opens soon" while asks are closed, the coachless plan's
  * default 5). A run's later block whose block before stands in its way is one line. The server decides what may
@@ -119,8 +116,6 @@ interface MaxRead {
     RouterLink,
     Skeleton,
     UiConfirm,
-    UiDisclosure,
-    UiDisclosureContent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './house-programs.html',
@@ -313,16 +308,11 @@ export class HousePrograms extends GuardedSheets {
       // The maxes are typed in the start sheet (the lead's call L182): one sentence says the weights come from them.
       fromBest: program.maxes.length > 0,
       getProName: $localize`Get ${this.proName}:tier:, to start ${program.name}:program:`,
-      sessions: program.sampleWeek.map((session, index) => ({
-        key: `${index}:${session.name}`,
-        line: sessionLine(session),
-        exercises: session.exercises.map((exercise, place) => ({
-          key: `${place}:${exercise.exerciseId}`,
-          name: exercise.name,
-          sets: setsText(exercise),
-          main: exercise.isMainLift,
-        })),
-      })),
+      // The program's page (CX20b7, L226): "See the week" on a start-here card, "See week 1" on the rest.
+      seeWeek: program.startsHere ? $localize`See the week` : $localize`See week 1`,
+      seeWeekName: program.startsHere
+        ? $localize`See the week, ${program.name}:program:`
+        : $localize`See week 1, ${program.name}:program:`,
       // Under Pro, Start opens the start sheet where it can start or a max is all that is missing (E25).
       startOffered: startOffered(program),
       refusal: program.refusal === null ? null : refusalWords(program.refusal, program, context),

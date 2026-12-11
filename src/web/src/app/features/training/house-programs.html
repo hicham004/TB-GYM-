@@ -282,35 +282,14 @@
       <p class="needs" data-needs>{{ needs }}</p>
     }
   </div>
-  @if (card.program.description; as description) {
-    <p class="description" dir="auto">{{ description }}</p>
-  }
-
-  <app-disclosure class="week" label="Week 1" i18n-label data-sample-week>
-    <ng-template appDisclosureContent>
-      <ol class="sessions" role="list">
-        @for (session of card.sessions; track session.key) {
-          <li>
-            @if (hero) {
-              <h4 class="session" dir="auto">{{ session.line }}</h4>
-            } @else {
-              <h3 class="session" dir="auto">{{ session.line }}</h3>
-            }
-            <ul class="exercises" role="list">
-              @for (exercise of session.exercises; track exercise.key) {
-                <li>
-                  <bdi dir="auto">{{ exercise.name }}</bdi> · {{ exercise.sets }}
-                  @if (exercise.main) {
-                    <span class="main" i18n>· main lift</span>
-                  }
-                </li>
-              }
-            </ul>
-          </li>
-        }
-      </ol>
-    </ng-template>
-  </app-disclosure>
+  <!-- The program's page holds week 1 in full and the words the house wrote (CX20b7, L226). -->
+  <a
+    class="text-link see-week"
+    [routerLink]="['/training/house-programs', card.program.listingId]"
+    [attr.aria-label]="card.seeWeekName"
+    data-see-week
+    >{{ card.seeWeek }}</a
+  >
 
   @if (card.fromBest) {
     <!-- On every plan: the maxes are typed in the start sheet, never on the card (CX20b1). -->
