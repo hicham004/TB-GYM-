@@ -1,3 +1,5 @@
+import { offersView } from '../src/testing/offer-fixtures';
+
 /**
  * The client's day as `GET /api/training/me/today` and `/upcoming` answer it under mocks: a session of
  * Upper Body — Strength B and every state of Today's card. Today's checks (client-today.e2e.ts) and the
@@ -220,3 +222,9 @@ export const starterStanding = (overrides: Record<string, unknown> = {}) => ({
   ruleVersion: '2.0',
   ...overrides,
 });
+
+/**
+ * TB Gym's offers from the log (the trainee fix plan's CX21a), as `mockSession` answers `GET /api/training/me/offers`
+ * for any trainee of the house: no offer, on Today's date, unless the spec answers otherwise (CX21b1).
+ */
+export const NO_OFFER = offersView(null, { today: TODAY });

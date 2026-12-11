@@ -1,24 +1,15 @@
-@let said = news();
-@if (said.pro; as heading) {
-  <!-- On Pro with no program (CX02b): this card holds Today's filled button, Start a workout an outline; beside the
-       starter's START on the plate (CX14b) it is outlined, the plate being the page's one primary action. -->
-  <section class="pro" aria-labelledby="today-pro-heading" data-pro-card>
-    <h2 id="today-pro-heading">{{ heading }}</h2>
-    <p class="pro-line" i18n>Choose a program to follow.</p>
-    <a
-      appButton
-      size="touch"
-      class="pro-action"
-      [variant]="outlined() ? 'outlined' : 'filled'"
-      routerLink="/training/house-programs"
-      data-choose-program
-      i18n
-      >Choose a program</a
-    >
-  </section>
+@if (shown(); as offer) {
+  <!-- TB Gym's one offer (CX21b1), in the Pro card's place: on Pro on it holds Today's filled button, Start a workout an
+       outline; beside the starter's START on the plate it is outlined, the plate being the page's one primary action. -->
+  <app-today-offer
+    [offer]="offer"
+    [plans]="house()"
+    [outlined]="outlined()"
+    (answered)="answer($event)"
+  />
 }
-@if (said.line; as line) {
+@if (line(); as said) {
   <p class="plan-line" data-plan-line>
-    <a routerLink="/plan">{{ line }}</a>
+    <a routerLink="/plan">{{ said }}</a>
   </p>
 }

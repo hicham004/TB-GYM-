@@ -1,4 +1,4 @@
-// Today's word on a trainee's plan (trainee fix plan CX02b): the Pro card, a plain card like the first run's, and
+// Today's word on a trainee's plan (trainee fix plan CX02b): TB Gym's one offer (CX21b1, its own card's styles), and
 // one quiet line that opens Membership. Nothing at all when there is nothing to say.
 :host {
   display: grid;
@@ -7,36 +7,6 @@
 
 :host(.today-plan-none) {
   display: none;
-}
-
-.pro {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 16px;
-  display: grid;
-  gap: var(--space-8);
-  justify-items: start;
-  padding: clamp(1.25rem, 5vw, 2rem);
-}
-
-.pro > * {
-  margin: 0;
-}
-
-.pro h2 {
-  font-size: var(--text-section-title-size);
-  font-weight: var(--font-weight-strong);
-  line-height: var(--text-section-title-line-height);
-  overflow-wrap: anywhere;
-}
-
-.pro-line {
-  color: var(--tb-muted);
-  overflow-wrap: anywhere;
-}
-
-.pro-action {
-  margin-block-start: var(--space-8);
 }
 
 .plan-line {

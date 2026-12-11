@@ -118,17 +118,21 @@ describe('todayPlanNews: the line under the day’s card (CX02b, item 3)', () =>
   });
 });
 
-describe('todayPlanNews: the Pro card (CX02b, item 4)', () => {
-  it('shows for a Pro trainee with no program while a Pro plan runs, and the line then names no running plan', () => {
-    const news = todayPlanNews(plans(plan()), house(), true, LOCALE);
-    expect(news).toEqual({ line: null, pro: 'You’re on Pro until Sat 28 Nov.' });
+describe('todayPlanNews beside TB Gym’s Pro-on offer (CX21b1 build 3)', () => {
+  it('names no running plan while the Pro-on card shows, and says it again once the card is put away', () => {
+    expect(todayPlanNews(plans(plan()), house(), true, LOCALE)).toEqual({ line: null });
+    expect(todayPlanNews(plans(plan()), house(), false, LOCALE)).toEqual({
+      line: 'Pro runs until Sat 28 Nov.',
+    });
   });
 
-  it('keeps an ask or a next plan in the line beside the card', () => {
-    expect(todayPlanNews(plans(plan()), house(ask({ tier: 'Max' })), true, LOCALE)).toEqual({
-      line: 'Your ask for Max is waiting for your payment.',
-      pro: 'You’re on Pro until Sat 28 Nov.',
-    });
+  it('keeps an open ask and a next plan in the line beside the card, unchanged', () => {
+    expect(todayPlanNews(plans(plan()), house(ask({ tier: 'Max' })), true, LOCALE).line).toBe(
+      'Your ask for Max is waiting for your payment.',
+    );
+    expect(
+      todayPlanNews(plans(plan()), house(ask({ state: 'MoneySent' })), true, LOCALE).line,
+    ).toBe('You told TB Gym you paid for Pro. It’s booked once the money is there.');
     expect(
       todayPlanNews(
         plans(
@@ -142,12 +146,8 @@ describe('todayPlanNews: the Pro card (CX02b, item 4)', () => {
     ).toBe('Your next plan starts Sun 29 Nov.');
   });
 
-  it('needs the plans read alone, and a Pro plan running', () => {
-    expect(todayPlanNews(plans(plan()), null, true, LOCALE).pro).not.toBeNull();
-    expect(
-      todayPlanNews(plans(plan({ status: 'Upcoming' })), house(), true, LOCALE).pro,
-    ).toBeNull();
-    expect(todayPlanNews(plans(plan({ houseTier: 'Max' })), house(), true, LOCALE).pro).toBeNull();
-    expect(todayPlanNews(plans(plan()), house(), false, LOCALE).pro).toBeNull();
+  it('says nothing with the house unread, card or none', () => {
+    expect(todayPlanNews(plans(plan()), null, true, LOCALE).line).toBeNull();
+    expect(todayPlanNews(plans(plan()), null, false, LOCALE).line).toBeNull();
   });
 });

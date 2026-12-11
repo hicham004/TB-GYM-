@@ -24,6 +24,15 @@ import {
   upcoming,
 } from './client-day-fixtures';
 import { fastingKey, keepFasting } from './fasting';
+import {
+  afterStarterOfferView,
+  BASE_ONE_LISTING_ID,
+  BENCH_ID,
+  offersView,
+  proOnOfferView,
+  stallOfferView,
+} from '../src/testing/offer-fixtures';
+import { housePlansView, proPlusOffer } from '../src/testing/house-program-fixtures';
 import { keptOnThisPhone } from './health-check';
 import {
   expect,
@@ -1984,6 +1993,9 @@ const RUNNING_PRO = {
   houseTier: 'ProPlus',
 };
 
+/** TB Gym's Pro-on offer for that plan (CX21a's read): Pro until Thu 29 Oct and no program holds days. */
+const PRO_ON_OFFERS = offersView(proOnOfferView(RUNNING_PRO.lastDay), { today: '2026-10-15' });
+
 /** What the house sells on 15 Oct, with the asks given. */
 function housePlans(asks: object[] = []) {
   return { today: '2026-10-15', asksOpen: true, whishNumber: null, plans: [], asks, contact: null };
@@ -2011,7 +2023,7 @@ for (const [width, height, mode] of [
   [1440, 900, 'system'],
   [390, 844, 'dark'],
 ] as const) {
-  test(`at ${width}px, ${mode}, a trainee on Pro with no program reads the Pro card, which holds the filled button`, async ({
+  test(`at ${width}px, ${mode}, a trainee on Pro with no program reads TB Gym’s Pro-on offer, which holds the filled button (CX21b1)`, async ({
     page,
   }) => {
     await openTraineeToday(page, width, height, {
@@ -2021,16 +2033,15 @@ for (const [width, height, mode] of [
           json(route, 200, { ...MAYA, preferredThemeMode: mode }),
         'GET /api/client-plan/me': (route: Route) => json(route, 200, ownPlans([RUNNING_PRO])),
         'GET /api/house-plans/me': (route: Route) => json(route, 200, housePlans()),
+        'GET /api/training/me/offers': (route: Route) => json(route, 200, PRO_ON_OFFERS),
       },
     });
 
-    const card = page.locator('[data-pro-card]');
-    // The tier's name (Q3), never the product's.
-    await expect(card.getByRole('heading', { level: 2 })).toHaveText(
-      'You’re on Pro until Thu 29 Oct.',
-    );
-    await expect(card).toContainText('Choose a program to follow.');
-    const choose = card.getByRole('link', { name: 'Choose a program' });
+    const card = page.locator('[data-offer="ProOn"]');
+    // The tier's name (Q3), never the product's; the coachless plan's words (L262).
+    await expect(card.locator('.label')).toHaveText('TB Gym offer');
+    await expect(card.getByRole('heading', { level: 2 })).toHaveText('Pro is on until Thu 29 Oct.');
+    const choose = card.getByRole('link', { name: 'Choose your program' });
     await expect(choose).toHaveAttribute('href', '/training/house-programs');
     await expect(choose).toHaveClass(/tb-button--filled/);
     // One filled button on the page: Start a workout steps back to an outline.
@@ -2062,7 +2073,7 @@ test('a trainee who said they paid reads one line on Today, which opens Membersh
   await expect(line).toHaveText(
     'You told TB Gym you paid for Pro. It’s booked once the money is there.',
   );
-  await expect(page.locator('[data-pro-card]')).toHaveCount(0);
+  await expect(page.locator('[data-offer]')).toHaveCount(0);
   await expect(page.locator('[data-start-own]')).toHaveClass(/tb-button--filled/);
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
@@ -2075,17 +2086,20 @@ test('a trainee who said they paid reads one line on Today, which opens Membersh
   await expect(page.getByRole('heading', { level: 1, name: 'Membership' })).toBeVisible();
 });
 
-test('a trainee’s Today keeps the Pro card inside the screen at 200% text', async ({ page }) => {
+test('a trainee’s Today keeps the Pro-on offer inside the screen at 200% text', async ({
+  page,
+}) => {
   await openTraineeToday(page, 360, 780, {
     tier: 'ProPlus',
     extra: {
       'GET /api/client-plan/me': (route: Route) => json(route, 200, ownPlans([RUNNING_PRO])),
       'GET /api/house-plans/me': (route: Route) => json(route, 200, housePlans()),
+      'GET /api/training/me/offers': (route: Route) => json(route, 200, PRO_ON_OFFERS),
     },
   });
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 
-  await expect(page.locator('[data-pro-card]')).toBeVisible();
+  await expect(page.locator('[data-offer="ProOn"]')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.screenshot({
     path: test.info().outputPath('cx02b-today-pro-200-percent-360.png'),
@@ -2647,7 +2661,7 @@ test('a trainee on Free with nothing else to ask is offered the app in the ask�
   });
 });
 
-test('on Pro with no program the Pro card is the one ask, and the app’s offer waits (CX14d)', async ({
+test('on Pro with no program the Pro-on offer is the one ask, and the app’s offer waits (CX14d, CX21b1)', async ({
   page,
 }) => {
   await openTraineeToday(page, 390, 844, {
@@ -2655,11 +2669,12 @@ test('on Pro with no program the Pro card is the one ask, and the app’s offer 
     extra: {
       'GET /api/client-plan/me': (route: Route) => json(route, 200, ownPlans([RUNNING_PRO])),
       'GET /api/house-plans/me': (route: Route) => json(route, 200, housePlans()),
+      'GET /api/training/me/offers': (route: Route) => json(route, 200, PRO_ON_OFFERS),
     },
   });
   await offerInstall(page);
 
-  await expect(page.locator('[data-pro-card]')).toBeVisible();
+  await expect(page.locator('[data-offer="ProOn"]')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Add TB Gym to your home screen' })).toHaveCount(0);
   await expectNoAxeViolations(page);
   await page.screenshot({
@@ -3310,5 +3325,431 @@ test.describe('a workout of one’s own beside a program (CX20b6)', () => {
     });
     await expect(page.locator('section.today-card [data-starter-own]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Start a workout of your own' })).toHaveCount(0);
+  });
+});
+
+// ---------- the trainee fix plan's CX21b1: TB Gym's offers from the log in Today's one ask ----------
+
+test.describe('TB Gym’s offers in a trainee’s Today (the trainee fix plan’s CX21b1)', () => {
+  /** A day of Ramadan 1448 by the Umm al-Qura calendar, as the house's day reads it. */
+  const RAMADAN_DAY = '2027-02-20';
+  const INSTALL = 'Add TB Gym to your home screen';
+  /** Pro on sale at USD 10 for 5 weeks, asks closed unless said: paying opens soon. */
+  const selling = (overrides: Parameters<typeof housePlansView>[0] = {}) =>
+    housePlansView({
+      today: TODAY,
+      asksOpen: false,
+      whishNumber: null,
+      plans: [proPlusOffer({ priceAmount: '10', durationCount: 5, optionLabel: '5 weeks' })],
+      ...overrides,
+    });
+  const answering =
+    (offer: Parameters<typeof offersView>[0], today = TODAY) =>
+    (route: Route) =>
+      json(route, 200, offersView(offer, { today }));
+  const card = (page: Page) => page.locator('app-today-offer section[data-offer]');
+  /** The week of a follower of the starter in its last week, resting today after one session (StarterWeek 2.0). */
+  const lastWeek = () =>
+    starterStanding({
+      week: 3,
+      weeks: 3,
+      target: 1,
+      done: 1,
+      doneOn: '2026-09-19',
+      pairs: [{ letter: 'A', day: '2026-09-19', done: true, moved: false }],
+    });
+  const restingInLastWeek = {
+    day: () =>
+      starterDay({
+        next: starterSession({ letter: 'B', name: 'Day B', weekNumber: 3, day: '2026-09-22' }),
+        programWeek: 3,
+        weekDoneCount: 1,
+        doneCount: 5,
+        firstDoneOn: '2026-09-03',
+      }),
+    standing: lastWeek,
+    heading: 'Rest day.',
+  };
+
+  const KINDS = {
+    'Pro on': {
+      kind: 'ProOn',
+      offer: proOnOfferView('2026-10-11'),
+      tier: 'ProPlus',
+      heading: 'Pro is on until Sun 11 Oct.',
+      lines: [] as string[],
+      link: { name: 'Choose your program', href: '/training/house-programs' },
+    },
+    'after the starter': {
+      kind: 'AfterStarter',
+      offer: afterStarterOfferView(),
+      tier: 'Free',
+      heading: 'After this: Strength Base 1.',
+      lines: [
+        '4 weeks · 2 days a week · for people who’ve used a barbell.',
+        'With Pro · USD 10 for 5 weeks · paying opens soon.',
+        'or run the starter again, a little heavier, free.',
+      ],
+      link: {
+        name: 'See Strength Base 1',
+        href: `/training/house-programs/${BASE_ONE_LISTING_ID}`,
+      },
+    },
+    'a stall': {
+      kind: 'Stall',
+      offer: stallOfferView(),
+      tier: 'Free',
+      heading: 'Your Bench press has been 65 kg × 6 for three workouts.',
+      lines: ['A program can get it moving again. Week 1 is free to read.'],
+      link: { name: 'See the programs', href: '/training/house-programs' },
+    },
+  } as const;
+
+  for (const [name, form] of Object.entries(KINDS)) {
+    for (const [width, height, look] of [
+      [320, 720, 'light'],
+      [390, 844, 'light'],
+      [1440, 900, 'light'],
+      [320, 720, 'dark'],
+      [390, 844, 'dark'],
+      [1440, 900, 'dark'],
+      [360, 780, '200%'],
+    ] as const) {
+      test(`at ${width}px, ${look}, ${name}: labelled “TB Gym offer”, its words, its link and “Not interested”, axe and target size clean`, async ({
+        page,
+      }) => {
+        if (look === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+        await openTraineeToday(page, width, height, {
+          tier: form.tier,
+          extra: {
+            'GET /api/training/me/offers': answering(form.offer),
+            'GET /api/house-plans/me': (route: Route) => json(route, 200, selling()),
+          },
+        });
+        if (look === '200%') {
+          await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+        }
+
+        const offer = card(page);
+        await expect(offer).toHaveAttribute('data-offer', form.kind);
+        await expect(page.getByRole('region', { name: form.heading })).toBeVisible();
+        await expect(offer.locator('.label')).toHaveText('TB Gym offer');
+        await expect(offer.getByRole('heading', { level: 2 })).toHaveText(form.heading);
+        for (const line of form.lines) await expect(offer).toContainText(line);
+        const link = offer.getByRole('link', { name: form.link.name, exact: true });
+        await expect(link).toHaveAttribute('href', form.link.href);
+        await expect(offer.getByRole('button', { name: 'Not interested' })).toBeVisible();
+        // Never a way to buy on the card (L266), and never two asks.
+        await expect(offer).not.toContainText('Get Pro');
+        await expect(page.locator('[data-fasting-ask], app-install-card')).toHaveCount(0);
+        await expectNoHorizontalOverflow(page);
+        await expectNoAxeViolations(page);
+        await page.screenshot({
+          path: test.info().outputPath(`cx21b1-today-${form.kind}-${width}-${look}.png`),
+          fullPage: true,
+        });
+      });
+    }
+  }
+
+  test('at 390px the starter’s offer in its last week matches its baseline: plain “run the starter again”, beside the bar’s last week', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      ...restingInLastWeek,
+      extra: {
+        'GET /api/house/coach': (route: Route) => json(route, 200, RAMI_CARD),
+        'GET /api/training/me/offers': answering(afterStarterOfferView()),
+        'GET /api/house-plans/me': (route: Route) => json(route, 200, selling()),
+      },
+    });
+
+    const offer = card(page);
+    await expect(page.locator('section.today-week--bar [data-week-line]')).toHaveText(
+      'Week 3 of Full Body Starter · 1 of 1 done',
+    );
+    await expect(offer.locator('[data-offer-again]')).toHaveText(
+      'or run the starter again, a little heavier, free.',
+    );
+    await expect(offer.locator('[data-offer-again-link]')).toHaveCount(0);
+    // The plate stays the day's one filled button; the card's link is outlined.
+    await expect(offer.getByRole('link', { name: 'See Strength Base 1' })).toHaveClass(
+      /tb-button--outlined/,
+    );
+    await expect(offer).toHaveScreenshot('client-today-offer-starter-390.png');
+  });
+
+  test('once the starter is finished, “run the starter again” is a link to the Programs place (L269)', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      extra: {
+        'GET /api/training/me/offers': answering(afterStarterOfferView({ starterFinished: true })),
+        'GET /api/house-plans/me': (route: Route) => json(route, 200, selling()),
+      },
+    });
+
+    const again = card(page).getByRole('link', { name: 'run the starter again' });
+    await expect(again).toHaveAttribute('href', '/training/house-programs');
+    await expect(card(page).locator('[data-offer-again]')).toHaveText(
+      'or run the starter again, a little heavier, free.',
+    );
+    await expectNoAxeViolations(page);
+  });
+
+  test('Pro on stands alone in the slot: the fasting ask and the install banner wait (L261)', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      tier: 'ProPlus',
+      day: () => ({ ...STATES['nothing assigned'].day, localDate: RAMADAN_DAY }),
+      extra: {
+        'GET /api/training/me/offers': answering(proOnOfferView('2027-03-13'), RAMADAN_DAY),
+      },
+    });
+    await offerInstall(page);
+
+    await expect(card(page)).toHaveAttribute('data-offer', 'ProOn');
+    await expect(page.locator('[data-fasting-ask]')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: INSTALL })).toHaveCount(0);
+    await expect(page.locator('[data-start-own]')).toHaveClass(/tb-button--outlined/);
+  });
+
+  test('in Ramadan the fasting ask comes before the starter’s offer, which takes the slot once “Not now” is pressed', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      day: () => ({ ...STATES['nothing assigned'].day, localDate: RAMADAN_DAY }),
+      extra: {
+        'GET /api/training/me/offers': answering(afterStarterOfferView(), RAMADAN_DAY),
+        'GET /api/house-plans/me': (route: Route) => json(route, 200, selling()),
+      },
+    });
+    await offerInstall(page);
+
+    const fasting = page.getByRole('region', { name: 'Fasting this month?' });
+    await expect(fasting).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+    await fasting.getByRole('button', { name: 'Not now' }).click();
+    await expect(fasting).toHaveCount(0);
+    await expect(card(page)).toHaveAttribute('data-offer', 'AfterStarter');
+    await expect(page.getByRole('region', { name: INSTALL })).toHaveCount(0);
+  });
+
+  test('the starter’s offer comes before the install banner and leaves Start a workout filled', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      extra: {
+        'GET /api/training/me/offers': answering(afterStarterOfferView()),
+        'GET /api/house-plans/me': (route: Route) => json(route, 200, selling()),
+      },
+    });
+    await offerInstall(page);
+
+    await expect(card(page)).toHaveAttribute('data-offer', 'AfterStarter');
+    await expect(page.getByRole('region', { name: INSTALL })).toHaveCount(0);
+    await expect(page.locator('[data-start-own]')).toHaveClass(/tb-button--filled/);
+    // Under the day's card, ahead of Also today.
+    const day = await page.locator('section.today-card').boundingBox();
+    const box = await card(page).boundingBox();
+    const also = await page.locator('app-today-also').boundingBox();
+    expect(box!.y).toBeGreaterThan(day!.y + day!.height - 1);
+    expect(also!.y).toBeGreaterThanOrEqual(box!.y + box!.height - 1);
+  });
+
+  test('“Not interested” sends one PUT for the kind and subject read; the card goes, the focus lands on the day’s card and the banner takes the slot; a reload reading none shows none', async ({
+    page,
+  }) => {
+    let answered = false;
+    const puts: string[] = [];
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path === '/api/auth/csrf' || request.method() === 'PUT')
+        sent.push(`${request.method()} ${path}`);
+    });
+    await openTraineeToday(page, 390, 844, {
+      extra: {
+        'GET /api/training/me/offers': (route: Route) =>
+          json(route, 200, offersView(answered ? null : stallOfferView(), { today: TODAY })),
+        'GET /api/house-plans/me': (route: Route) => json(route, 200, selling()),
+        [`PUT /api/training/me/offers/Stall/${BENCH_ID}/not-interested`]: (route: Route) => {
+          puts.push(new URL(route.request().url()).pathname);
+          answered = true;
+          return route.fulfill({ status: 204 });
+        },
+      },
+    });
+    await offerInstall(page);
+
+    await expect(card(page)).toHaveAttribute('data-offer', 'Stall');
+    await card(page).getByRole('button', { name: 'Not interested' }).click();
+    await expect(card(page)).toHaveCount(0);
+    expect(puts).toEqual([`/api/training/me/offers/Stall/${BENCH_ID}/not-interested`]);
+    // The token is read before the answer is sent.
+    expect(sent.slice(-2)).toEqual([
+      'GET /api/auth/csrf',
+      `PUT /api/training/me/offers/Stall/${BENCH_ID}/not-interested`,
+    ]);
+    await expect(page.locator('#today-training-heading')).toBeFocused();
+    await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+
+    await page.reload();
+    await expect(page.locator('#today-training-heading')).toHaveText('Your workout');
+    await expect(page.locator('app-today-plan-line')).toBeAttached();
+    await expect(card(page)).toHaveCount(0);
+    expect(puts).toHaveLength(1);
+  });
+
+  test('by keyboard, after the day’s card: the card’s link, then “Not interested”', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      extra: {
+        'GET /api/training/me/offers': answering(stallOfferView()),
+        'GET /api/house-plans/me': (route: Route) => json(route, 200, selling()),
+      },
+    });
+
+    await expect(card(page)).toBeVisible();
+    await page.locator('[data-start-own]').focus();
+    const order: string[] = [];
+    for (let step = 0; step < 6 && order.length < 2; step++) {
+      await page.keyboard.press('Tab');
+      const inCard = await page.evaluate(() =>
+        document.activeElement?.closest('app-today-offer')
+          ? (document.activeElement.textContent ?? '').trim()
+          : null,
+      );
+      if (inCard) order.push(inCard);
+    }
+    expect(order).toEqual(['See the programs', 'Not interested']);
+  });
+
+  test('says the price without “paying opens soon” once asks are open, with no “Get Pro” on the card', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      extra: {
+        'GET /api/training/me/offers': answering(afterStarterOfferView()),
+        'GET /api/house-plans/me': (route: Route) =>
+          json(route, 200, selling({ asksOpen: true, whishNumber: '+961 70 123456' })),
+      },
+    });
+
+    await expect(card(page).locator('[data-offer-price]')).toHaveText(
+      'With Pro · USD 10 for 5 weeks.',
+    );
+    await expect(card(page)).not.toContainText('Get Pro');
+  });
+
+  test('with no Pro option on sale neither the starter’s offer nor a stall shows: the banner instead (L265)', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, {
+      extra: {
+        'GET /api/training/me/offers': answering(stallOfferView()),
+        'GET /api/house-plans/me': (route: Route) =>
+          json(route, 200, selling({ plans: [proPlusOffer({ tier: 'Max' })] })),
+      },
+    });
+    await offerInstall(page);
+
+    await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('on Max no card shows, whatever the read says', async ({ page }) => {
+    await openTraineeToday(page, 390, 844, {
+      max: 'coached',
+      extra: { 'GET /api/training/me/offers': answering(stallOfferView()) },
+    });
+
+    await expect(page.locator('app-today-plan-line')).toBeAttached();
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('a workout of one’s own in progress shows no card (L268)', async ({ page }) => {
+    await openTraineeToday(page, 390, 844, {
+      day: () => ({
+        ...STATES['nothing assigned'].day,
+        ownWorkout: ownWorkout({ exercises: [] }),
+      }),
+      carryOn: true,
+      extra: {
+        'GET /api/training/me/offers': answering(stallOfferView()),
+        'GET /api/house-plans/me': (route: Route) => json(route, 200, selling()),
+      },
+    });
+
+    await expect(page.locator('app-today-plan-line')).toBeAttached();
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('a coach’s client’s Today asks for no offer and keeps the banner at the page’s foot', async ({
+    page,
+  }) => {
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/api/training/me/offers')) {
+        asked.push(request.url());
+      }
+    });
+    await openToday(page);
+    await offerInstall(page);
+
+    const banner = page.getByRole('region', { name: INSTALL });
+    await expect(banner).toBeVisible();
+    expect(await banner.evaluate((element) => !!element.closest('.today-below'))).toBe(false);
+    await expect(card(page)).toHaveCount(0);
+    expect(asked).toEqual([]);
+  });
+
+  test.describe('when an answer or a read fails', () => {
+    test.use({
+      allowedConsoleErrors: {
+        patterns: [
+          /status of 500 .*\/api\/training\/me\/offers\//,
+          /status of 500 .*\/api\/house-plans\/me/,
+        ],
+      },
+    });
+
+    test('a failed “Not interested” keeps the card and says so under its buttons', async ({
+      page,
+    }) => {
+      await openTraineeToday(page, 390, 844, {
+        extra: {
+          'GET /api/training/me/offers': answering(afterStarterOfferView()),
+          'GET /api/house-plans/me': (route: Route) => json(route, 200, selling()),
+          [`PUT /api/training/me/offers/AfterStarter/${BASE_ONE_LISTING_ID}/not-interested`]: (
+            route: Route,
+          ) => json(route, 500, { title: 'Server error' }),
+        },
+      });
+
+      await card(page).getByRole('button', { name: 'Not interested' }).click();
+      await expect(card(page).getByRole('alert')).toHaveText(
+        'Couldn’t save that. Check your connection and try again.',
+      );
+      await expect(card(page)).toHaveAttribute('data-offer', 'AfterStarter');
+      await expectNoAxeViolations(page);
+    });
+
+    test('with the house’s plans unread neither the starter’s offer nor a stall shows: the banner instead', async ({
+      page,
+    }) => {
+      await openTraineeToday(page, 390, 844, {
+        extra: {
+          'GET /api/training/me/offers': answering(afterStarterOfferView()),
+          'GET /api/house-plans/me': (route: Route) => json(route, 500, { title: 'Server error' }),
+        },
+      });
+      await offerInstall(page);
+
+      await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+      await expect(card(page)).toHaveCount(0);
+    });
   });
 });

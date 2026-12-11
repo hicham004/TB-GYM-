@@ -50,6 +50,14 @@ import {
   upcoming,
   workout,
 } from '../../../testing/today-fixtures';
+import {
+  afterStarterOfferView,
+  BENCH_ID,
+  offersView,
+  proOnOfferView,
+  stallOfferView,
+} from '../../../testing/client-day-fixtures';
+import { housePlansView } from '../../../testing/house-program-fixtures';
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans } from '../account/house-plans.models';
 import type { HousePlansView } from '../../core/api/generated';
@@ -58,6 +66,8 @@ import { FirstRunVisit, HANDED_OVER } from '../first-run/first-run-visit';
 import { ClientToday } from './client-today';
 import { PLAYER_PRELOAD, REVEAL_CLASS } from './open-moment';
 import { firstRunClosedHere } from './today-first-run';
+import { toTodayOffer } from './today-offer.models';
+import { TodayOffersApi } from './today-offers-api';
 
 const running: RenewalStatus = {
   planEnded: false,
@@ -108,6 +118,10 @@ async function render(
     mark?: string;
     /** What the house sells and the trainee's asks (CX02b's plan line): asks off and none, unless said. */
     housePlans?: ReturnType<typeof vi.fn>;
+    /** TB Gym's one offer from the log (CX21b1's read, mapped): none, unless said. */
+    offers?: ReturnType<typeof vi.fn>;
+    /** "Not interested" (CX21b1): a 204, unless said. */
+    notInterested?: ReturnType<typeof vi.fn>;
     /** The open space is TB Gym's own (its membership's `isHouse`); a coach's space unless said (CX03b2). */
     house?: boolean;
     /** What `GET /api/house/coach` answers (CX14b's {Coach} lines): a card, none (a 204, the default) or a failure. */
@@ -170,6 +184,10 @@ async function render(
     requestRenewal: vi.fn(() => of(asked)),
     ...options.api,
   };
+  const offersApi = {
+    offers: options.offers ?? vi.fn(() => of(null)),
+    notInterested: options.notInterested ?? vi.fn(() => of(undefined)),
+  };
   const ownApi = {
     // A new workout of one's own, empty, as the server starts it (TRN-033).
     start: vi.fn(() =>
@@ -210,6 +228,7 @@ async function render(
         provide: HousePlansApi,
         useValue: { plans: options.housePlans ?? vi.fn(() => of(toHousePlans(NO_HOUSE_PLANS))) },
       },
+      { provide: TodayOffersApi, useValue: offersApi },
       // The player's chunks are not loaded into these tests; the asks for them are counted (W7).
       { provide: PLAYER_PRELOAD, useValue: preload },
       ...((options.providers ?? []) as never[]),
@@ -226,6 +245,7 @@ async function render(
     host,
     api,
     ownApi,
+    offersApi,
     tenant,
     house,
     brand,
@@ -3727,7 +3747,7 @@ describe('ClientToday: the plan line and the Pro card (trainee fix plan CX02b)',
 
     expect(textOf(line(host))).toBe('Pro runs until Sun 11 Oct.');
     expect(line(host)!.querySelector('a')!.getAttribute('href')).toBe('/plan');
-    expect(host.querySelector('[data-pro-card]')).toBeNull();
+    expect(host.querySelector('[data-offer]')).toBeNull();
   });
 
   it('says an open ask before any plan, as Membership says it', async () => {
@@ -3810,27 +3830,34 @@ describe('ClientToday: the plan line and the Pro card (trainee fix plan CX02b)',
     expect(host.querySelector('.today-below--waiting')).toBeNull();
   });
 
-  it('never reads either for a coach’s client', async () => {
+  it('never reads any of the three for a coach’s client', async () => {
     const housePlans = vi.fn(() => of(toHousePlans(NO_HOUSE_PLANS)));
-    const { host, api } = await render({ housePlans });
+    const { host, api, offersApi } = await render({ housePlans });
 
     expect(host.querySelector('app-today-plan-line')).toBeNull();
     expect(housePlans).not.toHaveBeenCalled();
     expect(api.getOwnPlans).not.toHaveBeenCalled();
+    expect(offersApi.offers).not.toHaveBeenCalled();
+    expect(host.querySelector('[data-offer]')).toBeNull();
   });
 
-  it('offers TB Gym’s programs on Pro with no program, holding the filled button while Start steps back', async () => {
-    const { host } = await render({
+  /** The server's Pro-on offer (CX21a), Pro until Sun 11 Oct. */
+  const proOn = () => vi.fn(() => of(toTodayOffer(offersView(proOnOfferView()))));
+
+  it('offers TB Gym’s programs on Pro with no program as the server’s Pro-on offer, holding the filled button while Start steps back (CX21b1)', async () => {
+    const { host, offersApi } = await render({
       ...onPro({ getOwnPlans: plans(ownPlan()) }),
+      offers: proOn(),
       day: day(),
       upcoming: nothingAssigned(),
     });
 
-    const card = host.querySelector('[data-pro-card]')!;
-    expect(textOf(card.querySelector('h2'))).toBe('You’re on Pro until Sun 11 Oct.');
-    expect(textOf(card.querySelector('.pro-line'))).toBe('Choose a program to follow.');
-    const choose = card.querySelector<HTMLAnchorElement>('a[data-choose-program]')!;
-    expect(textOf(choose)).toBe('Choose a program');
+    expect(offersApi.offers).toHaveBeenCalledTimes(1);
+    const card = host.querySelector('[data-offer="ProOn"]')!;
+    expect(textOf(card.querySelector('.label'))).toBe('TB Gym offer');
+    expect(textOf(card.querySelector('h2'))).toBe('Pro is on until Sun 11 Oct.');
+    const choose = card.querySelector<HTMLAnchorElement>('a[data-offer-link]')!;
+    expect(textOf(choose)).toBe('Choose your program');
     expect(choose.getAttribute('href')).toBe('/training/house-programs');
     expect(choose.classList).toContain('tb-button--filled');
     // One filled button a page: Start a workout is outlined while the card shows.
@@ -3840,7 +3867,7 @@ describe('ClientToday: the plan line and the Pro card (trainee fix plan CX02b)',
     expect(line(host)).toBeNull();
   });
 
-  it('names a next plan beside the Pro card', async () => {
+  it('names a next plan beside the Pro-on card', async () => {
     const { host } = await render({
       ...onPro({
         getOwnPlans: plans(
@@ -3848,24 +3875,26 @@ describe('ClientToday: the plan line and the Pro card (trainee fix plan CX02b)',
           ownPlan({ id: 'max', houseTier: 'Max', status: 'Upcoming', startDate: '2026-10-12' }),
         ),
       }),
+      offers: proOn(),
       day: day(),
       upcoming: nothingAssigned(),
     });
 
-    expect(host.querySelector('[data-pro-card]')).not.toBeNull();
+    expect(host.querySelector('[data-offer="ProOn"]')).not.toBeNull();
     expect(textOf(line(host))).toBe('Your next plan starts Mon 12 Oct.');
   });
 
-  it('keeps Start a workout filled with no Pro card: on Free, on Max, or with a program', async () => {
+  it('keeps Start a workout filled with no Pro-on card: no offer, on Max, or with a program', async () => {
     const free = await render({
       ...trainee({ getOwnPlans: plans() }),
       day: day(),
       upcoming: nothingAssigned(),
     });
-    expect(free.host.querySelector('[data-pro-card]')).toBeNull();
+    expect(free.host.querySelector('[data-offer]')).toBeNull();
     expect(start(free.host).classList).toContain('tb-button--filled');
     TestBed.resetTestingModule();
 
+    // On Max the read is made as the plans are, and whatever it says, no card shows (L258).
     const max = await render({
       ...maxTrainee({
         getSelfProfile: vi.fn(() =>
@@ -3875,32 +3904,36 @@ describe('ClientToday: the plan line and the Pro card (trainee fix plan CX02b)',
         ),
         getOwnPlans: plans(ownPlan()),
       }),
+      offers: proOn(),
       day: day(),
       upcoming: nothingAssigned(),
     });
-    expect(max.host.querySelector('[data-pro-card]')).toBeNull();
+    expect(max.offersApi.offers).toHaveBeenCalledTimes(1);
+    expect(max.host.querySelector('[data-offer]')).toBeNull();
     TestBed.resetTestingModule();
 
-    // A Pro trainee with a workout to do today has no start card, so no Pro card.
-    const busy = await render({ ...onPro({ getOwnPlans: plans(ownPlan()) }) });
-    expect(busy.host.querySelector('[data-pro-card]')).toBeNull();
+    // A Pro trainee with a workout to do today has no start card, so no card, and the line says the plan.
+    const busy = await render({ ...onPro({ getOwnPlans: plans(ownPlan()) }), offers: proOn() });
+    expect(busy.host.querySelector('[data-offer]')).toBeNull();
     expect(textOf(line(busy.host))).toBe('Pro runs until Sun 11 Oct.');
   });
 
   it('offers TB Gym’s programs beside the free starter too, outlined while the plate’s START holds the page (CX14b, L89)', async () => {
     const due = await render({
       ...onPro({ getOwnPlans: plans(ownPlan()) }),
+      offers: proOn(),
       day: starterDayRead({ due: starterDue() }),
       upcoming: starterUpcoming(),
     });
     const choose = (host: HTMLElement) =>
-      host.querySelector<HTMLAnchorElement>('[data-pro-card] a[data-choose-program]')!;
+      host.querySelector<HTMLAnchorElement>('[data-offer="ProOn"] a[data-offer-link]')!;
     expect(choose(due.host).classList).toContain('tb-button--outlined');
     expect(choose(due.host).classList).not.toContain('tb-button--filled');
     TestBed.resetTestingModule();
 
     const rest = await render({
       ...onPro({ getOwnPlans: plans(ownPlan()) }),
+      offers: proOn(),
       day: starterDayRead({
         next: starterSession({ day: '2026-09-23' }),
         firstDoneOn: '2026-09-17',
@@ -3910,13 +3943,13 @@ describe('ClientToday: the plan line and the Pro card (trainee fix plan CX02b)',
     expect(choose(rest.host).classList).toContain('tb-button--filled');
     TestBed.resetTestingModule();
 
-    // Not on Free, beside the starter either.
+    // Not on Free with no offer, beside the starter either.
     const free = await render({
       ...trainee({ getOwnPlans: plans() }),
       day: starterDayRead({ due: starterDue() }),
       upcoming: starterUpcoming(),
     });
-    expect(free.host.querySelector('[data-pro-card]')).toBeNull();
+    expect(free.host.querySelector('[data-offer]')).toBeNull();
   });
 });
 
@@ -3956,8 +3989,15 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
     }),
   );
   const banner = (host: HTMLElement) => host.querySelector('app-install-card section.install');
+  const start = (host: HTMLElement) =>
+    host.querySelector<HTMLButtonElement>('.today-card button[data-start-own]')!;
+  /** The house's plans with Pro on sale (asks open): the starter's offer and a stall can say a price. */
+  const onSale = () => vi.fn(() => of(toHousePlans(housePlansView())));
+  /** The offers read answering this one offer (CX21a), mapped as the API maps it. */
+  const offerOf = (view: Parameters<typeof offersView>[0]) =>
+    vi.fn(() => of(toTodayOffer(offersView(view))));
 
-  it('shows the Pro card and waits with the install banner while it shows', async () => {
+  it('shows the Pro-on offer first: the install banner waits, and Start a workout steps back (CX21b1, L261)', async () => {
     const { host } = await render({
       ...trainee({
         getSelfProfile: vi.fn(() =>
@@ -3965,13 +4005,114 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
         ),
         getOwnPlans: proPlan,
       }),
+      offers: offerOf(proOnOfferView()),
       day: day(),
       upcoming: nothingAssigned(),
       providers: [installable()],
     });
 
-    expect(host.querySelector('[data-pro-card]')).not.toBeNull();
+    expect(host.querySelector('[data-offer="ProOn"]')).not.toBeNull();
     expect(banner(host)).toBeNull();
+    expect(start(host).classList).toContain('tb-button--outlined');
+  });
+
+  it('shows the starter’s offer or a stall in the ask’s place: the banner waits and Start a workout stays filled', async () => {
+    for (const [view, kind] of [
+      [afterStarterOfferView(), 'AfterStarter'],
+      [stallOfferView(), 'Stall'],
+    ] as const) {
+      const { host } = await render({
+        ...trainee(),
+        offers: offerOf(view),
+        housePlans: onSale(),
+        day: day(),
+        upcoming: nothingAssigned(),
+        providers: [installable()],
+      });
+
+      const card = host.querySelector(`[data-offer="${kind}"]`)!;
+      expect(card).not.toBeNull();
+      expect(banner(host)).toBeNull();
+      expect(start(host).classList).toContain('tb-button--filled');
+      // Under the day's card, ahead of Also today: the one ask.
+      const dayCard = host.querySelector('section.today-card')!;
+      expect(dayCard.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const also = host.querySelector('.today-below app-today-also')!;
+      expect(card.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('holds the starter’s offer and a stall back with no Pro option on sale or the plans unread: the banner instead (L265)', async () => {
+    for (const housePlans of [
+      vi.fn(() => of(toHousePlans(NO_HOUSE_PLANS))),
+      vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+    ]) {
+      const { host } = await render({
+        ...trainee(),
+        offers: offerOf(afterStarterOfferView()),
+        housePlans,
+        day: day(),
+        upcoming: nothingAssigned(),
+        providers: [installable()],
+      });
+      expect(host.querySelector('[data-offer]')).toBeNull();
+      expect(banner(host)).not.toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('takes the card away on “Not interested”, moves the focus to the day’s card and lets the banner in (L267)', async () => {
+    const { fixture, host, offersApi, api } = await render({
+      ...trainee(),
+      offers: offerOf(stallOfferView()),
+      housePlans: onSale(),
+      day: day(),
+      upcoming: nothingAssigned(),
+      providers: [installable()],
+    });
+
+    press(host.querySelector<HTMLElement>('[data-offer="Stall"]')!, 'Not interested');
+    await settle(fixture);
+    await settle(fixture);
+    expect(offersApi.notInterested).toHaveBeenCalledExactlyOnceWith('Stall', BENCH_ID);
+    expect(host.querySelector('[data-offer]')).toBeNull();
+    expect(banner(host)).not.toBeNull();
+    expect(document.activeElement?.id).toBe('today-training-heading');
+    // A 204: the day is not read again.
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the day again when the offer was no longer theirs to answer', async () => {
+    const { fixture, host, api } = await render({
+      ...trainee(),
+      offers: offerOf(stallOfferView()),
+      notInterested: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))),
+      housePlans: onSale(),
+      day: day(),
+      upcoming: nothingAssigned(),
+    });
+
+    press(host.querySelector<HTMLElement>('[data-offer="Stall"]')!, 'Not interested');
+    await settle(fixture);
+    await settle(fixture);
+    expect(host.querySelector('[data-offer]')).toBeNull();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows no offer beside a workout in progress (L268)', async () => {
+    const { host, offersApi } = await render({
+      ...trainee(),
+      offers: offerOf(stallOfferView()),
+      housePlans: onSale(),
+      day: dayWithOwn(ownWorkout()),
+      upcoming: nothingAssigned(),
+    });
+
+    expect(host.querySelector('section.today-card a.today-open')).not.toBeNull();
+    expect(offersApi.offers).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-offer]')).toBeNull();
   });
 
   it('draws the install banner in the ask’s place under the day’s card while no other ask shows', async () => {
@@ -3984,7 +4125,7 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
       providers: [installable()],
     });
 
-    expect(host.querySelector('[data-pro-card]')).toBeNull();
+    expect(host.querySelector('[data-offer]')).toBeNull();
     const ask = banner(host)!;
     expect(ask).not.toBeNull();
     expect(host.querySelectorAll('app-install-card')).toHaveLength(1);
@@ -4772,42 +4913,63 @@ describe('ClientToday: “I’m fasting” (the trainee fix plan’s CX38a items
     expect(lines(off.host)).toEqual([]);
   });
 
-  it('keeps the asks’ order: the Pro card, then the offer, then the install banner', async () => {
-    const proPlan = vi.fn(() =>
-      of({
-        today: RAMADAN_DAY,
-        plans: [
-          {
-            id: 'pro',
-            name: 'Pro+ Programs',
-            optionLabel: '4 weeks',
-            description: null,
-            startDate: '2027-02-14',
-            lastDay: '2027-03-13',
-            cancelledOn: null,
-            status: 'Active',
-            features: ['Training'],
-            houseTier: 'ProPlus',
-          },
-        ],
-        coachName: null,
-      }),
-    );
+  it('keeps the asks’ order: Pro on, then the fasting ask, then the starter’s offer or a stall, then the install banner (CX21b1, L261)', async () => {
+    const offerOf = (view: Parameters<typeof offersView>[0]) =>
+      vi.fn(() => of(toTodayOffer(offersView(view, { today: RAMADAN_DAY }))));
+    const onSale = () => vi.fn(() => of(toHousePlans(housePlansView({ today: RAMADAN_DAY }))));
     const pro = await render({
       ...trainee({
         getSelfProfile: vi.fn(() =>
           of(finishedProfile({ selfDirected: true, houseTier: 'ProPlus' })),
         ),
-        getOwnPlans: proPlan,
       }),
+      offers: offerOf(proOnOfferView('2027-03-13')),
       ...startCardOn(RAMADAN_DAY),
       providers: [installable()],
     });
-    expect(pro.host.querySelector('[data-pro-card]')).not.toBeNull();
+    expect(pro.host.querySelector('[data-offer="ProOn"]')).not.toBeNull();
     expect(ask(pro.host)).toBeNull();
     expect(banner(pro.host)).toBeNull();
     TestBed.resetTestingModule();
 
+    // The fasting ask holds the starter's offer back; once put away, the offer takes the slot, never the banner.
+    const after = await render({
+      ...trainee(),
+      offers: offerOf(afterStarterOfferView()),
+      housePlans: onSale(),
+      ...startCardOn(RAMADAN_DAY),
+      providers: [installable()],
+    });
+    expect(ask(after.host)).not.toBeNull();
+    expect(after.host.querySelector('[data-offer]')).toBeNull();
+    expect(banner(after.host)).toBeNull();
+    press(ask(after.host)!, 'Not now');
+    await settle(after.fixture);
+    await settle(after.fixture);
+    expect(ask(after.host)).toBeNull();
+    expect(after.host.querySelector('[data-offer="AfterStarter"]')).not.toBeNull();
+    expect(banner(after.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    // In any of its forms: "on" once turned on here holds a stall back too. "Not now" above was kept on this phone.
+    localStorage.clear();
+    sessionStorage.clear();
+    const stalled = await render({
+      ...trainee(),
+      offers: offerOf(stallOfferView()),
+      housePlans: onSale(),
+      ...startCardOn(RAMADAN_DAY),
+      providers: [installable()],
+    });
+    press(ask(stalled.host)!, 'I’m fasting');
+    await settle(stalled.fixture);
+    await settle(stalled.fixture);
+    expect(ask(stalled.host)?.getAttribute('data-fasting-ask')).toBe('on');
+    expect(stalled.host.querySelector('[data-offer]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    localStorage.clear();
+    sessionStorage.clear();
     const free = await render({
       ...trainee(),
       ...startCardOn(RAMADAN_DAY),

@@ -711,14 +711,15 @@
                 <p class="summary" data-self-directed i18n>
                   Pick exercises from TB Gym’s exercise library and log each set as you go.
                 </p>
-                <!-- Outlined while the Pro card below holds the page's filled button (CX02b). -->
+                <!-- Outlined while TB Gym's Pro-on offer below holds the page's filled button (CX02b, CX21b1); the
+                     starter's offer and a stall never take it. -->
                 <button
                   appButton
                   type="button"
                   size="touch"
                   class="today-action"
                   data-start-own
-                  [variant]="proCardShown() ? 'outlined' : 'filled'"
+                  [variant]="offerShown() === 'ProOn' ? 'outlined' : 'filled'"
                   [loading]="startingOwn()"
                   [disabled]="startingRoutine() !== null"
                   (click)="startOwn()"
@@ -934,10 +935,10 @@
 
   <!-- Drawn once they and everything above have answered, so nothing above pushes them down. -->
   <div class="today-below" [class.today-below--waiting]="!belowDrawn()">
-    <!-- Today's one ask in TB Gym's own space (CX14d, the coachless plan's 3.4), under the day's card: the Pro card,
-         which the plan line draws above itself, first; then the fasting ask (CX38a); the install banner only while no
-         other ask shows. -->
-    @if (inHouse() && belowDrawn() && !proCardShown()) {
+    <!-- Today's one ask in TB Gym's own space (CX14d, the coachless plan's 3.4), under the day's card, never two at once
+         (CX21b1, L261): TB Gym's Pro-on offer, then the fasting ask (CX38a), then the offer after the starter or a stall,
+         then the install banner. The plan line draws an offer above its own line; while one shows, neither below. -->
+    @if (inHouse() && belowDrawn() && offerShown() === null) {
       @if (fastingAsk(); as ask) {
         <app-fasting-offer
           [ask]="ask"
@@ -950,13 +951,16 @@
       }
     }
     @if (houseTrainee() && coreDrawn()) {
-      <!-- A self-directed trainee's plan in a line, and on Pro with no program its card (CX02b): lazy. -->
+      <!-- A self-directed trainee's plan in a line (CX02b), and TB Gym's one offer above it (CX21b1): lazy. The fasting
+           ask, in any of its forms, holds the starter's offer and a stall back. -->
       @defer (on immediate) {
         <app-today-plan-line
-          [proCandidate]="proCandidate()"
+          [offersOpen]="offersOpen()"
+          [held]="fastingAsk() !== null"
           [outlined]="proOutlined()"
           (settled)="planLineSettled.set(true)"
-          (proCard)="proCardShown.set($event)"
+          (offer)="offerShown.set($event)"
+          (offerAnswered)="offerAnswered($event)"
         />
       }
     }

@@ -301,6 +301,16 @@ export function daysAWeek(program: HouseProgram): number {
   return new Set(program.sampleWeek.map((session) => session.dayOffset)).size;
 }
 
+/** A program's length as the fact line says it: "1 week", "4 weeks". Today's offer after the starter says it too. */
+export function weeksPart(weeks: number): string {
+  return weeks === 1 ? $localize`1 week` : $localize`${weeks}:weeks: weeks`;
+}
+
+/** The days of week 1 that hold a session as the fact line says them: "1 day a week", "2 days a week". */
+export function daysAWeekPart(days: number): string {
+  return days === 1 ? $localize`1 day a week` : $localize`${days}:days: days a week`;
+}
+
 /** Whom a program is for, in the coachless plan's words, whatever its place. */
 export function levelWords(level: HouseProgramLevel): string {
   return level === 'UsedABarbell'
@@ -318,13 +328,9 @@ export function placeWord(place: HouseProgramPlace | null): string | null {
  * then "· at home" for a home program: "6 weeks" alone when week 1 holds no session and nothing else is set.
  */
 export function factsLine(program: HouseProgram): string {
-  const parts = [
-    program.weeks === 1 ? $localize`1 week` : $localize`${program.weeks}:weeks: weeks`,
-  ];
+  const parts = [weeksPart(program.weeks)];
   const days = daysAWeek(program);
-  if (days > 0) {
-    parts.push(days === 1 ? $localize`1 day a week` : $localize`${days}:days: days a week`);
-  }
+  if (days > 0) parts.push(daysAWeekPart(days));
   if (program.minutesPerSession !== null) {
     parts.push($localize`about ${program.minutesPerSession}:minutes: minutes`);
   }

@@ -349,11 +349,16 @@ export function routineView(overrides: Partial<WorkoutRoutineView> = {}): Workou
     version: 1,
     exercises: [routineExerciseView()],
     lastStartedOn: '2026-11-15',
+    // CX21a's best set, which no screen reads before CX21b2: none unless told.
+    best: null,
     ...overrides,
   };
 }
 
-/** The trainee's routines on Free with the owner's number, 3 (D9), and room for one more unless told. */
+/**
+ * The trainee's routines on Free with the owner's number, 3 (D9), and room for one more unless told; Pro keeps 50
+ * (CX21a's `paidLimit`, the coachless plan's default 12).
+ */
 export function routinesView(
   routines: WorkoutRoutineView[] = [routineView()],
   overrides: Partial<WorkoutRoutinesView> = {},
@@ -363,6 +368,7 @@ export function routinesView(
     limit: 3,
     isFreeLimit: true,
     canSave: routines.length < 3,
+    paidLimit: 50,
     ...overrides,
   };
 }

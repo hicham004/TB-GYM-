@@ -4,6 +4,9 @@ import type {
 } from '../app/core/api/generated';
 import { upcoming, workout } from './today-fixtures';
 
+// TB Gym's offers from the log on Today (CX21b1), in a file of their own that the mocked browser checks share.
+export * from './offer-fixtures';
+
 /**
  * The client's day as the day's store reads it (UI plan R7.2a): one session due, "Upper A", three sets,
  * on 24 Nov 2026, or a rest day.

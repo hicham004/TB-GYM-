@@ -34,7 +34,7 @@ import {
   type ClientVoice,
   voiceOf,
 } from '../../core/client-self/client-self.store';
-import type { ClientTrainingDayResult } from '../../core/api/generated';
+import type { ClientTrainingDayResult, TraineeOfferKind } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { Motion } from '../../core/motion/motion';
@@ -89,6 +89,7 @@ import { TodayAlso } from './today-also';
 import { TodayCoachMessage } from './today-coach-message';
 import { firstRunClosedHere, TodayFirstRun } from './today-first-run';
 import { riseTodaySteps, type TodayStep } from './today-moment';
+import type { OfferAnswer } from './today-offer';
 import { TodayPlanLine } from './today-plan-line';
 import { TodayRenewal } from './today-renewal';
 import {
@@ -413,19 +414,17 @@ export class ClientToday {
   });
 
   /**
-   * A trainee on Pro by their own profile whose day's card is the start card (CX02b), or the free starter's (CX14b,
-   * L89): the line below offers TB Gym's programs in a card while a Pro plan runs. Never on Max, for a coach's client or
-   * while unknown.
+   * Today's one ask may hold one of TB Gym's offers (CX21b1, the lead's call L268): a trainee whom Max does not coach,
+   * whose day's card is the start card or one of TB Gym's starter's (CX14b, L89); the server says which offer stands,
+   * Pro on included. Never beside a workout in progress or a program's session, on Max, for a coach's client or while
+   * unknown.
    */
-  protected readonly proCandidate = computed(
-    () =>
-      this.voice() === 'trainee' &&
-      this.ownProfile()?.houseTier === 'ProPlus' &&
-      (this.startCard() || this.starterCard()),
+  protected readonly offersOpen = computed(
+    () => this.voice() === 'trainee' && (this.startCard() || this.starterCard()),
   );
   /**
    * The plate reads START on Today for the starter's session due (CX14b): it is then the page's one primary action
-   * (§2 rule 5), so the Pro card's "Choose a program" steps back to an outline.
+   * (§2 rule 5), so the Pro-on offer's "Choose your program" steps back to an outline.
    */
   protected readonly proOutlined = computed(() => this.card()?.kind === 'starter-due');
 
@@ -508,8 +507,11 @@ export class ClientToday {
   protected readonly moveProblem = signal<string | null>(null);
   /** The plan line has read what it says, or could not (CX02b): what is below the day's card waits for it. */
   protected readonly planLineSettled = signal(false);
-  /** The Pro card shows, holding the page's filled button: Start a workout steps back to an outline. */
-  protected readonly proCardShown = signal(false);
+  /**
+   * The kind of TB Gym's offer showing in the one ask (CX21b1), or null: the fasting ask and the install banner wait
+   * while one shows, and on Pro on, which holds the page's filled button, Start a workout steps back to an outline.
+   */
+  protected readonly offerShown = signal<TraineeOfferKind | null>(null);
   /** "I'm fasting" was turned on from the ask in this visit: it says so until Today is left (CX38a item 5). */
   protected readonly fastingOnHere = signal(false);
   /**
@@ -649,7 +651,7 @@ export class ClientToday {
       this.routinesSettled.set(false);
       this.startingRoutine.set(null);
       this.planLineSettled.set(false);
-      this.proCardShown.set(false);
+      this.offerShown.set(null);
       this.resetStarterChanges();
       this.risen.clear();
       if (tenant) {
@@ -1010,6 +1012,15 @@ export class ClientToday {
     setTimeout(() => (this.trainingHeading() ?? this.heading())?.nativeElement.focus());
   }
 
+  /**
+   * TB Gym's offer was answered and its card went (CX21b1 item 5): focus moves to the day's card, as after the fasting
+   * ask. When it was no longer theirs to answer (403, 404 or 409), the day is read again too.
+   */
+  protected offerAnswered(how: OfferAnswer): void {
+    setTimeout(() => (this.trainingHeading() ?? this.heading())?.nativeElement.focus());
+    if (how === 'gone') void this.scope.run('offer-gone', (owner) => this.readAfterChange(owner));
+  }
+
   /** The first run's card has gone, with the profile as it now stands when it has one. */
   protected firstRunDone(profile: ClientSelfProfile | null): void {
     if (profile) this.ownProfile.set(profile);
@@ -1317,7 +1328,7 @@ export class ClientToday {
     this.routinesSettled.set(false);
     this.startingRoutine.set(null);
     this.planLineSettled.set(false);
-    this.proCardShown.set(false);
+    this.offerShown.set(null);
     this.resetStarterChanges();
   }
 

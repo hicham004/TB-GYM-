@@ -31,9 +31,9 @@ import {
  * 3. The house's Owner reads the payment under Needs you, money asks first (CX02a2, CX02b1), and books it from the
  *    row's Book plan with the exact USD 10 in the plan's currency (SUB-020, the receipt rule).
  * 4. Membership reads again without a reload once the notice arrives (E10, CX02b2), the bell counts it and the
- *    inbox holds "TB Gym booked your plan", which opens Membership (CX02a1, CX02b1), and Today shows the Pro card
+ *    inbox holds "TB Gym booked your plan", which opens Membership (CX02a1, CX02b1), and Today shows TB Gym’s Pro-on offer
  *    (CX02b2 item 4).
- * 5. The Pro card's Choose a program, the maxes typed, Strength Base 1 started past the health self-check (N9c4,
+ * 5. The Pro-on offer's Choose your program, the maxes typed, Strength Base 1 started past the health self-check (N9c4,
  *    CX15), and its first workout started, a set logged and finished, with the self-check's stop line (CX15).
  * 6. The same screens at 200% text.
  *
@@ -464,7 +464,7 @@ test('the platform admin fills the Whish number on the House page, then the shel
   await expect(line).toHaveText(
     'You told TB Gym you paid for Pro. It’s booked once the money is there.',
   );
-  await expect(page.locator('[data-pro-card]')).toHaveCount(0);
+  await expect(page.locator('[data-offer]')).toHaveCount(0);
   await checkPage(page, 'j4-14-today-money-sent');
   await line.getByRole('link').click();
   await expect(page).toHaveURL(/\/plan$/);
@@ -573,7 +573,7 @@ test('the house’s Owner at 1440 × 900 reads the payment under Needs you, mone
   }
 });
 
-test('the trainee’s Membership reads the booked plan without a reload once the notice arrives, the bell holds “TB Gym booked your plan”, and Today shows the Pro card (CX02a1, CX02b1, CX02b2)', async () => {
+test('the trainee’s Membership reads the booked plan without a reload once the notice arrives, the bell holds “TB Gym booked your plan”, and Today shows TB Gym’s Pro-on offer (CX02a1, CX02b1, CX02b2)', async () => {
   // The Worker delivers the notice (every 5 s by default) and the count is read once a minute while shown.
   test.setTimeout(300_000);
   const { page, tenantId } = current();
@@ -608,16 +608,14 @@ test('the trainee’s Membership reads the booked plan without a reload once the
     expect.objectContaining({ houseTier: 'ProPlus', status: 'Active', startDate: own.body.today }),
   ]);
 
-  // Today: the bell counts the notice, and the Pro card holds the page's filled button (CX02b2 item 4).
+  // Today: the bell counts the notice, and TB Gym's Pro-on offer holds the page's filled button (CX02b2 item 4, CX21b1).
   await plate(page).click();
   const bell = page.locator('a.today-bell');
   await expect(bell).toHaveAccessibleName(/^Notifications, \d+ unread$/);
-  const pro = page.locator('[data-pro-card]');
-  await expect(pro.getByRole('heading', { level: 2 })).toHaveText(
-    /^\s*You’re on Pro until .+\.\s*$/,
-  );
-  await expect(pro).toContainText('Choose a program to follow.');
-  await expect(pro.getByRole('link', { name: 'Choose a program' })).toHaveClass(
+  const pro = page.locator('[data-offer="ProOn"]');
+  await expect(pro.getByRole('heading', { level: 2 })).toHaveText(/^\s*Pro is on until .+\.\s*$/);
+  await expect(pro.locator('.label')).toHaveText('TB Gym offer');
+  await expect(pro.getByRole('link', { name: 'Choose your program' })).toHaveClass(
     /tb-button--filled/,
   );
   await expect(page.locator('[data-start-own]')).toHaveClass(/tb-button--outlined/);
@@ -640,7 +638,7 @@ test('the trainee’s Membership reads the booked plan without a reload once the
   await expect(page.getByRole('region', { name: /^Pro 5 weeks · / })).toBeVisible();
 
   await plate(page).click();
-  await expect(page.locator('[data-pro-card]')).toBeVisible();
+  await expect(page.locator('[data-offer="ProOn"]')).toBeVisible();
   expectQuiet();
 });
 
@@ -649,7 +647,10 @@ test('under Pro the trainee types their maxes in the start sheet, starts Strengt
   const { page } = current();
 
   // In-app from here to the player: the self-check's stop line is owed in memory until the app reloads (CX15).
-  await page.locator('[data-pro-card]').getByRole('link', { name: 'Choose a program' }).click();
+  await page
+    .locator('[data-offer="ProOn"]')
+    .getByRole('link', { name: 'Choose your program' })
+    .click();
   await expect(page).toHaveURL(/\/training\/house-programs$/);
   await expect(page.locator('[data-pass] .pass-title')).toHaveText(/^\s*Pro until /);
   const base1 = programCard(page, 'Strength Base 1');
@@ -769,8 +770,8 @@ test('at 200% text, the shelf under Pro, Membership and Today stay on the screen
 
   await page.goto('/');
   await expect(page.locator('#today-training-heading')).toBeVisible({ timeout: 30_000 });
-  // A program runs, so the Pro card has gone (CX02b2 item 4: Pro with no program only).
-  await expect(page.locator('[data-pro-card]')).toHaveCount(0);
+  // A program runs, so the Pro-on offer has gone (CX02b2 item 4, CX21b1: Pro with no program only).
+  await expect(page.locator('[data-offer]')).toHaveCount(0);
   await checkPage(page, 'j4-31-today-pro-200');
   expectQuiet();
 });

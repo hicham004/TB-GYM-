@@ -2362,7 +2362,9 @@ holds a program that does not start here, a stalled lift (TRN-048). The program 
 `HouseProgramRules.AfterStarter`: the first entry of the shelf's one order (TRN-034) that does not start here, is in no
 run or is its run's first block, and whose place is the starter's or is unset on one of the two. On Max and on no tier
 nothing is offered (200); with Training closed the read is 200 with `isAllowed` false and no offer. It does not ask
-whether Pro is on sale: the screen holds the starter's offer and a stall back then (L257). An offer is a card on Today
+whether Pro is on sale: the screen holds the starter's offer and a stall back then (L257). Since CX21b1 Today holds
+those two back while the house's plans hold no Pro option on sale or fail to load (L265), and shows an offer only beside
+the start card or the starter's cards (L268); that choice is the screen's, never the server's rule. An offer is a card on Today
 read when Today opens, never a notification, an email or a notice in the bell (NOT-006, NOT-010). The read asks only
 what the standing needs (on Pro nothing of the starter or the log, in Free's quiet time the answers alone, the stall's
 reads only when it is to be read, the same commands for three workouts and for forty), writes nothing, logs no lift,

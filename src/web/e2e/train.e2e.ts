@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import { finishedProfile } from '../src/testing/intake-fixtures';
+import { offersView } from '../src/testing/offer-fixtures';
 import { personFacing } from './axe-target-size';
 import { ANALYTICS_ON, ownOrigin, serveAnalytics } from './plausible';
 import {
@@ -222,6 +223,9 @@ const TRAINEE_TODAY: Record<string, Handler> = {
     json(route, 200, { today: '2026-11-12', plans: [], coachName: null }),
   // Today's plan line reads what the house sells once the day is drawn (CX02b): asks switched off.
   'GET /api/house-plans/me': (route) => json(route, 200, HOUSE_PLANS_OFF),
+  // And TB Gym's offers from the log (CX21b1): none.
+  'GET /api/training/me/offers': (route) =>
+    json(route, 200, offersView(null, { today: '2026-11-12' })),
   'GET /api/messaging/conversations': (route) =>
     json(route, 200, {
       items: [],

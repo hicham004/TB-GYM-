@@ -1,0 +1,83 @@
+<section class="offer" [attr.aria-labelledby]="headingId" [attr.data-offer]="offer().kind">
+  <p class="label" i18n>TB Gym offer</p>
+  @if (proOn()) {
+    <h2 [id]="headingId">{{ proHeading() }}</h2>
+  } @else if (afterStarter(); as next) {
+    <h2 [id]="headingId" i18n>
+      After this: <bdi dir="auto">{{ next.programName }}</bdi
+      >.
+    </h2>
+    <p data-offer-facts>{{ facts() }}</p>
+    @if (price(); as cost) {
+      <p data-offer-price>{{ cost }}</p>
+    }
+  } @else if (stall(); as lift) {
+    <h2 [id]="headingId" i18n>
+      Your <bdi dir="auto">{{ lift.exerciseName }}</bdi> has been
+      <span class="set">{{ set() }}</span> for three workouts.
+    </h2>
+    <p i18n>A program can get it moving again. Week 1 is free to read.</p>
+  }
+  <div class="actions">
+    @if (proOn()) {
+      <!-- Filled, as the Pro card's was, and outlined beside the plate's START (L89, L262). -->
+      <a
+        appButton
+        size="touch"
+        [variant]="outlined() ? 'outlined' : 'filled'"
+        routerLink="/training/house-programs"
+        data-offer-link
+        i18n
+        >Choose your program</a
+      >
+    } @else if (afterStarter(); as next) {
+      <a
+        appButton
+        size="touch"
+        variant="outlined"
+        [routerLink]="['/training/house-programs', next.listingId]"
+        [attr.aria-label]="seeName()"
+        data-offer-link
+        i18n
+        >See it</a
+      >
+      <!-- The starter can be followed again only once it is finished (L269): plain words until then. -->
+      @if (next.starterFinished) {
+        <p class="or" data-offer-again i18n>
+          or
+          <a class="again" routerLink="/training/house-programs" data-offer-again-link
+            >run the starter again</a
+          >, a little heavier, free.
+        </p>
+      } @else {
+        <p class="or" data-offer-again i18n>or run the starter again, a little heavier, free.</p>
+      }
+    } @else {
+      <a
+        appButton
+        size="touch"
+        variant="outlined"
+        routerLink="/training/house-programs"
+        data-offer-link
+        i18n
+        >See the programs</a
+      >
+    }
+    <button
+      appButton
+      type="button"
+      variant="text"
+      size="touch"
+      class="dismiss"
+      data-not-interested
+      [loading]="sending()"
+      (click)="notInterested()"
+      i18n
+    >
+      Not interested
+    </button>
+  </div>
+  @if (problem(); as words) {
+    <p class="problem" role="alert">{{ words }}</p>
+  }
+</section>

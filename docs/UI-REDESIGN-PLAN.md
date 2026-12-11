@@ -3256,6 +3256,17 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   workout of one's own open says "Also scheduled today: {session}", today's first program session not finished, a text
   link to the player there (L219); the plate keeps CONTINUE for the workout of one's own and reads START for the session
   again once it is finished.
+- Trainee fix plan CX21b1 (2026-12-12, TRN-047): CX02b's Pro card becomes the first of TB Gym's offers, cards in the
+  one ask's slot labelled "TB Gym offer" with an outlined link and the text button "Not interested" (one PUT after a
+  fresh antiforgery token; the card goes, the focus moves to the day's card and the next ask takes the slot). Pro on:
+  "{Pro} is on until {Sun 24 Jan}." with "Choose your program", filled unless the plate reads START, Start a workout
+  then outlined. After the starter: "After this: {Strength Base 1}.", its weeks, days and level, the shelf's price line,
+  "See it" ("See {program}") and "or run the starter again, a little heavier, free.", a link to Programs only once the
+  starter is finished. A stall: "Your {Bench press} has been {65 kg × 6} for three workouts." / "A program can get it
+  moving again. Week 1 is free to read." with "See the programs". The server's read (CX21a) says which; Today shows one
+  only beside the start card or the starter's cards, the last two only while the house's plans hold a Pro option on
+  sale. The slot's order: Pro on, the fasting ask, the starter's offer or a stall, the install banner. Never "Get Pro"
+  on a card; no card on Max, beside a workout in progress or for a coach's client.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -4034,6 +4045,14 @@ this week", or "Nothing logged this week yet", "{1} workout this week" with no t
 A, done", "… no session"; "This week's options", "Pause this week", "Carry on this week"; "Move it to {Monday}";
 "Couldn't change this week. Try again." ("… Check your connection and try again."), "This week changed on another
 phone or tab. It's up to date now, so try again.".
+
+**TB Gym's offers** (trainee fix plan CX21b1, 12 Dec 2026). On Today, labelled "TB Gym offer", each with "Not
+interested": "{Pro} is on until {Sun 24 Jan}." with "Choose your program"; "After this: {program}." over "{4} weeks ·
+{2} days a week · {for people who've used a barbell}." and the shelf's price line, with "See it" ("See {program}") and
+"or run the starter again, a little heavier, free."; "Your {lift} has been {65 kg × 6} for three workouts." with "A
+program can get it moving again. Week 1 is free to read." and "See the programs"; "Couldn't save that. Check your
+connection and try again.". Gone: "You're on Pro until {day}.", "Choose a program to follow." and the card's "Choose a
+program".
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

@@ -26,7 +26,7 @@ import {
  *    cancelled your plan", Today without Strength Base 1, and the shelf asking for Pro again; the workout they
  *    finished stays theirs (CX02b, TRN-034, TRN-012).
  * 5. The trainee asks again and the Owner books again. The program is not resumed: the cancelled block holds no
- *    days, Today shows the Pro card, and Strength Base 1 starts again from week 1 (TRN-034: Start closes the old
+ *    days, Today shows TB Gym’s Pro-on offer, and Strength Base 1 starts again from week 1 (TRN-034: Start closes the old
  *    block, kept as cancelled with its reason).
  * 6. Membership, the shelf and Today at 200% text.
  *
@@ -355,14 +355,14 @@ test('under Pro the trainee types their maxes in the start sheet, starts Strengt
   });
   await checkPage(page, 'j7-48-first-workout-finished');
 
-  // Today: week 1's Day A done; a program runs, so no Pro card.
+  // Today: week 1's Day A done; a program runs, so no Pro-on offer.
   await page.goto('/');
   await expect(page.locator('.today-state').first()).toHaveText(
     /^\s*Week 1 of 4 · Completed today\s*$/,
     { timeout: 30_000 },
   );
   await expect(page.locator('#today-training-heading')).toHaveText(/^\s*Day A\s*$/);
-  await expect(page.locator('[data-pro-card]')).toHaveCount(0);
+  await expect(page.locator('[data-offer]')).toHaveCount(0);
   await checkPage(page, 'j7-49-today-day-a-done');
   expectQuiet();
 });
@@ -512,7 +512,7 @@ test('the trainee reads it: Membership’s Pro cancelled in TB Gym’s words wit
     timeout: 30_000,
   });
   await expect(page.locator('[data-start-own]')).toBeVisible();
-  await expect(page.locator('[data-pro-card], [data-plan-line]')).toHaveCount(0);
+  await expect(page.locator('[data-offer], [data-plan-line]')).toHaveCount(0);
   await expect(page.getByText(/Week \d+ of 4/)).toHaveCount(0);
   await checkPage(page, 'j7-56-today-after-cancel');
 
@@ -576,18 +576,18 @@ test('the trainee asks again and the Owner books again: Strength Base 1 is not r
     expect.objectContaining({ houseTier: 'ProPlus', status: 'Active', startDate: own.body.today }),
   ]);
 
-  // Today: no program runs (the cancelled block stays shut under its own plan), so Pro's card asks for one.
+  // Today: no program runs (the cancelled block stays shut under its own plan), so TB Gym's Pro-on offer asks for one (CX21b1).
   await page.goto('/');
-  const proCard = page.locator('[data-pro-card]');
+  const proCard = page.locator('[data-offer="ProOn"]');
   await expect(proCard.getByRole('heading', { level: 2 })).toHaveText(
-    /^\s*You’re on Pro until .+\.\s*$/,
+    /^\s*Pro is on until .+\.\s*$/,
     { timeout: 30_000 },
   );
   await expect(page.locator('#today-training-heading')).toHaveText(/^\s*Your workout\s*$/);
   await checkPage(page, 'j7-61-today-pro-again');
 
   // The shelf: the pass, nothing running, Strength Base 1 startable again.
-  await proCard.getByRole('link', { name: 'Choose a program' }).click();
+  await proCard.getByRole('link', { name: 'Choose your program' }).click();
   await expect(page).toHaveURL(/\/training\/house-programs$/);
   await expect(page.locator('[data-pass] .pass-title')).toHaveText(/^\s*Pro until /);
   await expect(page.locator('[data-running], [data-left-open], [data-stop-program]')).toHaveCount(
@@ -609,7 +609,7 @@ test('the trainee asks again and the Owner books again: Strength Base 1 is not r
     timeout: 30_000,
   });
   await expect(page.locator('#today-training-heading')).toHaveText(/^\s*Day A\s*$/);
-  await expect(page.locator('[data-pro-card]')).toHaveCount(0);
+  await expect(page.locator('[data-offer]')).toHaveCount(0);
   await checkPage(page, 'j7-65-today-week-one-again');
 
   // Block 2 as the shelf has it now. Its opening day is the earliest end of block 1's starts (HousePrograms.Opening),

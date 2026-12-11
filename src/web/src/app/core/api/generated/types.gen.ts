@@ -5752,6 +5752,15 @@ export type TodayTrainingCoverageView = {
   nextBlockStartDate: null | string;
 };
 
+export type TraineeAfterStarterOfferView = {
+  starterFinished: boolean;
+  listingId: string;
+  programName: string;
+  weeks: number | string;
+  daysAWeek: number | string;
+  level: null | HouseProgramLevel;
+};
+
 export type TraineeAnswersView = {
   experience: null | TraineeExperience;
   place: null | TraineePlace;
@@ -5793,7 +5802,30 @@ export type TraineeFirstWeekView = {
 
 export type TraineeGoal = 'LoseFat' | 'BuildMuscle' | 'GetStronger' | 'FeelFitter';
 
+export type TraineeOfferKind = 'ProOn' | 'AfterStarter' | 'Stall';
+
+export type TraineeOffersView = {
+  isAllowed: boolean;
+  accessReason: string;
+  today: string;
+  rule: string;
+  ruleVersion: string;
+  offer: null | TraineeOfferView;
+};
+
+export type TraineeOfferView = {
+  kind: TraineeOfferKind;
+  subjectId: string;
+  proOn: null | TraineeProOnOfferView;
+  afterStarter: null | TraineeAfterStarterOfferView;
+  stall: null | TraineeStallOfferView;
+};
+
 export type TraineePlace = 'Gym' | 'HomeWithDumbbells' | 'HomeWithNothing';
+
+export type TraineeProOnOfferView = {
+  lastDay: string;
+};
 
 export type TraineeRegistrationResponse = {
   email: string;
@@ -5820,6 +5852,16 @@ export type TraineeSignUpStatusView = {
   waitingUntil?: null | string;
   coach?: null | HouseCoachCardView;
   contact?: null | TraineeSignUpContactView;
+};
+
+export type TraineeStallOfferView = {
+  exerciseId: string;
+  exerciseName: string;
+  repetitions: number | string;
+  load: number | string;
+  unit: TrainingLoadUnit;
+  rule: string;
+  ruleVersion: string;
 };
 
 export type TraineeTier = 'Free' | 'ProPlus' | 'Max';
@@ -6255,6 +6297,14 @@ export type WorkoutPersonalRecordView = {
 
 export type WorkoutRecordKind = 'StrongestSet' | 'HeaviestWeight' | 'MostReps';
 
+export type WorkoutRoutineBestView = {
+  exerciseId: string;
+  exerciseName: string;
+  repetitions: number | string;
+  load: number | string;
+  unit: TrainingLoadUnit;
+};
+
 export type WorkoutRoutineExerciseView = {
   exerciseId: string;
   exerciseName: string;
@@ -6268,6 +6318,7 @@ export type WorkoutRoutinesView = {
   limit: number | string;
   isFreeLimit: boolean;
   canSave: boolean;
+  paidLimit: number | string;
 };
 
 export type WorkoutRoutineView = {
@@ -6276,6 +6327,7 @@ export type WorkoutRoutineView = {
   version: number | string;
   exercises: Array<WorkoutRoutineExerciseView>;
   lastStartedOn: null | string;
+  best: null | WorkoutRoutineBestView;
 };
 
 export type WorkoutSetSaveView = {
@@ -11588,6 +11640,65 @@ export type StopMyHouseProgramResponses = {
 
 export type StopMyHouseProgramResponse =
   StopMyHouseProgramResponses[keyof StopMyHouseProgramResponses];
+
+export type GetMyOffersData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/training/me/offers';
+};
+
+export type GetMyOffersErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetMyOffersResponses = {
+  /**
+   * OK
+   */
+  200: TraineeOffersView;
+};
+
+export type GetMyOffersResponse = GetMyOffersResponses[keyof GetMyOffersResponses];
+
+export type DeclineMyOfferData = {
+  body?: never;
+  path: {
+    kind: string;
+    subjectId: string;
+  };
+  query?: never;
+  url: '/api/training/me/offers/{kind}/{subjectId}/not-interested';
+};
+
+export type DeclineMyOfferErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type DeclineMyOfferError = DeclineMyOfferErrors[keyof DeclineMyOfferErrors];
+
+export type DeclineMyOfferResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type DeclineMyOfferResponse = DeclineMyOfferResponses[keyof DeclineMyOfferResponses];
 
 export type GetMyStarterData = {
   body?: never;

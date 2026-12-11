@@ -1,0 +1,77 @@
+// One of TB Gym's offers in Today's one ask (CX21b1): the fasting ask's quiet surface card, so it never outranks the
+// day's one button, with its small label above the heading and "Not interested" at its end.
+:host {
+  display: block;
+}
+.offer {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: 18px;
+  box-sizing: border-box;
+  color: var(--tb-ink);
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-16);
+}
+h2,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.label {
+  color: var(--tb-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+h2 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+// The set reads as one figure: "65 kg × 6" never breaks across lines.
+.set {
+  white-space: nowrap;
+}
+p {
+  color: var(--tb-muted);
+  font-size: 0.9375rem;
+}
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-block-start: var(--space-8);
+}
+// "or run the starter again, a little heavier, free." beside "See it", as the coachless plan writes the line.
+.or {
+  flex: 1 1 10rem;
+}
+.again {
+  color: var(--color-accent);
+  display: inline-block;
+  font-weight: var(--font-weight-strong);
+  // A 44px target in the line's own place.
+  margin-block: calc((1.5em - 44px) / 2);
+  padding-block: calc((44px - 1.5em) / 2);
+  text-underline-offset: 3px;
+}
+.again:focus-visible {
+  border-radius: var(--radius-4);
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-separation-gap);
+}
+// The put-away sits at the end, as the fasting ask's "Not now" does.
+.dismiss {
+  margin-inline-start: auto;
+}
+// The answer could not be saved: said under the buttons, as the day's card says a refusal.
+.problem {
+  background: var(--tb-danger-soft);
+  border-radius: 8px;
+  color: var(--tb-ink);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  padding: 0.5rem 0.75rem;
+}

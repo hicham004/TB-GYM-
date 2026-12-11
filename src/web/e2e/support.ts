@@ -2,7 +2,7 @@ import { expect, test as base, type Page, type Route } from '@playwright/test';
 import { emptyCoachTodayView } from '../src/testing/coach-today-fixtures';
 import { firstRunView } from '../src/testing/first-run-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
-import { STATES } from './client-day-fixtures';
+import { NO_OFFER, STATES } from './client-day-fixtures';
 
 /**
  * Test-only network doubles. The application, its interceptors and its route guards run unchanged;
@@ -197,7 +197,7 @@ export async function mockSession(
         }
       : {}),
     // A trainee of the house's Today reads their plans and the house's for its plan line (the trainee fix plan's
-    // CX02b): Free alone, asks switched off and nothing asked, unless the spec answers otherwise.
+    // CX02b): Free alone, asks switched off and nothing asked, and no offer (CX21b1), unless the spec answers otherwise.
     ...((options.memberships ?? []).some(
       (membership) =>
         membership.role === 'Client' && (membership as { isHouse?: boolean }).isHouse === true,
@@ -205,6 +205,8 @@ export async function mockSession(
       ? {
           'GET /api/client-plan/me': (route: Route) => json(route, 200, HOUSE_FREE_PLANS),
           'GET /api/house-plans/me': (route: Route) => json(route, 200, HOUSE_PLANS_OFF),
+          // TB Gym's one offer from the log, which Today's plan line reads beside them (CX21b1): none, unless the spec says.
+          'GET /api/training/me/offers': (route: Route) => json(route, 200, NO_OFFER),
           // The shelf and Max on Membership read TB Gym's coach card (CX19c): none named, unless the spec says.
           'GET /api/house/coach': (route: Route) => route.fulfill({ status: 204 }),
           // The first run's read (CX13a), which the shelf reads beside its programs (CX13c): not due, ended with
