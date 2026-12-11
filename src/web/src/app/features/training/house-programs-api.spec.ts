@@ -45,6 +45,12 @@ describe('HouseProgramsApi', () => {
       'Powerbuilding 6',
     ]);
     expect(programs.programs[1].weeks).toBe(1);
+    // CX20a6's days for the start sheet (CX20b1).
+    expect(programs.programs[0]).toMatchObject({
+      firstWeekDays: [HOUSE_TODAY, '2026-11-17'],
+      followsOwnDays: false,
+      daysNeeded: 2,
+    });
   });
 
   it('starts one with the version read and the press’s key', async () => {
@@ -65,13 +71,23 @@ describe('HouseProgramsApi', () => {
     });
   });
 
-  it('adds a max the trainee typed, in the program’s unit', async () => {
+  it('adds a max the trainee typed, in the program’s unit, under its key (CX20a4)', async () => {
     const saved = firstValueFrom(
-      api.recordMax({ exerciseId: SQUAT_ID, value: 140, unit: 'Kilogram' }),
+      api.recordMax({
+        exerciseId: SQUAT_ID,
+        value: 140,
+        unit: 'Kilogram',
+        idempotencyKey: 'key-2',
+      }),
     );
     const request = http.expectOne('/api/strength/me/maxes');
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ exerciseId: SQUAT_ID, value: 140, unit: 'Kilogram' });
+    expect(request.request.body).toEqual({
+      exerciseId: SQUAT_ID,
+      value: 140,
+      unit: 'Kilogram',
+      idempotencyKey: 'key-2',
+    });
     request.flush(typedMaxView());
 
     expect((await saved).methodKey).toBe('TraineeTyped');

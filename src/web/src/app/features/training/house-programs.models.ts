@@ -16,6 +16,7 @@ import type {
   TrainingLoadUnit,
 } from '../../core/api/generated';
 import { openAskOf, type HouseOffer, type HousePlans } from '../account/house-plans.models';
+import { FEWEST_DAYS } from '../answers/answers.models';
 import { duration, price } from '../commercial/products.models';
 import { ownTrainingClosedWords } from './own-workout.models';
 import { repsText } from './session-guide.models';
@@ -87,6 +88,15 @@ export interface HouseProgram {
   readonly opensOn: string | null;
   /** The last day it can start inside the pass: inclusive. */
   readonly lastStartDay: string | null;
+  /**
+   * The house's dates week 1's sessions fall on if it started today, in the sessions' order (`HouseProgramDays` 1.0,
+   * TRN-044, CX20a6); none when the read sends none.
+   */
+  readonly firstWeekDays: readonly string[];
+  /** Whether those dates are the trainee's own chosen weekdays. */
+  readonly followsOwnDays: boolean;
+  /** The sessions of its busiest week, the fewest weekdays it follows; null when the read sends none. */
+  readonly daysNeeded: number | null;
 }
 
 export interface HouseProgramPass {
@@ -161,6 +171,9 @@ function toSession(view: HouseProgramSampleSessionView): HouseSampleSession {
 }
 
 export function toHouseProgram(view: HouseProgramView): HouseProgram {
+  // CX20a6's three facts; a read without them (an older server) says no days, not followed and none needed.
+  const days: Partial<Pick<HouseProgramView, 'firstWeekDays' | 'followsOwnDays' | 'daysNeeded'>> =
+    view;
   const runName = view.runName?.trim().replace(/\s+/g, ' ') || null;
   return {
     listingId: view.listingId,
@@ -185,6 +198,9 @@ export function toHouseProgram(view: HouseProgramView): HouseProgram {
     refusal: view.canStart ? null : view.refusal || 'unknown',
     opensOn: view.opensOn,
     lastStartDay: view.lastStartDay,
+    firstWeekDays: [...(days.firstWeekDays ?? [])],
+    followsOwnDays: days.followsOwnDays ?? false,
+    daysNeeded: nullableNumber(days.daysNeeded ?? null),
   };
 }
 
@@ -472,25 +488,6 @@ export function maxValue(value: number, unit: TrainingLoadUnit, locale: string):
   return `${formatNumber(value, locale, '1.0-2')} ${unitLabel(unit)}`;
 }
 
-/** Where a max came from: "typed Thu 12 Nov", "from your last program", or "not typed yet". */
-export function maxSource(max: HouseProgramMax, today: string, locale: string): string {
-  if (max.value === null) return $localize`not typed yet`;
-  if (max.from === 'LastProgram') return $localize`from your last program`;
-  if (max.on) return $localize`typed ${programDay(max.on, today, locale)}:day:`;
-  return $localize`typed`;
-}
-
-/** "Back squat: 140 kg, typed Thu 12 Nov" or "Back squat: not typed yet", the lift's name apart. */
-export function maxDetail(max: HouseProgramMax, today: string, locale: string): string {
-  const source = maxSource(max, today, locale);
-  return max.value === null ? source : `${maxValue(max.value, max.unit, locale)}, ${source}`;
-}
-
-/** Whether every lift the program reads has a max: the button then says Change, not Type. */
-export function allMaxesTyped(program: HouseProgram): boolean {
-  return program.maxes.length > 0 && program.maxes.every((max) => max.value !== null);
-}
-
 /** "A", "A and B", "A, B and C", as the server joins the lifts it is missing. */
 export function liftList(names: readonly string[]): string {
   return new Intl.ListFormat('en-GB', { style: 'long', type: 'conjunction' }).format(names);
@@ -578,9 +575,20 @@ export function refusalWords(
       return $localize`TB Gym no longer offers this program.`;
     case 'training_closed':
       return ownTrainingClosedWords('');
+    case 'house_program_daily_limit':
+      // The web's own words, with no number (the lead's call L188).
+      return $localize`You’ve started the most programs one day holds. Start the next one tomorrow.`;
     default:
       return $localize`This program can’t start right now.`;
   }
+}
+
+/**
+ * Whether a card under Pro offers Start (CX20b1): the program can start, or a max is all that is missing, which the
+ * start sheet asks for (E25). The server still decides at Start.
+ */
+export function startOffered(program: HouseProgram): boolean {
+  return program.canStart || program.refusal === 'house_program_needs_maxes';
 }
 
 /** Whether the read says Training is closed: the server then refuses every program with the same code. */
@@ -612,20 +620,80 @@ export function coachedOnMax(read: HousePrograms, coachedByTheHouse: boolean | n
   return read.pass === null && coachedByTheHouse === true;
 }
 
-/** What the Start confirmation says: the program's length from the house's day, and one at a time. */
-export function startQuestion(
-  program: HouseProgram,
+// ---------- the start sheet (CX20b1) ----------
+
+/** What the start sheet's days line reads of a program: CX20a6's three facts from the newest read. */
+export type StartDays = Pick<HouseProgram, 'firstWeekDays' | 'followsOwnDays' | 'daysNeeded'>;
+
+/** The start sheet's days line (the lead's call L181): the line, the sentence under it, and whether "Change" stands. */
+export interface StartDaysLine {
+  readonly text: string;
+  /** "Choose which days you train, at least 3, and it follows them.", or null. */
+  readonly sentence: string | null;
+  readonly change: boolean;
+}
+
+/** The weekdays of a program's dates, by short name in the dates' order, each once: "Thu and Sat". */
+export function weekdayList(dates: readonly string[], locale: string): string {
+  const names = dates.map((date) => formatDate(`${date}T12:00:00`, 'EEE', locale));
+  return liftList([...new Set(names)]);
+}
+
+/**
+ * "Your days: Thu and Sat" where a start today follows the trainee's own weekdays; else "Its days if you start today:
+ * Mon and Wed" with "Choose which days you train, at least {n}, and it follows them." ({n} the days it needs, never
+ * under the two the days question keeps), and "Change" beside either. A program needing more than seven days a week
+ * follows nobody's days: its line stands alone. Null with no days in the read, as for a program with no session.
+ */
+export function startDaysLine(days: StartDays, locale: string): StartDaysLine | null {
+  if (days.firstWeekDays.length === 0) return null;
+  const weekdays = weekdayList(days.firstWeekDays, locale);
+  if (days.followsOwnDays) {
+    return { text: $localize`Your days: ${weekdays}:days:`, sentence: null, change: true };
+  }
+  const text = $localize`Its days if you start today: ${weekdays}:days:`;
+  const needed = days.daysNeeded;
+  if (needed !== null && needed > 7) return { text, sentence: null, change: false };
+  return {
+    text,
+    sentence:
+      needed === null
+        ? null
+        : $localize`Choose which days you train, at least ${Math.max(needed, FEWEST_DAYS)}:count:, and it follows them.`,
+    change: true,
+  };
+}
+
+/**
+ * The last day to start, from the card's `lastStartDay` and weeks (the coachless plan's 3.5, the lead's calls L184 and
+ * L187): "Start today, or any day until Mon 28 Dec: all 4 weeks then fit inside your Pro."; on the last day itself
+ * "Start today: it is the last day all 4 weeks fit inside your Pro."; a one-week program says its week. Null when the
+ * read names no last day.
+ */
+export function lastStartLine(
+  program: Pick<HouseProgram, 'lastStartDay' | 'weeks'>,
   today: string,
   locale: string,
-): { readonly title: string; readonly message: string } {
-  const last = programDay(addDays(today, program.weeks * 7 - 1), today, locale);
-  return {
-    title: $localize`Start ${program.name}:program:?`,
-    message:
-      program.weeks === 1
-        ? $localize`It runs 1 week, from today until ${last}:lastDay:. One program at a time: TB Gym’s other programs wait until it ends.`
-        : $localize`It runs ${program.weeks}:weeks: weeks, from today until ${last}:lastDay:. One program at a time: TB Gym’s other programs wait until it ends.`,
-  };
+): string | null {
+  const last = program.lastStartDay;
+  if (last === null) return null;
+  const pro = houseTierName('ProPlus');
+  const weeks = program.weeks;
+  if (last <= today) {
+    return weeks === 1
+      ? $localize`Start today: it is the last day its week fits inside your ${pro}:tier:.`
+      : $localize`Start today: it is the last day all ${weeks}:weeks: weeks fit inside your ${pro}:tier:.`;
+  }
+  const day = programDay(last, today, locale);
+  return weeks === 1
+    ? $localize`Start today, or any day until ${day}:day:: its week then fits inside your ${pro}:tier:.`
+    : $localize`Start today, or any day until ${day}:day:: all ${weeks}:weeks: weeks then fit inside your ${pro}:tier:.`;
+}
+
+/** T16b's paragraph over the lifts, word for word, its example in the program's unit (the lead's call L185). */
+export function trainingMaxWords(unit: TrainingLoadUnit): string {
+  const label = unitLabel(unit);
+  return $localize`Your training max is the heaviest weight you could lift once with good form on a normal day, not your best ever. The program takes a percentage of it: with 100 ${label}:unit:, a set at 80% is 80 ${label}:sameUnit:. Not sure? Type a little less. You can change it until you start. After that it holds for the whole block.`;
 }
 
 /** A refused Start: its words, whether the list is out of date, and whether the next press needs a new key. */
@@ -677,6 +745,7 @@ export function startRefusal(
     case 'house_program_block_not_open':
     case 'house_program_does_not_fit':
     case 'house_program_needs_maxes':
+    case 'house_program_daily_limit':
       return said($localize`Your programs changed since you read them. Here they are again.`, true);
     case 'house_program_needs_pass':
       return said(
@@ -736,6 +805,8 @@ export interface MaxRefusal {
   readonly message: string;
   /** The page's read is out of date (no pass any more, Training closed, not the house's lift). */
   readonly stale: boolean;
+  /** The lift's key was spent on another number (409 `idempotency_conflict`): the next try makes a new one. */
+  readonly newKey: boolean;
 }
 
 function firstMessage(value: unknown): string | null {
@@ -750,25 +821,31 @@ export function maxRefusal(error: unknown): MaxRefusal {
     if (error.status === 400 && typeof body?.errors === 'object' && body.errors !== null) {
       const errors = body.errors as Record<string, unknown>;
       const value = firstMessage(errors['value'] ?? errors['Value']);
-      if (value) return { field: value, message: value, stale: false };
+      if (value) return { field: value, message: value, stale: false, newKey: false };
     }
     if (error.status === 409 && body?.code === 'house_program_needs_pass') {
       return {
         field: null,
         message: $localize`Typing your max is for a program, which needs ${houseTierName('ProPlus')}:tier:.`,
         stale: true,
+        newKey: false,
       };
+    }
+    // Said as a lost connection is: the next try goes under a new key (CX20a4's STR-022).
+    if (error.status === 409 && body?.code === 'idempotency_conflict') {
+      return { field: null, message: fallback, stale: false, newKey: true };
     }
     if (error.status === 404) {
       return {
         field: null,
         message: $localize`TB Gym’s programs changed since you opened this. Close it to read them again.`,
         stale: true,
+        newKey: false,
       };
     }
     if (error.status === 403) {
-      return { field: null, message: ownTrainingClosedWords(''), stale: true };
+      return { field: null, message: ownTrainingClosedWords(''), stale: true, newKey: false };
     }
   }
-  return { field: null, message: apiErrorMessage(error, fallback), stale: false };
+  return { field: null, message: apiErrorMessage(error, fallback), stale: false, newKey: false };
 }

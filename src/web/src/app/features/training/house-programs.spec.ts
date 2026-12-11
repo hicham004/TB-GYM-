@@ -10,7 +10,7 @@ import type { HouseProgramsView, OwnCoachView, StrengthMaxView } from '../../cor
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UiToast } from '../../ui/toast';
-import { fill, field, formSummary, press, settle, toggleFold } from '../../../testing/dom';
+import { button, fill, field, formSummary, press, settle, toggleFold } from '../../../testing/dom';
 import {
   BASE_1_LISTING,
   BASE_2_LISTING,
@@ -32,7 +32,6 @@ import {
   proPlusOffer,
   runningBlock,
   secondBlock,
-  SQUAT_ID,
   STARTER_FOLLOW_ID,
   STARTER_LISTING,
   starterProgram,
@@ -92,6 +91,11 @@ interface Answers {
   /** The first run's read (CX13a, read for CX13c2): refused unless told, which leaves the cards as CX11b1 drew them. */
   readonly firstRun?: () => Promise<FirstRun>;
   readonly askForHomeProgram?: () => Promise<void>;
+  /** The answers' write the start sheet's days question sends (CX20b1): the profile with the days changed. */
+  readonly changeAnswers?: (request: {
+    days: readonly string[] | null;
+    version: number;
+  }) => Promise<ClientSelfProfile>;
 }
 
 /** The first run's read as the shelf meets it: ended, Tuesday and Thursday kept, so a follow starts on Tuesday 17. */
@@ -119,6 +123,18 @@ function shelfRun(overrides: Parameters<typeof firstRunView>[0] = {}): () => Pro
 }
 
 const ACCOUNT = 'account-1';
+
+/** A trainee's answers with a count of days and no weekdays: only weekdays place a program (CX20b1). */
+const SHELF_ANSWERS = {
+  experience: 'UnderAYear',
+  place: null,
+  days: [],
+  daysPerWeek: 2,
+  daysPerWeekNotSure: false,
+  goal: 'BuildMuscle',
+} as const;
+const OVER_45 =
+  'You’re over 45 and new to hard training. A check with a doctor or a qualified exercise professional is wise before this program.';
 
 /** TB Gym's coach as the card names them (CX19c); made up. */
 const RAMI: HouseCoach = {
@@ -190,6 +206,17 @@ async function render(answers: Answers = {}) {
       answers.firstRun ?? (() => Promise.reject(new HttpErrorResponse({ status: 404 }))),
     ),
     askForHomeProgram: vi.fn(answers.askForHomeProgram ?? (() => Promise.resolve())),
+    change: vi.fn(
+      answers.changeAnswers ??
+        ((request: { days: readonly string[] | null; version: number }) =>
+          Promise.resolve(
+            finishedProfile({
+              selfDirected: true,
+              answers: { ...SHELF_ANSWERS, days: [...(request.days ?? [])] as never },
+              version: request.version + 1,
+            }),
+          )),
+    ),
   };
   const gate = answers.healthCheck ?? fakeHealthCheck();
   if (answers.healthCheck === undefined && gate !== 'real') {
@@ -1013,18 +1040,13 @@ describe('HousePrograms', () => {
         'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
       );
       expect(host.querySelectorAll('[data-start-program]')).toHaveLength(1);
-      // Under Pro the maxes stay a list, with no price at the foot.
-      expect([...first.querySelectorAll('[data-max]')].map(textOf)).toEqual([
-        'Back squat: 140 kg, typed Thu 12 Nov',
-      ]);
-      expect(host.querySelector('[data-from-best], [data-price-line], [data-get-pro]')).toBeNull();
-      // Every lift of block 1 has a max: the button changes them.
-      const change = first.querySelector('[data-type-maxes]')!;
-      expect(textOf(change)).toBe('Change your maxes');
-      expect(change.getAttribute('aria-label')).toBe('Change your maxes, for Strength Base 1');
-      const type = card(host, POWER_LISTING).querySelector('[data-type-maxes]')!;
-      expect(textOf(type)).toBe('Type your maxes');
-      expect(type.getAttribute('aria-label')).toBe('Type your maxes, for Powerbuilding 6');
+      // Under Pro as on Free and on Max, a program worked out from maxes says so in one line: the maxes are typed in
+      // the start sheet, so the card lists none and has no button for them (CX20b1), and no price stands at its foot.
+      expect(textOf(first.querySelector('[data-from-best]'))).toBe(
+        'Weights worked out from your best lifts.',
+      );
+      expect(host.querySelector('[data-maxes], [data-max], [data-type-maxes]')).toBeNull();
+      expect(host.querySelector('[data-price-line], [data-get-pro]')).toBeNull();
     });
 
     it('says when the next block opens', async () => {
@@ -1074,18 +1096,29 @@ describe('HousePrograms', () => {
   });
 
   describe('Start', () => {
-    it('asks once, then starts the version read with a key, says so and opens Training', async () => {
+    it('opens the start sheet, then starts the version read with a key, says so and opens Training', async () => {
       const { host, api, calls, toast, navigate, settle } = await render({
         programs: read(underPass()),
       });
 
       press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
       await settle();
-      expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Start Strength Base 1?');
-      expect(textOf(dialog())).toContain(
-        'It runs 2 weeks, from today until Fri 27 Nov. One program at a time: TB Gym’s other programs wait until it ends.',
+      await settle();
+      const sheet = dialog()!;
+      expect(textOf(sheet.querySelector('.tb-modal__title'))).toBe('Start Strength Base 1');
+      expect(textOf(sheet.querySelector('[data-days-line]'))).toBe(
+        'Its days if you start today: Sat and Tue',
       );
-      press(dialog()!, 'Start program');
+      expect(textOf(sheet.querySelector('[data-days-sentence]'))).toBe(
+        'Choose which days you train, at least 2, and it follows them.',
+      );
+      expect(textOf(sheet.querySelector('[data-last-start-line]'))).toBe(
+        'Start today, or any day until Fri 27 Nov: all 2 weeks then fit inside your Pro.',
+      );
+      expect(field(sheet, 'Back squat').value).toBe('140');
+      expect(sheet.querySelector('[data-over-45]')).toBeNull();
+      expect(textOf(sheet)).not.toContain('One program at a time');
+      press(sheet, 'Start today');
       await settle();
       await settle();
 
@@ -1124,7 +1157,7 @@ describe('HousePrograms', () => {
         );
       const fieldsets = () => Array.from(dialog()!.querySelectorAll('fieldset'));
 
-      it('is asked after “Start program” and before the start is sent; closed, nothing is sent and Start works again', async () => {
+      it('is asked after “Start today” and before the start is sent; closed, nothing is sent and Start works again', async () => {
         const health = fakeHealthCheck(false);
         const { host, api, csrf, settle } = await render({
           programs: read(underPass()),
@@ -1134,7 +1167,7 @@ describe('HousePrograms', () => {
         press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
         await settle();
         expect(health.fake.ask).not.toHaveBeenCalled();
-        press(dialog()!, 'Start program');
+        press(dialog()!, 'Start today');
         await settle();
         await settle();
         expect(health.fake.ask).toHaveBeenCalledTimes(1);
@@ -1143,7 +1176,7 @@ describe('HousePrograms', () => {
 
         press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
         await settle();
-        expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Start Strength Base 1?');
+        expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Start Strength Base 1');
       });
 
       it('opens one question for two presses while the self-check is open', async () => {
@@ -1156,7 +1189,7 @@ describe('HousePrograms', () => {
 
         press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
         await settle();
-        press(dialog()!, 'Start program');
+        press(dialog()!, 'Start today');
         await settle();
         card(host, BASE_1_LISTING)
           .querySelector<HTMLButtonElement>('[data-start-program]')!
@@ -1179,7 +1212,7 @@ describe('HousePrograms', () => {
 
         press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
         await settle();
-        press(dialog()!, 'Start program');
+        press(dialog()!, 'Start today');
         await settle();
         await settle();
         expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Before you start');
@@ -1210,23 +1243,32 @@ describe('HousePrograms', () => {
 
         press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
         await settle();
-        press(dialog()!, 'Start program');
+        press(dialog()!, 'Start today');
         await settle();
         await settle();
         expect(dialog()).toBeNull();
         expect(api.start).toHaveBeenCalledTimes(1);
       });
 
-      it('says the over-45 line in the question of a program worked out from maxes', async () => {
-        const { host, settle } = await render({ programs: read(underPass()), self: newAt50 });
-
+      /** Opens block 1's start sheet once the own profile is read, which "Change" stands for. */
+      async function openSheet(host: HTMLElement, settle: () => Promise<void>) {
         press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
         await settle();
-        const lines = Array.from(dialog()!.querySelectorAll('.message')).map(textOf);
-        expect(lines).toEqual([
-          'It runs 2 weeks, from today until Fri 27 Nov. One program at a time: TB Gym’s other programs wait until it ends.',
-          'You’re over 45 and new to hard training. A check with a doctor or a qualified exercise professional is wise before this program.',
-        ]);
+        await settle();
+        expect(dialog()!.querySelector('[data-change-days]')).not.toBeNull();
+        return dialog()!;
+      }
+
+      it('says the over-45 line in the start sheet of a program worked out from maxes, above its buttons', async () => {
+        const { host, settle } = await render({ programs: read(underPass()), self: newAt50 });
+
+        const sheet = await openSheet(host, settle);
+        const line = sheet.querySelector('[data-over-45]')!;
+        expect(textOf(line)).toBe(OVER_45);
+        expect(
+          line.compareDocumentPosition(button(sheet, 'Start today')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
       });
 
       it('says no over-45 line for a program that needs no max, for a younger trainee or one who has trained', async () => {
@@ -1236,9 +1278,8 @@ describe('HousePrograms', () => {
           ],
         });
         const first = await render({ programs: read(noMax), self: newAt50 });
-        press(card(first.host, BASE_1_LISTING), 'Start Strength Base 1');
-        await first.settle();
-        expect(dialog()!.querySelectorAll('.message')).toHaveLength(1);
+        const typed = await openSheet(first.host, first.settle);
+        expect(typed.querySelector('[data-over-45], [data-lifts]')).toBeNull();
         document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
         TestBed.resetTestingModule();
 
@@ -1259,9 +1300,8 @@ describe('HousePrograms', () => {
             programs: read(underPass()),
             self: () => of(profile),
           });
-          press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
-          await settle();
-          expect(dialog()!.querySelectorAll('.message')).toHaveLength(1);
+          const sheet = await openSheet(host, settle);
+          expect(sheet.querySelector('[data-over-45]')).toBeNull();
           document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
           TestBed.resetTestingModule();
         }
@@ -1281,9 +1321,8 @@ describe('HousePrograms', () => {
             ),
         });
 
-        press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
-        await settle();
-        expect(dialog()!.querySelectorAll('.message')).toHaveLength(1);
+        const sheet = await openSheet(host, settle);
+        expect(sheet.querySelector('[data-over-45]')).toBeNull();
       });
     });
 
@@ -1323,7 +1362,7 @@ describe('HousePrograms', () => {
       const first = card(host, BASE_1_LISTING);
       press(first, 'Start Strength Base 1');
       await settle();
-      press(dialog()!, 'Start program');
+      press(dialog()!, 'Start today');
       await settle();
       await settle();
       expect(textOf(first.querySelector('[data-start-problem][role="alert"]'))).toBe(
@@ -1334,7 +1373,7 @@ describe('HousePrograms', () => {
 
       press(first, 'Start Strength Base 1');
       await settle();
-      press(dialog()!, 'Start program');
+      press(dialog()!, 'Start today');
       await settle();
       await settle();
       expect(textOf(first.querySelector('[data-start-problem]'))).toBe(
@@ -1343,7 +1382,7 @@ describe('HousePrograms', () => {
 
       press(first, 'Start Strength Base 1');
       await settle();
-      press(dialog()!, 'Start program');
+      press(dialog()!, 'Start today');
       await settle();
       await settle();
       const keys = api.start.mock.calls.map(
@@ -1363,7 +1402,7 @@ describe('HousePrograms', () => {
       for (let press_ = 0; press_ < 2; press_++) {
         press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
         await settle();
-        press(dialog()!, 'Start program');
+        press(dialog()!, 'Start today');
         await settle();
         await settle();
         if (press_ === 0) {
@@ -1406,7 +1445,7 @@ describe('HousePrograms', () => {
 
       press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
       await settle();
-      press(dialog()!, 'Start program');
+      press(dialog()!, 'Start today');
       await settle();
       await settle();
 
@@ -1438,7 +1477,7 @@ describe('HousePrograms', () => {
 
       press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
       await settle();
-      press(dialog()!, 'Start program');
+      press(dialog()!, 'Start today');
       await settle();
       await settle();
 
@@ -1453,7 +1492,7 @@ describe('HousePrograms', () => {
     async function startBlock1(host: HTMLElement, settle: () => Promise<void>) {
       press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
       await settle();
-      press(dialog()!, 'Start program');
+      press(dialog()!, 'Start today');
       await settle();
       await settle();
     }
@@ -1510,6 +1549,7 @@ describe('HousePrograms', () => {
         'house_program_block_not_open',
         'house_program_does_not_fit',
         'house_program_needs_maxes',
+        'house_program_daily_limit',
       ]) {
         TestBed.resetTestingModule();
         const { host, api, settle } = await render({
@@ -1622,9 +1662,12 @@ describe('HousePrograms', () => {
     });
   });
 
-  describe('typing a max', () => {
-    /** Under the pass, Powerbuilding 6 reads Back squat (typed) and Bench press (not yet). */
-    const typing = () =>
+  describe('the start sheet’s lifts and days (CX20b1)', () => {
+    /**
+     * Under the pass, Powerbuilding 6 reads Back squat (typed) and Bench press (not yet): its one refusal is the max
+     * missing, so the server still sends its last day to start (E25).
+     */
+    const typing = (refusal = 'house_program_needs_maxes') =>
       read(
         underPass({
           programs: [
@@ -1633,159 +1676,122 @@ describe('HousePrograms', () => {
                 programMax({ value: 140, from: 'Typed', on: '2026-11-12' }),
                 programMax({ exerciseId: BENCH_ID, exerciseName: 'Bench press' }),
               ],
-              refusal: 'house_program_needs_maxes',
-              lastStartDay: null,
+              refusal,
+              lastStartDay: '2027-01-08',
             }),
           ],
           pass: proPass({ endDateExclusive: '2027-01-30' }),
         }),
       );
+    const powerStarted = () =>
+      of(toHouseProgramStarted(startedView({ listingId: POWER_LISTING, name: 'Powerbuilding 6' })));
 
-    it('names the lifts with no max, and opens a box per lift in the program’s unit', async () => {
-      const { host, settle } = await render({ programs: typing() });
+    /** Opens Powerbuilding 6's start sheet. */
+    async function openPower(host: HTMLElement, settle: () => Promise<void>) {
+      press(card(host, POWER_LISTING), 'Start Powerbuilding 6');
+      await settle();
+      await settle();
+      return dialog()!;
+    }
+
+    it('offers Start while only a max is missing, with its last day, and none for any other refusal', async () => {
+      const { host } = await render({ programs: typing() });
 
       const power = card(host, POWER_LISTING);
-      expect(textOf(power.querySelector('[data-refusal]'))).toBe(
-        'Type your max for Bench press first, in kg: this program works its weights out from it.',
+      expect(textOf(power.querySelector('[data-start-program]'))).toBe('Start Powerbuilding 6');
+      expect(textOf(power.querySelector('[data-last-start]'))).toBe(
+        'Last day to start it under this plan: Fri 8 Jan 2027',
       );
-      press(power, 'Type your maxes');
-      await settle();
+      expect(power.querySelector('[data-refusal]')).toBeNull();
 
-      const sheet = dialog()!;
-      expect(textOf(sheet.querySelector('.tb-modal__title'))).toBe('Your maxes');
-      expect(textOf(sheet)).toContain(
-        'Your training max: the weight the program’s percentages read. In kg for this program.',
-      );
-      const squat = field(sheet, 'Back squat');
-      expect(squat.value).toBe('140');
-      expect(squat.getAttribute('inputmode')).toBe('decimal');
-      // The most the words allow, in the program's unit, and a thumb's box (T5b, X8 and X9).
-      expect(squat.max).toBe('500');
-      expect(squat.classList).toContain('tb-control--touch');
-      expect(field(sheet, 'Bench press').value).toBe('');
-      expect([...sheet.querySelectorAll('.unit')].map(textOf)).toEqual(['kg', 'kg']);
-      expect(sheet.querySelector('app-segmented-control')).toBeNull();
-      expect(textOf(sheet)).toContain('Typed Thu 12 Nov.');
-      expect(textOf(sheet)).toContain('Not typed yet.');
+      for (const code of [
+        'house_program_does_not_fit',
+        'house_program_block_not_open',
+        'house_program_unit',
+        'house_program_daily_limit',
+      ]) {
+        TestBed.resetTestingModule();
+        const refused = await render({ programs: typing(code) });
+        const other = card(refused.host, POWER_LISTING);
+        expect(other.querySelector('[data-start-program], [data-last-start]'), code).toBeNull();
+        expect(other.querySelector('[data-refusal]'), code).not.toBeNull();
+        if (code === 'house_program_daily_limit') {
+          expect(textOf(other.querySelector('[data-refusal]'))).toBe(
+            'You’ve started the most programs one day holds. Start the next one tomorrow.',
+          );
+        }
+      }
     });
 
-    it('checks a max as the server does before anything is sent', async () => {
-      const { host, api, settle } = await render({ programs: typing() });
+    it('types the missing max in the sheet, then starts: the max under a key, then the self-check and Start', async () => {
+      const { host, api, calls, toast, navigate, settle } = await render({
+        programs: typing(),
+        start: powerStarted,
+      });
 
-      press(card(host, POWER_LISTING), 'Type your maxes');
-      await settle();
-      fill(dialog()!, 'Bench press', '501');
-      await settle();
-      press(dialog()!, 'Save maxes');
-      await settle();
-
-      expect(api.recordMax).not.toHaveBeenCalled();
-      expect(textOf(dialog())).toContain(
-        'Enter a max above 0 and at most 500 kg (1,100 lb), with two decimals at most.',
+      const sheet = await openPower(host, settle);
+      expect(textOf(sheet.querySelector('.tb-modal__title'))).toBe('Start Powerbuilding 6');
+      expect(textOf(sheet.querySelector('[data-last-start-line]'))).toBe(
+        'Start today, or any day until Fri 8 Jan 2027: all 6 weeks then fit inside your Pro.',
       );
-      expect(field(dialog()!, 'Bench press').getAttribute('aria-invalid')).toBe('true');
-    });
-
-    it('sends only the lifts that changed, after a token, then reads the programs again', async () => {
-      const { host, api, calls, toast, settle } = await render({ programs: typing() });
-
-      press(card(host, POWER_LISTING), 'Type your maxes');
+      expect(textOf(sheet.querySelector('[data-lifts] h3'))).toBe('Your best lifts');
+      fill(sheet, 'Bench press', '102.35');
       await settle();
-      fill(dialog()!, 'Bench press', '102.35');
+      press(sheet, 'Start today');
       await settle();
-      press(dialog()!, 'Save maxes');
       await settle();
       await settle();
 
+      expect(calls).toEqual(['csrf', 'max', 'health', 'csrf', 'start']);
       expect(api.recordMax.mock.calls).toEqual([
-        [{ exerciseId: BENCH_ID, value: 102.35, unit: 'Kilogram' }],
+        [
+          {
+            exerciseId: BENCH_ID,
+            value: 102.35,
+            unit: 'Kilogram',
+            idempotencyKey: expect.stringMatching(UUID),
+          },
+        ],
       ]);
-      expect(calls).toEqual(['csrf', 'max']);
       expect(dialog()).toBeNull();
-      expect(toast.show).toHaveBeenCalledWith('Your maxes are saved.', { tone: 'success' });
-      expect(api.programs).toHaveBeenCalledTimes(2);
+      expect(toast.show).toHaveBeenCalledWith(
+        'Powerbuilding 6 started. Its sessions are on Today and Training.',
+        { tone: 'success' },
+      );
+      expect(navigate).toHaveBeenCalledWith(['/training/program']);
     });
 
-    it('sends each changed lift in order, and closes at once when nothing changed', async () => {
-      const { host, api, settle } = await render({ programs: typing() });
+    it('stops on the empty box before anything is sent, and asks nothing of the self-check', async () => {
+      const { host, api, calls, settle } = await render({ programs: typing() });
 
-      press(card(host, POWER_LISTING), 'Type your maxes');
+      const sheet = await openPower(host, settle);
+      press(sheet, 'Start today');
       await settle();
-      press(dialog()!, 'Save maxes');
-      await settle();
-      expect(dialog()).toBeNull();
+
+      expect(textOf(formSummary(sheet))).toBe('Check the max marked above.');
+      expect(document.activeElement).toBe(field(sheet, 'Bench press'));
       expect(api.recordMax).not.toHaveBeenCalled();
-      expect(api.programs).toHaveBeenCalledTimes(1);
-
-      press(card(host, POWER_LISTING), 'Type your maxes');
-      await settle();
-      fill(dialog()!, 'Back squat', '142.5');
-      fill(dialog()!, 'Bench press', '100');
-      await settle();
-      press(dialog()!, 'Save maxes');
-      await settle();
-      await settle();
-      expect(
-        api.recordMax.mock.calls.map((call) => (call[0] as { exerciseId: string }).exerciseId),
-      ).toEqual([SQUAT_ID, BENCH_ID]);
+      expect(calls).toEqual([]);
+      expect(dialog()).toBe(sheet);
     });
 
-    it('puts the server’s words under the box, and never adds a saved lift twice', async () => {
-      const sentence = 'Enter a max above 0 and at most 500 kg, with two decimals at most.';
-      const recordMax = vi
-        .fn()
-        .mockReturnValueOnce(of(typedMaxView({ value: 142.5 })))
-        .mockReturnValueOnce(
-          throwError(
-            () => new HttpErrorResponse({ status: 400, error: { errors: { value: [sentence] } } }),
-          ),
-        )
-        .mockReturnValue(of(typedMaxView({ exerciseId: BENCH_ID, value: 100 })));
-      const { host, api, settle } = await render({ programs: typing(), recordMax });
-
-      press(card(host, POWER_LISTING), 'Type your maxes');
-      await settle();
-      fill(dialog()!, 'Back squat', '142.5');
-      fill(dialog()!, 'Bench press', '100');
-      await settle();
-      press(dialog()!, 'Save maxes');
-      await settle();
-      await settle();
-
-      expect(dialog()).not.toBeNull();
-      expect(textOf(dialog()!.querySelector('[data-max="' + BENCH_ID + '"]'))).toContain(sentence);
-      expect(textOf(formSummary(dialog()!))).toBe('Check the max marked above.');
-
-      fill(dialog()!, 'Bench press', '100');
-      await settle();
-      press(dialog()!, 'Save maxes');
-      await settle();
-      await settle();
-      expect(
-        api.recordMax.mock.calls.map((call) => (call[0] as { exerciseId: string }).exerciseId),
-      ).toEqual([SQUAT_ID, BENCH_ID, BENCH_ID]);
-      expect(dialog()).toBeNull();
-    });
-
-    it('says typing needs Pro and reads the programs again once the sheet closes', async () => {
+    it('says typing needs Pro, starts nothing, asks before Not now drops the number, then reads the list again', async () => {
       const { host, api, settle } = await render({
         programs: typing(),
         recordMax: conflict('house_program_needs_pass'),
       });
 
-      press(card(host, POWER_LISTING), 'Type your maxes');
+      const sheet = await openPower(host, settle);
+      fill(sheet, 'Bench press', '100');
       await settle();
-      fill(dialog()!, 'Bench press', '100');
-      await settle();
-      press(dialog()!, 'Save maxes');
+      press(sheet, 'Start today');
       await settle();
       await settle();
 
-      expect(textOf(formSummary(dialog()!))).toBe(
-        'Typing your max is for a program, which needs Pro.',
-      );
+      expect(textOf(formSummary(sheet))).toBe('Typing your max is for a program, which needs Pro.');
+      expect(api.start).not.toHaveBeenCalled();
       expect(api.programs).toHaveBeenCalledTimes(1);
-      press(dialog()!, 'Not now');
+      press(sheet, 'Not now');
       await settle();
       // What was typed would be lost: the page asks first.
       press(dialog()!, 'Discard');
@@ -1795,32 +1801,91 @@ describe('HousePrograms', () => {
       expect(api.programs).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps the sheet open while a save is on its way', async () => {
+    it('keeps the sheet open while a max is on its way, then starts', async () => {
       const answer = new Subject<StrengthMaxView>();
-      const { host, settle } = await render({ programs: typing(), recordMax: () => answer });
+      const { host, api, settle } = await render({
+        programs: typing(),
+        recordMax: () => answer,
+        start: powerStarted,
+      });
 
-      press(card(host, POWER_LISTING), 'Type your maxes');
+      const sheet = await openPower(host, settle);
+      fill(sheet, 'Bench press', '100');
       await settle();
-      fill(dialog()!, 'Bench press', '100');
+      press(sheet, 'Start today');
       await settle();
-      press(dialog()!, 'Save maxes');
+      sheet.querySelector<HTMLButtonElement>('.tb-modal__header [aria-label="Close"]')!.click();
       await settle();
-      dialog()!.querySelector<HTMLButtonElement>('.tb-modal__header [aria-label="Close"]')!.click();
-      await settle();
-      expect(dialog()).not.toBeNull();
-      expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Your maxes');
+      expect(dialog()).toBe(sheet);
 
       answer.next(typedMaxView({ exerciseId: BENCH_ID, value: 100 }));
       answer.complete();
       await settle();
       await settle();
+      await settle();
       expect(dialog()).toBeNull();
+      expect(api.start).toHaveBeenCalledTimes(1);
     });
 
-    it('offers no typing on Free', async () => {
+    it('reads the list again quietly once the days changed, and the open sheet follows it with its number kept', async () => {
+      const followed = underPass({
+        programs: [
+          houseProgram({
+            maxes: [programMax({ value: 140, from: 'Typed', on: '2026-11-12' })],
+            canStart: true,
+            refusal: null,
+            lastStartDay: '2026-11-27',
+            firstWeekDays: ['2026-11-19', '2026-11-21', '2026-11-26'],
+            followsOwnDays: true,
+          }),
+        ],
+      });
+      const programs = vi
+        .fn<Answer<HouseProgramsRead>>()
+        .mockReturnValueOnce(of(toHousePrograms(underPass())))
+        .mockReturnValue(of(toHousePrograms(followed)));
+      const { host, api, answersApi, toast, settle } = await render({
+        programs,
+        self: () =>
+          of(finishedProfile({ selfDirected: true, answers: { ...SHELF_ANSWERS }, version: 4 })),
+      });
+
+      press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
+      await settle();
+      await settle();
+      const sheet = dialog()!;
+      fill(sheet, 'Back squat', '145');
+      await settle();
+      press(sheet, 'Change your days');
+      await settle();
+      const question = dialog()!;
+      expect(question).not.toBe(sheet);
+      expect(textOf(question.querySelector('.tb-modal__title'))).toBe('Which days suit you?');
+      question.querySelector<HTMLButtonElement>('button.letter[data-day="Thursday"]')!.click();
+      question.querySelector<HTMLButtonElement>('button.letter[data-day="Saturday"]')!.click();
+      await settle();
+      press(question, 'Save');
+      await settle();
+      await settle();
+      await settle();
+
+      expect(answersApi.change).toHaveBeenCalledWith(
+        expect.objectContaining({ days: ['Thursday', 'Saturday'], version: 4 }),
+      );
+      expect(toast.show).toHaveBeenCalledWith('Your answer was saved.', { tone: 'success' });
+      expect(api.programs).toHaveBeenCalledTimes(2);
+      // Quietly: the list stayed drawn under the sheet, which is the one open.
+      expect(host.querySelector('[data-program]')).not.toBeNull();
+      expect(dialog()).toBe(sheet);
+      expect(textOf(sheet.querySelector('[data-days-line]'))).toBe('Your days: Thu and Sat');
+      expect(sheet.querySelector('[data-days-sentence]')).toBeNull();
+      expect(field(sheet, 'Back squat').value).toBe('145');
+    });
+
+    it('offers no Start and no sheet on Free', async () => {
       const { host } = await render({ programs: read(housePrograms()) });
 
-      expect(host.querySelector('[data-type-maxes]')).toBeNull();
+      expect(host.querySelector('[data-start-program], [data-type-maxes]')).toBeNull();
     });
   });
 

@@ -263,33 +263,8 @@
   </app-disclosure>
 
   @if (card.fromBest) {
+    <!-- On every plan: the maxes are typed in the start sheet, never on the card (CX20b1). -->
     <p class="from-best" data-from-best i18n>Weights worked out from your best lifts.</p>
-  } @else if (card.maxes.length > 0) {
-    <div class="maxes" data-maxes>
-      <p class="maxes-head" i18n>Works its weights out from your max for:</p>
-      <ul role="list">
-        @for (max of card.maxes; track max.exerciseId) {
-          <li [attr.data-max]="max.exerciseId">
-            <bdi dir="auto">{{ max.name }}</bdi
-            >: {{ max.detail }}
-          </li>
-        }
-      </ul>
-      @if (card.typing; as typing) {
-        <button
-          appButton
-          type="button"
-          variant="outlined"
-          size="touch"
-          class="type-maxes"
-          [attr.aria-label]="typing.name"
-          (click)="typeMaxes(card.program)"
-          data-type-maxes
-        >
-          {{ typing.label }}
-        </button>
-      }
-    </div>
   }
 
   @if (hero) {
@@ -400,7 +375,8 @@
     </div>
   } @else if (read()?.pass) {
     <div class="start" data-start-line>
-      @if (card.program.canStart) {
+      <!-- Start opens the start sheet where the program can start, or where only a max is missing (E25). -->
+      @if (card.startOffered) {
         <button
           appButton
           type="button"
@@ -432,7 +408,6 @@
     <app-confirm
       size="touch"
       [message]="asked.message"
-      [note]="asked.note ?? null"
       [confirmLabel]="asked.confirm"
       [cancelLabel]="asked.cancel"
       (answer)="dialog.close($event)"
@@ -440,19 +415,21 @@
   }
 </ng-template>
 
-<ng-template #maxesSheet let-sheet>
-  @if (editing(); as program) {
-    @if (read(); as current) {
-      <app-house-program-maxes
-        [program]="program"
-        [today]="current.today"
-        (dirtyChange)="dirty = $event"
-        (busyChange)="sheetBusy.set($event)"
-        (savedSome)="markStale()"
-        (stale)="markStale()"
-        (closed)="maxesClosed($event, sheet)"
-      />
-    }
+<!-- The start sheet (CX20b1): the program it opened with keeps its lifts; the days line takes the newest read. -->
+<ng-template #startSheet let-sheet>
+  @if (startSheetFor(); as opened) {
+    <app-house-program-start
+      [program]="opened.program"
+      [today]="opened.today"
+      [days]="sheetDays()"
+      [weekStartsOn]="weekStartsOn()"
+      (dirtyChange)="dirty = $event"
+      (busyChange)="sheetBusy.set($event)"
+      (savedSome)="markStale()"
+      (stale)="markStale()"
+      (daysChanged)="daysChanged()"
+      (closed)="startSheetClosed($event, sheet)"
+    />
   }
 </ng-template>
 

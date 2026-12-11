@@ -50,8 +50,7 @@ h1 {
 .muted,
 .facts,
 .from-best,
-.later,
-.maxes-head {
+.later {
   color: var(--tb-muted);
 }
 .lede {
@@ -224,25 +223,12 @@ h1 {
   gap: var(--space-4);
   margin-block-start: var(--space-4);
 }
-.exercises li,
-.maxes li {
+.exercises li {
   font-variant-numeric: tabular-nums;
 }
 .main {
   color: var(--tb-muted);
   font-size: 0.875rem;
-}
-
-.maxes {
-  border-block-start: 1px solid var(--tb-line);
-  display: grid;
-  gap: var(--space-8);
-  justify-items: start;
-  padding-block-start: var(--space-16);
-}
-.maxes ul {
-  display: grid;
-  gap: var(--space-4);
 }
 
 .start {

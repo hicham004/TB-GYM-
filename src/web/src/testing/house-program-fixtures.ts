@@ -126,6 +126,11 @@ export function houseProgram(overrides: Partial<HouseProgramView> = {}): HousePr
     opensOn: null,
     lastStartDay: null,
     timesStarted: 3,
+    startDays: null,
+    // Started today, week 1's Day A and Day B fall on Sat 14 and Tue 17 Nov, the program's own days (CX20a6).
+    firstWeekDays: [HOUSE_TODAY, '2026-11-17'],
+    followsOwnDays: false,
+    daysNeeded: 2,
     ...overrides,
   };
 }
@@ -206,6 +211,8 @@ export function starterProgram(overrides: Partial<HouseProgramView> = {}): House
     runPosition: null,
     weeks: 3,
     sampleWeek: [session('Day A', 0), session('Day B', 2), session('Day C', 4)],
+    firstWeekDays: [HOUSE_TODAY, '2026-11-16', '2026-11-18'],
+    daysNeeded: 3,
     maxes: [],
     equipment: ['Dumbbell', 'Bodyweight'],
     ...overrides,
@@ -259,6 +266,8 @@ export function housePrograms(overrides: Partial<HouseProgramsView> = {}): House
     pass: null,
     running: null,
     programs: [starterProgram(), houseProgram(), secondBlock(), powerbuilding()],
+    startDaysOfferId: null,
+    finished: null,
     ...overrides,
   };
 }

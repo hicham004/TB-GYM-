@@ -2847,10 +2847,16 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   on Thursday", named "Start {program} on Thursday"), which follows on that day, stays on the shelf with the card
   followed and toasts "{program} starts on Thursday."; and under the Start here cards, while a gym's program stands
   there and none at home, "No home program yet. **I want one**", which keeps the ask and then reads "Thanks. TB Gym
-  has noted it.". A program's Start (trainee fix plan CX15) asks "Start {program}?",
-  with "You're over 45 and new to hard training. …" under it for a program worked out from maxes when the trainee's
-  birth date and how long they trained say so (the coded answer first, CX13c2), then the health self-check (§5 M2)
-  before anything is sent. `ui/icon.ts` keeps its glyphs for the
+  has noted it.". A program's Start opens the start sheet (trainee fix plan CX20b1), "Start {program}", in place of
+  CX15's question: the days a start today takes ("Your days: Thu and Sat", or "Its days if you start today: Mon and
+  Wed" with "Choose which days you train, at least {n}, and it follows them."), with a text "Change" that opens the
+  days question over it; the last day to start ("Start today, or any day until {day}: all {n} weeks then fit inside
+  your Pro."); for a program worked out from maxes "Your best lifts", T16b's paragraph and a box a lift; "You're over
+  45 and new to hard training. …" when the trainee's birth date and how long they trained say so (CX15, the coded
+  answer first, CX13c2); then "Start today" (filled) and "Not now". Each changed lift is saved under its key, then
+  the health self-check (§5 M2) before Start is sent. Under Pro a card worked out from maxes says "Weights worked out
+  from your best lifts." as on Free and on Max, with no list of maxes and no button for them, and shows Start where
+  only a max is missing. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -3865,7 +3871,17 @@ couldn't load. Try again.", "Try again", "Go to Today", "Open Today"; "This day 
 today instead", "Start on {day} instead"; "Written for a gym. No home program yet." and on the shelf "No home program
 yet.", each with "I want one", then "Thanks. TB Gym has noted it." ("This couldn't be saved. Try again." when not
 sent); "Day A" over a paid pick's moves; "Start with {starter}, free"; "See it on Programs"; "Get Pro"; Your answers'
-"Answer the questions"; the shelf's "Start on {weekday}" and its toast "{program} starts on {weekday}.".
+"Answer the questions"; the shelf's "Start on {weekday}" and its toast "{program} starts on {weekday}.". Since CX20b1
+the start sheet: "Start {program}"; "Your days: {days}"; "Its days if you start today: {days}"; "Choose which days you
+train, at least {n}, and it follows them."; "Change" ("Change your days"); "Start today, or any day until {day}: all
+{n} weeks then fit inside your Pro." ("…: its week then fits inside your Pro." for one week); "Start today: it is the
+last day all {n} weeks fit inside your Pro." ("…the last day its week fits…"); "Your best lifts"; "Your training max is
+the heaviest weight you could lift once with good form on a normal day, not your best ever. The program takes a
+percentage of it: with 100 kg, a set at 80% is 80 kg. Not sure? Type a little less. You can change it until you start.
+After that it holds for the whole block."; "Start today"; "Not now"; and on a card "You've started the most programs one
+day holds. Start the next one tomorrow.". Gone: "Start {program}?", "It runs {n} weeks, from today until …", "Start
+program", "Your maxes", "Type your maxes", "Change your maxes", "Save maxes", "Your maxes are saved." and "{lift}: not
+typed yet".
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

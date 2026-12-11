@@ -61,8 +61,8 @@ import {
  * TB Gym's programs page (notes plan N9c4, TRN-034; trainee fix plans CX16b and CX19b) in a real browser: a
  * self-directed trainee of the house reads the programs, the starter first under "Start here." on the hero, with
  * what each promises, how long it runs, whom it is for, what it needs and their week 1; on Free each card ends with Pro's price ("paying opens soon" while
- * asks are closed, or Get Pro to Membership); under a pass they type their own max and start a block, which
- * opens Training. TB Gym's starter is free on any plan (CX11b1): its card says Free and Start today, which follows it and
+ * asks are closed, or Get Pro to Membership); under a pass Start opens the start sheet (CX20b1), which names the days a
+ * start today takes and the last day to start, takes their own max and starts the block, which opens Training. TB Gym's starter is free on any plan (CX11b1): its card says Free and Start today, which follows it and
  * opens its first session's page, then how many sessions are done and the next one to open. A trainee this phone has not
  * seen answer the health self-check before a program starts (CX15); the others keep its date. No check reads today's
  * date: every day on the page is the read's, and the far-zone project runs these in Kiritimati.
@@ -165,6 +165,8 @@ interface Scene {
   starter: StarterView;
   /** Each "I want one" sent (CX13c2). */
   homeAsks: number;
+  /** Each answers' write the start sheet's days question sent (CX20b1). */
+  readonly answers: { days: string[]; version: number }[];
 }
 
 async function session(page: Page, options: Options = {}): Promise<Scene> {
@@ -178,6 +180,7 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
     stops: [],
     starter: options.starter ?? starterView(),
     homeAsks: 0,
+    answers: [],
   };
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -250,6 +253,23 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
             json(route, 200, firstRunView({ due: false, ended: true, ...options.firstRun })),
         }
       : {}),
+    // The days question over the start sheet (CX20b1): the answers as they stand, the profile answered.
+    'PUT /api/client-profile/me/answers': (route) => {
+      const body = route.request().postDataJSON() as { days: string[]; version: number };
+      scene.answers.push(body);
+      const { version, ...answers } = body;
+      return json(
+        route,
+        200,
+        finishedProfile({
+          ...options.profile,
+          selfDirected: options.selfDirected ?? true,
+          coachedByTheHouse: options.coachedByTheHouse ?? false,
+          answers: answers as never,
+          version: version + 1,
+        }),
+      );
+    },
     'POST /api/client-profile/me/home-program': (route) => {
       scene.homeAsks++;
       return route.fulfill({ status: 204 });
@@ -335,6 +355,9 @@ async function expectNoAxeViolations(page: Page) {
 
 /** A program's card, found by its listing. */
 const card = (page: Page, listingId: string) => page.locator(`[data-program="${listingId}"]`);
+/** The start sheet (CX20b1), titled "Start {program}". */
+const startSheet = (page: Page, name = 'Strength Base 1') =>
+  page.getByRole('dialog', { name: `Start ${name}` });
 
 /**
  * Each write came after an antiforgery read of its own, since the write before it, as a write after
@@ -850,7 +873,7 @@ test.describe('under a Pro+ pass', () => {
   test.use({ allowedConsoleErrors: { patterns: [/status of 400 .*\/api\/strength\/me\/maxes/] } });
 
   for (const [width, height] of SIZES) {
-    test(`at ${width}px the trainee types their max, then starts block 1 and lands on Training`, async ({
+    test(`at ${width}px the trainee types their max in the start sheet, then starts block 1 and lands on Training`, async ({
       page,
     }) => {
       const scene = await openPrograms(page, width, height, {
@@ -870,9 +893,13 @@ test.describe('under a Pro+ pass', () => {
 
       await expect(page.locator('[data-pass] .pass-title')).toHaveText('Pro until Fri 11 Dec');
       const first = card(page, BASE_1_LISTING);
-      await expect(first.locator('[data-refusal]')).toHaveText(
-        'Type your max for Back squat first, in kg: this program works its weights out from it.',
+      // A max missing still offers Start, with its last day (E25): the start sheet is where the max is typed.
+      const start = first.getByRole('button', { name: 'Start Strength Base 1' });
+      await expect(start).toBeVisible();
+      await expect(first.locator('[data-last-start]')).toHaveText(
+        'Last day to start it under this plan: Fri 27 Nov',
       );
+      await expect(first.locator('[data-refusal]')).toHaveCount(0);
       expect(scene.calls).toContain('GET /api/auth/csrf');
       forgetLoadCalls(scene);
       // Block 1 stands in block 2's way: one line, not a card with a refusal.
@@ -882,51 +909,12 @@ test.describe('under a Pro+ pass', () => {
       await expect(card(page, POWER_LISTING).locator('[data-refusal]')).toHaveText(
         'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
       );
-      await expect(first.locator('[data-start-program]')).toHaveCount(0);
-      // Under Pro the maxes stay a list, and no price shows.
-      await expect(first.locator('[data-max]')).toHaveText('Back squat: not typed yet');
-      await expect(page.locator('[data-from-best], [data-price-line]')).toHaveCount(0);
-
-      await first.getByRole('button', { name: 'Type your maxes, for Strength Base 1' }).click();
-      const sheet = page.getByRole('dialog', { name: 'Your maxes' });
-      await expect(sheet).toContainText(
-        'Your training max: the weight the program’s percentages read. In kg for this program.',
+      await expect(card(page, POWER_LISTING).locator('[data-start-program]')).toHaveCount(0);
+      // Under Pro as on Free and on Max: one line, no list of maxes, no button to type them, and no price.
+      await expect(first.locator('[data-from-best]')).toHaveText(
+        'Weights worked out from your best lifts.',
       );
-      const box = sheet.getByLabel('Back squat');
-      await expect(box).toHaveAttribute('inputmode', 'decimal');
-      await expect(sheet.locator('.unit')).toHaveText(['kg']);
-      await box.fill('501');
-      await sheet.getByRole('button', { name: 'Save maxes' }).click();
-      await expect(sheet).toContainText(
-        'Enter a max above 0 and at most 500 kg (1,100 lb), with two decimals at most.',
-      );
-      expect(scene.maxes).toEqual([]);
-      await expectNoAxeViolations(page);
-      await page.screenshot({ path: test.info().outputPath(`n9c4-maxes-sheet-${width}.png`) });
-
-      await box.fill('499');
-      await sheet.getByRole('button', { name: 'Save maxes' }).click();
-      await expect(sheet).toContainText(
-        'Enter a max above 0 and at most 500 kg, with two decimals at most.',
-      );
-      await box.fill('140');
-      await sheet.getByRole('button', { name: 'Save maxes' }).click();
-      await expect(sheet).toHaveCount(0);
-      expect(scene.maxes).toEqual([
-        { exerciseId: SQUAT_ID, value: 499, unit: 'Kilogram' },
-        { exerciseId: SQUAT_ID, value: 140, unit: 'Kilogram' },
-      ]);
-
-      // The page read again: the max is on record and block 1 can start.
-      await expect(first.locator('[data-max]')).toHaveText('Back squat: 140 kg, typed Sat 14 Nov');
-      const start = first.getByRole('button', { name: 'Start Strength Base 1' });
-      await expect(start).toBeVisible();
-      await expect(first.locator('[data-last-start]')).toHaveText(
-        'Last day to start it under this plan: Fri 27 Nov',
-      );
-      await expect(
-        first.getByRole('button', { name: 'Change your maxes, for Strength Base 1' }),
-      ).toBeVisible();
+      await expect(page.locator('[data-max], [data-type-maxes], [data-price-line]')).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
       await expectNoAxeViolations(page);
       await page.screenshot({
@@ -935,23 +923,87 @@ test.describe('under a Pro+ pass', () => {
       });
 
       await start.click();
-      const question = page.getByRole('dialog', { name: 'Start Strength Base 1?' });
-      await expect(question).toContainText(
-        'It runs 2 weeks, from today until Fri 27 Nov. One program at a time: TB Gym’s other programs wait until it ends.',
+      const sheet = startSheet(page);
+      await expect(sheet.locator('[data-days-line]')).toHaveText(
+        'Its days if you start today: Sat and Tue',
       );
+      await expect(sheet.locator('[data-days-sentence]')).toHaveText(
+        'Choose which days you train, at least 2, and it follows them.',
+      );
+      await expect(sheet.getByRole('button', { name: 'Change your days' })).toBeVisible();
+      await expect(sheet.locator('[data-last-start-line]')).toHaveText(
+        'Start today, or any day until Fri 27 Nov: all 2 weeks then fit inside your Pro.',
+      );
+      await expect(sheet.getByRole('heading', { name: 'Your best lifts' })).toBeVisible();
+      await expect(sheet.locator('[data-training-max-words]')).toHaveText(
+        'Your training max is the heaviest weight you could lift once with good form on a normal day, not your best ever. The program takes a percentage of it: with 100 kg, a set at 80% is 80 kg. Not sure? Type a little less. You can change it until you start. After that it holds for the whole block.',
+      );
+      const box = sheet.getByLabel('Back squat');
+      await expect(box).toHaveValue('');
+      await expect(box).toHaveAttribute('inputmode', 'decimal');
+      await expect(sheet.locator('.unit')).toHaveText(['kg']);
+      await expect(sheet).toContainText('Not typed yet.');
+      await expect(sheet).not.toContainText('One program at a time');
+      await expectNoHorizontalOverflow(page);
       await expectNoAxeViolations(page);
-      await question.getByRole('button', { name: 'Start program' }).click();
+      await page.screenshot({ path: test.info().outputPath(`cx20b1-start-sheet-${width}.png`) });
 
+      // An empty box stops Start today, then a wrong one, before anything is sent.
+      const sentence =
+        'Enter a max above 0 and at most 500 kg (1,100 lb), with two decimals at most.';
+      await sheet.getByRole('button', { name: 'Start today' }).click();
+      await expect(sheet.locator(`[data-max="${SQUAT_ID}"]`)).toContainText(sentence);
+      await expect(sheet.locator('app-form-summary')).toContainText('Check the max marked above.');
+      await expect(box).toBeFocused();
+      await box.fill('501');
+      await sheet.getByRole('button', { name: 'Start today' }).click();
+      await expect(sheet.locator(`[data-max="${SQUAT_ID}"]`)).toContainText(sentence);
+      expect(scene.maxes).toEqual([]);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx20b1-start-sheet-wrong-${width}.png`),
+      });
+
+      // The server refuses 499: its words under the box, and nothing starts.
+      await box.fill('499');
+      await sheet.getByRole('button', { name: 'Start today' }).click();
+      await expect(sheet.locator(`[data-max="${SQUAT_ID}"]`)).toContainText(
+        'Enter a max above 0 and at most 500 kg, with two decimals at most.',
+      );
+      expect(scene.starts).toEqual([]);
+      await expect(sheet).toBeVisible();
+
+      await box.fill('140');
+      await sheet.getByRole('button', { name: 'Start today' }).click();
       await expect(page).toHaveURL(/\/training\/program$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Training' })).toBeVisible();
       await expect(
         page.getByText('Strength Base 1 started. Its sessions are on Today and Training.'),
       ).toBeVisible();
+      expect(scene.maxes).toEqual([
+        {
+          exerciseId: SQUAT_ID,
+          value: 499,
+          unit: 'Kilogram',
+          idempotencyKey: expect.stringMatching(UUID),
+        },
+        {
+          exerciseId: SQUAT_ID,
+          value: 140,
+          unit: 'Kilogram',
+          idempotencyKey: expect.stringMatching(UUID),
+        },
+      ]);
+      // One key a lift and a number: 140 is a new payload, so a new key.
+      const [refusedKey, savedKey] = scene.maxes.map(
+        (max) => (max as unknown as { idempotencyKey: string }).idempotencyKey,
+      );
+      expect(savedKey).not.toBe(refusedKey);
       expect(scene.starts).toEqual([
         { templateVersionId: houseProgram().templateVersionId, idempotencyKey: expect.any(String) },
       ]);
       expect((scene.starts[0] as { idempotencyKey: string }).idempotencyKey).toMatch(UUID);
-      // Two max saves and the Start: three writes, each after a token of its own.
+      // Two max writes and the Start: three writes, each after a token of its own.
       expect(scene.calls.filter((call) => call.startsWith('POST '))).toHaveLength(3);
       expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
     });
@@ -1407,10 +1459,7 @@ test.describe('a Start the server refuses', () => {
     });
 
     await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
-    await page
-      .getByRole('dialog', { name: 'Start Strength Base 1?' })
-      .getByRole('button', { name: 'Start program' })
-      .click();
+    await startSheet(page).getByRole('button', { name: 'Start today' }).click();
 
     const notice = page.locator('[data-notice]');
     await expect(notice).toHaveText(
@@ -1456,10 +1505,7 @@ test.describe('a Start the server refuses', () => {
     forgetLoadCalls(scene);
 
     await first.getByRole('button', { name: 'Start Strength Base 1' }).click();
-    await page
-      .getByRole('dialog', { name: 'Start Strength Base 1?' })
-      .getByRole('button', { name: 'Start program' })
-      .click();
+    await startSheet(page).getByRole('button', { name: 'Start today' }).click();
 
     const notice = page.locator('[data-notice]');
     await expect(notice).toHaveText(
@@ -1539,12 +1585,12 @@ test('at 390px the page and its sheet follow dark mode and stay on the screen at
     fullPage: true,
   });
 
-  await first.getByRole('button', { name: 'Type your maxes, for Strength Base 1' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Your maxes' });
+  await first.getByRole('button', { name: 'Start Strength Base 1' }).click();
+  const sheet = startSheet(page);
   await expect(sheet.getByLabel('Back squat')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
-  await page.screenshot({ path: test.info().outputPath('n9c4-maxes-390-dark-200.png') });
+  await page.screenshot({ path: test.info().outputPath('cx20b1-start-sheet-390-dark-200.png') });
 });
 
 test.describe('the health self-check before a program starts (CX15)', () => {
@@ -1556,13 +1602,10 @@ test.describe('the health self-check before a program starts (CX15)', () => {
   const OVER_45 =
     'You’re over 45 and new to hard training. A check with a doctor or a qualified exercise professional is wise before this program.';
 
-  /** Under Pro with the max typed: Start's question, then Start program, which opens the self-check. */
+  /** Under Pro with the max typed: the start sheet, then Start today, which opens the self-check. */
   async function startBlockOne(page: Page): Promise<void> {
     await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
-    await page
-      .getByRole('dialog', { name: 'Start Strength Base 1?' })
-      .getByRole('button', { name: 'Start program' })
-      .click();
+    await startSheet(page).getByRole('button', { name: 'Start today' }).click();
     await expect(healthSheet(page)).toBeVisible();
   }
 
@@ -1577,14 +1620,12 @@ test.describe('the health self-check before a program starts (CX15)', () => {
     forgetLoadCalls(scene);
 
     await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
-    const question = page.getByRole('dialog', { name: 'Start Strength Base 1?' });
-    await expect(question.locator('.message')).toHaveText([
-      'It runs 2 weeks, from today until Fri 27 Nov. One program at a time: TB Gym’s other programs wait until it ends.',
-      OVER_45,
-    ]);
+    const question = startSheet(page);
+    // The over-45 line stands in the start sheet, above its buttons (CX20b1).
+    await expect(question.locator('[data-over-45]')).toHaveText(OVER_45);
     await expectNoAxeViolations(page);
     await page.screenshot({ path: test.info().outputPath('cx15-question-over-45-390.png') });
-    await question.getByRole('button', { name: 'Start program' }).click();
+    await question.getByRole('button', { name: 'Start today' }).click();
 
     const sheet = healthSheet(page);
     await expect(sheet).toContainText('Three questions. Only the date stays on this phone.');
@@ -1700,12 +1741,214 @@ test.describe('the health self-check before a program starts (CX15)', () => {
       asksHealthCheck: true,
     });
     await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
-    await page
-      .getByRole('dialog', { name: 'Start Strength Base 1?' })
-      .getByRole('button', { name: 'Start program' })
-      .click();
+    await expect(startSheet(page).locator('[data-over-45]')).toHaveCount(0);
+    await startSheet(page).getByRole('button', { name: 'Start today' }).click();
     await expect(page).toHaveURL(/\/training\/program$/);
     expect(scene.starts).toHaveLength(1);
     await expect(healthSheet(page)).toHaveCount(0);
+  });
+});
+
+test.describe('the start sheet (CX20b1)', () => {
+  // A Start the server refuses (409) is logged by the browser.
+  test.use({
+    allowedConsoleErrors: {
+      patterns: [/status of 409 .*\/api\/training\/me\/house-programs\/.*\/start/],
+    },
+  });
+
+  /** Under Pro with the max typed; once the trainee chose their days, week 1 falls on them (CX20a6). */
+  const daysRead = (current: Scene): HouseProgramsView => {
+    const read = passRead(140);
+    if (current.answers.length === 0) return read;
+    return {
+      ...read,
+      programs: read.programs.map((program, index) =>
+        index === 0
+          ? {
+              ...program,
+              firstWeekDays: ['2026-11-19', '2026-11-21', '2026-11-26'],
+              followsOwnDays: true,
+            }
+          : program,
+      ),
+    };
+  };
+  /** A count of days and no weekdays: only weekdays place a program, so the sheet offers to choose them. */
+  const countOnly = {
+    answers: {
+      experience: 'UnderAYear',
+      place: null,
+      days: [],
+      daysPerWeek: 2,
+      daysPerWeekNotSure: false,
+      goal: 'BuildMuscle',
+    },
+    version: 3,
+  } satisfies Options['profile'];
+
+  /** Tabs forward until `target` has focus, as a keyboard reaches it; fails past `most` presses. */
+  async function tabTo(page: Page, target: ReturnType<Page['locator']>, most = 20): Promise<void> {
+    for (let press = 0; press < most; press++) {
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused();
+  }
+
+  test('at 390px by keyboard, the days question opens over the sheet, saves Thu and Sat, and the line follows with the typed number kept', async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, 390, 844, { programs: daysRead, profile: countOnly });
+    forgetLoadCalls(scene);
+
+    await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
+    const sheet = startSheet(page);
+    const box = sheet.getByLabel('Back squat');
+    await box.fill('145');
+    const change = sheet.getByRole('button', { name: 'Change your days' });
+    await tabTo(page, change);
+    await page.keyboard.press('Enter');
+
+    const question = page.getByRole('dialog', { name: 'Which days suit you?' });
+    await expect(question).toBeVisible();
+    await expect(sheet).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b1-days-question-390.png') });
+
+    // The bar is one tab stop (Monday first, the house's week with no first run read); the arrows move along it.
+    await tabTo(page, question.locator('button.letter[data-day="Monday"]'));
+    for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight');
+    await expect(question.locator('button.letter[data-day="Thursday"]')).toBeFocused();
+    await page.keyboard.press('Space');
+    for (let step = 0; step < 2; step++) await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    await expect(question.locator('button.letter[aria-pressed="true"]')).toHaveCount(2);
+    await tabTo(page, question.getByRole('button', { name: 'Save' }));
+    await page.keyboard.press('Enter');
+
+    await expect(question).toHaveCount(0);
+    await expect(change).toBeFocused();
+    await expect(page.getByText('Your answer was saved.')).toBeVisible();
+    await expect(sheet.locator('[data-days-line]')).toHaveText('Your days: Thu and Sat');
+    await expect(sheet.locator('[data-days-sentence]')).toHaveCount(0);
+    await expect(box).toHaveValue('145');
+    expect(scene.answers).toEqual([
+      expect.objectContaining({ days: ['Thursday', 'Saturday'], version: 3 }),
+    ]);
+    expect(scene.reads).toBe(2);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b1-days-followed-390.png') });
+
+    await tabTo(page, sheet.getByRole('button', { name: 'Start today' }));
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/training\/program$/);
+    expect(scene.maxes).toEqual([
+      {
+        exerciseId: SQUAT_ID,
+        value: 145,
+        unit: 'Kilogram',
+        idempotencyKey: expect.stringMatching(UUID),
+      },
+    ]);
+    expect(scene.starts).toHaveLength(1);
+    expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
+  });
+
+  test('at 390px by keyboard from the card: Change, the box, Not now and Start today; Escape asks once a number is typed; Enter starts', async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, 390, 844, {
+      programs: (current) => passRead(current.squat),
+    });
+
+    const start = card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' });
+    await tabTo(page, start, 60);
+    await page.keyboard.press('Enter');
+    const sheet = startSheet(page);
+    await expect(sheet).toBeVisible();
+
+    const met: string[] = [];
+    for (let press = 0; press < 5; press++) {
+      await page.keyboard.press('Tab');
+      met.push(
+        await page.evaluate(() => {
+          const focused = document.activeElement as HTMLInputElement | null;
+          if (!focused) return '';
+          const label = focused.labels?.[0]?.textContent ?? focused.textContent ?? '';
+          return (focused.getAttribute('aria-label') ?? label).replace(/\s+/g, ' ').trim();
+        }),
+      );
+    }
+    // The kit's order: the header's Close, then the sheet's own, its footer's Not now before Start today.
+    expect(met).toEqual(['Close', 'Change your days', 'Back squat', 'Not now', 'Start today']);
+
+    const box = sheet.getByLabel('Back squat');
+    await box.focus();
+    await page.keyboard.type('140');
+    await page.keyboard.press('Escape');
+    const leave = page.getByRole('dialog', { name: 'Discard what you typed?' });
+    await expect(leave).toBeVisible();
+    await leave.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(leave).toHaveCount(0);
+    await expect(box).toHaveValue('140');
+    await page.screenshot({ path: test.info().outputPath('cx20b1-start-sheet-keyboard-390.png') });
+
+    await box.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/training\/program$/);
+    expect(scene.maxes).toHaveLength(1);
+    expect(scene.starts).toHaveLength(1);
+  });
+
+  test('at 360px with 200% text in dark, the sheet and the days question over it wrap inside the screen', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openPrograms(page, 360, 780, { programs: () => passRead(null), profile: countOnly });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+    await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
+    const sheet = startSheet(page);
+    await expect(sheet.getByLabel('Back squat')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b1-start-sheet-360-dark-200.png') });
+    await sheet.getByRole('button', { name: 'Start today' }).scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: test.info().outputPath('cx20b1-start-sheet-360-dark-200-foot.png'),
+    });
+
+    await sheet.getByRole('button', { name: 'Change your days' }).click();
+    const question = page.getByRole('dialog', { name: 'Which days suit you?' });
+    await expect(question.locator('button.letter')).toHaveCount(7);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx20b1-days-question-360-dark-200.png'),
+    });
+  });
+
+  test('at 390px a refused Start says the server’s words under the card once the sheet closed', async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, 390, 844, {
+      programs: () => passRead(140),
+      start: () => ({
+        status: 409,
+        body: { code: 'house_program_unit', message: 'The server’s words.' },
+      }),
+    });
+
+    await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
+    await startSheet(page).getByRole('button', { name: 'Start today' }).click();
+    await expect(card(page, BASE_1_LISTING).locator('[data-start-problem]')).toHaveText(
+      'This program mixes kg and lb, so it can’t be started until TB Gym puts it in one unit.',
+    );
+    await expect(startSheet(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/training\/house-programs$/);
+    expect(scene.starts).toHaveLength(1);
+    await expectNoAxeViolations(page);
   });
 });

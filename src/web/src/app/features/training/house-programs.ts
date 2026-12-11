@@ -21,7 +21,6 @@ import { ApiClient } from '../../core/api/api-client';
 import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import { HOUSE_COACH_PHOTO_SOURCE } from '../../core/house/house-coach-photo';
 import { HouseCoachStore } from '../../core/house/house-coach.store';
-import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { houseTierName } from '../../core/i18n/house-tier-names';
 import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
@@ -39,18 +38,15 @@ import { AnswersApi } from '../answers/answers-api';
 import type { FirstRun } from '../answers/answers.models';
 import { HomeAsk } from '../answers/home-ask';
 import { byCoach } from '../house/house-coach-card';
-import { HealthCheck } from './health-check';
-import { overFortyFiveLine, overFortyFiveWords } from './health-check.models';
-import { HouseProgramMaxes } from './house-program-maxes-sheet';
+import { HouseProgramStart } from './house-program-start';
+import { HouseProgramStartSheet } from './house-program-start-sheet';
 import { HouseProgramsApi } from './house-programs-api';
 import {
-  allMaxesTyped,
   coachedOnMax,
   equipmentLine,
   factsLine,
   homeAskShown,
   laterBlock,
-  maxDetail,
   priceLine,
   programDay,
   refusalWords,
@@ -60,8 +56,7 @@ import {
   shelfHomeLead,
   startHerePrograms,
   starterStartDay,
-  startQuestion,
-  startRefusal,
+  startOffered,
   suitsShown,
   trainingClosed,
   type HouseProgram,
@@ -77,7 +72,6 @@ import {
   type Starter,
   type StarterRefusal,
 } from './starter.models';
-import { IntentIdempotencyKey } from './training-assignment-state';
 
 type PageState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
 
@@ -92,8 +86,8 @@ interface MaxRead {
  * and CX19b): under Pro the pass first (and when it ends), then on Free and under Pro the programs to start here
  * under "Start here.", drawn on Today's hero; then each program the house offers with what it promises, how long
  * it runs, on how many days and for how long a session, whom it is for, what it needs, its sample week and the
- * maxes it reads, and Start. The page draws the read's order and sorts nothing. The trainee
- * types their own maxes in a sheet. On Free nothing stands above the programs but an ask already waiting on TB
+ * maxes it reads, and Start. The page draws the read's order and sorts nothing. Start opens the start sheet (CX20b1),
+ * where the trainee reads the days and the last day to start and types their own maxes. On Free nothing stands above the programs but an ask already waiting on TB
  * Gym, and each card ends with what Pro costs ("paying opens soon" while asks are closed, the coachless plan's
  * default 5). A run's later block whose block before stands in its way is one line. The server decides what may
  * start and refuses the rest (N9c3); this page says why in the house's words, and every day it shows comes from
@@ -110,7 +104,7 @@ interface MaxRead {
     ButtonLink,
     EmptyState,
     HomeAsk,
-    HouseProgramMaxes,
+    HouseProgramStartSheet,
     NgTemplateOutlet,
     RouterLink,
     Skeleton,
@@ -129,8 +123,6 @@ export class HousePrograms extends GuardedSheets {
   /** The first run's read (CX13a), for the start-here card's day and the home ask (CX13c item 11). */
   private readonly answers = inject(AnswersApi);
   private readonly self = inject(ClientSelfStore);
-  /** The client's day in one place, which the dock's plate reads (UI plan R7.2a). */
-  private readonly days = inject(ClientDayStore);
   /** The coach, read once for every client page that names them and the dock (UI plan R7.1c). */
   private readonly coaches = inject(ClientCoachStore);
   /** TB Gym's coach card, read once per space and session (CX19c): the lede and each card name them. */
@@ -142,17 +134,15 @@ export class HousePrograms extends GuardedSheets {
   private readonly locale = inject(LOCALE_ID);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-  /** The health self-check, asked after Start's question and before the start is sent (CX15). */
-  private readonly healthCheck = inject(HealthCheck);
+  /** What follows the start sheet: the health self-check (CX15), the token and Start under its key (CX20b1). */
+  private readonly programStart = inject(HouseProgramStart);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly noticeLine = viewChild<ElementRef<HTMLElement>>('notice');
-  private readonly maxesSheet = viewChild.required<TemplateRef<unknown>>('maxesSheet');
-  /** Start's question and Stop's, one kit dialog. */
+  private readonly startSheet = viewChild.required<TemplateRef<unknown>>('startSheet');
+  /** The starter's Stop question, a kit dialog. */
   private readonly startDialog = viewChild.required<TemplateRef<unknown>>('startDialog');
   private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmTemplate');
-  /** One key per Start pressed: a retry of the same press sends it again, so one program starts. */
-  private readonly intent = new IntentIdempotencyKey();
   private loadedTenantId: string | null = null;
   private destroyed = false;
   /** A lift was saved, or the sheet said the page is out of date: the list reads again once it closes. */
@@ -164,7 +154,6 @@ export class HousePrograms extends GuardedSheets {
   /** The tiers as the page names them (Q3, trainee plan CX03a): from the one source, never typed here. */
   protected readonly proName = houseTierName('ProPlus');
   protected readonly maxName = houseTierName('Max');
-  protected readonly startCancel = $localize`Not now`;
   /** The coach's first name while the house names one (CX19c), and the photo the build carries, if any. */
   protected readonly coachName = computed(() => this.houseCoach.card()?.firstName ?? null);
   protected readonly coachPhoto = inject(HOUSE_COACH_PHOTO_SOURCE);
@@ -193,7 +182,7 @@ export class HousePrograms extends GuardedSheets {
   private readonly waitingForCoach = signal(false);
   /** The program whose Start is on its way. */
   protected readonly starting = signal<string | null>(null);
-  /** Start's question or the self-check after it is open: a second press opens no second one. */
+  /** The start sheet or the self-check after it is open: a second press opens no second one. */
   private confirming = false;
   protected readonly startProblem = signal<{ listingId: string; message: string } | null>(null);
   /** The start-here program whose follow or stop is on its way (CX11b1). */
@@ -202,17 +191,28 @@ export class HousePrograms extends GuardedSheets {
   private confirmingStop = false;
   /** Said above the list after a Start found it out of date, once the list was read again. */
   protected readonly notice = signal<string | null>(null);
+  /** The starter's Stop question. */
   protected readonly question = signal<{
     title: string;
     message: string;
-    /** The over-45 line under Start's question (CX15), or none. */
-    note?: string | null;
     confirm: string;
     cancel: string;
   } | null>(null);
-  /** The program whose maxes the sheet types. */
-  protected readonly editing = signal<HouseProgram | null>(null);
+  /** The program the start sheet opened with, and the house's day it was read on (CX20b1). */
+  protected readonly startSheetFor = signal<{ program: HouseProgram; today: string } | null>(null);
   protected readonly sheetBusy = signal(false);
+  /**
+   * The newest read's days for the program the start sheet holds: after a change of days the line follows the read
+   * again, and a read that fails leaves it out, since it would say the old days.
+   */
+  protected readonly sheetDays = computed(() => {
+    const opened = this.startSheetFor();
+    const read = this.read();
+    if (!opened || !read) return null;
+    return read.programs.find((program) => program.listingId === opened.program.listingId) ?? null;
+  });
+  /** The house week's first day from the first run's read, which orders the days question's letters. */
+  protected readonly weekStartsOn = computed(() => this.firstRun()?.weekStartsOn ?? null);
 
   protected readonly closedWords = computed(() => ownTrainingClosedWords(''));
   private readonly context = computed<RefusalContext | null>(() => {
@@ -278,8 +278,8 @@ export class HousePrograms extends GuardedSheets {
       facts: factsLine(program),
       suits: suitsShown(program),
       needs: equipmentLine(program),
-      // With no Pro plan (Free, Max) the maxes are no list to type: one sentence says the weights come from them.
-      fromBest: read.pass === null && program.maxes.length > 0,
+      // The maxes are typed in the start sheet (the lead's call L182): one sentence says the weights come from them.
+      fromBest: program.maxes.length > 0,
       getProName: $localize`Get ${this.proName}:tier:, to start ${program.name}:program:`,
       sessions: program.sampleWeek.map((session, index) => ({
         key: `${index}:${session.name}`,
@@ -291,13 +291,8 @@ export class HousePrograms extends GuardedSheets {
           main: exercise.isMainLift,
         })),
       })),
-      maxes: program.maxes.map((max) => ({
-        exerciseId: max.exerciseId,
-        name: max.exerciseName,
-        detail: maxDetail(max, read.today, this.locale),
-      })),
-      // Typing a max is for a program, which needs a pass: on Free the server refuses it (N9c3).
-      typing: this.typingButton(program, read),
+      // Under Pro, Start opens the start sheet where it can start or a max is all that is missing (E25).
+      startOffered: startOffered(program),
       refusal: program.refusal === null ? null : refusalWords(program.refusal, program, context),
       lastStart: program.lastStartDay ? this.day(program.lastStartDay) : null,
       // A start-here card's foot, from the starter's read (CX11b1), on the first run's day (CX13c); drawn on Start
@@ -422,66 +417,70 @@ export class HousePrograms extends GuardedSheets {
   }
 
   /**
-   * The press on Start: asks once, with the over-45 line for a program worked out from maxes, then the health
-   * self-check (CX15), then starts it from the house's day and opens Training. The question and the self-check are
-   * asked before the lane is taken, and a second press opens neither again until both have answered.
+   * The press on Start (CX20b1): opens the start sheet, titled "Start {program}", which names the days and the last day
+   * to start and takes the maxes; then `HouseProgramStart` asks the health self-check (CX15), starts the version read
+   * from the house's day under its key and tells the day's store, and the page says so and opens Training. A second
+   * press opens nothing until the sheet and the self-check have answered.
    */
   protected async start(program: HouseProgram): Promise<void> {
     const read = this.read();
-    // Asked before the lane is taken: a second run in the lane would cancel the first.
     if (!read || this.confirming || this.starting() !== null) return;
     this.confirming = true;
+    let go = false;
     try {
-      const words = startQuestion(program, read.today, this.locale);
-      const note = await this.overFortyFive(program, read.today);
-      this.question.set({
-        ...words,
-        note,
-        confirm: $localize`Start program`,
-        cancel: this.startCancel,
-      });
-      const dialog = this.dialogs.open<boolean>(this.startDialog(), {
-        title: words.title,
-        closeLabel: $localize`Close`,
-      });
-      if ((await firstValueFrom(dialog.closed)) !== true) return;
-      // Closed, the self-check sends nothing and Start works again.
-      if (!(await this.healthCheck.ask({ until: this.destroyRef }))) return;
+      this.startSheetFor.set({ program, today: read.today });
+      this.rereadOnClose = false;
+      this.sheetBusy.set(false);
+      const sheet = this.show<boolean>(
+        this.startSheet(),
+        $localize`Start ${program.name}:program:`,
+      );
+      go = (await firstValueFrom(sheet.closed)) === true;
+    } finally {
+      this.sheetBusy.set(false);
+      if (!go) this.confirming = false;
+    }
+    if (!go) {
+      this.readAfterSheet();
+      return;
+    }
+
+    try {
+      await this.startNow(program, read);
     } finally {
       this.confirming = false;
     }
+  }
 
-    await this.scope.run('start', async (owner) => {
+  /** The start once the sheet said "Start today": the self-check, then Start, in the page's lane. */
+  private startNow(program: HouseProgram, read: HouseProgramsRead): Promise<void> {
+    return this.scope.run('start', async (owner) => {
       this.starting.set(program.listingId);
       this.startProblem.set(null);
       this.notice.set(null);
-      const payload = {
-        listingId: program.listingId,
-        templateVersionId: program.templateVersionId,
-      };
-      const idempotencyKey = this.intent.forPayload(payload);
       try {
-        await owner.wait(this.csrf.refresh());
-        const started = await owner.wait(
-          firstValueFrom(
-            this.api.start(program.listingId, {
-              templateVersionId: program.templateVersionId,
-              idempotencyKey,
-            }),
+        const outcome = await owner.wait(
+          this.programStart.start(
+            program,
+            () => this.contextOf(this.read() ?? read),
+            this.destroyRef,
           ),
         );
-        this.intent.complete();
-        this.days.changed();
-        this.toast.show(
-          $localize`${started.name || program.name}:program: started. Its sessions are on Today and Training.`,
-          { tone: 'success' },
-        );
-        await this.router.navigate(['/training/program']);
-      } catch (error) {
-        if (!owner.current) return;
-        const refused = startRefusal(error, program, this.contextOf(this.read() ?? read));
-        if (refused.newKey) this.intent.complete();
+        if (outcome.kind === 'started') {
+          this.toast.show(
+            $localize`${outcome.started.name || program.name}:program: started. Its sessions are on Today and Training.`,
+            { tone: 'success' },
+          );
+          await this.router.navigate(['/training/program']);
+          return;
+        }
+        if (outcome.kind === 'closed') {
+          this.readAfterSheet();
+          return;
+        }
+        const refused = outcome.refusal;
         if (refused.stale) {
+          this.rereadOnClose = false;
           this.notice.set(refused.message);
           this.starting.set(null);
           await this.load(true);
@@ -489,28 +488,11 @@ export class HousePrograms extends GuardedSheets {
           return;
         }
         this.startProblem.set({ listingId: program.listingId, message: refused.message });
+        this.readAfterSheet();
       } finally {
         if (owner.current) this.starting.set(null);
       }
     });
-  }
-
-  /**
-   * The over-45 line under Start's question (CX15, plan-final 3.10): for a trainee the self-check asks, a program worked
-   * out from maxes, and the profile's birth date and how long they trained, the coded answer before T4b's words (the
-   * rule's one place, CX13c); none otherwise, or when the profile cannot be read.
-   */
-  private async overFortyFive(program: HouseProgram, today: string): Promise<string | null> {
-    if (program.maxes.length === 0) return null;
-    const profile = await this.self.read().catch(() => null);
-    if (voiceOf(profile) !== 'trainee') return null;
-    const history = {
-      experience: profile?.answers?.experience ?? null,
-      trainingBackground: profile?.trainingBackground ?? null,
-    };
-    return overFortyFiveLine(profile?.birthDate, history, today, true)
-      ? overFortyFiveWords()
-      : null;
   }
 
   /**
@@ -615,27 +597,26 @@ export class HousePrograms extends GuardedSheets {
     this.startProblem.set({ listingId: program.listingId, message: refused.message });
   }
 
-  protected typeMaxes(program: HouseProgram): void {
-    this.editing.set(program);
-    this.rereadOnClose = false;
-    this.sheetBusy.set(false);
-    const sheet = this.show(this.maxesSheet(), $localize`Your maxes`);
-    sheet.closed.subscribe(() => {
-      this.sheetBusy.set(false);
-      if (this.rereadOnClose && !this.destroyed) {
-        this.rereadOnClose = false;
-        void this.load(true).then(() => this.keepFocus());
-      }
-    });
-  }
-
-  /** The maxes sheet closed: saved, it says so; closed with typing, it asks first. */
-  protected maxesClosed(saved: true | null, sheet: Closable): void {
-    if (saved) {
-      this.done(sheet, $localize`Your maxes are saved.`);
+  /** The start sheet closed: "Start today" goes on to the start; Not now with numbers typed asks first. */
+  protected startSheetClosed(go: true | null, sheet: Closable): void {
+    if (go) {
+      this.dirty = false;
+      sheet.close(true);
       return;
     }
     void this.closeAsking(sheet);
+  }
+
+  /** The trainee's days changed in the start sheet: the list is read again quietly, and the days line follows it. */
+  protected daysChanged(): void {
+    void this.load(true);
+  }
+
+  /** A max was saved, or the sheet said the page is out of date, and nothing started: the list is read again. */
+  private readAfterSheet(): void {
+    if (!this.rereadOnClose || this.destroyed) return;
+    this.rereadOnClose = false;
+    void this.load(true).then(() => this.keepFocus());
   }
 
   protected markStale(): void {
@@ -705,26 +686,6 @@ export class HousePrograms extends GuardedSheets {
       owner.check();
       return error instanceof HttpErrorResponse && error.status === 404;
     }
-  }
-
-  /**
-   * The button that opens the maxes sheet, under a pass alone (on Free the server refuses typing, N9c3):
-   * Type while a lift has none, Change once all have one. Its name says the program, after the words seen.
-   */
-  private typingButton(
-    program: HouseProgram,
-    read: HouseProgramsRead,
-  ): { readonly label: string; readonly name: string } | null {
-    if (read.pass === null || program.maxes.length === 0) return null;
-    return allMaxesTyped(program)
-      ? {
-          label: $localize`Change your maxes`,
-          name: $localize`Change your maxes, for ${program.name}:program:`,
-        }
-      : {
-          label: $localize`Type your maxes`,
-          name: $localize`Type your maxes, for ${program.name}:program:`,
-        };
   }
 
   private contextOf(read: HouseProgramsRead): RefusalContext {

@@ -387,6 +387,14 @@ export function houseListing(
     timesStarted: 2,
     timesFollowed: 0,
     version: 3,
+    // CX20a1 to CX20a3's facts for the staff (no Pro option on sale, nothing written for trainees): CX20b9 reads them.
+    shortestPassDays: null,
+    startDays: null,
+    startsTight: false,
+    shortestPassOfferId: null,
+    shortestPassPlanName: null,
+    shortestPassLabel: null,
+    about: null,
     ...overrides,
   };
 }

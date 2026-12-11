@@ -200,21 +200,27 @@ async function bookAsOwner(browser: Browser, askId: string, still: string): Prom
 }
 
 /**
- * Strength Base 1's Start on the shelf: its question, then the health self-check when this phone has not answered
- * it yet (CX15: only the date stays on the phone, so a second Start on the same phone is not asked again).
+ * Strength Base 1's Start on the shelf: the start sheet (CX20b1), with the maxes typed in it when `typeMaxes` says so,
+ * then the health self-check when this phone has not answered it yet (CX15: only the date stays on the phone, so a
+ * second Start on the same phone is not asked again).
  */
-async function startStrengthBase1(page: Page, still: string): Promise<void> {
+async function startStrengthBase1(page: Page, still: string, typeMaxes = false): Promise<void> {
   const base1 = programCard(page, 'Strength Base 1');
   await base1.getByRole('button', { name: 'Start Strength Base 1' }).click();
-  const question = page.getByRole('dialog', { name: 'Start Strength Base 1?' });
-  await expect(question).toContainText(
-    /It runs 4 weeks, from today until .+\. One program at a time: TB Gym’s other programs wait until it ends\./,
+  const sheet = page.getByRole('dialog', { name: 'Start Strength Base 1' });
+  await expect(sheet.locator('[data-last-start-line]')).toHaveText(
+    /^\s*Start today(, or any day until .+: all 4 weeks then fit|: it is the last day all 4 weeks fit) inside your Pro\.\s*$/,
   );
+  if (typeMaxes) {
+    for (const [lift, kilograms] of MAXES) {
+      await sheet.getByLabel(lift, { exact: true }).fill(String(kilograms));
+    }
+  }
   await checkPage(page, still);
   const started = page.waitForResponse(
     (response) => response.request().method() === 'POST' && isStart(response.url()),
   );
-  await question.getByRole('button', { name: 'Start program' }).click();
+  await sheet.getByRole('button', { name: 'Start today' }).click();
   const health = page.getByRole('dialog', { name: 'Before you start' });
   await expect
     .poll(async () => (await health.isVisible()) || /\/training\/program$/.test(page.url()), {
@@ -292,7 +298,7 @@ test('a new trainee gets Pro as journey 4 does: the Whish number filled, the ask
   expectQuiet();
 });
 
-test('under Pro the trainee types their maxes, starts Strength Base 1 past the health self-check and finishes its first workout, mid-program (N9c4, CX15)', async () => {
+test('under Pro the trainee types their maxes in the start sheet, starts Strength Base 1 past the health self-check and finishes its first workout, mid-program (N9c4, CX15, CX20b1)', async () => {
   test.setTimeout(240_000);
   const { page } = current();
 
@@ -302,18 +308,13 @@ test('under Pro the trainee types their maxes, starts Strength Base 1 past the h
     .click();
   await expect(page).toHaveURL(/\/training\/house-programs$/);
   await expect(page.locator('[data-pass] .pass-title')).toHaveText(/^\s*Pro until /);
-  const base1 = programCard(page, 'Strength Base 1');
-  await base1.getByRole('button', { name: 'Type your maxes, for Strength Base 1' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Your maxes' });
-  for (const [lift, kilograms] of MAXES) {
-    await sheet.getByLabel(lift, { exact: true }).fill(String(kilograms));
-  }
-  await sheet.getByRole('button', { name: 'Save maxes' }).click();
-  await expect(sheet).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.getByText('Your maxes are saved.')).toBeVisible();
-  await checkPage(page, 'j7-45-programs-pro-maxes-typed');
+  // The maxes are typed in the start sheet, so Start stands while they are missing (CX20b1).
+  await expect(
+    programCard(page, 'Strength Base 1').getByRole('button', { name: 'Start Strength Base 1' }),
+  ).toBeVisible();
+  await checkPage(page, 'j7-45-programs-pro');
 
-  await startStrengthBase1(page, 'j7-46-start-question');
+  await startStrengthBase1(page, 'j7-46-start-sheet', true);
   await checkPage(page, 'j7-47-training-started');
 
   // Its first workout: Start workout, one set logged, Finish.
@@ -598,7 +599,7 @@ test('the trainee asks again and the Owner books again: Strength Base 1 is not r
   await checkPage(page, 'j7-62-programs-pro-again');
 
   // Start again: the old block is closed as cancelled first, and the new one starts today at week 1, Day A.
-  await startStrengthBase1(page, 'j7-63-start-again-question');
+  await startStrengthBase1(page, 'j7-63-start-again-sheet');
   await checkPage(page, 'j7-64-training-started-again');
 
   await page.goto('/');

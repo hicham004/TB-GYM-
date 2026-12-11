@@ -644,7 +644,7 @@ test('the trainee’s Membership reads the booked plan without a reload once the
   expectQuiet();
 });
 
-test('under Pro the trainee types their maxes, starts Strength Base 1 past the health self-check and does its first workout (N9c4, CX15, CX16b2)', async () => {
+test('under Pro the trainee types their maxes in the start sheet, starts Strength Base 1 past the health self-check and does its first workout (N9c4, CX15, CX16b2, CX20b1)', async () => {
   test.setTimeout(240_000);
   const { page } = current();
 
@@ -653,47 +653,32 @@ test('under Pro the trainee types their maxes, starts Strength Base 1 past the h
   await expect(page).toHaveURL(/\/training\/house-programs$/);
   await expect(page.locator('[data-pass] .pass-title')).toHaveText(/^\s*Pro until /);
   const base1 = programCard(page, 'Strength Base 1');
-  // Under Pro the maxes are a list, and no price shows.
-  for (const [lift] of MAXES) {
-    await expect(base1.locator('[data-max]').filter({ hasText: lift })).toHaveText(
-      `${lift}: not typed yet`,
-    );
-  }
-  await expect(page.locator('[data-price-line], [data-from-best]')).toHaveCount(0);
-  await expect(base1.locator('[data-start-program]')).toHaveCount(0);
-  await checkPage(page, 'j4-21-programs-pro');
-
-  await base1.getByRole('button', { name: 'Type your maxes, for Strength Base 1' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Your maxes' });
-  await expect(sheet).toContainText(
-    'Your training max: the weight the program’s percentages read. In kg for this program.',
+  // Under Pro as on Free: one line for a program worked out from maxes, no list of them and no price. Start stands
+  // while they are missing: the start sheet is where they are typed (CX20b1).
+  await expect(base1.locator('[data-from-best]')).toHaveText(
+    'Weights worked out from your best lifts.',
   );
-  for (const [lift, kilograms] of MAXES) {
-    await sheet.getByLabel(lift, { exact: true }).fill(String(kilograms));
-  }
-  await checkPage(page, 'j4-22-maxes-sheet');
-  await sheet.getByRole('button', { name: 'Save maxes' }).click();
-  await expect(sheet).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.getByText('Your maxes are saved.')).toBeVisible();
-  for (const [lift, kilograms] of MAXES) {
-    await expect(base1.locator('[data-max]').filter({ hasText: lift })).toHaveText(
-      new RegExp(`^\\s*${lift}: ${kilograms} kg, typed `),
-    );
-  }
+  await expect(page.locator('[data-price-line], [data-max], [data-type-maxes]')).toHaveCount(0);
   const start = base1.getByRole('button', { name: 'Start Strength Base 1' });
   await expect(start).toBeVisible();
   await expect(base1.locator('[data-last-start]')).toHaveText(
     /^\s*Last day to start it under this plan: /,
   );
-  await checkPage(page, 'j4-23-programs-pro-maxes-typed');
+  await checkPage(page, 'j4-21-programs-pro');
 
   await start.click();
-  const question = page.getByRole('dialog', { name: 'Start Strength Base 1?' });
-  await expect(question).toContainText(
-    /It runs 4 weeks, from today until .+\. One program at a time: TB Gym’s other programs wait until it ends\./,
+  const sheet = page.getByRole('dialog', { name: 'Start Strength Base 1' });
+  await expect(sheet.locator('[data-last-start-line]')).toHaveText(
+    /^\s*Start today(, or any day until .+: all 4 weeks then fit|: it is the last day all 4 weeks fit) inside your Pro\.\s*$/,
   );
-  await checkPage(page, 'j4-24-start-question');
-  await question.getByRole('button', { name: 'Start program' }).click();
+  await expect(sheet.locator('[data-training-max-words]')).toContainText(
+    'with 100 kg, a set at 80% is 80 kg.',
+  );
+  for (const [lift, kilograms] of MAXES) {
+    await sheet.getByLabel(lift, { exact: true }).fill(String(kilograms));
+  }
+  await checkPage(page, 'j4-22-start-sheet');
+  await sheet.getByRole('button', { name: 'Start today' }).click();
 
   // A new phone answers the self-check before TB Gym's program starts (CX15).
   const health = page.getByRole('dialog', { name: 'Before you start' });

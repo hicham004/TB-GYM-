@@ -27,7 +27,6 @@ import {
 import { toHouseOffer, toHousePlans } from '../account/house-plans.models';
 import type { ShelfFirstRun } from './house-programs.models';
 import {
-  allMaxesTyped,
   blockBefore,
   coachedOnMax,
   daysAWeek,
@@ -35,10 +34,10 @@ import {
   equipmentWord,
   factsLine,
   homeAskShown,
+  lastStartLine,
   laterBlock,
   levelWords,
   liftList,
-  maxDetail,
   maxHelp,
   maxProblem,
   maxRefusal,
@@ -54,14 +53,17 @@ import {
   setsText,
   shelfHomeLead,
   startHerePrograms,
+  startDaysLine,
   starterStartDay,
-  startQuestion,
+  startOffered,
   startRefusal,
   suitsShown,
   toHouseProgram,
   toHouseProgramStarted,
   toHousePrograms,
   trainingClosed,
+  trainingMaxWords,
+  weekdayList,
   type HouseProgram,
   type RefusalContext,
 } from './house-programs.models';
@@ -360,20 +362,6 @@ describe('a card’s lines', () => {
     );
   });
 
-  it('says each max with where it came from', () => {
-    const [kilos] = program({
-      maxes: [programMax({ value: '140', from: 'Typed', on: '2026-11-12' })],
-    }).maxes;
-    expect(maxDetail(kilos, HOUSE_TODAY, LOCALE)).toBe('140 kg, typed Thu 12 Nov');
-    const [typed] = program({
-      maxes: [
-        programMax({ value: '102.35', from: 'LastProgram', on: '2026-10-30', unit: 'Pound' }),
-      ],
-    }).maxes;
-    expect(maxDetail(typed, HOUSE_TODAY, LOCALE)).toBe('102.35 lb, from your last program');
-    expect(maxDetail(program().maxes[0], HOUSE_TODAY, LOCALE)).toBe('not typed yet');
-  });
-
   it('says the box’s help in the same words', () => {
     const [none] = program().maxes;
     const [typed] = program({
@@ -385,14 +373,6 @@ describe('a card’s lines', () => {
     expect(maxHelp(none, HOUSE_TODAY, LOCALE)).toBe('Not typed yet.');
     expect(maxHelp(typed, HOUSE_TODAY, LOCALE)).toBe('Typed Sat 14 Nov.');
     expect(maxHelp(carried, HOUSE_TODAY, LOCALE)).toBe('From your last program.');
-  });
-
-  it('knows when every max is typed', () => {
-    expect(allMaxesTyped(program())).toBe(false);
-    expect(allMaxesTyped(program({ maxes: [programMax({ value: 140, from: 'Typed' })] }))).toBe(
-      true,
-    );
-    expect(allMaxesTyped(program({ maxes: [] }))).toBe(false);
   });
 
   it('joins lifts as the server does', () => {
@@ -660,18 +640,131 @@ describe('refusalWords', () => {
     expect(words('training_closed')).toBe('Training isn’t available right now.');
     expect(words('unknown')).toBe('This program can’t start right now.');
   });
+
+  it('says the day’s limit in the web’s own words, with no number (the lead’s call L188)', () => {
+    expect(words('house_program_daily_limit')).toBe(
+      'You’ve started the most programs one day holds. Start the next one tomorrow.',
+    );
+  });
 });
 
-describe('startQuestion', () => {
-  it('asks with the program’s length from the house’s day', () => {
-    expect(startQuestion(program(), HOUSE_TODAY, LOCALE)).toEqual({
-      title: 'Start Strength Base 1?',
-      message:
-        'It runs 2 weeks, from today until Fri 27 Nov. One program at a time: TB Gym’s other programs wait until it ends.',
+describe('the start sheet’s words (the trainee fix plan’s CX20b1)', () => {
+  it('reads CX20a6’s three facts, and a read without them as no days, not followed and none needed', () => {
+    expect(
+      program({
+        firstWeekDays: ['2026-11-19', '2026-11-21'],
+        followsOwnDays: true,
+        daysNeeded: '2',
+      }),
+    ).toMatchObject({
+      firstWeekDays: ['2026-11-19', '2026-11-21'],
+      followsOwnDays: true,
+      daysNeeded: 2,
     });
-    expect(startQuestion(toHouseProgram(secondBlock()), HOUSE_TODAY, LOCALE).message).toBe(
-      'It runs 1 week, from today until Fri 20 Nov. One program at a time: TB Gym’s other programs wait until it ends.',
+    const older = houseProgram() as Partial<HouseProgramView>;
+    delete older.firstWeekDays;
+    delete older.followsOwnDays;
+    delete older.daysNeeded;
+    expect(toHouseProgram(older as HouseProgramView)).toMatchObject({
+      firstWeekDays: [],
+      followsOwnDays: false,
+      daysNeeded: null,
+    });
+  });
+
+  it('names each weekday once, by its short name in the dates’ order', () => {
+    expect(weekdayList(['2026-11-19', '2026-11-21'], LOCALE)).toBe('Thu and Sat');
+    expect(weekdayList(['2026-11-21', '2026-11-19'], LOCALE)).toBe('Sat and Thu');
+    expect(weekdayList(['2026-11-16', '2026-11-16', '2026-11-18', '2026-11-20'], LOCALE)).toBe(
+      'Mon, Wed and Fri',
     );
+  });
+
+  it('says “Your days” where a start today follows the trainee’s own days, with Change', () => {
+    expect(
+      startDaysLine(
+        { firstWeekDays: ['2026-11-19', '2026-11-21'], followsOwnDays: true, daysNeeded: 2 },
+        LOCALE,
+      ),
+    ).toEqual({ text: 'Your days: Thu and Sat', sentence: null, change: true });
+  });
+
+  it('says the program’s own days with the days it needs, never under two, and Change', () => {
+    const own = (daysNeeded: number | null) =>
+      startDaysLine(
+        { firstWeekDays: ['2026-11-16', '2026-11-18'], followsOwnDays: false, daysNeeded },
+        LOCALE,
+      );
+    expect(own(3)).toEqual({
+      text: 'Its days if you start today: Mon and Wed',
+      sentence: 'Choose which days you train, at least 3, and it follows them.',
+      change: true,
+    });
+    expect(own(7)?.sentence).toBe('Choose which days you train, at least 7, and it follows them.');
+    expect(own(1)?.sentence).toBe('Choose which days you train, at least 2, and it follows them.');
+    // No count in the read: the sentence is left out, the line and Change stay.
+    expect(own(null)).toEqual({
+      text: 'Its days if you start today: Mon and Wed',
+      sentence: null,
+      change: true,
+    });
+  });
+
+  it('stands the line alone for a program needing more than seven days, which nobody’s days could place', () => {
+    expect(
+      startDaysLine(
+        { firstWeekDays: ['2026-11-16', '2026-11-17'], followsOwnDays: false, daysNeeded: 8 },
+        LOCALE,
+      ),
+    ).toEqual({ text: 'Its days if you start today: Mon and Tue', sentence: null, change: false });
+  });
+
+  it('says nothing with no days in the read, as for a program with no session', () => {
+    expect(
+      startDaysLine({ firstWeekDays: [], followsOwnDays: false, daysNeeded: 0 }, LOCALE),
+    ).toBeNull();
+    expect(
+      startDaysLine({ firstWeekDays: [], followsOwnDays: true, daysNeeded: 2 }, LOCALE),
+    ).toBeNull();
+  });
+
+  it('says the last day to start inside the plan, on the last day itself and for one week', () => {
+    expect(lastStartLine({ lastStartDay: '2026-12-28', weeks: 4 }, HOUSE_TODAY, LOCALE)).toBe(
+      'Start today, or any day until Mon 28 Dec: all 4 weeks then fit inside your Pro.',
+    );
+    expect(lastStartLine({ lastStartDay: HOUSE_TODAY, weeks: 4 }, HOUSE_TODAY, LOCALE)).toBe(
+      'Start today: it is the last day all 4 weeks fit inside your Pro.',
+    );
+    expect(lastStartLine({ lastStartDay: '2026-11-20', weeks: 1 }, HOUSE_TODAY, LOCALE)).toBe(
+      'Start today, or any day until Fri 20 Nov: its week then fits inside your Pro.',
+    );
+    expect(lastStartLine({ lastStartDay: HOUSE_TODAY, weeks: 1 }, HOUSE_TODAY, LOCALE)).toBe(
+      'Start today: it is the last day its week fits inside your Pro.',
+    );
+    expect(lastStartLine({ lastStartDay: '2027-01-08', weeks: 6 }, HOUSE_TODAY, LOCALE)).toBe(
+      'Start today, or any day until Fri 8 Jan 2027: all 6 weeks then fit inside your Pro.',
+    );
+    expect(lastStartLine({ lastStartDay: null, weeks: 4 }, HOUSE_TODAY, LOCALE)).toBeNull();
+  });
+
+  it('says T16b’s paragraph word for word, its example in the program’s unit', () => {
+    expect(trainingMaxWords('Kilogram')).toBe(
+      'Your training max is the heaviest weight you could lift once with good form on a normal day, not your best ever. The program takes a percentage of it: with 100 kg, a set at 80% is 80 kg. Not sure? Type a little less. You can change it until you start. After that it holds for the whole block.',
+    );
+    expect(trainingMaxWords('Pound')).toContain('with 100 lb, a set at 80% is 80 lb.');
+  });
+
+  it('offers Start where the program can start, or where a max is all that is missing (E25)', () => {
+    expect(startOffered(program({ canStart: true, refusal: null }))).toBe(true);
+    expect(startOffered(program({ refusal: 'house_program_needs_maxes' }))).toBe(true);
+    for (const refusal of [
+      'house_program_needs_pass',
+      'house_program_does_not_fit',
+      'house_program_daily_limit',
+      'mesocycle_overlap',
+    ]) {
+      expect(startOffered(program({ refusal })), refusal).toBe(false);
+    }
   });
 });
 
@@ -701,6 +794,7 @@ describe('startRefusal', () => {
       'house_program_block_not_open',
       'house_program_does_not_fit',
       'house_program_needs_maxes',
+      'house_program_daily_limit',
     ]) {
       expect(startRefusal(conflict(code), card(), context()), code).toEqual({
         message: 'Your programs changed since you read them. Here they are again.',
@@ -796,7 +890,7 @@ describe('typing a max', () => {
     const sentence = 'Enter a max above 0 and at most 500 kg, with two decimals at most.';
     expect(
       maxRefusal(new HttpErrorResponse({ status: 400, error: { errors: { value: [sentence] } } })),
-    ).toEqual({ field: sentence, message: sentence, stale: false });
+    ).toEqual({ field: sentence, message: sentence, stale: false, newKey: false });
   });
 
   it('says typing needs Pro, and marks the page out of date', () => {
@@ -804,12 +898,23 @@ describe('typing a max', () => {
       field: null,
       message: 'Typing your max is for a program, which needs Pro.',
       stale: true,
+      newKey: false,
     });
     expect(maxRefusal(new HttpErrorResponse({ status: 404 })).stale).toBe(true);
     expect(maxRefusal(new HttpErrorResponse({ status: 403 }))).toEqual({
       field: null,
       message: 'Training isn’t available right now.',
       stale: true,
+      newKey: false,
+    });
+  });
+
+  it('says a key spent on another number as a lost save, and asks for a new key (CX20a4)', () => {
+    expect(maxRefusal(conflict('idempotency_conflict'))).toEqual({
+      field: null,
+      message: 'Your max couldn’t be saved. Try again.',
+      stale: false,
+      newKey: true,
     });
   });
 
@@ -818,6 +923,7 @@ describe('typing a max', () => {
       field: null,
       message: 'The app couldn’t connect. Check your connection and try again.',
       stale: false,
+      newKey: false,
     });
   });
 });

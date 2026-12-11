@@ -1117,6 +1117,7 @@ export type ClientProgramView = {
   completedCount: number | string;
   missedCount: number | string;
   weeks: Array<ClientProgramWeekView>;
+  planClosed?: boolean;
 };
 
 export type ClientProgramWeekView = {
@@ -1167,6 +1168,12 @@ export type ClientSelfProfile = {
 
 export type ClientSessionState = 'Completed' | 'InProgress' | 'Missed' | 'Today' | 'Upcoming';
 
+export type ClientSetMaxShareView = {
+  percent: number | string;
+  max: number | string;
+  unit: TrainingLoadUnit;
+};
+
 export type ClientSetView = {
   prescriptionId: string;
   performanceId: null | string;
@@ -1190,6 +1197,7 @@ export type ClientSetView = {
   actualRir: null | number | string;
   isCompleted: boolean;
   clientNote: null | string;
+  maxShare?: null | ClientSetMaxShareView;
 };
 
 export type ClientStarterDayView = {
@@ -2397,6 +2405,8 @@ export type DatedWorkoutView = {
   timeZoneId: string;
   workout: ClientWorkoutView;
   hasMoreNotes: boolean;
+  finishOnly?: boolean;
+  programName?: null | string;
 };
 
 export type DayOfWeek =
@@ -3098,6 +3108,14 @@ export type HouseProgramEquipment =
   | 'SpecialtyBar'
   | 'Other';
 
+export type HouseProgramFinishedView = {
+  programId: string;
+  name: string;
+  endDateExclusive: string;
+};
+
+export type HouseProgramLaterWeeksAnswer = 'SameLifts' | 'SameLiftsHeavier' | 'Changes';
+
 export type HouseProgramLevel = 'NewToTheGym' | 'UsedABarbell';
 
 export type HouseProgramListingView = {
@@ -3124,6 +3142,13 @@ export type HouseProgramListingView = {
   timesStarted: number | string;
   timesFollowed: number | string;
   version: number | string;
+  shortestPassDays: null | number | string;
+  startDays: null | number | string;
+  startsTight: boolean;
+  shortestPassOfferId: null | string;
+  shortestPassPlanName: null | string;
+  shortestPassLabel: null | string;
+  about: null | string;
 };
 
 export type HouseProgramMaxSource = 'Typed' | 'LastProgram';
@@ -3135,6 +3160,31 @@ export type HouseProgramMaxView = {
   value: null | number | string;
   from: null | HouseProgramMaxSource;
   on: null | string;
+};
+
+export type HouseProgramPageSessionView = {
+  sessionId: string;
+  name: string;
+  note: null | string;
+  dayOffset: number | string;
+  exercises: Array<HouseSessionExerciseView>;
+};
+
+export type HouseProgramPageView = {
+  isAllowed: boolean;
+  accessReason: string;
+  today: null | string;
+  weekStartsOn: null | DayOfWeek;
+  pass: null | HouseProgramPassView;
+  running: null | HouseProgramRunningView;
+  finished: null | HouseProgramFinishedView;
+  startDaysOfferId: null | string;
+  program: null | HouseProgramView;
+  weekOne: Array<HouseProgramPageSessionView>;
+  laterWeeks: null | HouseProgramLaterWeeksAnswer;
+  guideRule: null | string;
+  guideVersion: null | number | string;
+  tryDay: null | HouseProgramTryView;
 };
 
 export type HouseProgramPassView = {
@@ -3151,6 +3201,11 @@ export type HouseProgramRunningView = {
   name: string;
   startDate: string;
   endDateExclusive: string;
+  planEnded?: boolean;
+  planCancelled?: boolean;
+  openWorkoutSessionId?: null | string;
+  listingId?: null | string;
+  version?: number | string;
 };
 
 export type HouseProgramSampleExerciseView = {
@@ -3177,11 +3232,26 @@ export type HouseProgramStartedView = {
   endDateExclusive: string;
 };
 
+export type HouseProgramStoppedView = {
+  programId: string;
+  name: string;
+  stoppedOn: string;
+};
+
 export type HouseProgramsView = {
   today: string;
   pass: null | HouseProgramPassView;
   running: null | HouseProgramRunningView;
   programs: Array<HouseProgramView>;
+  startDaysOfferId: null | string;
+  finished: null | HouseProgramFinishedView;
+};
+
+export type HouseProgramTryView = {
+  sessionId: string;
+  name: string;
+  triedOn: null | string;
+  workout: null | HouseSessionWorkoutView;
 };
 
 export type HouseProgramView = {
@@ -3208,6 +3278,10 @@ export type HouseProgramView = {
   opensOn: null | string;
   lastStartDay: null | string;
   timesStarted: number | string;
+  startDays: null | number | string;
+  firstWeekDays: Array<string>;
+  followsOwnDays: boolean;
+  daysNeeded: number | string;
 };
 
 export type HouseSessionExerciseView = {
@@ -4036,6 +4110,7 @@ export type OfferHouseProgramRequest = {
   place?: null | HouseProgramPlace;
   startsHere?: boolean;
   shelfOrder?: null | number | string;
+  about?: null | string;
 };
 
 export type OneRepMaxEstimateView = {
@@ -4402,6 +4477,12 @@ export type PreviewEnergyRequest = {
   workoutsPerWeek?: null | number | string;
   chosenPal?: null | number | string;
   goalAdjustments?: null | Array<number | string>;
+};
+
+export type PreviewOwnMaxFromSetRequest = {
+  load: number | string;
+  repetitions: number | string;
+  unit: LoadUnit;
 };
 
 export type PreviewProgramEditRequest = {
@@ -5030,10 +5111,19 @@ export type RecordNutritionChoiceRequest = {
   dailyLogVersion: null | number | string;
 };
 
+export type RecordOwnMaxFromSetRequest = {
+  exerciseId: string;
+  load: number | string;
+  repetitions: number | string;
+  unit: LoadUnit;
+  idempotencyKey: null | string;
+};
+
 export type RecordOwnMaxRequest = {
   exerciseId: string;
   value: number | string;
   unit: LoadUnit;
+  idempotencyKey?: null | string;
 };
 
 export type RecordPlatformPaymentRequest = {
@@ -5551,6 +5641,10 @@ export type StartOwnWorkoutRequest = {
 };
 
 export type StepsBand = 'Sedentary' | 'LowActive' | 'SomewhatActive' | 'Active' | 'HighlyActive';
+
+export type StopHouseProgramRequest = {
+  version: number | string;
+};
 
 export type StopStarterFollowRequest = {
   version: number | string;
@@ -10125,6 +10219,84 @@ export type RecordMyStrengthMaxResponses = {
 export type RecordMyStrengthMaxResponse =
   RecordMyStrengthMaxResponses[keyof RecordMyStrengthMaxResponses];
 
+export type RecordMyStrengthMaxFromSetData = {
+  body: RecordOwnMaxFromSetRequest;
+  path?: never;
+  query?: never;
+  url: '/api/strength/me/maxes/from-set';
+};
+
+export type RecordMyStrengthMaxFromSetErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type RecordMyStrengthMaxFromSetError =
+  RecordMyStrengthMaxFromSetErrors[keyof RecordMyStrengthMaxFromSetErrors];
+
+export type RecordMyStrengthMaxFromSetResponses = {
+  /**
+   * OK
+   */
+  200: MaxFromSetView;
+};
+
+export type RecordMyStrengthMaxFromSetResponse =
+  RecordMyStrengthMaxFromSetResponses[keyof RecordMyStrengthMaxFromSetResponses];
+
+export type PreviewMyStrengthMaxFromSetData = {
+  body: PreviewOwnMaxFromSetRequest;
+  path?: never;
+  query?: never;
+  url: '/api/strength/me/maxes/from-set/preview';
+};
+
+export type PreviewMyStrengthMaxFromSetErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type PreviewMyStrengthMaxFromSetError =
+  PreviewMyStrengthMaxFromSetErrors[keyof PreviewMyStrengthMaxFromSetErrors];
+
+export type PreviewMyStrengthMaxFromSetResponses = {
+  /**
+   * OK
+   */
+  200: OneRepMaxEstimateView;
+};
+
+export type PreviewMyStrengthMaxFromSetResponse =
+  PreviewMyStrengthMaxFromSetResponses[keyof PreviewMyStrengthMaxFromSetResponses];
+
 export type ListProgramTemplatesData = {
   body?: never;
   path?: never;
@@ -11315,6 +11487,32 @@ export type GetMyHouseProgramsResponses = {
 export type GetMyHouseProgramsResponse =
   GetMyHouseProgramsResponses[keyof GetMyHouseProgramsResponses];
 
+export type GetMyHouseProgramData = {
+  body?: never;
+  path: {
+    listingId: string;
+  };
+  query?: never;
+  url: '/api/training/me/house-programs/{listingId}';
+};
+
+export type GetMyHouseProgramErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetMyHouseProgramResponses = {
+  /**
+   * OK
+   */
+  200: HouseProgramPageView;
+};
+
+export type GetMyHouseProgramResponse =
+  GetMyHouseProgramResponses[keyof GetMyHouseProgramResponses];
+
 export type StartMyHouseProgramData = {
   body: StartHouseProgramRequest;
   path: {
@@ -11354,6 +11552,42 @@ export type StartMyHouseProgramResponses = {
 
 export type StartMyHouseProgramResponse =
   StartMyHouseProgramResponses[keyof StartMyHouseProgramResponses];
+
+export type StopMyHouseProgramData = {
+  body: StopHouseProgramRequest;
+  path: {
+    programId: string;
+  };
+  query?: never;
+  url: '/api/training/me/house-programs/started/{programId}/stop';
+};
+
+export type StopMyHouseProgramErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type StopMyHouseProgramError = StopMyHouseProgramErrors[keyof StopMyHouseProgramErrors];
+
+export type StopMyHouseProgramResponses = {
+  /**
+   * OK
+   */
+  200: HouseProgramStoppedView;
+};
+
+export type StopMyHouseProgramResponse =
+  StopMyHouseProgramResponses[keyof StopMyHouseProgramResponses];
 
 export type GetMyStarterData = {
   body?: never;

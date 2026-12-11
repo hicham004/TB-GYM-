@@ -17,8 +17,8 @@ import {
 
 /**
  * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034): the list with
- * whether each can start, Start under a Pro+ pass, and the trainee typing their own training max for a
- * program. Kept out of `ApiClient`, which is in every page's first download. The server answers 404 to
+ * whether each can start, the days a start today would take (CX20a6), Start under a Pro pass, and the trainee
+ * typing their own training max for a program in the start sheet (CX20b1). Kept out of `ApiClient`, which is in every page's first download. The server answers 404 to
  * anyone who is not a current self-directed trainee of the house.
  */
 @Injectable({ providedIn: 'root' })
@@ -42,7 +42,10 @@ export class HouseProgramsApi {
       .pipe(map(toHouseProgramStarted));
   }
 
-  /** Adds a training max the trainee typed, dated the house's day. Append-only and keyless: never retried. */
+  /**
+   * Adds a training max the trainee typed, dated the house's day: append-only, under the key the sheet keeps for that
+   * lift and number (CX20a4's STR-022), so the same key answers the record it wrote once.
+   */
   recordMax(request: RecordOwnMaxRequest): Observable<StrengthMaxView> {
     return this.http.post<StrengthMaxView>('/api/strength/me/maxes', request);
   }

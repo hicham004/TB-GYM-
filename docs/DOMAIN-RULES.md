@@ -1952,7 +1952,13 @@ Assigned event then reading "Started by the trainee from the house's programs, o
 the program started today, in the sessions' order (for a program marked Start here, the starter's placement from the
 day a follow would start, TRN-039); `followsOwnDays`, whether those are the trainee's own weekdays (for a start-here
 program, any day chosen); and `daysNeeded`, the sessions of the latest published version's busiest week, the same for
-every trainee (a start-here program's too, the lead's call L180). They cost no query.
+every trainee (a start-here program's too, the lead's call L180). They cost no query. Since CX20b1 Start asks in the
+start sheet in place of its question: the days a start today would take, by weekday ("Your days: Thu and Sat", or "Its
+days if you start today: …" with how many days to choose, never under two, and "Change", which saves the days through
+the answers' own write, CLI-032), the last day to start ("Start today, or any day until {day}: all {n} weeks then fit
+inside your Pro."), the lifts to type (STR-021) and the over-45 line, then the health self-check. A program whose only
+refusal is `house_program_needs_maxes` still offers Start on the shelf, since the sheet is where the maxes are typed; the
+server's checks are unchanged, and the screen prints what the read sends.
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a
@@ -2539,7 +2545,9 @@ the route answers 404; with Training closed 403; on Free 409 `house_program_need
 decision 26; a record's estimate is hidden there too, TRN-019). A program the trainee starts reads it (TRN-034); a
 program already running keeps its maxes (STR-002), so a new max reaches the next block. Since trainee plan CX20a4 the
 typed max goes under an idempotency key when the screen sends one (STR-022), and beside typing it the trainee may work it
-out from a set they did (STR-023); on Max the coach records the maxes, so both answer Max as Free.
+out from a set they did (STR-023); on Max the coach records the maxes, so both answer Max as Free. Since CX20b1 the
+trainee types it in the start sheet (TRN-034), each changed lift under its own key for the sheet's life, one after
+another, before Start is sent; a refused lift stays under its box and nothing starts.
 
 **STR-022** A trainee's own max under a key (trainee plan CX20a4, the lead's calls L164, L165 and L167). A max a
 self-directed trainee of the house records (STR-021, STR-023) is written under an idempotency key bound to the trainee,
