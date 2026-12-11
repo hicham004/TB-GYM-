@@ -4,12 +4,25 @@ import type {
   HouseProgramPageView,
   HouseSessionWorkoutView,
 } from '../../core/api/generated';
+import { houseTierName } from '../../core/i18n/house-tier-names';
+import { addsToFree, openAskOf, type HousePlans } from '../account/house-plans.models';
 import { weekdayName } from '../first-run/first-run.models';
 import { type Weekday, weekdayOf } from '../../ui/week-bar';
 import {
   equipmentLine,
+  freeStartDaysLine,
+  leftOpenCancelledWords,
+  leftOpenPausedWords,
+  priceLine,
+  programDay,
+  proOfferOnSale,
+  refusalWords,
   runKey,
+  startByLine,
+  startOffered,
   toHousePrograms,
+  tryName,
+  tryWords,
   type HouseProgram,
   type HouseProgramFinished,
   type HouseProgramPass,
@@ -19,6 +32,7 @@ import {
   sharedCouldLift,
   sharedCouldLiftLine,
   toMove,
+  triedAlreadyLine,
   type HouseSessionMove,
 } from './house-session.models';
 import { setsExplained } from './session-guide.models';
@@ -28,8 +42,9 @@ import { setsExplained } from './session-guide.models';
  * plan CX20b7, on CX20a5's read, TRN-043): the shelf's own item for it, week 1 in full with each move as the page before
  * a session reads it, one sentence on the later weeks by the server's `HouseProgramLaterWeeks` rule, the words the house
  * wrote for trainees, the week on the bar where it can be drawn truly, and six questions whose answers say only what a
- * rule already keeps (the lead's call L221). Pure functions of the server's reads: every day and every number is the
- * server's, and the page starts nothing.
+ * rule already keeps (the lead's call L221). Since CX20b8 the price block and the foot by state, and the try of Day A
+ * (Q7 (a)). Pure functions of the server's reads: every day, price and verdict is the server's, and nothing here
+ * decides what may start or be tried.
  */
 
 /** One session of week 1, open on the page: its name, its note, the shared "could lift" line and its moves. */
@@ -45,7 +60,7 @@ export interface HouseProgramPageDay {
   readonly firstSets: string | null;
 }
 
-/** The caller's try of Day A (CX20a5's `HouseProgramTryView`), which CX20b8 draws. */
+/** The caller's try of Day A (CX20a5's `HouseProgramTryView`), drawn by `pageTry` (CX20b8). */
 export interface HouseProgramTry {
   readonly sessionId: string;
   readonly name: string;
@@ -344,4 +359,211 @@ export function pageQuestions(facts: QuestionFacts): PageQuestion[] {
         ],
   });
   return questions;
+}
+
+// ---------- the price block, the foot and the try (CX20b8) ----------
+
+/**
+ * The block after the six questions (CX20b8; the coachless plan's 3.5 "the price block"): on Free what Pro adds, in
+ * Membership's words (the lead's call L231), the shelf's price line and the days the Pro option on sale leaves to start
+ * it, naming no seller (L230); unread, the price line alone. Under a Pro plan "Pro until {day}" and the day to start it
+ * by; on Max with no Pro plan, why nothing is offered. A start-here program has none, but on Max.
+ */
+export type PlanBlock =
+  | {
+      readonly kind: 'free';
+      readonly heading: string;
+      readonly adds: string | null;
+      readonly price: string;
+      readonly days: string | null;
+    }
+  | { readonly kind: 'pro'; readonly heading: string; readonly startBy: string | null }
+  | { readonly kind: 'max'; readonly waiting: boolean };
+
+/** Max coaching them with no Pro plan (`coachedOnMax`), and whether they wait for a coach; null otherwise. */
+export interface MaxReader {
+  readonly waiting: boolean;
+}
+
+export function planBlock(
+  page: Pick<HouseProgramPage, 'today' | 'pass' | 'running' | 'program' | 'startDaysOfferId'>,
+  plans: HousePlans | null,
+  max: MaxReader | null,
+  locale: string,
+): PlanBlock | null {
+  if (max !== null) return { kind: 'max', waiting: max.waiting };
+  const program = page.program;
+  if (program.startsHere) return null;
+  const pro = houseTierName('ProPlus');
+  if (page.pass !== null) {
+    return {
+      kind: 'pro',
+      heading: $localize`${pro}:tier: until ${programDay(page.pass.lastDay, page.today, locale)}:day:`,
+      startBy: startByLine(program, page, locale),
+    };
+  }
+  const price = priceLine(plans, locale).text;
+  if (plans === null) return { kind: 'free', heading: pro, adds: null, price, days: null };
+  return {
+    kind: 'free',
+    heading: pro,
+    adds: addsToFree('ProPlus'),
+    price,
+    days: freeStartDaysLine(program, page.startDaysOfferId, plans),
+  };
+}
+
+/**
+ * The try on the page (Q7 (a); the lead's calls L233 and L239), from CX20a5's `tryDay`: "Try {session} free" to the
+ * page before that session while none is held; "You started {session} on {day}." with "Carry on" there while its
+ * workout runs; "You tried {session} on {day}." with "Open workout" once it is finished; and the session page's own
+ * sentence for a try held with no workout of it in the record. The day is `triedOn`.
+ */
+export type PageTry =
+  | {
+      readonly kind: 'offer';
+      readonly sessionId: string;
+      readonly label: string;
+      readonly name: string;
+    }
+  | { readonly kind: 'in-progress'; readonly sessionId: string; readonly line: string }
+  | { readonly kind: 'done'; readonly workoutId: string; readonly line: string }
+  | { readonly kind: 'used'; readonly line: string };
+
+export function pageTry(
+  tried: HouseProgramTry | null,
+  program: string,
+  today: string,
+  locale: string,
+): PageTry | null {
+  if (tried === null) return null;
+  if (tried.triedOn === null) {
+    return {
+      kind: 'offer',
+      sessionId: tried.sessionId,
+      label: tryWords(tried.name),
+      name: tryName(tried.name, program),
+    };
+  }
+  const day = programDay(tried.triedOn, today, locale);
+  switch (tried.workout?.status) {
+    case 'InProgress':
+      return {
+        kind: 'in-progress',
+        sessionId: tried.sessionId,
+        line: $localize`You started ${tried.name}:session: on ${day}:day:.`,
+      };
+    case 'Completed':
+      return {
+        kind: 'done',
+        workoutId: tried.workout.workoutExecutionId,
+        line: $localize`You tried ${tried.name}:session: on ${day}:day:.`,
+      };
+    default:
+      return { kind: 'used', line: triedAlreadyLine(tried.name, program) };
+  }
+}
+
+/**
+ * What the foot says about paying on Free: "Get Pro to start" while asks are open and none waits (filled); "Paying
+ * opens soon" while asks are closed (L232); an ask already waiting, with Membership; or nothing, with the plans unread
+ * or no Pro option on sale, which the block's price line says.
+ */
+export type FreePay =
+  | { readonly kind: 'get-pro' }
+  | { readonly kind: 'soon' }
+  | { readonly kind: 'asked'; readonly plan: string }
+  | { readonly kind: 'none' };
+
+export function freePay(plans: HousePlans | null): FreePay {
+  if (plans === null) return { kind: 'none' };
+  const asked = openAskOf(plans.asks);
+  if (asked !== null) return { kind: 'asked', plan: houseTierName(asked.tier) };
+  if (proOfferOnSale(plans.plans) === null) return { kind: 'none' };
+  return plans.asksOpen ? { kind: 'get-pro' } : { kind: 'soon' };
+}
+
+/**
+ * The foot (CX20b8), at most one filled control:
+ * - none on Max with no Pro plan (default 20);
+ * - `left-open`: this program's plan stopped with a workout of it open (CX20b4's sentence), "Finish that workout";
+ * - `starter`: a start-here program, "Start it on Programs" (L235);
+ * - `free`: what paying allows, and the try, filled while nothing else is (`tryFilled`);
+ * - `running`: this program runs, "{program} runs until {day}." with "Open Training";
+ * - `start`: "Start this program" where it can start, or only a max is missing (E25); the start sheet takes it;
+ * - `refused`: any other refusal in the card's own words, with no button; a finished program holding its days, a
+ *   program stopped or finished before, say what their state gives, nothing of an earlier run (L234).
+ */
+export type PageFoot =
+  | {
+      readonly kind: 'left-open';
+      readonly sentence: string;
+      readonly sessionId: string;
+    }
+  | { readonly kind: 'starter' }
+  | {
+      readonly kind: 'free';
+      readonly pay: FreePay;
+      readonly tried: PageTry | null;
+      /** The try is the foot's filled control: paying is not open, or nothing about it is known. */
+      readonly tryFilled: boolean;
+    }
+  | { readonly kind: 'running'; readonly name: string; readonly until: string }
+  | { readonly kind: 'start' }
+  | { readonly kind: 'refused'; readonly sentence: string };
+
+export interface FootFacts {
+  readonly page: Pick<
+    HouseProgramPage,
+    'today' | 'pass' | 'running' | 'finished' | 'program' | 'tryDay'
+  >;
+  readonly plans: HousePlans | null;
+  readonly max: MaxReader | null;
+  /** The shelf's programs, which a block's refusal names; the page's own program while the shelf is unread. */
+  readonly programs: readonly HouseProgram[];
+}
+
+export function pageFoot(facts: FootFacts, locale: string): PageFoot | null {
+  const { page, plans, max } = facts;
+  const program = page.program;
+  const mine = page.running?.listingId === program.listingId ? page.running : null;
+  // On Max no foot at all (default 20): Max's line stands in the block's place.
+  if (max !== null) return null;
+  // Said on Free and on Pro, as the shelf's plan card says it (TRN-040).
+  if (mine?.planEnded && mine.openWorkoutSessionId) {
+    return {
+      kind: 'left-open',
+      sentence: mine.planCancelled
+        ? leftOpenCancelledWords(mine.name)
+        : leftOpenPausedWords(mine.name),
+      sessionId: mine.openWorkoutSessionId,
+    };
+  }
+  if (program.startsHere) return { kind: 'starter' };
+  if (page.pass === null) {
+    const pay = freePay(plans);
+    const tried = pageTry(page.tryDay, program.name, page.today, locale);
+    if (pay.kind === 'none' && tried === null) return null;
+    return { kind: 'free', pay, tried, tryFilled: pay.kind === 'soon' || pay.kind === 'none' };
+  }
+  if (mine !== null) {
+    return {
+      kind: 'running',
+      name: mine.name,
+      until: programDay(mine.lastDay, page.today, locale),
+    };
+  }
+  if (startOffered(program)) return { kind: 'start' };
+  const sentence =
+    program.refusal === null
+      ? null
+      : refusalWords(program.refusal, program, {
+          today: page.today,
+          locale,
+          pass: page.pass,
+          running: page.running,
+          finished: page.finished,
+          programs: facts.programs,
+        });
+  return sentence === null ? null : { kind: 'refused', sentence };
 }

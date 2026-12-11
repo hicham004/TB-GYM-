@@ -125,10 +125,12 @@ export const trainingRoutes: Routes = [
   },
   {
     // One program of TB Gym's, read before starting or paying (trainee fix plan CX20b7, TRN-046): week 1 in full, the
-    // later weeks in one sentence, the house's words and six questions. The server answers 404 for anyone but a
-    // self-directed trainee of the house. Under the shelf's path, so Programs stays the lit place.
+    // later weeks in one sentence, the house's words and six questions; since CX20b8 its price and its foot, whose
+    // "Start this program" opens the start sheet, which asks before typed numbers are left. The server answers 404 for
+    // anyone but a self-directed trainee of the house. Under the shelf's path, so Programs stays the lit place.
     path: 'house-programs/:listingId',
     canActivate: [clientGuard],
+    canDeactivate: [confirmSheetLeave],
     title: $localize`Program | TB Gym`,
     data: REDESIGNED,
     loadComponent: () => import('./house-program-page').then((module) => module.HouseProgramPage),

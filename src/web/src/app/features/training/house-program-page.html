@@ -161,7 +161,223 @@
             </app-disclosure>
           }
         </section>
+
+        @if (block(); as plan) {
+          <!-- The price block (CX20b8): no seller named (L230); every price word is the plans read's. -->
+          @switch (plan.kind) {
+            @case ('free') {
+              <section class="plan-block" aria-labelledby="program-plan" data-plan-block="free">
+                <h2 id="program-plan">{{ plan.heading }}</h2>
+                @if (plan.adds; as adds) {
+                  <p data-plan-adds>{{ adds }}</p>
+                }
+                <p class="price" data-plan-price>{{ plan.price }}</p>
+                @if (plan.days; as days) {
+                  <p class="muted" data-plan-days>{{ days }}</p>
+                }
+              </section>
+            }
+            @case ('pro') {
+              <section class="plan-block" aria-labelledby="program-plan" data-plan-block="pro">
+                <h2 id="program-plan">{{ plan.heading }}</h2>
+                @if (plan.startBy; as startBy) {
+                  <p data-plan-start-by>{{ startBy }}</p>
+                }
+              </section>
+            }
+            @case ('max') {
+              <!-- Max coaches them (N9c5b): their coach picks the program, so the page offers nothing. -->
+              <div class="plan-block" data-plan-block="max">
+                @if (plan.waiting) {
+                  <p data-max-waiting i18n>
+                    You’re on {{ maxName }}. TB Gym will give you a new coach, who picks your
+                    program.
+                  </p>
+                } @else {
+                  <p i18n>
+                    You’re on {{ maxName }}, so your coach picks your program and puts it on
+                    Training.
+                  </p>
+                }
+              </div>
+            }
+          }
+        }
+
+        @if (foot(); as at) {
+          <!-- The foot (CX20b8): last on the page by keyboard, at most one filled control; it holds above the dock
+               while the window is at least 40 root ems high (L238). -->
+          <div class="foot" [class.held]="footHeld()" [attr.data-foot]="at.kind" data-program-foot>
+            @switch (at.kind) {
+              @case ('free') {
+                @if (at.pay.kind === 'soon') {
+                  <p class="quiet" data-paying-soon i18n>Paying opens soon</p>
+                } @else if (at.pay.kind === 'asked') {
+                  <p data-asked i18n>
+                    You asked for <bdi dir="auto">{{ at.pay.plan }}</bdi
+                    >. Membership shows where it stands.
+                  </p>
+                }
+                @if (at.tried; as tried) {
+                  @if (tried.kind !== 'offer') {
+                    <p dir="auto" data-try-line>{{ tried.line }}</p>
+                  }
+                }
+                <div class="foot-actions">
+                  @if (at.pay.kind === 'get-pro') {
+                    <a
+                      appButton
+                      size="touch"
+                      class="grow"
+                      routerLink="/plan"
+                      [attr.aria-label]="getProName()"
+                      data-get-pro-start
+                      i18n
+                      >Get {{ proName }} to start</a
+                    >
+                  } @else if (at.pay.kind === 'asked') {
+                    <a class="text-link" routerLink="/plan" data-my-plan i18n>Membership</a>
+                  }
+                  @if (at.tried; as tried) {
+                    @if (tried.kind === 'offer') {
+                      <a
+                        appButton
+                        size="touch"
+                        class="grow"
+                        [variant]="at.tryFilled ? 'filled' : 'outlined'"
+                        [routerLink]="['/training/house-sessions', tried.sessionId]"
+                        [state]="{ from: 'program' }"
+                        [attr.aria-label]="tried.name"
+                        data-try-day
+                        >{{ tried.label }}</a
+                      >
+                    } @else if (tried.kind === 'in-progress') {
+                      <a
+                        appButton
+                        size="touch"
+                        class="grow"
+                        [variant]="at.tryFilled ? 'filled' : 'outlined'"
+                        [routerLink]="['/training/house-sessions', tried.sessionId]"
+                        [state]="{ from: 'program' }"
+                        data-try-carry-on
+                        i18n
+                        >Carry on</a
+                      >
+                    } @else if (tried.kind === 'done') {
+                      <a
+                        class="text-link"
+                        [routerLink]="['/training/workouts', tried.workoutId]"
+                        data-open-workout
+                        i18n
+                        >Open workout</a
+                      >
+                    }
+                  }
+                </div>
+              }
+              @case ('start') {
+                <div class="foot-actions">
+                  <button
+                    appButton
+                    type="button"
+                    size="touch"
+                    class="grow"
+                    [loading]="starting()"
+                    (click)="start()"
+                    data-start-program
+                    i18n
+                  >
+                    Start this program
+                  </button>
+                </div>
+              }
+              @case ('refused') {
+                <p dir="auto" data-foot-refusal>{{ at.sentence }}</p>
+              }
+              @case ('running') {
+                <p data-foot-running i18n>
+                  <bdi dir="auto">{{ at.name }}</bdi> runs until {{ at.until }}.
+                </p>
+                <div class="foot-actions">
+                  <a
+                    appButton
+                    size="touch"
+                    class="grow"
+                    routerLink="/training/program"
+                    data-open-training
+                    i18n
+                    >Open Training</a
+                  >
+                </div>
+              }
+              @case ('left-open') {
+                <!-- TRN-040: the player opens it finish-only (CX20b3); finishing it keeps what was logged. -->
+                <p dir="auto" data-left-open>{{ at.sentence }}</p>
+                <div class="foot-actions">
+                  <a
+                    appButton
+                    size="touch"
+                    class="grow"
+                    routerLink="/training/today"
+                    [queryParams]="{ sessionId: at.sessionId }"
+                    data-finish-workout
+                    i18n
+                    >Finish that workout</a
+                  >
+                </div>
+              }
+              @case ('starter') {
+                <!-- A start-here program starts from its card, which holds its follow, its day and Stop (L235). -->
+                <div class="foot-actions">
+                  <a
+                    appButton
+                    size="touch"
+                    class="grow"
+                    routerLink="/training/house-programs"
+                    [fragment]="'program-' + read.program.listingId"
+                    data-to-card
+                    i18n
+                    >Start it on Programs</a
+                  >
+                </div>
+              }
+            }
+            @if (startProblem(); as problem) {
+              <p class="problem" role="alert" tabindex="-1" data-foot-problem>{{ problem }}</p>
+            }
+          </div>
+        }
       }
     }
   }
 </div>
+
+<!-- The start sheet (CX20b1) on this page: the program it opened with keeps its lifts; the days take the newest read. -->
+<ng-template #startSheet let-sheet>
+  @if (startSheetFor(); as opened) {
+    <app-house-program-start
+      [program]="opened.program"
+      [today]="opened.today"
+      [days]="sheetDays()"
+      [weekStartsOn]="weekStartsOn()"
+      (dirtyChange)="dirty = $event"
+      (busyChange)="sheetBusy.set($event)"
+      (savedSome)="markStale()"
+      (stale)="markStale()"
+      (daysChanged)="daysChanged()"
+      (closed)="startSheetClosed($event, sheet)"
+    />
+  }
+</ng-template>
+
+<ng-template #confirmTemplate let-dialog>
+  @if (asking(); as leave) {
+    <app-confirm
+      size="touch"
+      [message]="leave.message"
+      [confirmLabel]="leave.confirm"
+      [cancelLabel]="leave.cancel"
+      (answer)="dialog.close($event)"
+    />
+  }
+</ng-template>

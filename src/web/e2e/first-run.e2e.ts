@@ -9,6 +9,7 @@ import {
   previewView,
 } from '../src/testing/first-run-fixtures';
 import {
+  BASE_1_LISTING,
   housePlansView,
   housePrograms,
   houseSessionView,
@@ -74,6 +75,9 @@ interface Options {
   readonly plans?: unknown;
 }
 
+/** Strength Base 1's Day A, the paid pick's first sample session. */
+const TRY_SESSION = '00000000-0000-4000-8000-000000005001';
+
 async function openFirstRun(page: Page, options: Options = {}): Promise<Scene> {
   await page.setViewportSize({ width: options.width ?? 390, height: options.height ?? 844 });
   const scene: Scene = { previews: [], ends: [], homeAsks: [] };
@@ -85,6 +89,19 @@ async function openFirstRun(page: Page, options: Options = {}): Promise<Scene> {
         json(route, 200, houseSessionView({ sessionId: starterSessionId(1, name), name })),
     ]),
   );
+  // A paid pick's Day A, which the reveal's "Try Day A free" opens on Free (CX20b8, Q7 (a)).
+  sessions[`GET /api/training/me/house-sessions/${TRY_SESSION}`] = (route: Route) =>
+    json(
+      route,
+      200,
+      houseSessionView({
+        sessionId: TRY_SESSION,
+        name: 'Day A',
+        kind: 'Try',
+        listingId: BASE_1_LISTING,
+        programName: 'Strength Base 1',
+      }),
+    );
   await mockSession(page, {
     memberships: [HOUSE],
     user: TRAINEE,
@@ -441,6 +458,12 @@ for (const [width, height, dark, large] of [
     ]);
     await expect(page.locator('[data-day-open], [data-day-folded]')).toHaveCount(0);
     expect(scene.previews).toHaveLength(1);
+    // "Try Day A free" first, in the accent (CX20b8, L237); the free starter beside it, stepped back to an outline.
+    const tryDay = page.getByRole('button', { name: 'Try Day A free' });
+    await expect(tryDay).toHaveClass(/tb-button--accent/);
+    await expect(
+      page.getByRole('button', { name: 'Start with Full Body Starter, free' }),
+    ).toHaveClass(/tb-button--outlined/);
     await expectScreen(page, `${tag}-card`);
 
     await page.getByRole('button', { name: 'Start with Full Body Starter, free' }).click();
@@ -458,6 +481,29 @@ for (const [width, height, dark, large] of [
   });
 }
 
+test('on Free “Try Day A free” ends the run with the answers alone and opens Day A’s page, whose way back is the program’s', async ({
+  page,
+}) => {
+  const scene = await openFirstRun(page, { preview: paidPreviewView });
+  await toPaidReveal(page);
+
+  const tryDay = page.getByRole('button', { name: 'Try Day A free' });
+  await tryDay.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(`/training/house-sessions/${TRY_SESSION}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Day A' })).toBeVisible();
+  expect(scene.ends).toHaveLength(1);
+  expect(scene.ends[0]).toMatchObject({ starterListingId: null, startsOn: null });
+  expect(scene.ends[0]).toHaveProperty('answers.experience', 'MoreThanThreeYears');
+  // The try's way back is its program's page (L236), whatever opened it.
+  const back = page.locator('[data-back]');
+  await expect(back).toHaveText('Strength Base 1');
+  await expect(back).toHaveAttribute('href', `/training/house-programs/${BASE_1_LISTING}`);
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: test.info().outputPath('cx20b8-reveal-try-session-390.png') });
+});
+
 test('on Pro a pick that needs Pro ends with “See it on Programs”, which opens the shelf', async ({
   page,
 }) => {
@@ -468,6 +514,8 @@ test('on Pro a pick that needs Pro ends with “See it on Programs”, which ope
   await expect(
     page.getByRole('button', { name: 'Start with Full Body Starter, free' }),
   ).toHaveCount(0);
+  // Under Pro the reveal keeps "See it on Programs": no try.
+  await expect(page.getByRole('button', { name: 'Try Day A free' })).toHaveCount(0);
   await expectScreen(page, 'cx13c2-paid-pro-390');
   await page.getByRole('button', { name: 'See it on Programs' }).click();
 

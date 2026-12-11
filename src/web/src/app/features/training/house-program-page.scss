@@ -1,5 +1,5 @@
 // A program's page (trainee fix plan CX20b7): the way back, the head on the green hero, "Who it's for", the week on
-// the bar, week 1 in full, the later weeks, the house's words and six folds.
+// the bar, week 1 in full, the later weeks, the house's words and six folds; since CX20b8 the price block and the foot.
 // Brand v2 tokens only, so the body follows light or dark mode; logical properties only, so it reads right to left.
 :host {
   color: var(--tb-ink);
@@ -181,6 +181,76 @@ h2 {
   padding-block-end: var(--space-8);
 }
 
+// ---------- the price block and the foot (CX20b8) ----------
+
+.plan-block {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card);
+  display: grid;
+  gap: var(--space-8);
+  padding: 1.25rem;
+}
+.price {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.muted,
+.quiet {
+  color: var(--tb-muted);
+}
+
+// One bar at the page's end, in the page's own tone with a hairline. Held above the dock where the window has the
+// room (`.held`, L238); below that it flows after the folds, so at 200% text it covers nothing.
+.foot {
+  background: var(--tb-bg);
+  border-block-start: 1px solid var(--tb-line);
+  display: grid;
+  gap: var(--space-12);
+  padding-block: var(--space-12);
+  z-index: 3;
+}
+.foot.held {
+  inset-block-end: var(--tb-client-tabs-block-size, 0px);
+  position: sticky;
+}
+// The buttons share a row where two fit and stack where they do not (a narrow phone at 200% text); a text link keeps
+// its own width.
+.foot-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-12);
+}
+.foot-actions .grow {
+  flex: 1 1 10rem;
+}
+.text-link {
+  align-items: center;
+  color: var(--tb-accent-ink);
+  display: inline-flex;
+  font-weight: 600;
+  min-block-size: 2.75rem;
+
+  &:focus-visible {
+    border-radius: var(--tb-radius-control);
+    outline: 3px solid var(--tb-focus);
+    outline-offset: 2px;
+  }
+}
+// A Start refused after the sheet, as the shelf says its own under a card.
+.problem {
+  background: var(--tb-danger-soft);
+  border-radius: var(--tb-radius-control);
+  color: var(--tb-danger);
+  font-weight: 600;
+  padding: 0.625rem 0.875rem;
+
+  &:focus {
+    outline: none;
+  }
+}
+
 // ---------- the states ----------
 
 .panel {
@@ -211,7 +281,8 @@ h2 {
 
 @media (forced-colors: active) {
   .hero,
-  .sets-explained {
+  .sets-explained,
+  .problem {
     border: 1px solid CanvasText;
   }
 }

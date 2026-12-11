@@ -17,6 +17,7 @@ import { settle } from '../../../testing/dom';
 import { fakeHealthCheck } from '../../../testing/health-check';
 import { access } from '../../../testing/exercise-fixtures';
 import {
+  BASE_1_LISTING,
   houseSessionView,
   sessionMove,
   starterSessionId,
@@ -44,7 +45,7 @@ interface Options {
   readonly read?: Read;
   readonly start?: (id: string) => Observable<unknown>;
   /** The navigation's state the page was opened with. */
-  readonly from?: 'programs';
+  readonly from?: 'programs' | 'program';
   /** The health self-check (CX15): faked to go on unless told; 'real' runs the gate and its sheet in the house. */
   readonly healthCheck?: ReturnType<typeof fakeHealthCheck> | 'real';
 }
@@ -85,6 +86,7 @@ async function render(options: Options = {}) {
       provideRouter([
         { path: '', component: TodayStub },
         { path: 'training/house-programs', component: ShelfStub },
+        { path: 'training/house-programs/:listingId', component: ShelfStub },
         { path: 'training/house-sessions/:sessionId', component: HouseSessionPage },
         { path: 'training/today', component: PlayerStub },
         { path: 'training/workouts/:workoutId', component: WorkoutStub },
@@ -218,6 +220,58 @@ describe('HouseSessionPage, a session of TB Gym’s program before it starts (CX
     );
     expect(openedFrom(null)).toBe('today');
     expect(openedFrom({ from: 'elsewhere' })).toBe('today');
+  });
+
+  describe('a try’s way back (CX20b8, L236)', () => {
+    const TRY = houseSessionView({
+      kind: 'Try',
+      listingId: BASE_1_LISTING,
+      programName: 'Strength Base 1',
+      sessionId: '00000000-0000-4000-8000-000000005001',
+    });
+
+    it.each([undefined, 'programs', 'program'] as const)(
+      'leads to its program’s page, named with the program, when opened from %s',
+      async (from) => {
+        const { host } = await render({ read: () => of(TRY), from });
+        const back = host.querySelector('[data-back]')!;
+
+        expect(back.hasAttribute('data-back-program')).toBe(true);
+        expect(textOf(back)).toBe('Strength Base 1');
+        expect(back.getAttribute('href')).toBe(`/training/house-programs/${BASE_1_LISTING}`);
+        expect(back.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
+        expect(openedFrom({ from: 'program' })).toBe('program');
+      },
+    );
+
+    it('draws no way back while a try’s door waits for the read, then the program’s', async () => {
+      const pending = new Subject<HouseSessionView>();
+      const { host, settle } = await render({ read: () => pending, from: 'program' });
+      expect(host.querySelector('[data-back]')).toBeNull();
+
+      pending.next(TRY);
+      pending.complete();
+      await settle();
+      expect(textOf(host.querySelector('[data-back]'))).toBe('Strength Base 1');
+    });
+
+    it('goes to the shelf from a try’s door when the session cannot be read', async () => {
+      const { host } = await render({
+        read: () => throwError(() => new HttpErrorResponse({ status: 500 })),
+        from: 'program',
+      });
+
+      expect(textOf(host.querySelector('[data-back]'))).toBe('Programs');
+    });
+
+    it('keeps a starter’s session’s way back as it came', async () => {
+      const { host } = await render({ from: 'program' });
+
+      expect(textOf(host.querySelector('[data-back]'))).toBe('Programs');
+      expect(host.querySelector('[data-back]')?.getAttribute('href')).toBe(
+        '/training/house-programs',
+      );
+    });
   });
 
   it('says each move’s own number when the moves differ, and a move out of the library', async () => {

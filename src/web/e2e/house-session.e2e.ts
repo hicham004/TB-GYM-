@@ -313,6 +313,35 @@ test('at 360px with 200% text in dark, the session wraps inside the screen', asy
   });
 });
 
+test('at 390px a try’s way back names its program and leads to its page; a starter’s keeps “Today” (CX20b8, L236)', async ({
+  page,
+}) => {
+  await openSession(
+    page,
+    390,
+    844,
+    houseSessionView({
+      kind: 'Try',
+      listingId: '00000000-0000-4000-8000-00000000d101',
+      programName: 'Strength Base 1',
+    }),
+  );
+  const back = page.locator('[data-back]');
+  await expect(back).toHaveText('Strength Base 1');
+  await expect(back).toHaveAttribute(
+    'href',
+    '/training/house-programs/00000000-0000-4000-8000-00000000d101',
+  );
+  await expect(page.locator('[data-kicker]')).toContainText('Free to try once');
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({ path: test.info().outputPath('cx20b8-session-try-back-390.png') });
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await openSession(page, 390, 844);
+  await expect(page.locator('[data-back]')).toHaveText('Today');
+});
+
 test('at 390px a session done opens its workout, and the starter not followed sends to its card', async ({
   page,
 }) => {

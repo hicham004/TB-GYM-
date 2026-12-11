@@ -2094,8 +2094,11 @@ workout of one's own with no routine, and a workout exercise's source on an exer
 (`training.guard_workout_house_source()`) keeps the session a published version's of its program, a follow the
 trainee's own live follow of that version, a try the first session of week 1, and the row in the house; the history
 triggers freeze the new columns; `UX_WorkoutExecutions_StarterSessionOnce` holds a follow's session once while running
-or finished and `UX_WorkoutExecutions_OneTryPerProgram` a try once a program, every status counted. Try Day A's server
-half waits for its button (CX20, the coachless plan's Q7). Since CX20a5 a program's page (TRN-043) lists a paid
+or finished and `UX_WorkoutExecutions_OneTryPerProgram` a try once a program, every status counted. Since CX20b8
+(Q7 (a)) three doors lead to a try on Free, each a link to the page before that session, never a start: "Try {session}
+free" on a program's page (TRN-046), on a paid card of the shelf after "See week 1", and as the first run's reveal's
+accent button for a paid pick, which ends the run with the answers alone. The session page's Start asks the health
+check first (CX15) and the server alone allows or refuses the try. A try's way back is its program's page (L236). Since CX20a5 a program's page (TRN-043) lists a paid
 program's every week 1 session with its moves, by the same helper as the session's read, and says the day of the
 caller's try; the session's read stays as it is, so Day B of a paid program still answers 404 there before a start.
 The starter's days (CX11a3, the coachless plan's default 10). `GET /api/training/me/starter` reads the live follow
@@ -2327,6 +2330,16 @@ answers say only what a rule already keeps (L221). The page starts nothing, foll
 nothing the rules do not keep: whether a program can start stays the server's verdict on the shelf's item. A listing not
 offered now reads "TB Gym doesn't offer this program now."; a reader the programs are not open to reads the shelf's own
 words; Training closed is said alone (L227).
+Since CX20b8 the page ends with its plan's block and its foot, both by state and both reading only the server's verdicts.
+The block, after the questions on a paid program: on Free the tier's name, Membership's sentence for it, `priceLine`'s
+line and CX20b4's days to start, naming no seller (L230); under a Pro plan "Pro until {day}" and "Start by {day}"; on
+Max its line in the block's place, and no foot. The foot holds above the dock while the window is at least 40 root ems
+high (L238), comes last by keyboard and carries at most one filled control: on Free "Get Pro to start" (to Membership)
+with the try outlined, or "Paying opens soon" with the try filled, or an ask waiting with "Membership"; the try by its
+state (L233, L239); under Pro "Start this program" where the item can start or lacks only a max, opening TRN-044's start
+sheet through `HouseProgramStart`, else the card's refusal words; "{program} runs until {day}." with "Open Training";
+CX20b4's sentence and "Finish that workout" for a workout left open; "Start it on Programs" to a start-here card (L235).
+The page asks nothing to be paid and starts nothing itself.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

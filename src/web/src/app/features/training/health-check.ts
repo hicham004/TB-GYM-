@@ -56,8 +56,9 @@ class HealthCheckHost {
  * The health self-check's gate (CLI-031; the coachless plan's default 16 and R21). A page awaits `ask()` right before
  * the write that starts a session TB Gym hands over or one of TB Gym's programs, after its own question if it asks one
  * and before its lane is taken, holding its guard against a second press until the gate answers: the shelf's Start,
- * Training's Do it now and Start now, the player's Start workout and the page before a session's Start. CX20 (phase C)
- * calls it before Try Day A. It answers true to go on and false to stop.
+ * Training's Do it now and Start now, the player's Start workout and the page before a session's Start, which is also
+ * the gate before "Try {session} free" (Q7 (a)): every door to a try (a program's page, its card, the first run's
+ * reveal) leads to that page (CX20b8). It answers true to go on and false to stop.
  *
  * Only a trainee of TB Gym's own space whom Max does not coach (Free and Pro), or anyone there whose profile could not
  * be read, is asked; a coach's client and a Max trainee go on at once, and outside TB Gym's own space nothing is read

@@ -188,6 +188,7 @@
                 @for (card of startHereCards(); track card.program.listingId) {
                   <li
                     class="program panel hero"
+                    [id]="'program-' + card.program.listingId"
                     [attr.data-program]="card.program.listingId"
                     data-starts-here
                   >
@@ -224,7 +225,11 @@
                     }
                   </li>
                 } @else {
-                  <li class="program panel" [attr.data-program]="card.program.listingId">
+                  <li
+                    class="program panel"
+                    [id]="'program-' + card.program.listingId"
+                    [attr.data-program]="card.program.listingId"
+                  >
                     <ng-container
                       *ngTemplateOutlet="programCard; context: { $implicit: card, hero: false }"
                     />
@@ -290,6 +295,17 @@
     data-see-week
     >{{ card.seeWeek }}</a
   >
+  @if (card.tryDay; as tryDay) {
+    <!-- On Free, a paid card's try of its first session, once (Q7 (a), CX20b8): the server says whether it is used. -->
+    <a
+      class="text-link see-week"
+      [routerLink]="['/training/house-sessions', tryDay.sessionId]"
+      [state]="{ from: 'program' }"
+      [attr.aria-label]="tryDay.name"
+      data-try-day
+      >{{ tryDay.label }}</a
+    >
+  }
 
   @if (card.fromBest) {
     <!-- On every plan: the maxes are typed in the start sheet, never on the card (CX20b1). -->

@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { HouseSessionView } from '../../core/api/generated';
-import { houseSessionView, sessionMove } from '../../../testing/house-program-fixtures';
-import { lastTimeOf, sessionLede, setsLine, toHouseSession } from './house-session.models';
+import {
+  BASE_1_LISTING,
+  houseSessionView,
+  sessionMove,
+  STARTER_LISTING,
+} from '../../../testing/house-program-fixtures';
+import {
+  lastTimeOf,
+  sessionLede,
+  sessionWayBack,
+  setsLine,
+  toHouseSession,
+} from './house-session.models';
 import { restWords } from './session-guide.models';
 
 const TODAY = '2026-11-14';
@@ -197,5 +208,43 @@ describe('a session before it starts (CX11b1)', () => {
         carryOn: false,
       });
     });
+  });
+});
+
+describe('the way back (CX20b8, the lead’s call L236)', () => {
+  const read = (overrides: Parameters<typeof houseSessionView>[0] = {}) =>
+    toHouseSession(houseSessionView(overrides), '2026-11-14', 'en-GB');
+
+  it('maps the read’s listing', () => {
+    expect(read().listingId).toBe(STARTER_LISTING);
+    expect(read({ listingId: null }).listingId).toBeNull();
+  });
+
+  it('leads a try to its program’s page from the read, whatever opened it', () => {
+    const tried = read({ kind: 'Try', listingId: BASE_1_LISTING, programName: 'Strength Base 1' });
+    for (const from of ['programs', 'program', 'today'] as const) {
+      expect(sessionWayBack(tried, from, false)).toEqual({
+        kind: 'program',
+        listingId: BASE_1_LISTING,
+        name: 'Strength Base 1',
+      });
+    }
+  });
+
+  it('keeps a starter’s session’s way as it came, and the shelf for a try’s door', () => {
+    const starter = read();
+    expect(sessionWayBack(starter, 'today', false)).toEqual({ kind: 'today' });
+    expect(sessionWayBack(starter, 'programs', false)).toEqual({ kind: 'programs' });
+    expect(sessionWayBack(starter, 'program', false)).toEqual({ kind: 'programs' });
+    expect(sessionWayBack(read({ kind: 'Try', listingId: null }), 'program', false)).toEqual({
+      kind: 'programs',
+    });
+  });
+
+  it('waits for the read only when a try’s door opened it', () => {
+    expect(sessionWayBack(null, 'program', true)).toBeNull();
+    expect(sessionWayBack(null, 'program', false)).toEqual({ kind: 'programs' });
+    expect(sessionWayBack(null, 'today', true)).toEqual({ kind: 'today' });
+    expect(sessionWayBack(null, 'programs', true)).toEqual({ kind: 'programs' });
   });
 });

@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClientSelfProfile, TenantMembership } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import { confirmSheetLeave } from '../../core/forms/leave-guard';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { finishedProfile } from '../../../testing/intake-fixtures';
@@ -165,6 +166,8 @@ describe('Training, typed', () => {
   it('opens a program’s page under the shelf for a client, and Today for anyone else (CX20b7)', async () => {
     const page = trainingRoutes.find((route) => route.path === 'house-programs/:listingId');
     expect(page?.title).toBe('Program | TB Gym');
+    // Its start sheet asks before an unfinished sheet is left behind (CX20b8).
+    expect(page?.canDeactivate).toEqual([confirmSheetLeave]);
     setUp('Client', { house: true, profile: finishedProfile({ selfDirected: true }) });
     expect(await landing('/training/house-programs/listing-1')).toBe(
       '/training/house-programs/listing-1',

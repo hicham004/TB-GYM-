@@ -203,20 +203,39 @@
                     >
                       See it on Programs
                     </button>
-                  } @else if (startWith(); as words) {
-                    <!-- The first run never starts a paid program: the free starter beside it, on its own reveal. -->
-                    <button
-                      appButton
-                      type="button"
-                      variant="accent"
-                      size="touch"
-                      class="open-week"
-                      [disabled]="ending() !== null"
-                      (click)="startWithStarter()"
-                      data-start-with-starter
-                    >
-                      {{ words }}
-                    </button>
+                  } @else {
+                    @if (trySession(); as tried) {
+                      <!-- On Free, the paid pick's first session, once, as a workout of one's own (Q7 (a), L237). -->
+                      <button
+                        appButton
+                        type="button"
+                        variant="accent"
+                        size="touch"
+                        class="open-week"
+                        [loading]="ending() === 'try'"
+                        [disabled]="ending() !== null && ending() !== 'try'"
+                        (click)="end('try')"
+                        data-try-day
+                      >
+                        {{ tried.label }}
+                      </button>
+                    }
+                    @if (startWith(); as words) {
+                      <!-- The first run never starts a paid program: the free starter beside it, on its own reveal;
+                           stepped back to an outline beside the try. -->
+                      <button
+                        appButton
+                        type="button"
+                        [variant]="trySession() ? 'outlined' : 'accent'"
+                        size="touch"
+                        class="open-week"
+                        [disabled]="ending() !== null"
+                        (click)="startWithStarter()"
+                        data-start-with-starter
+                      >
+                        {{ words }}
+                      </button>
+                    }
                   }
                   @if (problem(); as said) {
                     <ng-container *ngTemplateOutlet="refusal; context: { $implicit: said }" />

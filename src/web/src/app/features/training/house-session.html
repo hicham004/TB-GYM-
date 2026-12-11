@@ -3,17 +3,29 @@
   <app-not-found />
 } @else {
   <div class="session-page tb-theme">
-    <!-- Back to where it was opened from: the shelf, or Today. -->
-    @if (from === 'programs') {
-      <a class="back" routerLink="/training/house-programs" data-back>
-        <app-icon name="chevron-right" class="back-icon" />
-        <span i18n>Programs</span>
-      </a>
-    } @else {
-      <a class="back" routerLink="/" data-back>
-        <app-icon name="chevron-right" class="back-icon" />
-        <span i18n>Today</span>
-      </a>
+    <!-- Back to a try's program (CX20b8, L236), else to where it was opened from: the shelf, or Today. -->
+    @if (back(); as way) {
+      @if (way.kind === 'program') {
+        <a
+          class="back"
+          [routerLink]="['/training/house-programs', way.listingId]"
+          data-back
+          data-back-program
+        >
+          <app-icon name="chevron-right" class="back-icon" />
+          <bdi dir="auto">{{ way.name }}</bdi>
+        </a>
+      } @else if (way.kind === 'programs') {
+        <a class="back" routerLink="/training/house-programs" data-back>
+          <app-icon name="chevron-right" class="back-icon" />
+          <span i18n>Programs</span>
+        </a>
+      } @else {
+        <a class="back" routerLink="/" data-back>
+          <app-icon name="chevron-right" class="back-icon" />
+          <span i18n>Today</span>
+        </a>
+      }
     }
 
     @switch (state()) {

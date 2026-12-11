@@ -10073,6 +10073,8 @@ Phase B's specs leave these out (registered on 4 December 2026):
   would include the owner's first name.
 - **CX15** · Try Day A's call to the gate and the over-45 line in its start sheet (CX20, phase C); the questions in
   Arabic (default 15); a self-check on Max, whose coach and health consent come with CX40 and CX41.
+  The gate built by CX20b8 (2026-12-11): every door to a try leads to the session's page, whose Start asks the check;
+  a try has no over-45 line, which stays the start sheet's for a program worked out from maxes.
 - **CX12** · a rest's end heard on a locked phone (no service worker, the UI plan's R7.3 line); a "−15 s" on the rest
   card, since the chip sets the length; a rest length kept on a routine on the server.
 - **CX13a · CX23a's TraineeCohorts v2:** started from (the followed starter, the logbook, a home ask), from CX11a2's
@@ -10082,7 +10084,8 @@ Phase B's specs leave these out (registered on 4 December 2026):
 - **CX13c** · the reveal's labelled line ("Twice a week is enough to start." — {Coach}, to everyone starting out).
   {Coach}'s standing lines are content not yet written, and labelled lines are CX14b's.
 - **CX13c** · "Be coached" on the first screen and "I want a coach instead" on the reveal while Max is off (default
-  20; CX40), and "Try Day A free" on a paid pick (CX20, phase C).
+  20; CX40), and "Try Day A free" on a paid pick (CX20, phase C). The try built by CX20b8 (2026-12-11): the reveal's
+  accent button on a paid pick on Free, the free starter stepped back to an outline.
 - **CX13d · below `/train`'s first screen, "Programs by {Coach}" with the program names, and the three tiers' names
   with what each holds, without prices:** the coachless plan's 3.1 gives both "from phase A", and CX06a left them for
   round 2 and the starter (CX11a1 to CX11b2), and both now exist. Then the programs' cards and the tiers' prices
@@ -11373,7 +11376,8 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   the try's server path, which runs week 1's first session of an offered program that is not marked Start here as a
   workout of one's own with its guide, and its once-check, which counts discarded and removed tries. Nothing links to
   it; CX20 draws the button. The other way: build both in CX20 once Q7 is answered. Recommendation: keep; under Q7
-  (b), CX20 takes the try's branch out.
+  (b), CX20 takes the try's branch out. Closed: Q7 (a) was answered on 10 December 2026, and CX20b8 (2026-12-11) drew
+  the try on a program's page, a paid card on Free and the first run's reveal.
 - **CX11a2 · a starter's session named with its week when it refuses.** Built: past one week, 409
   `starter_session_done` names each session with its week, "You did Day A of week 1 already. Your next one is Day B of
   week 1.", since a starter's weeks repeat the same session names; the next is the first session not done, by week and
@@ -12259,6 +12263,15 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   registered, and the coachless plan's 11.2 puts the price block under the lawyer's gate. The other way: a line under
   the price that names TB Gym as the seller, as the plan's 3.5 asks. Recommendation: keep it; the seller's name comes
   with phase D's pay sheet.
+- **CX20b8 · the try's accessible name.** The row names the try "Try {session} of {program} free". Built: "Try
+  {session} free, {program}", the words seen first, as the shelf's "Get Pro, to start {program}" and "See week 1,
+  {program}" are named, so a voice command of the words on screen reaches it (WCAG 2.5.3). The other way: the row's
+  words, which a voice command of "Try Day A free" does not match. Recommendation: keep.
+- **CX20b8 · the foot on Free when Pro is not on sale, or the plans can't be read.** The row words the foot for asks
+  open, paying not open and an ask waiting. Built: with no Pro on sale, or no plans read, the foot holds the try alone,
+  filled, and the block above says the price line as the shelf does ("With Pro · not on sale yet", or "With Pro");
+  with no try either, no foot. The other way: "Paying opens soon" there too. Recommendation: keep; the block already
+  says where Pro stands, and "soon" would promise a plan nobody sells.
 - **CX21a · 28 quiet days after "Not interested".** Built: "Not interested" to the Pro-on offer holds for that plan,
   and to the offer after the starter for that program, both for good. Said to the offer after the starter or to a
   stalled lift, it also keeps both of those offers away for 28 house days, whatever the lift (L255). The other way:
@@ -12499,6 +12512,7 @@ true for all.
 | `features/dashboard/client-today.html` (the day's card) and `features/training/training-program.html` (the closed hero), TB Gym's own space: a program's workout left open when its plan stopped | Today: "Started {day}" with "Also scheduled today", once CX20a2 listed it (before, nothing); Training: "This program came with a plan that isn't running now, so its sessions are closed. What you logged stays yours." with nothing to open, told by a guess from Upcoming | CX20b5: on Today "Finish your workout", "“{session}” in {program} is still open. Its plan isn't running now, so nothing more can be logged. Finish it to keep what you logged in your history." and "Open workout"; on Training the closed sentence (from the program's read), then "One workout is still open." with "Finish it" and, while Pro runs, "Your plan is running." with "Choose a program" | the same card, and the closed hero with "Finish it"; never "Your plan is running." |
 | `features/training/training-program.html` (the foot beside a running program), `features/dashboard/client-today.html` (a program's card; the card of a workout of one's own) and `features/training/house-programs.html` (the lede), TB Gym's own space | Training: nothing at a running program's foot, no routines and no "Start from this workout"; Today: no workout of one's own offered on a program's card, and no word of a session due on the card of one's own; the lede "Written by {Coach}, TB Gym's coach. You follow one at a time." | CX20b6: Training's foot "Start a workout of your own" (outlined) and "Browse exercises", with "Your routines" and "Start from this workout" beside a running program; Today's program card "Start a workout of your own", after "At the gym today anyway?" where nothing is due; "Also scheduled today: {session}" on the card of one's own; the lede "… Follow one at a time; your own workouts stay open beside it." | nothing beside the coach's program on Training or Today (L215); "Also scheduled today: {session}" on the card of one's own; the lede the same |
 | `features/training/house-program-page.html` (a program's page, new) and `features/training/house-programs.html` (each card's link), TB Gym's own space | a card's closed "Week 1" list ("Day 1 · Day A", "Back squat · 3 × 5 · main lift") and its description | CX20b7: on the card "See week 1" ("See the week" on a start-here card), named "See week 1, {program}"; on the page "Programs", the name, "by {Coach}", the promise and "Free" on a start-here program; "Who it's for"; the bar's caption "Your days." or "Its days if you start today."; "Week 1, in full" with "3 × 5: lift it 5 times, rest, then do that twice more." (L224); "Weeks 2 to {n}" ("Week 2") with "The same lifts, a little heavier each week.", "The same lifts." or "They are on Training once you start it." (L223); "From {Coach}" or "About this program" (L222); the six questions with L221's answers ("I've never done these lifts", L229); "This program couldn't be loaded." with "Try again"; "Training is closed for now"; "TB Gym doesn't offer this program now." with "Programs" (L227) | the same page and words |
+| `features/training/house-program-page.html` (a program's page: its block and its foot), `features/training/house-programs.html` (a paid card), `features/first-run/first-run.html` (a paid pick's reveal) and `features/training/house-session.html` (a try's way back), TB Gym's own space | the page's way back alone to press; the card's "See week 1" alone; the reveal's lime "Start with {starter}, free"; a try's way back "Programs" or "Today" | CX20b8: after the folds "Pro", "Adds to Free: TB Gym's programs, one at a time.", "With Pro · {price} for {length}" (" · paying opens soon"), "With Pro for {length} you have {n} days to start it."; under Pro "Pro until {day}" and "Start by {day}. It has to end before your plan does."; the foot's "Get Pro to start" ("Get Pro to start {program}"), "Paying opens soon", "You asked for Pro. Membership shows where it stands." with "Membership", "Try {session} free" ("Try {session} free, {program}"), "You started {session} on {day}." with "Carry on", "You tried {session} on {day}." with "Open workout", "You tried {session} of {program} already. The whole program comes with Pro.", "Start this program", "{program} runs until {day}." with "Open Training", CX20b4's left-open sentences with "Finish that workout", "Start it on Programs"; on a card and the reveal "Try {session} free"; a try's way back its program's name | "You're on Max, so your coach picks your program and puts it on Training." ("You're on Max. TB Gym will give you a new coach, who picks your program.") in the block's place, no foot and no try |
 | The player's title, Today's card, Training's finished workouts, a past workout's page (a workout of one's own nobody named) | "Workout" | CX03b: "Your workout" (the server keeps storing "Workout") | the same |
 | `features/train/train.models.ts:250-254` | "You are already part of this coaching space." and two more "this coaching space" refusals | "You're already training with TB Gym."; "You were on TB Gym's team, so you can't sign up to train with it. Talk to its owner."; "TB Gym ended your place or blocked your access, so you can't sign up again by yourself. Ask TB Gym to invite you back." | not shown |
 | `Modules/Notifications/NotificationTemplates.cs:232, 195, 176, 113` | "Another member of your coaching space's team can now see your training and progress. …"; "Your coach left a note on {workout}"; "Your coach set up a new program"; "It starts once your coach has your payment." | "Someone else on TB Gym's team can now see your training and progress. …"; "TB Gym left a note on {workout}"; "TB Gym set up a new program"; "It starts once TB Gym has your payment." | as today |

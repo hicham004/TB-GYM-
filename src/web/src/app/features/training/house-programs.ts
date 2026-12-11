@@ -15,7 +15,7 @@ import {
   TemplateRef,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
@@ -42,6 +42,7 @@ import { HouseProgramStart } from './house-program-start';
 import { HouseProgramStartSheet } from './house-program-start-sheet';
 import { HouseProgramsApi } from './house-programs-api';
 import {
+  cardTry,
   coachedOnMax,
   equipmentLine,
   factsLine,
@@ -102,7 +103,9 @@ interface MaxRead {
  * and its stop are the server's, read from `GET /api/training/me/starter`. Since CX20b4 (D2, T16b) every paid card under
  * a plan says the day to start it by, Free's say how many days the Pro option on sale leaves to start them, the plan
  * card stops a program started from the list ("Stop this program", Programs alone), and a workout left open when its
- * plan stopped is said there with the way to the player, with a plan or without one.
+ * plan stopped is said there with the way to the player, with a plan or without one. Since CX20b8 (Q7 (a)) each paid
+ * card on Free also offers "Try {session} free", a text link to the page before its first session, and a program's
+ * page's "Start it on Programs" brings its start-here card into view.
  */
 @Component({
   selector: 'app-house-programs',
@@ -152,6 +155,8 @@ export class HousePrograms extends GuardedSheets {
   private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmTemplate');
   private loadedTenantId: string | null = null;
   private destroyed = false;
+  /** A program's page's "Start it on Programs" names its card (`#program-{listingId}`, CX20b8): shown once read. */
+  private linkedCard = inject(ActivatedRoute).snapshot.fragment;
   /** A lift was saved, or the sheet said the page is out of date: the list reads again once it closes. */
   private rereadOnClose = false;
 
@@ -313,6 +318,8 @@ export class HousePrograms extends GuardedSheets {
       seeWeekName: program.startsHere
         ? $localize`See the week, ${program.name}:program:`
         : $localize`See week 1, ${program.name}:program:`,
+      // On Free, a paid card's "Try {session} free" to the page before its first session (Q7 (a), CX20b8).
+      tryDay: this.free() ? cardTry(program) : null,
       // Under Pro, Start opens the start sheet where it can start or a max is all that is missing (E25).
       startOffered: startOffered(program),
       refusal: program.refusal === null ? null : refusalWords(program.refusal, program, context),
@@ -746,6 +753,18 @@ export class HousePrograms extends GuardedSheets {
     this.coachedByTheHouse.set(max?.coached ?? null);
     this.waitingForCoach.set(max?.waiting === true);
     this.state.set(state);
+    if (state === 'ready') this.followCardLink();
+  }
+
+  /** The card a program's page linked to ("Start it on Programs", L235), brought into view once, under the dock. */
+  private followCardLink(): void {
+    const id = this.linkedCard;
+    if (!id?.startsWith('program-') || this.destroyed) return;
+    this.linkedCard = null;
+    afterNextRender(
+      () => document.getElementById(id)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }),
+      { injector: this.injector },
+    );
   }
 
   /** The first run's read (CX13a); a 404 or a failure leaves the cards as CX11b1 draws them. */

@@ -32,6 +32,7 @@ import { toHouseOffer, toHousePlans, type HousePlans } from '../account/house-pl
 import type { ShelfFirstRun } from './house-programs.models';
 import {
   blockBefore,
+  cardTry,
   coachedOnMax,
   daysAWeek,
   equipmentLine,
@@ -72,6 +73,8 @@ import {
   toHousePrograms,
   trainingClosed,
   trainingMaxWords,
+  tryName,
+  tryWords,
   weekdayList,
   type HouseProgram,
   type RefusalContext,
@@ -1333,5 +1336,23 @@ describe('Programs’ lines and Stop (the trainee fix plan’s CX20b4)', () => {
         finishWorkout: false,
       });
     });
+  });
+});
+
+describe('a card’s try (the trainee fix plan’s CX20b8, Q7 (a))', () => {
+  it('words the try with the session, and names it with the program after the words seen', () => {
+    expect(tryWords('Day A')).toBe('Try Day A free');
+    expect(tryName('Day A', 'Strength Base 1')).toBe('Try Day A free, Strength Base 1');
+  });
+
+  it('offers a paid program’s first sample session, and none on a starter or with no week read', () => {
+    const paid = toHouseProgram(houseProgram());
+    expect(cardTry(paid)).toEqual({
+      sessionId: '00000000-0000-4000-8000-000000005001',
+      label: 'Try Day A free',
+      name: 'Try Day A free, Strength Base 1',
+    });
+    expect(cardTry(toHouseProgram(starterProgram()))).toBeNull();
+    expect(cardTry({ ...paid, sampleWeek: [] })).toBeNull();
   });
 });

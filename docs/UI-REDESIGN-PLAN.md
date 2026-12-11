@@ -2873,7 +2873,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   the player (finish-only, §5 M2); a finished program that holds its days reads "You finished {program}. It keeps its
   days until {day}." with "Open Training" and no Stop. Since CX20b7 a card has no "Week 1" fold and no description:
   after what it needs, a text link "See week 1" ("See the week" on a start-here card, in the hero's ink there; named
-  "See week 1, {program}"), 44 px tall, opens the program's page. `ui/icon.ts` keeps its glyphs for the
+  "See week 1, {program}"), 44 px tall, opens the program's page. Since CX20b8 a paid card on Free gains after it the
+  text link "Try {session} free" (named "Try {session} free, {program}") to the page before its first session, and a
+  card a program's page links to ("Start it on Programs", the address's `#program-{listingId}`) is brought into view
+  under the dock once. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -2893,8 +2896,14 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   "Weeks 2 to {n}" ("Week 2") and one sentence; "From {Coach}" ("About this program" with no coach named) over the
   house's words as written, nothing while they are empty; and six closed kit folds between hairlines in a region named
   "Questions", with no visible heading. Headings run name, then the second level, each day at the third, each move at
-  the fourth. It has no price and no foot until CX20b8: the way back, the demos and the folds are all there is to
-  press. Its states: the kit's skeleton; "This program couldn't be loaded." with "Try again"; Training closed, the
+  the fourth. Since CX20b8, after the folds, its plan's block on the page's surface with a line border (on Free the
+  heading "Pro", Membership's sentence, the shelf's price line and the days to start; under Pro "Pro until {day}" and
+  "Start by {day}. …"; on Max its line alone), then the foot: the page's ground over a hairline, held above the dock
+  while the window is at least 40 root ems high and flowing at the page's end below that (so at 360 px with 200% text),
+  its controls stacking, last by keyboard, with at most one filled control (TRN-046 says which by state); a control
+  reached by keyboard above the held foot is brought clear of it. "Start this program" opens the start sheet on the
+  page (the route asks before leaving a sheet with numbers typed); a Start refused after the sheet is said in the foot,
+  which takes focus. On Max no foot. Its states: the kit's skeleton; "This program couldn't be loaded." with "Try again"; Training closed, the
   heading "Training is closed for now" over the reason alone; a listing not offered, "TB Gym doesn't offer this program
   now." with an outlined "Programs"; a reader the programs are not open to, the shelf's "Programs aren't open here"
   with "Back to Training". The last two leave out the way back at the top.
@@ -3257,8 +3266,9 @@ line that is not today, the link-look "Start today instead" reads the week again
 gym. No home program yet. **I want one**" stands above the actions and thanks once tapped. A pick that needs Pro shows
 its own card first, with no start line and no Open my week: the bar keeps the days with no letters, the card ends with
 the shelf's price line (and "Get Pro" while asks are open), and "Day A" lists its moves' names and sets to read, with
-no demo; then on Free the lime "Start with {starter}, free" turns the reveal to the free starter, whose own Open my
-week follows it, and on Pro the lime "See it on Programs" ends the run with the answers and opens the shelf. Your
+no demo; then on Free the lime "Try {session} free" (since CX20b8, L237) ends the run with the answers and opens the
+page before that session, whose way back is the program's page, and the outlined "Start with {starter}, free" turns the
+reveal to the free starter, whose own Open my week follows it, and on Pro the lime "See it on Programs" ends the run with the answers and opens the shelf. Your
 answers (M8) gains, while the run may run again, the follow line and the outlined "Answer the questions", which opens
 `/start` at its first question, Back leaving to Me. Since CX38a, while "I'm fasting" is on, the reveal's goal line
 reads "Keep your strength this month" whatever the goal, so no losing-fat line shows; the goal question keeps its
@@ -3981,6 +3991,13 @@ today."; "Weeks 2 to {n}" ("Week 2") with "The same lifts, a little heavier each
 on Training once you start it."; "From {Coach}" ("About this program"); the six questions "What if I miss a day?", "Can I
 stop?", "I've never done these lifts", "What if it's too heavy?", "Can I do it at home?" and "What comes after?" with
 the lead's call L221's answers; "This program couldn't be loaded."; "TB Gym doesn't offer this program now."
+Since CX20b8, on a program's page: "Pro" over "Adds to Free: TB Gym's programs, one at a time." and the shelf's price
+line; "Pro until {day}"; "Get Pro to start" ("Get Pro to start {program}"); "Paying opens soon"; "You asked for Pro.
+Membership shows where it stands." with "Membership"; "Try {session} free" ("Try {session} free, {program}", also on a
+shelf card and the reveal); "You started {session} on {day}." with "Carry on"; "You tried {session} on {day}." with
+"Open workout"; "Start this program"; "{program} runs until {day}." with "Open Training"; "Finish that workout"; "Start
+it on Programs"; "You're on Max, so your coach picks your program and puts it on Training." ("You're on Max. TB Gym will
+give you a new coach, who picks your program."). A try's page names its program as its way back.
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

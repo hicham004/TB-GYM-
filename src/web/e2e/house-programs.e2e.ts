@@ -100,6 +100,8 @@ const SIZES = [
 ] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_A = starterSessionId(1, 'Day A');
+/** Strength Base 1's Day A, a paid card's first sample session. */
+const TRY_SESSION = '00000000-0000-4000-8000-000000005001';
 const DAY_C = starterSessionId(1, 'Day C');
 
 /** Under the pass, block 1 asks for a Back squat max until one is typed, then can start. */
@@ -298,6 +300,19 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
     },
     [`GET /api/training/me/house-sessions/${DAY_A}`]: (route) =>
       json(route, 200, houseSessionView({ exercises: [houseSessionView().exercises[1]] })),
+    // A paid card's Day A, which "Try Day A free" opens on Free (CX20b8, Q7 (a)).
+    [`GET /api/training/me/house-sessions/${TRY_SESSION}`]: (route) =>
+      json(
+        route,
+        200,
+        houseSessionView({
+          sessionId: TRY_SESSION,
+          name: 'Day A',
+          kind: 'Try',
+          listingId: BASE_1_LISTING,
+          programName: 'Strength Base 1',
+        }),
+      ),
     [`GET /api/training/me/house-sessions/${DAY_C}`]: (route) =>
       json(
         route,
@@ -563,6 +578,18 @@ for (const [width, height] of SIZES) {
     });
     await expect(seeTheWeek).toHaveText('See the week');
     await expect(seeTheWeek).toHaveAttribute('href', `/training/house-programs/${STARTER_LISTING}`);
+    // On Free a paid card's first session is free to try once (CX20b8, Q7 (a)): a text link after "See week 1".
+    const tryDay = first.getByRole('link', {
+      name: 'Try Day A free, Strength Base 1',
+      exact: true,
+    });
+    await expect(tryDay).toHaveText('Try Day A free');
+    await expect(tryDay).toHaveAttribute('href', `/training/house-sessions/${TRY_SESSION}`);
+    await expect(tryDay).toHaveClass(/text-link/);
+    await expect(
+      card(page, POWER_LISTING).getByRole('link', { name: 'Try Day A free, Powerbuilding 6' }),
+    ).toBeVisible();
+    await expect(starter.locator('[data-try-day]')).toHaveCount(0);
     // No Pro program starts on Free, nothing is typed, and the staff's count is never shown.
     await expect(page.locator('[data-start-program], [data-type-maxes]')).toHaveCount(0);
     await expect(page.getByText(/Started \d/)).toHaveCount(0);
@@ -747,6 +774,47 @@ test('on Free at 360px with 200% text in dark, the hero wraps and its words keep
     path: test.info().outputPath('cx19b-start-here-free-360-dark-200.png'),
     fullPage: true,
   });
+});
+
+test('on Free at 390px by keyboard, a card’s “Try Day A free” opens Day A’s page, whose way back is the program’s page (CX20b8)', async ({
+  page,
+}) => {
+  await openPrograms(page, 390, 844);
+  const tryDay = card(page, BASE_1_LISTING).getByRole('link', {
+    name: 'Try Day A free, Strength Base 1',
+    exact: true,
+  });
+  // Reached by Tab from "See week 1", just before it.
+  await card(page, BASE_1_LISTING)
+    .getByRole('link', { name: 'See week 1, Strength Base 1' })
+    .focus();
+  await page.keyboard.press('Tab');
+  await expect(tryDay).toBeFocused();
+  expect(await tryDay.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe(
+    'none',
+  );
+  await expectNoAxeViolations(page);
+  await page.screenshot({ path: test.info().outputPath('cx20b8-programs-try-390.png') });
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(`/training/house-sessions/${TRY_SESSION}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Day A' })).toBeVisible();
+  const back = page.locator('[data-back]');
+  await expect(back).toHaveText('Strength Base 1');
+  await expect(back).toHaveAttribute('href', `/training/house-programs/${BASE_1_LISTING}`);
+  await page.screenshot({ path: test.info().outputPath('cx20b8-programs-try-session-390.png') });
+});
+
+test('under Pro at 390px no card offers a try (CX20b8)', async ({ page }) => {
+  await openPrograms(page, 390, 844, { programs: () => passRead(140) });
+  await expect(page.locator('[data-start-program]').first()).toBeVisible();
+  await expect(page.locator('[data-try-day]')).toHaveCount(0);
+});
+
+test('on Max at 390px no card offers a try (CX20b8)', async ({ page }) => {
+  await openPrograms(page, 390, 844, { coachedByTheHouse: true });
+  await expect(page.locator('[data-max-coach]')).toBeVisible();
+  await expect(page.locator('[data-try-day]')).toHaveCount(0);
 });
 
 test('on Free at 390px while asks are closed, each Pro card says its price with paying opens soon, and nothing to press', async ({

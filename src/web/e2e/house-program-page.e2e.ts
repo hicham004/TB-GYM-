@@ -1,25 +1,34 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import type { HouseProgramPageView } from '../src/app/core/api/generated';
+import type { HousePlansView } from '../src/app/core/api/generated';
 import {
   BASE_1_LISTING,
   HOUSE_TODAY,
   houseProgram,
   houseProgramPageView,
   housePlansView,
+  houseSessionView,
   housePrograms,
   pageWeekOne,
+  powerbuilding,
   proPass,
+  proPlusAsk,
+  proPlusOffer,
   runningBlock,
   SQUAT_DEMO_ID,
+  SQUAT_ID,
   STARTER_LISTING,
+  startedView,
   starterProgram,
   starterView,
+  typedMaxView,
 } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
+import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import { personFacing } from './axe-target-size';
 import { demoHandlers, pictureGrant } from './demo-clip-support';
-import { houseWorkspace } from './health-check';
+import { houseWorkspace, keepHealthCheck } from './health-check';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -31,13 +40,16 @@ import {
 } from './support';
 
 /**
- * A program's page (trainee fix plan CX20b7, TRN-046) in a real browser: a self-directed trainee of the house reads
- * Strength Base 1 before starting or paying. The hero names it, "by Joelle" and its promise; "Who it's for" stands
+ * A program's page (trainee fix plan CX20b7 and CX20b8, TRN-046) in a real browser: a self-directed trainee of the house
+ * reads Strength Base 1 before starting or paying. The hero names it, "by Joelle" and its promise; "Who it's for" stands
  * always; the bar places week 1 as a start today would; "Week 1, in full" explains the sets once and opens every day,
  * each move's name opening its demo and "How to do it" its steps; the later weeks are one sentence; the house's words
- * stand under "From Joelle"; and six questions are closed folds. Free, Pro and Max read the same page with nothing to
- * press but the way back, a demo and the folds. Its closed page, a program not offered and a reader the programs are not
- * open to say so. No check reads today's date: every day is the read's, and the far-zone project runs these in Kiritimati.
+ * stand under "From Joelle"; and six questions are closed folds. Free, Pro and Max read the same body; after it, their
+ * plan's block (Pro's price on Free, "Pro until" under Pro, Max's line), and on Free and Pro the foot: one bar, held
+ * above the dock while the window is at least 40 root ems high, with at most one filled control ("Get Pro to start" and
+ * "Try Day A free" on Free, "Start this program" under Pro, which opens the start sheet). Its closed page, a program not
+ * offered and a reader the programs are not open to say so. No check reads today's date: every day is the read's, and
+ * the far-zone project runs these in Kiritimati.
  */
 
 type Handler = (route: Route) => Promise<void> | void;
@@ -59,6 +71,9 @@ const FEATURES = ['Training', 'Nutrition', 'CheckIns', 'Messaging', 'ResourceLib
 const MAX_FEATURES = ['Training', 'Nutrition', 'CheckIns', 'Messaging'];
 const JOELLE = { firstName: 'Joelle', lineOne: 'Coach since 2012', lineTwo: null };
 const WORDS = 'Squat and row twice a week, adding a little each week.';
+const TRY_SESSION = '00000000-0000-4000-8000-000000005001';
+const TRY_WORKOUT = '00000000-0000-4000-8000-00000000fa01';
+const MAX_WORDS = 'You’re on Max, so your coach picks your program and puts it on Training.';
 
 /** Strength Base 1's page as each person reads it: the same body, their plan beside it. */
 function pageFor(person: Person, overrides: Partial<HouseProgramPageView> = {}) {
@@ -79,7 +94,11 @@ function pageFor(person: Person, overrides: Partial<HouseProgramPageView> = {}) 
             program: houseProgram({ weeks: 4 }),
             running: runningBlock({ name: 'Joelle’s block', listingId: null }),
           }
-        : { program: houseProgram({ weeks: 4 }) };
+        : // Pro for 4 weeks leaves it 8 days to start (CX20b4's days, said before paying).
+          {
+            program: houseProgram({ weeks: 4, startDays: 8 }),
+            startDaysOfferId: proPlusOffer().offerId,
+          };
   return houseProgramPageView({ ...base, ...overrides });
 }
 
@@ -90,6 +109,16 @@ interface Options {
   /** The shelf's read; 404 when told. */
   readonly shelf?: 404;
   readonly coach?: boolean;
+  /** What TB Gym sells and the trainee's asks (default: Pro for 4 weeks, asks open). */
+  readonly plans?: HousePlansView;
+  /** Max's coach read answers 404: TB Gym will give them a new coach. */
+  readonly waitingForCoach?: boolean;
+}
+
+/** What the page sent: the starts and the maxes typed in its start sheet. */
+interface Scene {
+  readonly starts: unknown[];
+  readonly maxes: unknown[];
 }
 
 async function openPage(
@@ -98,9 +127,10 @@ async function openPage(
   height: number,
   options: Options = {},
   address = `/training/house-programs/${BASE_1_LISTING}`,
-): Promise<void> {
+): Promise<Scene> {
   await page.setViewportSize({ width, height });
   const person = options.person ?? 'Free';
+  const scene: Scene = { starts: [], maxes: [] };
   const handlers: Record<string, Handler> = {
     'GET /api/client-access/me': (route) =>
       json(
@@ -119,7 +149,9 @@ async function openPage(
         finishedProfile({ selfDirected: true, coachedByTheHouse: person === 'Max' }),
       ),
     'GET /api/client-profile/me/coach': (route) =>
-      json(route, 200, { name: 'Joelle Haddad', foundingCoach: false, lines: [] }),
+      options.waitingForCoach
+        ? json(route, 404, { title: 'Not Found', status: 404 })
+        : json(route, 200, { name: 'Joelle Haddad', foundingCoach: false, lines: [] }),
     'GET /api/training/me/house-programs': (route) =>
       options.shelf === 404
         ? json(route, 404, { title: 'Not Found', status: 404 })
@@ -141,15 +173,57 @@ async function openPage(
       ),
     'GET /api/house/coach': (route) =>
       options.coach === false ? route.fulfill({ status: 204 }) : json(route, 200, JOELLE),
-    'GET /api/house-plans/me': (route) => json(route, 200, housePlansView()),
+    'GET /api/house-plans/me': (route) => json(route, 200, options.plans ?? housePlansView()),
     'GET /api/training/me/starter': (route) => json(route, 200, starterView()),
+    // "Start this program" (CX20b8): the start sheet's max, then the start, then Training.
+    'POST /api/strength/me/maxes': (route) => {
+      const body = route.request().postDataJSON() as { value: number };
+      scene.maxes.push(body);
+      return json(route, 200, typedMaxView({ value: body.value }));
+    },
+    [`POST /api/training/me/house-programs/${BASE_1_LISTING}/start`]: (route) => {
+      scene.starts.push(route.request().postDataJSON());
+      return json(route, 200, startedView());
+    },
+    'GET /api/training/me/program': (route) => json(route, 200, programView()),
+    'GET /api/training/me/history': (route) => json(route, 200, historyPage()),
+    'GET /api/training/me/upcoming': (route) =>
+      json(route, 200, {
+        isAllowed: true,
+        accessReason: 'Granted',
+        localDate: HOUSE_TODAY,
+        timeZoneId: 'Asia/Beirut',
+        hasAssignedProgram: true,
+        hasVisibleSessions: true,
+        searchThrough: '2027-01-14',
+        nextSession: null,
+        unfinishedWorkouts: [],
+        nextSkip: null,
+        todayCoverage: null,
+      }),
+    // "Try Day A free" opens the page before that session, a try of Strength Base 1 (CX20b8).
+    [`GET /api/training/me/house-sessions/${TRY_SESSION}`]: (route) =>
+      json(
+        route,
+        200,
+        houseSessionView({
+          sessionId: TRY_SESSION,
+          name: 'Day A',
+          kind: 'Try',
+          listingId: BASE_1_LISTING,
+          programName: 'Strength Base 1',
+        }),
+      ),
     ...houseWorkspace(HOUSE_TODAY),
     ...demoHandlers(Buffer.alloc(0), [pictureGrant(SQUAT_DEMO_ID)]),
   };
+  // This phone answered the health self-check today (CX15): Start goes straight on.
+  await keepHealthCheck(page, TRAINEE.id, HOUSE_TODAY);
   await mockSession(page, { memberships: [HOUSE], user: TRAINEE, extra: handlers });
   await page.goto(address);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await waitForFonts(page);
+  return scene;
 }
 
 async function expectNoAxeViolations(page: Page) {
@@ -164,8 +238,12 @@ async function expectNoAxeViolations(page: Page) {
   ).toEqual([]);
 }
 
-/** No two lines of words cross anywhere on the page (CX06a's check), line by line. */
+/**
+ * No two lines of words cross anywhere on the page (CX06a's check), line by line. Read at the page's end, where a held
+ * foot stands in its own place: above that, the page scrolls under it by design (its ground is opaque).
+ */
 async function expectNoOverlappingWords(page: Page): Promise<void> {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const crossings = await page.evaluate(() => {
     const root = document.querySelector('app-house-program-page')!;
     const boxes = [
@@ -195,6 +273,93 @@ async function expectNoOverlappingWords(page: Page): Promise<void> {
     return found;
   });
   expect(crossings).toEqual([]);
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+/**
+ * The foot's place (L238): held, it stands on the dock (or the window's foot) at the top of the page and the page
+ * scrolls under it; else it flows at the page's end. Either way, at the page's end it stands after the last fold, so
+ * nothing hides behind it, and its controls are the page's last by keyboard.
+ */
+async function expectFootPlace(page: Page, held: boolean, lastByKeyboard = true): Promise<void> {
+  const foot = page.locator('[data-program-foot]');
+  expect(await foot.evaluate((element) => getComputedStyle(element).position)).toBe(
+    held ? 'sticky' : 'static',
+  );
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = (await foot.boundingBox())!;
+  const height = page.viewportSize()!.height;
+  if (held) {
+    // The dock's host is its opaque ground (CX09), taller than its bar: the foot stands on it.
+    const dock = await page.locator('app-client-tabs').boundingBox();
+    const floor = dock && dock.y > box.y ? dock.y : height;
+    expect(Math.abs(box.y + box.height - floor)).toBeLessThanOrEqual(1);
+    // Opaque: the page's own ground, so what scrolls under it does not show through.
+    expect(await foot.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toMatch(
+      /rgba\(0, 0, 0, 0\)|transparent/,
+    );
+  } else {
+    expect(box.y).toBeGreaterThan(height);
+  }
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const last = (await page.locator('[data-questions] summary').last().boundingBox())!;
+  const end = (await foot.boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(end.y + 1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  if (!lastByKeyboard) return;
+  const lastControl = await page.evaluate(() => {
+    const controls = [
+      ...document.querySelectorAll<HTMLElement>(
+        'app-house-program-page :is(a[href], button:not([disabled]), summary)',
+      ),
+    ].filter((element) => element.getClientRects().length > 0);
+    return controls.at(-1)?.closest('[data-program-foot]') !== null;
+  });
+  expect(lastControl).toBe(true);
+}
+
+/** The block after the questions and the foot, as each person's plan gives them (CX20b8). */
+async function expectPlanAndFoot(page: Page, person: Person): Promise<void> {
+  const root = page.locator('app-house-program-page');
+  const block = root.locator('[data-plan-block]');
+  const foot = root.locator('[data-program-foot]');
+  if (person === 'Free') {
+    await expect(block.locator('h2')).toHaveText('Pro');
+    await expect(block.locator('[data-plan-adds]')).toHaveText(
+      'Adds to Free: TB Gym’s programs, one at a time.',
+    );
+    await expect(block.locator('[data-plan-price]')).toHaveText('With Pro · USD 47.50 for 4 weeks');
+    await expect(block.locator('[data-plan-days]')).toHaveText(
+      'With Pro for 4 weeks you have 8 days to start it.',
+    );
+    // No seller is named (L230): the block says the plan, never who takes the money.
+    await expect(block).not.toContainText('+961');
+    const getPro = foot.locator('[data-get-pro-start]');
+    await expect(getPro).toHaveText('Get Pro to start');
+    await expect(getPro).toHaveAttribute('href', '/plan');
+    await expect(getPro).toHaveAccessibleName('Get Pro to start Strength Base 1');
+    await expect(getPro).toHaveClass(/tb-button--filled/);
+    const tryDay = foot.locator('[data-try-day]');
+    await expect(tryDay).toHaveText('Try Day A free');
+    await expect(tryDay).toHaveAccessibleName('Try Day A free, Strength Base 1');
+    await expect(tryDay).toHaveAttribute('href', `/training/house-sessions/${TRY_SESSION}`);
+    await expect(tryDay).toHaveClass(/tb-button--outlined/);
+  } else if (person === 'Pro') {
+    await expect(block.locator('h2')).toHaveText('Pro until Fri 11 Dec');
+    await expect(block.locator('[data-plan-start-by]')).toHaveText(
+      'Start by Fri 27 Nov. It has to end before your plan does.',
+    );
+    const start = foot.locator('[data-start-program]');
+    await expect(start).toHaveText('Start this program');
+    await expect(start).toHaveClass(/tb-button--filled/);
+    await expect(root.locator('[data-try-day]')).toHaveCount(0);
+  } else {
+    await expect(block).toHaveText(MAX_WORDS);
+    await expect(foot).toHaveCount(0);
+    await expect(root).not.toContainText('With Pro');
+  }
+  // One filled control a page, the foot's; none on Max.
+  await expect(root.locator('.tb-button--filled')).toHaveCount(person === 'Max' ? 0 : 1);
 }
 
 /**
@@ -223,7 +388,8 @@ function shownBesideTheDock(page: Page) {
               left + (right - left) * across,
               top + (bottom - top) * down,
             );
-            return !found || !host.contains(found);
+            // A point in the window's last fraction of a pixel finds nothing at all: nothing shows there.
+            return found !== null && !host.contains(found);
           }),
         );
         if (misses.length > 0) {
@@ -262,7 +428,7 @@ const LOOKS = [
 
 for (const person of ['Free', 'Pro', 'Max'] as const) {
   for (const look of LOOKS) {
-    test(`on ${person} at ${look.name}, the page reads Strength Base 1 in full, with nothing to press but the way back, the demos and the folds`, async ({
+    test(`on ${person} at ${look.name}, the page reads Strength Base 1 in full, then its plan’s block and its foot`, async ({
       page,
     }) => {
       if (look.dark) await page.emulateMedia({ colorScheme: 'dark' });
@@ -297,17 +463,21 @@ for (const person of ['Free', 'Pro', 'Max'] as const) {
       await expect(root.locator('[data-from-coach] h2')).toHaveText('From Joelle');
       await expect(root.locator('[data-from-coach] p')).toHaveText(WORDS);
       await expect(root.locator('[data-questions] summary')).toHaveCount(6);
-      // Nothing to press but the way back, the demos and the folds: no price, no foot, no Start.
-      await expect(root.locator('.tb-button')).toHaveCount(0);
-      await expect(root).not.toContainText('With Pro');
+      await expectPlanAndFoot(page, person);
+      // At 360 px with 200% text the window is under 40 root ems high: the foot flows at the page's end.
+      if (person !== 'Max') await expectFootPlace(page, look.text === 100);
 
       await expectNoHorizontalOverflow(page);
       await expectNoOverlappingWords(page);
       await expectNothingBesideTheDock(page);
       await expectNoAxeViolations(page);
       await page.screenshot({
-        path: test.info().outputPath(`cx20b7-page-${person.toLowerCase()}-${look.name}.png`),
+        path: test.info().outputPath(`cx20b8-page-${person.toLowerCase()}-${look.name}.png`),
         fullPage: true,
+      });
+      // The window as the trainee sees it first: the foot held above the dock, or not yet in sight.
+      await page.screenshot({
+        path: test.info().outputPath(`cx20b8-page-${person.toLowerCase()}-${look.name}-window.png`),
       });
 
       if (look.text === 200) {
@@ -351,6 +521,12 @@ test('at 390px the page of a program the reader runs shows no bar, its real days
 
   await expect(page.locator('[data-week-one] h2')).toHaveText('Week 1, in full');
   await expect(page.locator('[data-week-bar]')).toHaveCount(0);
+  // Its foot says so, with the way to Training (CX20b8).
+  const foot = page.locator('[data-program-foot]');
+  await expect(foot.locator('[data-foot-running]')).toHaveText(
+    'Strength Base 1 runs until Fri 27 Nov.',
+  );
+  await expect(foot.locator('[data-open-training]')).toHaveAttribute('href', '/training/program');
 });
 
 test('at 390px with no coach named, the words stand under “About this program” and no “by” line', async ({
@@ -378,12 +554,28 @@ test('at 390px a start-here program reads “Free” on its hero, from “See th
   await expect(page.locator('[data-question="miss"]')).toContainText(
     'A session you miss stays on Today, and you can move it to another day.',
   );
+  // No price block; its foot leads to its card on Programs, which holds its follow (CX20b8, L235).
+  await expect(page.locator('[data-plan-block]')).toHaveCount(0);
+  const toCard = page.locator('[data-program-foot] [data-to-card]');
+  await expect(toCard).toHaveText('Start it on Programs');
+  await expect(toCard).toHaveAttribute(
+    'href',
+    `/training/house-programs#program-${STARTER_LISTING}`,
+  );
+  await expect(toCard).toHaveClass(/tb-button--filled/);
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
   await page.screenshot({
-    path: test.info().outputPath('cx20b7-page-starter-390.png'),
+    path: test.info().outputPath('cx20b8-page-starter-390.png'),
     fullPage: true,
   });
+
+  await toCard.click();
+  await expect(page).toHaveURL(`/training/house-programs#program-${STARTER_LISTING}`);
+  const card = page.locator(`[data-program="${STARTER_LISTING}"]`);
+  await expect(card).toBeInViewport();
+  await expect(card.getByRole('button', { name: 'Start Full Body Starter today' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('cx20b8-page-starter-to-card-390.png') });
 });
 
 test('by keyboard from the shelf’s link: a demo, “How to do it”, a fold, and back with the browser’s Back', async ({
@@ -444,6 +636,312 @@ test('by keyboard from the shelf’s link: a demo, “How to do it”, a fold, a
   await page.goBack();
   await expect(page).toHaveURL('/training/house-programs');
   await expect(page.getByRole('heading', { level: 1, name: 'Programs' })).toBeVisible();
+});
+
+/** The other feet (CX20b8), each said in its own words, at 390 px and at 360 px with 200% text in dark. */
+const FEET: readonly {
+  readonly name: string;
+  readonly options: Options;
+  readonly check: (foot: Locator) => Promise<void>;
+  /** False when the foot holds words alone: nothing to reach by keyboard. */
+  readonly controls?: boolean;
+}[] = [
+  {
+    name: 'free-paying-soon',
+    options: { plans: housePlansView({ asksOpen: false }) },
+    check: async (foot) => {
+      await expect(foot.locator('[data-paying-soon]')).toHaveText('Paying opens soon');
+      await expect(foot.locator('[data-get-pro-start]')).toHaveCount(0);
+      // Nothing else to press, so the try is the filled one (L232).
+      await expect(foot.locator('[data-try-day]')).toHaveClass(/tb-button--filled/);
+    },
+  },
+  {
+    name: 'free-asked',
+    options: { plans: housePlansView({ asks: [proPlusAsk()] }) },
+    check: async (foot) => {
+      await expect(foot.locator('[data-asked]')).toHaveText(
+        'You asked for Pro. Membership shows where it stands.',
+      );
+      await expect(foot.locator('[data-my-plan]')).toHaveAttribute('href', '/plan');
+      await expect(foot.locator('[data-get-pro-start]')).toHaveCount(0);
+      await expect(foot.locator('[data-try-day]')).toHaveClass(/tb-button--outlined/);
+    },
+  },
+  {
+    name: 'free-try-started',
+    options: {
+      page: pageFor('Free', {
+        tryDay: {
+          sessionId: TRY_SESSION,
+          name: 'Day A',
+          triedOn: '2026-11-13',
+          workout: {
+            workoutExecutionId: TRY_WORKOUT,
+            status: 'InProgress',
+            startedOn: '2026-11-13',
+          },
+        },
+      }),
+    },
+    check: async (foot) => {
+      await expect(foot.locator('[data-try-line]')).toHaveText('You started Day A on Fri 13 Nov.');
+      const carryOn = foot.locator('[data-try-carry-on]');
+      await expect(carryOn).toHaveText('Carry on');
+      await expect(carryOn).toHaveAttribute('href', `/training/house-sessions/${TRY_SESSION}`);
+      await expect(foot.locator('[data-try-day]')).toHaveCount(0);
+    },
+  },
+  {
+    name: 'free-try-done',
+    options: {
+      page: pageFor('Free', {
+        tryDay: {
+          sessionId: TRY_SESSION,
+          name: 'Day A',
+          triedOn: '2026-11-12',
+          workout: {
+            workoutExecutionId: TRY_WORKOUT,
+            status: 'Completed',
+            startedOn: '2026-11-12',
+          },
+        },
+      }),
+    },
+    check: async (foot) => {
+      await expect(foot.locator('[data-try-line]')).toHaveText('You tried Day A on Thu 12 Nov.');
+      await expect(foot.locator('[data-open-workout]')).toHaveAttribute(
+        'href',
+        `/training/workouts/${TRY_WORKOUT}`,
+      );
+      await expect(foot.locator('[data-get-pro-start]')).toHaveText('Get Pro to start');
+    },
+  },
+  {
+    name: 'free-try-used',
+    options: {
+      page: pageFor('Free', {
+        tryDay: { sessionId: TRY_SESSION, name: 'Day A', triedOn: '2026-11-12', workout: null },
+      }),
+    },
+    check: async (foot) => {
+      await expect(foot.locator('[data-try-line]')).toHaveText(
+        'You tried Day A of Strength Base 1 already. The whole program comes with Pro.',
+      );
+      await expect(
+        foot.locator('[data-try-day], [data-try-carry-on], [data-open-workout]'),
+      ).toHaveCount(0);
+    },
+  },
+  {
+    name: 'free-left-open',
+    options: {
+      page: pageFor('Free', {
+        running: runningBlock({
+          listingId: BASE_1_LISTING,
+          planEnded: true,
+          planCancelled: true,
+          openWorkoutSessionId: TRY_WORKOUT,
+        }),
+      }),
+    },
+    check: async (foot) => {
+      await expect(foot.locator('[data-left-open]')).toHaveText(
+        'Finish the workout you started in “Strength Base 1” first. Then you can start another program.',
+      );
+      await expect(foot.locator('[data-finish-workout]')).toHaveAttribute(
+        'href',
+        `/training/today?sessionId=${TRY_WORKOUT}`,
+      );
+    },
+  },
+  {
+    name: 'pro-running',
+    options: {
+      person: 'Pro',
+      page: pageFor('Pro', {
+        running: runningBlock({ listingId: BASE_1_LISTING }),
+        program: houseProgram({ weeks: 4, refusal: 'mesocycle_overlap' }),
+      }),
+    },
+    check: async (foot) => {
+      await expect(foot.locator('[data-foot-running]')).toHaveText(
+        'Strength Base 1 runs until Fri 27 Nov.',
+      );
+      await expect(foot.locator('[data-open-training]')).toHaveClass(/tb-button--filled/);
+    },
+  },
+  {
+    name: 'pro-refused',
+    controls: false,
+    options: {
+      person: 'Pro',
+      page: pageFor('Pro', {
+        program: powerbuilding({ refusal: 'house_program_does_not_fit', lastStartDay: null }),
+      }),
+    },
+    check: async (foot) => {
+      await expect(foot.locator('[data-foot-refusal]')).toHaveText(
+        'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
+      );
+      await expect(foot.locator('a, button')).toHaveCount(0);
+    },
+  },
+];
+
+for (const foot of FEET) {
+  for (const look of LOOKS.filter((item) => item.name === '390' || item.name === '360-dark-200')) {
+    test(`at ${look.name} the foot of ${foot.name} says its own words (CX20b8)`, async ({
+      page,
+    }) => {
+      if (look.dark) await page.emulateMedia({ colorScheme: 'dark' });
+      await openPage(page, look.width, look.height, foot.options);
+      if (look.text !== 100) {
+        await page.evaluate((text) => {
+          document.documentElement.style.fontSize = `${text}%`;
+        }, look.text);
+      }
+
+      await foot.check(page.locator('[data-program-foot]'));
+      await expect(page.locator('app-house-program-page .tb-button--filled')).toHaveCount(
+        await page.locator('[data-program-foot] .tb-button--filled').count(),
+      );
+      expect(
+        await page.locator('app-house-program-page .tb-button--filled').count(),
+      ).toBeLessThanOrEqual(1);
+      await expectFootPlace(page, look.text === 100, foot.controls !== false);
+      await expectNoHorizontalOverflow(page);
+      await expectNoOverlappingWords(page);
+      await expectNothingBesideTheDock(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx20b8-foot-${foot.name}-${look.name}.png`),
+      });
+    });
+  }
+}
+
+test('on Free at 390px by keyboard, the foot comes after the folds; “Try Day A free” opens Day A, whose way back is this page', async ({
+  page,
+}) => {
+  await openPage(page, 390, 844);
+  const lastFold = page.locator('[data-questions] summary').last();
+  await lastFold.focus();
+  await page.keyboard.press('Tab');
+  const getPro = page.locator('[data-get-pro-start]');
+  await expect(getPro).toBeFocused();
+  // Held above the dock and wholly in sight.
+  const dock = await page.locator('app-client-tabs nav.client-tabs').boundingBox();
+  const box = (await getPro.boundingBox())!;
+  if (dock) expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+  await page.keyboard.press('Tab');
+  const tryDay = page.locator('[data-try-day]');
+  await expect(tryDay).toBeFocused();
+  expect(await tryDay.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe(
+    'none',
+  );
+  await page.screenshot({ path: test.info().outputPath('cx20b8-page-free-keyboard-390.png') });
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(`/training/house-sessions/${TRY_SESSION}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Day A' })).toBeVisible();
+  const back = page.locator('[data-back]');
+  await expect(back).toHaveText('Strength Base 1');
+  await page.screenshot({ path: test.info().outputPath('cx20b8-try-session-390.png') });
+  await back.click();
+  await expect(page).toHaveURL(`/training/house-programs/${BASE_1_LISTING}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Strength Base 1' })).toBeVisible();
+});
+
+test('at 390px a control reached by keyboard above the held foot stops clear of it', async ({
+  page,
+}) => {
+  await openPage(page, 390, 844);
+  const foot = page.locator('[data-program-foot]');
+  // Tab down the page from the way back: every stop above the foot is seen whole above it.
+  await page.locator('[data-back]').focus();
+  for (let step = 0; step < 30; step++) {
+    await page.keyboard.press('Tab');
+    const inFoot = await page.evaluate(
+      () => document.activeElement?.closest('[data-program-foot]') !== null,
+    );
+    if (inFoot) break;
+    // Two frames: the browser's own scroll, then the page's, clear of the foot.
+    await page.evaluate(
+      () =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))),
+    );
+    const under = await page.evaluate(() => {
+      const active = document.activeElement as HTMLElement;
+      const foot = document.querySelector('[data-program-foot]')!;
+      return active.getBoundingClientRect().bottom - foot.getBoundingClientRect().top;
+    });
+    expect(under, `stop ${step + 1}`).toBeLessThanOrEqual(1);
+  }
+  await expect(foot.locator('[data-get-pro-start]')).toBeFocused();
+});
+
+test('under Pro at 390px by keyboard, “Start this program” opens the start sheet, which starts it and opens Training', async ({
+  page,
+}) => {
+  const scene = await openPage(page, 390, 844, { person: 'Pro' });
+  const start = page.locator('[data-start-program]');
+  await page.locator('[data-questions] summary').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(start).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  const sheet = page.getByRole('dialog', { name: 'Start Strength Base 1' });
+  await expect(sheet).toBeVisible();
+  // The house's week starts on Monday: the sheet's days are the page's (CX20a5's weekStartsOn).
+  await expect(sheet.locator('[data-days-line]')).toHaveText(
+    'Its days if you start today: Sat and Tue',
+  );
+  await expectNoAxeViolations(page);
+  await page.screenshot({ path: test.info().outputPath('cx20b8-page-start-sheet-390.png') });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(start).toBeFocused();
+  expect(scene.starts).toEqual([]);
+
+  await page.keyboard.press('Enter');
+  await expect(sheet).toBeVisible();
+  await sheet.getByLabel('Back squat', { exact: true }).fill('140');
+  await sheet.getByRole('button', { name: 'Start today' }).click();
+  await expect(page).toHaveURL(/\/training\/program$/);
+  await expect(
+    page.getByText('Strength Base 1 started. Its sessions are on Today and Training.'),
+  ).toBeVisible();
+  expect(scene.maxes).toEqual([expect.objectContaining({ exerciseId: SQUAT_ID, value: 140 })]);
+  expect(scene.starts).toEqual([
+    {
+      templateVersionId: houseProgram().templateVersionId,
+      idempotencyKey: expect.any(String),
+    },
+  ]);
+});
+
+test.describe('on Max waiting for a coach', () => {
+  // The coach's read answers 404 while TB Gym finds a new coach (N9d1b): the browser logs its own line for it.
+  test.use({
+    allowedConsoleErrors: { patterns: [/status of 404 .*\/api\/client-profile\/me\/coach/] },
+  });
+
+  test('at 390px the page says TB Gym will give them a new coach, and has no foot', async ({
+    page,
+  }) => {
+    await openPage(page, 390, 844, { person: 'Max', waitingForCoach: true });
+
+    await expect(page.locator('[data-plan-block="max"]')).toHaveText(
+      'You’re on Max. TB Gym will give you a new coach, who picks your program.',
+    );
+    await expect(page.locator('[data-program-foot]')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx20b8-page-max-waiting-390.png'),
+      fullPage: true,
+    });
+  });
 });
 
 test.describe('the page’s other states', () => {

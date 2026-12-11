@@ -27,19 +27,27 @@ import { NotFound } from '../not-found/not-found';
 import { poolExerciseIdFrom } from './exercise-pool.models';
 import { HealthCheck } from './health-check';
 import { HouseSessionMoves } from './house-session-moves';
-import { toHouseSession, type HouseSession } from './house-session.models';
+import {
+  sessionWayBack,
+  toHouseSession,
+  type HouseSession,
+  type SessionOpenedFrom,
+} from './house-session.models';
 import { OwnWorkoutApi } from './own-workout-api';
 import { ownRefusal, ownTrainingClosedWords, startRefusalWords } from './own-workout.models';
 import { StarterApi } from './starter-api';
 
 type PageState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
 
-/** Where the page was opened from, which its way back names: the shelf, or Today otherwise. */
-export type SessionOpenedFrom = 'programs' | 'today';
+export type { SessionOpenedFrom };
 
-/** The way back a navigation's state names (`{ from: 'programs' }`); Today for anything else, a reload's none. */
+/**
+ * The way back a navigation's state names: `{ from: 'programs' }` from the shelf's session links, `{ from: 'program' }`
+ * from a try's doors (a program's page, its card, the reveal; CX20b8); Today for anything else, a reload's none.
+ */
 export function openedFrom(state: unknown): SessionOpenedFrom {
-  return (state as { from?: unknown } | null)?.from === 'programs' ? 'programs' : 'today';
+  const from = (state as { from?: unknown } | null)?.from;
+  return from === 'programs' || from === 'program' ? from : 'today';
 }
 
 /**
@@ -96,6 +104,10 @@ export class HouseSessionPage {
   private readonly closedReason = signal('');
   protected readonly closedWords = computed(() => ownTrainingClosedWords(this.closedReason()));
   protected readonly working = signal(false);
+  /** The way back: a try's program page from the read (CX20b8, L236), else the way it was opened from. */
+  protected readonly back = computed(() =>
+    sessionWayBack(this.session(), this.from, this.state() === 'loading'),
+  );
   /** Why the last Start did not open the player, said under the foot. */
   protected readonly problem = signal<string | null>(null);
 

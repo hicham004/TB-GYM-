@@ -77,6 +77,8 @@ const foot = (
 export interface HouseSession {
   readonly sessionId: string;
   readonly kind: CoachWorkoutKind;
+  /** The listing the session's program is read through; a try's way back leads to its page (CX20b8, L236). */
+  readonly listingId: string | null;
   /** "Full Body Starter · Week 1", or "… · Week 1 · Free to try once" on a try. */
   readonly kicker: string;
   readonly name: string;
@@ -227,7 +229,15 @@ export function sessionFoot(
 
 /** A try already held, with no workout of it in the record: the server's words. */
 function triedLine(facts: FootFacts): string {
-  return $localize`You tried ${facts.name}:session: of ${facts.programName}:program: already. The whole program comes with ${houseTierName('ProPlus')}:tier:.`;
+  return triedAlreadyLine(facts.name, facts.programName);
+}
+
+/**
+ * "You tried Day A of Strength Base 1 already. The whole program comes with Pro.": a try held with no workout of it in
+ * the record, said the same on the page before the session and on the program's page (CX20b8).
+ */
+export function triedAlreadyLine(session: string, program: string): string {
+  return $localize`You tried ${session}:session: of ${program}:program: already. The whole program comes with ${houseTierName('ProPlus')}:tier:.`;
 }
 
 function refusedFoot(code: string | null, facts: FootFacts): HouseSessionFoot {
@@ -271,6 +281,7 @@ export function toHouseSession(
   return {
     sessionId: view.sessionId ?? '',
     kind,
+    listingId: view.listingId ?? null,
     kicker:
       kind === 'Try'
         ? $localize`${programName}:program: · Week ${week}:week: · Free to try once`
@@ -300,4 +311,31 @@ export function toHouseSession(
       locale,
     ),
   };
+}
+
+/** Where the page before a session was opened from: the shelf, a program's page or its try's other doors, or Today. */
+export type SessionOpenedFrom = 'programs' | 'program' | 'today';
+
+/** The way back at the page's top: to a try's program, to the shelf, or to Today. */
+export type SessionWayBack =
+  | { readonly kind: 'program'; readonly listingId: string; readonly name: string }
+  | { readonly kind: 'programs' }
+  | { readonly kind: 'today' };
+
+/**
+ * The page's way back (CX20b8): a try's leads to its program's page, named with the program, from the read's own
+ * `listingId` whatever opened it (the lead's call L236), so a reload keeps it; a starter's session keeps the way it
+ * came, the shelf or Today. Null while a session opened from a try's door is still read, so the way back never
+ * changes under the reader's eyes; once read, a try with no listing, or one that could not be read, goes to the shelf.
+ */
+export function sessionWayBack(
+  session: Pick<HouseSession, 'kind' | 'listingId' | 'programName'> | null,
+  from: SessionOpenedFrom,
+  reading: boolean,
+): SessionWayBack | null {
+  if (session?.kind === 'Try' && session.listingId) {
+    return { kind: 'program', listingId: session.listingId, name: session.programName };
+  }
+  if (from === 'program') return reading ? null : { kind: 'programs' };
+  return { kind: from };
 }

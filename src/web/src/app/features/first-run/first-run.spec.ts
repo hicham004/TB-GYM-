@@ -63,6 +63,9 @@ class BeforeStub {}
 @Component({ template: '<p data-shelf>Programs</p>' })
 class ShelfStub {}
 
+@Component({ template: '<p data-house-session>A session</p>' })
+class SessionStub {}
+
 const textOf = (element: Element | null | undefined) =>
   (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -114,6 +117,7 @@ async function render(options: Options = {}) {
           { path: 'before', component: BeforeStub },
           { path: 'start', component: FirstRunPage },
           { path: 'training/house-programs', component: ShelfStub },
+          { path: 'training/house-sessions/:sessionId', component: SessionStub },
         ],
         withRouterConfig({ canceledNavigationResolution: 'computed' }),
       ),
@@ -532,10 +536,18 @@ describe('FirstRunPage (CX13c)', () => {
         Array.from(page.host().querySelectorAll('app-week-bar .session')).map(textOf).join(''),
       ).toBe('');
 
+      // "Try Day A free" first, in the accent (CX20b8, L237); the free starter beside it, stepped back to an outline.
+      const tryDay = page.host().querySelector<HTMLButtonElement>('[data-try-day]')!;
+      expect(textOf(tryDay)).toBe('Try Day A free');
+      expect(tryDay.classList).toContain('tb-button--accent');
       // "Start with Full Body Starter, free" turns the reveal to the starter, read by its listing.
       const startWith = page.host().querySelector<HTMLButtonElement>('[data-start-with-starter]')!;
       expect(textOf(startWith)).toBe('Start with Full Body Starter, free');
-      expect(startWith.classList).toContain('tb-button--accent');
+      expect(startWith.classList).toContain('tb-button--outlined');
+      expect(
+        tryDay.compareDocumentPosition(startWith) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(page.host().querySelectorAll('.tb-button--accent')).toHaveLength(1);
       await tap(page, '[data-start-with-starter]');
       expect(preview).toHaveBeenCalledTimes(2);
       expect(preview.mock.calls[1][0]).toEqual(
@@ -550,10 +562,56 @@ describe('FirstRunPage (CX13c)', () => {
         'Starts tomorrow, Thu 3 Dec',
       );
       expect(document.activeElement).toBe(page.host().querySelector('h1'));
+      // The starter's reveal offers no try: it is free already.
+      expect(page.host().querySelector('[data-try-day]')).toBeNull();
 
       await tap(page, '[data-open-week]');
       expect(page.end).toHaveBeenCalledWith(
         expect.objectContaining({ starterListingId: STARTER_LISTING, startsOn: '2026-12-03' }),
+      );
+    });
+
+    it('“Try Day A free” ends the run with the answers alone, then opens the session’s page with the way back to it', async () => {
+      const preview = vi.fn((request: FirstRunPreviewRequest) =>
+        Promise.resolve(toFirstRunPreview(paidPreviewView(request))),
+      );
+      const page = await render({ preview });
+      await toReveal(page, { experience: 'MoreThanThreeYears' });
+
+      await tap(page, '[data-try-day]');
+
+      expect(page.end).toHaveBeenCalledTimes(1);
+      expect(page.end).toHaveBeenCalledWith(
+        expect.objectContaining({
+          answers: expect.objectContaining({ experience: 'MoreThanThreeYears' }),
+          starterListingId: null,
+          startsOn: null,
+        }),
+      );
+      expect(page.router.url).toBe('/training/house-sessions/00000000-0000-4000-8000-000000005001');
+      // The session page reads its way back from the state: a try leads to its program's page.
+      expect(page.location.getState()).toEqual(expect.objectContaining({ from: 'program' }));
+      // Back from the session leaves the first run, never to a question.
+      page.location.back();
+      await turns(page.harness.fixture);
+      expect(page.router.url).toBe('/before');
+    });
+
+    it('offers no try when paying opens soon too, and none when the program’s week can’t be read', async () => {
+      const preview = vi.fn((request: FirstRunPreviewRequest) =>
+        Promise.resolve(toFirstRunPreview(paidPreviewView(request))),
+      );
+      const closed = await render({ preview, plans: housePlansView({ asksOpen: false }) });
+      await toReveal(closed, { experience: 'OneToThreeYears' });
+      // Paying not open yet: the try still stands, since the session's page asks nothing to be paid.
+      expect(textOf(closed.host().querySelector('[data-try-day]'))).toBe('Try Day A free');
+      TestBed.resetTestingModule();
+
+      const unread = await render({ preview, programs: 'fails' });
+      await toReveal(unread, { experience: 'OneToThreeYears' });
+      expect(unread.host().querySelector('[data-try-day]')).toBeNull();
+      expect(unread.host().querySelector('[data-start-with-starter]')?.classList).toContain(
+        'tb-button--accent',
       );
     });
 
@@ -583,6 +641,7 @@ describe('FirstRunPage (CX13c)', () => {
       expect(page.host().querySelector('[data-price-line]')).toBeNull();
       expect(page.host().querySelector('[data-start-with-starter]')).toBeNull();
       expect(page.host().querySelector('[data-open-week]')).toBeNull();
+      expect(page.host().querySelector('[data-try-day]')).toBeNull();
       await tap(page, '[data-see-programs]');
 
       expect(page.end).toHaveBeenCalledTimes(1);

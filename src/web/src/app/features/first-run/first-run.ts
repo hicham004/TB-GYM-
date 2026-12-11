@@ -61,6 +61,7 @@ import {
   factsLine,
   priceLine,
   setsText,
+  tryWords,
   type HouseProgram,
 } from '../training/house-programs.models';
 import { followRefusal } from '../training/starter.models';
@@ -100,9 +101,11 @@ const DEPTH = 'firstRunDepth';
 
 /**
  * How an end is sent: with nothing, with the answers alone, or with the answers and the starter. `programs` sends the
- * answers alone, as `answers` does, then opens the shelf rather than Today (a Pro reader's paid pick, item 6).
+ * answers alone, as `answers` does, then opens the shelf rather than Today (a Pro reader's paid pick, item 6); `try`
+ * sends them alone too, then opens the page before the paid pick's first session (Free's "Try {session} free",
+ * CX20b8).
  */
-type EndWay = 'nothing' | 'answers' | 'programs' | 'week';
+type EndWay = 'nothing' | 'answers' | 'programs' | 'try' | 'week';
 
 /** The reveal as drawn: the program shown, its week and why, from the preview read. */
 interface Reveal {
@@ -287,6 +290,17 @@ export class FirstRunPage {
     return this.reveal()?.paid && !this.onPro() && preview?.freeStarter
       ? startWithWords(preview.freeStarter.name)
       : null;
+  });
+  /**
+   * On Free, the paid pick's "Try {session} free" (Q7 (a), CX20b8, the lead's call L237): its first sample session from
+   * the programs read, the accent button, with the free starter stepped back to an outline. The server alone says
+   * whether the try is used, on the page it opens. Null under Pro, on the starter, or with no session read.
+   */
+  protected readonly trySession = computed(() => {
+    const reveal = this.reveal();
+    if (!reveal?.paid || this.onPro()) return null;
+    const first = listingOf(this.programs(), reveal.program.listingId)?.sampleWeek[0];
+    return first ? { sessionId: first.sessionId, label: tryWords(first.name) } : null;
   });
   /** A paid pick's first day to read: its moves' names and sets from the programs read, no demo (item 6). */
   protected readonly readDay = computed(() => {
@@ -515,7 +529,7 @@ export class FirstRunPage {
           const profile = await this.answersApi.end({ ...body, version, idempotencyKey });
           if (this.destroyRef.destroyed) return;
           this.self.accept(profile);
-          await this.leave(way === 'programs' ? '/training/house-programs' : '/');
+          await this.leave(this.endsAt(way), way === 'try' ? { from: 'program' } : undefined);
           return;
         } catch (error) {
           if (attempt > 0 || codeOf(error) !== 'concurrency_conflict') throw error;
@@ -605,15 +619,25 @@ export class FirstRunPage {
   }
 
   /**
-   * Leaves the first run for Today (item 7), or for the shelf after a Pro reader's paid pick (item 6): back through the
-   * page's own entries to its first, which that page then replaces, so Back from it leaves to what came before the
+   * Leaves the first run for Today (item 7), for the shelf after a Pro reader's paid pick (item 6), or for the page
+   * before a paid pick's first session after Free's try (CX20b8, with `state` naming where it came from): back through
+   * the page's own entries to its first, which that page then replaces, so Back from it leaves to what came before the
    * first run, never to a question.
    */
-  private async leave(to = '/'): Promise<void> {
+  private async leave(to = '/', state?: Record<string, unknown>): Promise<void> {
     this.leaving = true;
     const behind = this.depth();
     if (behind > 0) await this.walkBack(behind);
-    await this.router.navigateByUrl(to, { replaceUrl: true }).catch(() => false);
+    await this.router
+      .navigateByUrl(to, { replaceUrl: true, ...(state ? { state } : {}) })
+      .catch(() => false);
+  }
+
+  /** Where an end leaves to: the shelf (`programs`), the try's session page (`try`), else Today. */
+  private endsAt(way: EndWay): string {
+    if (way === 'programs') return '/training/house-programs';
+    const tried = way === 'try' ? this.trySession() : null;
+    return tried ? `/training/house-sessions/${tried.sessionId}` : '/';
   }
 
   /** The browser's history `steps` back, resolved once the router has answered the move. */
@@ -699,7 +723,7 @@ export class FirstRunPage {
       days: request.days,
       goal: request.goal,
     };
-    if (way === 'answers' || way === 'programs') {
+    if (way === 'answers' || way === 'programs' || way === 'try') {
       return { answers, starterListingId: null, startsOn: null };
     }
     const reveal = this.reveal();

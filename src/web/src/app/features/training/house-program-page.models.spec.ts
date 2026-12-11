@@ -1,23 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import type { HouseProgramView } from '../../core/api/generated';
 import {
+  BASE_1_LISTING,
   HOUSE_TODAY,
   homeStarter,
   houseProgram,
   houseProgramPageView,
+  housePlansView,
   powerbuilding,
+  programMax,
+  proPass,
+  proPlusAsk,
+  proPlusOffer,
+  runningBlock,
   secondBlock,
   starterProgram,
 } from '../../../testing/house-program-fixtures';
+import { toHousePlans } from '../account/house-plans.models';
 import {
+  freePay,
   fromCoachHeading,
   laterWeeksLine,
   nextBlock,
+  pageFoot,
   pageQuestions,
+  pageTry,
   pageWeekBar,
+  planBlock,
   starterToName,
   toHouseProgramPage,
   weekSetsLine,
+  type MaxReader,
   type QuestionFacts,
 } from './house-program-page.models';
 import { toHouseProgram } from './house-programs.models';
@@ -296,5 +309,335 @@ describe('the six questions (L221)', () => {
     ).toEqual([again, fit]);
     expect(answers()['after'].answer).toEqual([again, fit]);
     expect(answers({ program: starterProgram() })['after'].answer).toEqual([again]);
+  });
+});
+
+// ---------- the price block, the foot and the try (CX20b8) ----------
+
+const TRY_SESSION = '00000000-0000-4000-8000-000000005001';
+const TRY_WORKOUT = '00000000-0000-4000-8000-00000000fa01';
+const plans = (overrides: Parameters<typeof housePlansView>[0] = {}) =>
+  toHousePlans(housePlansView(overrides));
+const PRO_READY = {
+  pass: proPass(),
+  program: houseProgram({
+    maxes: [programMax({ value: 140, from: 'Typed', on: '2026-11-12' })],
+    canStart: true,
+    refusal: null,
+    lastStartDay: '2026-11-27',
+  }),
+};
+const foot = (
+  view: Parameters<typeof houseProgramPageView>[0] = {},
+  facts: { plans?: ReturnType<typeof plans> | null; max?: MaxReader | null } = {},
+) => {
+  const read = page(view);
+  return pageFoot(
+    {
+      page: read,
+      plans: facts.plans === undefined ? plans() : facts.plans,
+      max: facts.max ?? null,
+      programs: [read.program],
+    },
+    LOCALE,
+  );
+};
+const block = (
+  view: Parameters<typeof houseProgramPageView>[0] = {},
+  facts: { plans?: ReturnType<typeof plans> | null; max?: MaxReader | null } = {},
+) =>
+  planBlock(
+    page(view),
+    facts.plans === undefined ? plans() : facts.plans,
+    facts.max ?? null,
+    LOCALE,
+  );
+
+describe('planBlock, the price block (CX20b8)', () => {
+  it('on Free says Pro, what it adds in Membership’s words, the shelf’s price line and the days to start, naming no seller', () => {
+    const read = block(
+      { startDaysOfferId: proPlusOffer().offerId, program: houseProgram({ startDays: 8 }) },
+      { plans: plans({ asksOpen: false }) },
+    );
+    expect(read).toEqual({
+      kind: 'free',
+      heading: 'Pro',
+      adds: 'Adds to Free: TB Gym’s programs, one at a time.',
+      price: 'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+      days: 'With Pro for 4 weeks you have 8 days to start it.',
+    });
+    expect(JSON.stringify(read)).not.toMatch(/sold|seller/i);
+    expect(block({}, { plans: plans({ plans: [] }) })).toMatchObject({
+      price: 'With Pro · not on sale yet',
+      days: null,
+    });
+  });
+
+  it('with the plans unread says “With Pro” and leaves the rest out', () => {
+    expect(block({}, { plans: null })).toEqual({
+      kind: 'free',
+      heading: 'Pro',
+      adds: null,
+      price: 'With Pro',
+      days: null,
+    });
+  });
+
+  it('under a Pro plan says when it ends and the day to start by, and on the program running no start day', () => {
+    expect(block(PRO_READY)).toEqual({
+      kind: 'pro',
+      heading: 'Pro until Fri 11 Dec',
+      startBy: 'Start by Fri 27 Nov. It has to end before your plan does.',
+    });
+    expect(
+      block({
+        ...PRO_READY,
+        running: runningBlock({ listingId: BASE_1_LISTING }),
+      }),
+    ).toEqual({ kind: 'pro', heading: 'Pro until Fri 11 Dec', startBy: null });
+  });
+
+  it('on Max says why nothing is offered, on a start-here program too; a start-here program has no block otherwise', () => {
+    expect(block({}, { max: { waiting: false } })).toEqual({ kind: 'max', waiting: false });
+    expect(block({ program: starterProgram() }, { max: { waiting: true } })).toEqual({
+      kind: 'max',
+      waiting: true,
+    });
+    expect(block({ program: starterProgram() })).toBeNull();
+    expect(block({ program: starterProgram(), pass: proPass() })).toBeNull();
+  });
+});
+
+describe('pageTry, Day A’s try in four states (Q7 (a), L233, L239)', () => {
+  const tried = (overrides: Partial<NonNullable<ReturnType<typeof page>['tryDay']>> = {}) =>
+    pageTry(
+      {
+        sessionId: TRY_SESSION,
+        name: 'Day A',
+        triedOn: null,
+        workout: null,
+        ...overrides,
+      },
+      'Strength Base 1',
+      HOUSE_TODAY,
+      LOCALE,
+    );
+
+  it('offers “Try {session} free”, named with its program after its visible words', () => {
+    expect(tried()).toEqual({
+      kind: 'offer',
+      sessionId: TRY_SESSION,
+      label: 'Try Day A free',
+      name: 'Try Day A free, Strength Base 1',
+    });
+    expect(tried({ name: 'Lower body' })).toMatchObject({ label: 'Try Lower body free' });
+  });
+
+  it('in progress says when it started, with the way to carry on', () => {
+    expect(
+      tried({
+        triedOn: '2026-11-13',
+        workout: { workoutExecutionId: TRY_WORKOUT, status: 'InProgress', startedOn: '2026-11-13' },
+      }),
+    ).toEqual({
+      kind: 'in-progress',
+      sessionId: TRY_SESSION,
+      line: 'You started Day A on Fri 13 Nov.',
+    });
+  });
+
+  it('finished says the day it was tried, with its workout', () => {
+    expect(
+      tried({
+        triedOn: '2026-11-12',
+        workout: { workoutExecutionId: TRY_WORKOUT, status: 'Completed', startedOn: '2026-11-12' },
+      }),
+    ).toEqual({ kind: 'done', workoutId: TRY_WORKOUT, line: 'You tried Day A on Thu 12 Nov.' });
+  });
+
+  it('held with no workout in the record says the session page’s own sentence', () => {
+    const used = {
+      kind: 'used',
+      line: 'You tried Day A of Strength Base 1 already. The whole program comes with Pro.',
+    };
+    expect(tried({ triedOn: '2026-11-12' })).toEqual(used);
+    expect(
+      tried({
+        triedOn: '2026-11-12',
+        workout: { workoutExecutionId: TRY_WORKOUT, status: 'Discarded', startedOn: '2026-11-12' },
+      }),
+    ).toEqual(used);
+    expect(pageTry(null, 'Strength Base 1', HOUSE_TODAY, LOCALE)).toBeNull();
+  });
+});
+
+describe('freePay, what Free’s foot says of paying', () => {
+  it('is Get Pro while asks are open, paying opens soon while closed, the ask while one waits, else nothing', () => {
+    expect(freePay(plans())).toEqual({ kind: 'get-pro' });
+    expect(freePay(plans({ asksOpen: false }))).toEqual({ kind: 'soon' });
+    expect(freePay(plans({ asks: [proPlusAsk()] }))).toEqual({ kind: 'asked', plan: 'Pro' });
+    expect(freePay(plans({ asks: [proPlusAsk({ state: 'MoneySent' })], plans: [] }))).toEqual({
+      kind: 'asked',
+      plan: 'Pro',
+    });
+    expect(freePay(plans({ asks: [proPlusAsk({ state: 'Closed' })] }))).toEqual({
+      kind: 'get-pro',
+    });
+    expect(freePay(plans({ plans: [] }))).toEqual({ kind: 'none' });
+    expect(freePay(null)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('pageFoot, the foot by state (CX20b8)', () => {
+  const offer = {
+    kind: 'offer',
+    sessionId: TRY_SESSION,
+    label: 'Try Day A free',
+    name: 'Try Day A free, Strength Base 1',
+  };
+
+  it('on Free with asks open: Get Pro to start filled, the try outlined', () => {
+    expect(foot()).toEqual({
+      kind: 'free',
+      pay: { kind: 'get-pro' },
+      tried: offer,
+      tryFilled: false,
+    });
+  });
+
+  it('on Free with paying not open: the try is the filled one (L232)', () => {
+    expect(foot({}, { plans: plans({ asksOpen: false }) })).toEqual({
+      kind: 'free',
+      pay: { kind: 'soon' },
+      tried: offer,
+      tryFilled: true,
+    });
+  });
+
+  it('on Free with an ask waiting: the ask and Membership, the try outlined', () => {
+    expect(foot({}, { plans: plans({ asks: [proPlusAsk()] }) })).toMatchObject({
+      pay: { kind: 'asked', plan: 'Pro' },
+      tryFilled: false,
+    });
+  });
+
+  it('on Free with Pro not on sale, or the plans unread: the try alone, filled; with no try, no foot', () => {
+    expect(foot({}, { plans: plans({ plans: [] }) })).toMatchObject({
+      pay: { kind: 'none' },
+      tried: offer,
+      tryFilled: true,
+    });
+    expect(foot({}, { plans: null })).toMatchObject({ pay: { kind: 'none' }, tryFilled: true });
+    expect(foot({ tryDay: null }, { plans: null })).toBeNull();
+    expect(foot({ tryDay: null })).toEqual({
+      kind: 'free',
+      pay: { kind: 'get-pro' },
+      tried: null,
+      tryFilled: false,
+    });
+  });
+
+  it('under Pro: Start this program where it can start, or where only a max is missing (E25); no try', () => {
+    expect(foot(PRO_READY)).toEqual({ kind: 'start' });
+    expect(
+      foot({
+        pass: proPass(),
+        program: houseProgram({ refusal: 'house_program_needs_maxes', lastStartDay: '2026-11-27' }),
+      }),
+    ).toEqual({ kind: 'start' });
+  });
+
+  it('under Pro: any other refusal in the card’s own words, with no button', () => {
+    expect(
+      foot({
+        pass: proPass(),
+        program: powerbuilding({ refusal: 'house_program_does_not_fit', lastStartDay: null }),
+      }),
+    ).toEqual({
+      kind: 'refused',
+      sentence: 'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
+    });
+    expect(
+      foot({ pass: proPass(), program: houseProgram({ refusal: 'house_program_unit' }) }),
+    ).toEqual({
+      kind: 'refused',
+      sentence:
+        'This program mixes kg and lb, so it can’t be started until TB Gym puts it in one unit.',
+    });
+    expect(
+      foot({
+        pass: proPass(),
+        running: runningBlock({ name: 'Powerbuilding 6', listingId: 'other' }),
+        program: houseProgram({ refusal: 'mesocycle_overlap', opensOn: '2026-11-28' }),
+      }),
+    ).toEqual({
+      kind: 'refused',
+      sentence: '“Powerbuilding 6” runs until Fri 27 Nov. One program at a time.',
+    });
+  });
+
+  it('running this program: “runs until” with Open Training', () => {
+    expect(
+      foot({
+        ...PRO_READY,
+        running: runningBlock({ listingId: BASE_1_LISTING }),
+        program: houseProgram({ refusal: 'mesocycle_overlap' }),
+      }),
+    ).toEqual({ kind: 'running', name: 'Strength Base 1', until: 'Fri 27 Nov' });
+  });
+
+  it('a workout left open when this program’s plan stopped: CX20b4’s sentence and its workout, on Free and Pro', () => {
+    const left = (cancelled: boolean) =>
+      runningBlock({
+        listingId: BASE_1_LISTING,
+        planEnded: true,
+        planCancelled: cancelled,
+        openWorkoutSessionId: TRY_WORKOUT,
+      });
+    expect(foot({ running: left(true) })).toEqual({
+      kind: 'left-open',
+      sentence:
+        'Finish the workout you started in “Strength Base 1” first. Then you can start another program.',
+      sessionId: TRY_WORKOUT,
+    });
+    expect(foot({ running: left(false), pass: proPass() })).toMatchObject({
+      kind: 'left-open',
+      sessionId: TRY_WORKOUT,
+    });
+    // On Max no foot, even so (default 20): Max's line stands in the block's place.
+    expect(foot({ running: left(true) }, { max: { waiting: false } })).toBeNull();
+  });
+
+  it('a finished program that still holds its days is said as its card says it, with no button', () => {
+    expect(
+      foot({
+        pass: proPass(),
+        finished: {
+          programId: 'f',
+          name: 'Strength Base 1',
+          endDateExclusive: '2026-11-28',
+        },
+        program: houseProgram({
+          refusal: 'mesocycle_overlap',
+          opensOn: '2026-11-28',
+          lastStartDay: '2026-11-27',
+        }),
+      }),
+    ).toEqual({
+      kind: 'refused',
+      sentence:
+        'You finished “Strength Base 1”, and it keeps its days until Fri 27 Nov. One program at a time.',
+    });
+  });
+
+  it('a program stopped or finished before reads as any other: Start this program where it can start (L234)', () => {
+    expect(foot(PRO_READY)).toEqual({ kind: 'start' });
+  });
+
+  it('on Max: no foot; a start-here program: Start it on Programs', () => {
+    expect(foot({}, { max: { waiting: false } })).toBeNull();
+    expect(foot(PRO_READY, { max: { waiting: false } })).toBeNull();
+    expect(foot({ program: starterProgram() })).toEqual({ kind: 'starter' });
+    expect(foot({ program: starterProgram(), pass: proPass() })).toEqual({ kind: 'starter' });
   });
 });

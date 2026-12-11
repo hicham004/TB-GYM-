@@ -569,6 +569,35 @@ export function startByLine(
   return $localize`Start by ${programDay(last, read.today, locale)}:day:. It has to end before your plan does.`;
 }
 
+/** "Try Day A free": a paid program's first session, once, as a workout of one's own (Q7 (a), the lead's call L233). */
+export function tryWords(session: string): string {
+  return $localize`Try ${session}:session: free`;
+}
+
+/**
+ * The try's accessible name where several programs offer one (the shelf, a program's page): its visible words first
+ * (WCAG 2.5.3), then the program, as "See week 1, {program}" is named.
+ */
+export function tryName(session: string, program: string): string {
+  return $localize`Try ${session}:session: free, ${program}:program:`;
+}
+
+/**
+ * The try a paid card on Free offers (CX20b8): the catalogue's first sample session, which is week 1's Day A that the
+ * server's try runs (CX11a2). Null on a start-here card or with no session; the server alone says whether it is used.
+ */
+export function cardTry(
+  program: Pick<HouseProgram, 'name' | 'startsHere' | 'sampleWeek'>,
+): { readonly sessionId: string; readonly label: string; readonly name: string } | null {
+  const first = program.sampleWeek[0];
+  if (program.startsHere || !first) return null;
+  return {
+    sessionId: first.sessionId,
+    label: tryWords(first.name),
+    name: tryName(first.name, program.name),
+  };
+}
+
 /** A set's reps: "5", "8–12", or null when the program asks for none (the guide's words share it, CX11b2). */
 export { repsText };
 

@@ -119,6 +119,8 @@ h1 {
   display: grid;
   gap: var(--space-16);
   padding: 1.25rem;
+  // A program's page's "Start it on Programs" brings its card into view (CX20b8): a little room above it.
+  scroll-margin-block-start: var(--space-16);
 }
 .program-head {
   display: grid;

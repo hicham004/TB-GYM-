@@ -60,6 +60,8 @@ h1:focus {
   }
 }
 .back-icon {
+  // A try's way back names its program (CX20b8), which may wrap: the chevron keeps its size.
+  flex: none;
   transform: scaleX(-1);
 }
 :host-context([dir='rtl']) .back-icon {

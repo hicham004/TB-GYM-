@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError, type Observable } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile } from '../../core/api/api.models';
 import type {
@@ -99,6 +99,8 @@ interface Answers {
    * its sheet, for the account `ACCOUNT`.
    */
   readonly healthCheck?: ReturnType<typeof fakeHealthCheck> | 'real';
+  /** The address's fragment the page was opened with: a program's page's "Start it on Programs" (CX20b8). */
+  readonly fragment?: string;
   /** The first run's read (CX13a, read for CX13c2): refused unless told, which leaves the cards as CX11b1 drew them. */
   readonly firstRun?: () => Promise<FirstRun>;
   readonly askForHomeProgram?: () => Promise<void>;
@@ -283,6 +285,7 @@ async function render(answers: Answers = {}) {
   }).compileComponents();
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const dayChanged = vi.spyOn(TestBed.inject(ClientDayStore), 'changed');
+  if (answers.fragment) TestBed.inject(ActivatedRoute).snapshot.fragment = answers.fragment;
   const fixture = TestBed.createComponent(HousePrograms);
   await settle(fixture);
   const host = fixture.nativeElement as HTMLElement;
@@ -717,6 +720,97 @@ describe('HousePrograms', () => {
       expect(feet(host)).toEqual(['With Pro', 'With Pro']);
       expect(host.querySelector('[data-get-pro]')).toBeNull();
       expect(host.querySelectorAll('[data-program]')).toHaveLength(3);
+    });
+  });
+
+  describe('Try a session free (CX20b8, Q7 (a))', () => {
+    const TRY_SESSION = '00000000-0000-4000-8000-000000005001';
+    const tries = (host: HTMLElement) =>
+      [...host.querySelectorAll<HTMLAnchorElement>('[data-try-day]')].map((link) => [
+        link.closest('[data-program]')?.getAttribute('data-program'),
+        textOf(link),
+        link.getAttribute('aria-label'),
+        link.getAttribute('href'),
+      ]);
+
+    it('offers each paid card’s first session on Free, after See week 1, a text link to its session’s page', async () => {
+      const { host } = await render();
+
+      expect(tries(host)).toEqual([
+        [
+          BASE_1_LISTING,
+          'Try Day A free',
+          'Try Day A free, Strength Base 1',
+          `/training/house-sessions/${TRY_SESSION}`,
+        ],
+        [
+          POWER_LISTING,
+          'Try Day A free',
+          'Try Day A free, Powerbuilding 6',
+          `/training/house-sessions/${TRY_SESSION}`,
+        ],
+      ]);
+      const first = card(host, BASE_1_LISTING);
+      const seeWeek = first.querySelector('[data-see-week]')!;
+      const tryDay = first.querySelector('[data-try-day]')!;
+      expect(
+        seeWeek.compareDocumentPosition(tryDay) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(tryDay.classList.contains('text-link')).toBe(true);
+      // The starter is free already, and a run's later block is one line: neither offers a try.
+      expect(card(host, STARTER_LISTING).querySelector('[data-try-day]')).toBeNull();
+      expect(host.querySelector(`[data-later="${BASE_2_LISTING}"] [data-try-day]`)).toBeNull();
+      // Free's shelf keeps no filled button.
+      expect(host.querySelector('.tb-button--filled')).toBeNull();
+    });
+
+    it('offers no try under a Pass, on Max, or while Max’s read is pending', async () => {
+      const pro = await render({
+        programs: read(underPass({ programs: [houseProgram({ canStart: true, refusal: null })] })),
+      });
+      expect(pro.host.querySelector('[data-try-day]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const max = await render({
+        self: () => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+      });
+      expect(max.host.querySelector('[data-try-day]')).toBeNull();
+    });
+
+    it('brings the card a program’s page linked to into view once, under the dock', async () => {
+      const scroll = vi.fn();
+      const original = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = scroll;
+      onTestFinished(() => {
+        Element.prototype.scrollIntoView = original;
+      });
+
+      const { host, fixture } = await render({ fragment: `program-${STARTER_LISTING}` });
+      await fixture.whenStable();
+
+      const starter = card(host, STARTER_LISTING);
+      expect(starter.id).toBe(`program-${STARTER_LISTING}`);
+      expect(card(host, BASE_1_LISTING).id).toBe(`program-${BASE_1_LISTING}`);
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toBe(starter);
+      expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+    });
+
+    it('scrolls nowhere for any other fragment, or none', async () => {
+      const scroll = vi.fn();
+      const original = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = scroll;
+      onTestFinished(() => {
+        Element.prototype.scrollIntoView = original;
+      });
+
+      const elsewhere = await render({ fragment: 'top' });
+      await elsewhere.fixture.whenStable();
+      TestBed.resetTestingModule();
+      const none = await render();
+      await none.fixture.whenStable();
+
+      expect(scroll).not.toHaveBeenCalled();
     });
   });
 

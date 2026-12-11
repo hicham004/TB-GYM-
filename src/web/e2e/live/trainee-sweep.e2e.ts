@@ -509,6 +509,25 @@ async function expectTheDemosDay(page: Page, person: Person, screen: Screen): Pr
       .soft(page.locator('app-client-tabs app-today-plate a.plate'), `${person.key}’s plate ${why}`)
       .toHaveAttribute('data-look', person.look, { timeout: 10_000 });
   }
+  if (screen === PROGRAM_PAGE) {
+    // The page's block and foot by the person's plan (CX20b8): Free's price and its try, Pro's running program, Max's
+    // line with no foot.
+    const block = page.locator('[data-plan-block]');
+    const foot = page.locator('[data-program-foot]');
+    if (person.tier === 'free') {
+      await expect.soft(block.locator('h2'), `${person.key}’s block`).toHaveText('Pro');
+      await expect
+        .soft(foot.locator('[data-try-day]'), `${person.key}’s try ${why}`)
+        .toHaveText('Try Day A free');
+    } else if (person.tier === 'pro') {
+      await expect
+        .soft(foot.locator('[data-foot-running]'), `${person.key}’s foot ${why}`)
+        .toContainText('Strength Base 1 runs until');
+    } else {
+      await expect.soft(block, `${person.key}’s block`).toHaveAttribute('data-plan-block', 'max');
+      await expect.soft(foot, `${person.key} has no foot`).toHaveCount(0);
+    }
+  }
   if (screen === MEMBERSHIP && person.plan) {
     await expect
       .soft(
