@@ -392,6 +392,80 @@ describe('Programs trainees can start (notes plan N9c4)', () => {
     expect(api.list).toHaveBeenCalledTimes(2);
   });
 
+  it('warns on an offered row when the shortest Pro option leaves few days, never on a withdrawn one (CX20b9)', async () => {
+    const tight = {
+      startDays: 3,
+      startsTight: true,
+      shortestPassDays: 28,
+      shortestPassOfferId: 'offer-pro-4',
+      shortestPassPlanName: 'Pro',
+      shortestPassLabel: '4 weeks',
+    };
+    const { host } = await render({
+      list: () =>
+        of([
+          toHouseListing(houseListing({ ...tight, mixesUnits: true })),
+          toHouseListing(
+            houseListing({
+              ...tight,
+              listingId: 'listing-3',
+              templateId: 'template-3',
+              templateName: 'Powerbuilding',
+              isOffered: false,
+            }),
+          ),
+        ]),
+    });
+
+    const offered = host.querySelectorAll('.row')[0];
+    const warnings = Array.from(offered.querySelectorAll('.warning'));
+    // After "Mixes kg and lb", drawn as the row's other warnings are, and before its buttons.
+    expect(warnings.map(textOf)).toEqual([
+      'Mixes kg and lb: trainees can’t start it until every load uses one unit.',
+      'With Pro, 4 weeks, a trainee can start Strength base only in the plan’s first 3 days. Sell a plan at least a week longer than the block.',
+    ]);
+    expect(warnings[1].hasAttribute('data-start-warning')).toBe(true);
+    expect(warnings[1].nextElementSibling?.classList.contains('actions')).toBe(true);
+    expect(host.querySelectorAll('.row')[1].querySelector('[data-start-warning]')).toBeNull();
+  });
+
+  it('warns on a program’s row once its first offer is saved and the list read again (CX20b9)', async () => {
+    const offeredNow = toHouseListing(
+      houseListing({
+        listingId: 'listing-2',
+        templateId: 'template-2',
+        templateName: 'Upper lower',
+        version: 1,
+        startDays: 1,
+        startsTight: true,
+        shortestPassDays: 28,
+        shortestPassOfferId: 'offer-pro-4',
+        shortestPassPlanName: 'Pro',
+        shortestPassLabel: '4 weeks',
+      }),
+    );
+    let reads = 0;
+    const { fixture, host } = await render({
+      list: () => of(reads++ === 0 ? [OFFERED, WITHDRAWN] : [OFFERED, offeredNow, WITHDRAWN]),
+      offer: () => of(offeredNow),
+    });
+
+    press(host, 'Offer a program');
+    await settle(fixture);
+    const sheet = dialog()!;
+    await chooseOption(fixture, sheet, 'Program', 'Upper lower');
+    expect(sheet.querySelector('[data-start-warning]')).toBeNull();
+    fill(sheet, 'Whom it suits', 'Two days a week, any level.');
+    await settle(fixture);
+    press(sheet, 'Offer to trainees');
+    await settle(fixture);
+
+    expect(dialog()).toBeNull();
+    expect(textOf(rowOf(host, 'Upper lower').querySelector('[data-start-warning]'))).toBe(
+      'With Pro, 4 weeks, a trainee can start Upper lower only on the day the plan is booked. Sell a plan at least a week longer than the block.',
+    );
+  });
+
   it('offers a new program from the sheet, says so and reads the list again', async () => {
     const { fixture, host, api } = await render();
 

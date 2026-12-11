@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import type { CoachingProductView, ProductCatalog } from '../src/app/core/api/generated';
 import { maxProduct } from '../src/testing/max-staff-fixtures';
-import { atlasCatalog, offer } from '../src/testing/product-fixtures';
+import { houseListing } from '../src/testing/program-builder-fixtures';
+import { atlasCatalog, offer, product } from '../src/testing/product-fixtures';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -303,5 +304,108 @@ test.describe('the house’s Max plan', () => {
     const sheet = page.getByRole('dialog', { name: 'New price option' });
     await expect(sheet.getByRole('checkbox', { name: 'Resources', exact: true })).toBeEnabled();
     await expect(sheet.locator('#plan-features-max')).toHaveCount(0);
+  });
+});
+
+/**
+ * The house's Pro plan (trainee plan CX20b9): its shortest option, four weeks, leaves the booking day alone to start
+ * Strength base, a four-week block, so its card says so in T16b's words. Words only: nothing is refused.
+ */
+test.describe('the house’s Pro plan', () => {
+  const ONE_DAY =
+    'With Pro, 4 weeks, a trainee can start Strength base only on the day the plan is booked. Sell a plan at least a week longer than the block.';
+  const proCatalog = (): ProductCatalog => ({
+    workspaceCurrencyCode: 'USD',
+    products: [
+      maxProduct(),
+      product({
+        id: 'p-pro',
+        name: 'Pro',
+        description: 'TB Gym’s programs, with the numbers behind your food.',
+        houseTier: 'ProPlus',
+        offers: [
+          offer({ id: 'o-pro-4', label: '4 weeks', durationCount: 4, priceAmount: 15 }),
+          offer({ id: 'o-pro-12', label: '12 weeks', durationCount: 12, priceAmount: 40 }),
+        ],
+        clients: { now: 4, starting: 0 },
+      }),
+    ],
+  });
+  const tight = houseListing({
+    weeks: 4,
+    startDays: 1,
+    startsTight: true,
+    shortestPassDays: 28,
+    shortestPassOfferId: 'o-pro-4',
+    shortestPassPlanName: 'Pro',
+    shortestPassLabel: '4 weeks',
+  });
+  const cardNamed = (page: Page, name: string) =>
+    page
+      .locator('.plans > .cards > .card')
+      .filter({ has: page.getByRole('heading', { name, level: 2, exact: true }) });
+
+  for (const width of [390, 1440]) {
+    for (const dark of [false, true]) {
+      const mode = dark ? 'dark' : 'light';
+      test(`at ${width}px in ${mode} the Pro card warns under its options, and Max’s never does`, async ({
+        page,
+      }) => {
+        await openPlans(page, width, dark, {
+          catalog: proCatalog(),
+          extra: { 'GET /api/training/house-programs': (route) => json(route, 200, [tight]) },
+        });
+        const pro = cardNamed(page, 'Pro');
+        const line = pro.locator('[data-start-warning]');
+        await expect(line).toHaveText(ONE_DAY);
+        await expect(cardNamed(page, 'Max coaching').locator('[data-start-warning]')).toHaveCount(
+          0,
+        );
+        // Under the price options, inside its card; the page's one filled button stays New plan.
+        expect(
+          await line.evaluate((element) =>
+            element.previousElementSibling?.classList.contains('options'),
+          ),
+        ).toBe(true);
+        await expect(page.locator('.tb-button--filled')).toHaveCount(1);
+        const inside = async () => {
+          const card = (await pro.boundingBox())!;
+          const box = (await line.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(card.x - 1);
+          expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 1);
+        };
+        await inside();
+        await expectNoHorizontalOverflow(page);
+        await axe(page);
+        await page.screenshot({
+          path: test.info().outputPath(`cx20b9-plans-pro-${width}-${mode}.png`),
+          fullPage: true,
+        });
+
+        if (width === 390) {
+          // 200% text: the line wraps inside its card and nothing scrolls sideways.
+          await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+          await inside();
+          await expectNoHorizontalOverflow(page);
+          await axe(page);
+          await page.screenshot({
+            path: test.info().outputPath(`cx20b9-plans-pro-390-${mode}-200.png`),
+            fullPage: true,
+          });
+        }
+      });
+    }
+  }
+
+  test('a coaching space’s page sends no request for TB Gym’s programs', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/training/house-programs')
+        asked.push(request.url());
+    });
+    await openPlans(page, 1440);
+    await expect(page.locator('.plans > .cards > .card')).toHaveCount(2);
+    await expect(page.locator('[data-start-warning]')).toHaveCount(0);
+    expect(asked).toEqual([]);
   });
 });

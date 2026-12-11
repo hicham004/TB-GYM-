@@ -107,6 +107,8 @@ import { ProgramLibrarySource } from './program-library-source';
 import { ProgramSessionEditor } from './program-session-editor';
 import { ProgramSetsEditor } from './program-sets-editor';
 import { ProgramPublishPreview } from './program-publish-preview';
+import { HouseListingsApi, HouseListingsMemo } from './house-listings-api';
+import { notTheHouse } from './house-listings.models';
 import { ProgramWeekProgression } from './program-week-progression';
 import { liftsNeedingMax } from './training-max-needs';
 import {
@@ -292,6 +294,8 @@ export class ProgramBuilder implements HoldsUnsavedWork {
   private readonly location = inject(Location);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
+  private readonly houseListings = inject(HouseListingsApi);
+  private readonly houseMemo = inject(HouseListingsMemo);
 
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
@@ -316,6 +320,10 @@ export class ProgramBuilder implements HoldsUnsavedWork {
   /** The program's newest version number as read, which a new draft of it records (TRN-024). */
   private readNewest = 0;
   private csrfReady: Promise<void> | null = null;
+  /** The house's listings were asked for on this visit (the lead's call L243): once, when a preview first opens. */
+  private houseAsked = false;
+  /** The programs TB Gym offers its trainees, by template, once read; null before then and outside the house. */
+  private readonly offeredToTrainees = signal<ReadonlySet<string> | null>(null);
 
   /** The program in the address, or null for a new one (`/training/programs/new`). */
   protected readonly templateId = computed(() => {
@@ -332,6 +340,11 @@ export class ProgramBuilder implements HoldsUnsavedWork {
   protected readonly state = signal<'loading' | 'ready' | 'missing' | 'error'>('loading');
   protected readonly publishing = signal(false);
   protected readonly preview = signal<ProgramDraft | null>(null);
+  /** The preview says trainees copy what is published next, while TB Gym offers this program (CX20b9). */
+  protected readonly previewOffered = computed(() => {
+    const id = this.templateId();
+    return id !== null && (this.offeredToTrainees()?.has(id) ?? false);
+  });
   protected readonly inlineEditing = signal<string | null>(null);
   protected readonly problem = signal<DraftProblem | null>(null);
   protected readonly saveError = signal<string | null>(null);
@@ -739,6 +752,32 @@ export class ProgramBuilder implements HoldsUnsavedWork {
     sheet.closed.subscribe(() => {
       this.previewRef = null;
       this.preview.set(null);
+    });
+    this.askWhetherOffered();
+  }
+
+  /**
+   * Whether TB Gym offers this program to its trainees, read once a visit when a preview first opens (the lead's
+   * call L243), and never in a space the memo marks as not the house. A 404 marks the space; any other failure
+   * shows nothing, is asked again at the next preview, and never holds publishing back. A new program, never
+   * published, is offered nowhere.
+   */
+  private askWhetherOffered(): void {
+    const tenantId = this.tenants.selectedTenantId();
+    if (!tenantId || this.templateId() === null || this.houseAsked) return;
+    if (this.houseMemo.isNotTheHouse(tenantId)) return;
+    this.houseAsked = true;
+    void this.scope.run('house-listings', async (owner) => {
+      try {
+        const listings = await owner.wait(firstValueFrom(this.houseListings.list()));
+        this.offeredToTrainees.set(
+          new Set(listings.filter((item) => item.isOffered).map((item) => item.templateId)),
+        );
+      } catch (error) {
+        if (!owner.current) return;
+        if (notTheHouse(error)) this.houseMemo.markNotTheHouse(owner.tenantId);
+        else this.houseAsked = false;
+      }
     });
   }
 
@@ -1693,6 +1732,8 @@ export class ProgramBuilder implements HoldsUnsavedWork {
 
   private resetTenantState(): void {
     this.previewRef?.close();
+    this.houseAsked = false;
+    this.offeredToTrainees.set(null);
     this.inlineEditing.set(null);
     this.libraryTenant = null;
     this.loadedKey = null;

@@ -39,7 +39,7 @@ const TEMPLATES: ProgramTemplateSummary[] = [
   templateSummary({ id: 'template-3', name: 'Old block', isArchived: true }),
 ];
 const LISTED = toHouseListing(houseListing());
-/** The six facts of CX19 as a listing with none set sends them. */
+/** The six facts of CX19 as a listing with none set sends them, and nothing written for trainees (CX20b9). */
 const NO_FACTS = {
   promise: null,
   minutesPerSession: null,
@@ -47,7 +47,20 @@ const NO_FACTS = {
   place: null,
   startsHere: false,
   shelfOrder: null,
+  about: null,
 };
+const ABOUT = 'What trainees read about it (optional)';
+/** The shortest Pro option leaves the booking day alone to start Strength base (CX20a1's facts). */
+const TIGHT = {
+  startDays: 1,
+  startsTight: true,
+  shortestPassDays: 28,
+  shortestPassOfferId: 'offer-pro-4',
+  shortestPassPlanName: 'Pro',
+  shortestPassLabel: '4 weeks',
+};
+const ONE_DAY =
+  'With Pro, 4 weeks, a trainee can start Strength base only on the day the plan is booked. Sell a plan at least a week longer than the block.';
 const START_HERE = 'Start here: the first program someone new sees at this place';
 /** The words under the Start here box: its reason, or its help. */
 const underStartHere = (host: HTMLElement) =>
@@ -111,8 +124,9 @@ describe('Offer to trainees (notes plan N9c4)', () => {
     const { fixture, host } = await render();
 
     expect(await selectOptionsOf(fixture, host, 'Program')).toEqual(['Upper lower']);
+    // Trainees read what the house writes for them, never the builder's description (CX20b9).
     expect(textOf(host.querySelector('.copy-note'))).toBe(
-      'A trainee’s copy shows every week, even weeks not shared with clients. Trainees also read the program’s description.',
+      'A trainee’s copy shows every week, even weeks not shared with clients.',
     );
     const suits = field(host, 'Whom it suits');
     expect(suits.maxLength).toBe(200);
@@ -371,12 +385,117 @@ describe('Offer to trainees (notes plan N9c4)', () => {
       place: 'Gym',
       startsHere: true,
       shelfOrder: 1,
+      about: null,
     });
 
     // "Not set" clears a level again.
     segment(host, 'Level', 'Not set').click();
     await settle(fixture);
     expect(segment(host, 'Level', 'Not set').checked).toBe(true);
+  });
+
+  it('asks what trainees read about it between the promise and the level, with no help, up to 600 characters (CX20b9)', async () => {
+    const { host } = await render();
+
+    const names = [...host.querySelectorAll('form [name], form legend')].map(
+      (control) => control.getAttribute('name') ?? textOf(control),
+    );
+    const order = ['promise', 'about', 'Level'];
+    expect(names.filter((name) => order.includes(name))).toEqual(order);
+    const about = field<HTMLTextAreaElement>(host, ABOUT);
+    expect([about.tagName, about.maxLength, about.dir, about.value]).toEqual([
+      'TEXTAREA',
+      600,
+      'auto',
+      '',
+    ]);
+    expect(under(host, ABOUT)).toBe('');
+  });
+
+  it('sends what trainees read about it trimmed with its line breaks, and starts from what is kept (CX20b9)', async () => {
+    const { fixture, host, offer, dirty } = await render({
+      fixed: 'template-1',
+      listings: [toHouseListing(houseListing({ about: 'Old words.' }))],
+    });
+    expect(field<HTMLTextAreaElement>(host, ABOUT).value).toBe('Old words.');
+    expect(dirty).toHaveBeenLastCalledWith(false);
+
+    fill(host, ABOUT, '  Two days a week.\nNo max needed.\n ');
+    await settle(fixture);
+    expect(dirty).toHaveBeenLastCalledWith(true);
+    press(host, 'Save');
+    await settle(fixture);
+
+    expect(offer).toHaveBeenCalledWith(
+      'template-1',
+      expect.objectContaining({ about: 'Two days a week.\nNo max needed.' }),
+    );
+  });
+
+  it('refuses more than 600 characters under the field, and sends nothing (CX20b9)', async () => {
+    const { fixture, host, offer } = await render({ fixed: 'template-1' });
+
+    fill(host, ABOUT, 'a'.repeat(601));
+    press(host, 'Save');
+    await settle(fixture);
+
+    expect(under(host, ABOUT)).toBe('Keep what trainees read about it to 600 characters or fewer.');
+    expect(offer).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field(host, ABOUT));
+  });
+
+  it('puts the server’s word on what trainees read under the field, until it is changed (CX20b9)', async () => {
+    const { fixture, host } = await render({
+      fixed: 'template-1',
+      offer: () =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { errors: { About: ['Use plain text for what trainees read about it.'] } },
+            }),
+        ),
+    });
+
+    fill(host, ABOUT, 'Words.');
+    press(host, 'Save');
+    await settle(fixture);
+    expect(under(host, ABOUT)).toBe('Use plain text for what trainees read about it.');
+
+    fill(host, ABOUT, 'Other words.');
+    await settle(fixture);
+    expect(under(host, ABOUT)).toBe('');
+  });
+
+  it('warns under the program’s line when the shortest Pro option leaves few days, and saves anyway (CX20b9)', async () => {
+    const { fixture, host, offer, closed } = await render({
+      fixed: 'template-1',
+      listings: [toHouseListing(houseListing(TIGHT))],
+    });
+
+    const warning = host.querySelector('[data-start-warning]');
+    expect(textOf(warning)).toBe(ONE_DAY);
+    expect(warning?.previousElementSibling?.classList.contains('program-line')).toBe(true);
+    expect(warning?.getAttribute('role')).toBeNull();
+
+    press(host, 'Save');
+    await settle(fixture);
+    expect(offer).toHaveBeenCalledOnce();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('warns when a withdrawn program is offered again, and never for a new offer (CX20b9)', async () => {
+    const withdrawn = toHouseListing(houseListing({ ...TIGHT, isOffered: false }));
+    const again = await render({ fixed: 'template-1', listings: [withdrawn] });
+    expect(textOf(again.host.querySelector('[data-start-warning]'))).toBe(ONE_DAY);
+    again.fixture.destroy();
+    document.querySelectorAll('app-house-listing-sheet').forEach((node) => node.remove());
+    TestBed.resetTestingModule();
+
+    const fresh = await render({ listings: [toHouseListing(houseListing(TIGHT))] });
+    await chooseOption(fresh.fixture, fresh.host, 'Program', 'Upper lower');
+    await settle(fresh.fixture);
+    expect(fresh.host.querySelector('[data-start-warning]')).toBeNull();
   });
 
   it('mirrors the server’s checks on the facts, in its words, and sends nothing', async () => {

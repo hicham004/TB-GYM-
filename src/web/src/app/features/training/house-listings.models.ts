@@ -32,6 +32,8 @@ export const LISTING_LIMITS = {
   minMinutes: 10,
   maxMinutes: 180,
   maxShelfOrder: 99,
+  /** What trainees read about it (TRN-042), each line break one character, as the server counts it. */
+  about: 600,
 } as const;
 
 export const DEFAULT_ROUNDING: TrainingLoadRoundingMode = 'Nearest';
@@ -66,6 +68,19 @@ export interface HouseListing {
   /** The follows of it as TB Gym's starter, free on any plan (TRN-038, CX11a1). */
   readonly timesFollowed: number;
   readonly version: number;
+  /**
+   * The days the shortest Pro option on sale leaves to start it (SUB-022, trainee plan CX20a1): 0 when the block is
+   * longer than the plan; null with no option on sale, for Start here or a program never published.
+   */
+  readonly startDays: number | null;
+  /** The server's word that those days are few (seven or fewer, `HouseProgramRules`): the staff are warned. */
+  readonly startsTight: boolean;
+  /** That option by its id, its plan's name and its own label, as the staff named them. */
+  readonly shortestPassOfferId: string | null;
+  readonly shortestPassPlanName: string | null;
+  readonly shortestPassLabel: string | null;
+  /** What trainees read about the program (TRN-042, trainee plan CX20a3), its line breaks kept; null for none. */
+  readonly about: string | null;
 }
 
 export function toHouseListing(view: HouseProgramListingView): HouseListing {
@@ -93,6 +108,12 @@ export function toHouseListing(view: HouseProgramListingView): HouseListing {
     timesStarted: numeric(view.timesStarted),
     timesFollowed: numeric(view.timesFollowed),
     version: numeric(view.version),
+    startDays: nullableNumeric(view.startDays),
+    startsTight: view.startsTight === true,
+    shortestPassOfferId: view.shortestPassOfferId ?? null,
+    shortestPassPlanName: view.shortestPassPlanName?.trim() || null,
+    shortestPassLabel: view.shortestPassLabel?.trim() || null,
+    about: view.about?.trim() || null,
   };
 }
 
@@ -126,6 +147,8 @@ export interface ListingRow {
   readonly mixesUnits: boolean;
   /** Why an offered Start here program is not under Start here: its newest version needs a max. */
   readonly notStartingHere: string | null;
+  /** The shortest Pro option leaves few days to start it (D2, trainee plan CX20b9); none on a withdrawn row. */
+  readonly startWarning: string | null;
   /** The accessible names of the row's actions: each starts with the words on the button. */
   readonly editLabel: string;
   readonly withdrawLabel: string;
@@ -249,10 +272,68 @@ export function listingRow(
       listing.isOffered && listing.startsHere && listing.needsMax
         ? $localize`Its latest version works weights out from a max, so nobody can start it now. Publish a version with typed weights, or make another program the starter.`
         : null,
+    startWarning: listing.isOffered ? startWarning(listing) : null,
     editLabel: $localize`Edit for trainees, ${listing.name}:program:`,
     withdrawLabel: $localize`Withdraw, ${listing.name}:program:`,
     offerAgainLabel: $localize`Offer again, ${listing.name}:program:`,
   };
+}
+
+// ---------- the days a plan leaves to start a program ----------
+
+/**
+ * The staff's warning when the shortest Pro option on sale leaves few days to start a program (D2: a plan is sold at
+ * least a week longer than its programs; T16b and the lead's calls L240 and L245), or null when the server does not
+ * call it tight or a fact is missing. The days and what counts as few are the server's (`HouseProgramRules`): this
+ * only words them. A program to start here needs no plan and never warns. Nothing is refused for it.
+ */
+export function startWarning(
+  listing: Pick<
+    HouseListing,
+    | 'name'
+    | 'startsHere'
+    | 'startsTight'
+    | 'startDays'
+    | 'shortestPassPlanName'
+    | 'shortestPassLabel'
+  >,
+): string | null {
+  const days = listing.startDays;
+  const plan = listing.shortestPassPlanName?.trim();
+  const label = listing.shortestPassLabel?.trim();
+  if (!listing.startsTight || listing.startsHere || days === null || !plan || !label) return null;
+  // The plan and the option as an ask's line joins them ("Pro, 4 weeks"), written here and not imported.
+  const option = $localize`${plan}:plan:, ${label}:option:`;
+  const program = listing.name;
+  if (days <= 0) {
+    return $localize`With ${option}:option:, a trainee can never start ${program}:program:: the block is longer than the plan. Sell a plan at least a week longer than the block.`;
+  }
+  if (days === 1) {
+    return $localize`With ${option}:option:, a trainee can start ${program}:program: only on the day the plan is booked. Sell a plan at least a week longer than the block.`;
+  }
+  return $localize`With ${option}:option:, a trainee can start ${program}:program: only in the plan’s first ${days}:days: days. Sell a plan at least a week longer than the block.`;
+}
+
+/** Plans you sell's one line: the option it counts against, by its id, and the warning's words. */
+export interface TightestStart {
+  readonly offerId: string;
+  readonly words: string;
+}
+
+/**
+ * The one line Plans you sell shows in the house (the lead's call L246): among the offered programs the server
+ * calls tight, the one with the fewest days to start, the list's order breaking a tie, since a plan a week longer
+ * than that block clears every shorter one too. Null with none.
+ */
+export function tightestStartWarning(listings: readonly HouseListing[]): TightestStart | null {
+  let tightest: { days: number; line: TightestStart } | null = null;
+  for (const listing of listings) {
+    if (!listing.isOffered || listing.startDays === null || !listing.shortestPassOfferId) continue;
+    const words = startWarning(listing);
+    if (words === null || (tightest !== null && listing.startDays >= tightest.days)) continue;
+    tightest = { days: listing.startDays, line: { offerId: listing.shortestPassOfferId, words } };
+  }
+  return tightest?.line ?? null;
 }
 
 // ---------- what can be offered ----------
@@ -298,6 +379,8 @@ export interface ListingTerms {
   readonly place: HouseProgramPlace | null;
   readonly startsHere: boolean;
   readonly shelfOrder: number | null;
+  /** What trainees read about it, as typed: line breaks kept. */
+  readonly about: string;
 }
 
 export type ListingErrors = Readonly<Record<string, readonly string[]>>;
@@ -412,7 +495,18 @@ export function termsErrors(terms: ListingTerms): ListingErrors {
       $localize`The order is a whole number from 1 to ${LISTING_LIMITS.maxShelfOrder}:max:.`,
     ];
   }
+  // TRN-042: optional, its ends trimmed, every line break kept and counted as one character.
+  if (aboutText(terms.about).length > LISTING_LIMITS.about) {
+    errors['about'] = [
+      $localize`Keep what trainees read about it to ${LISTING_LIMITS.about}:limit: characters or fewer.`,
+    ];
+  }
   return errors;
+}
+
+/** What trainees read about it as it is sent: each line ending one line break, the ends trimmed (L242). */
+function aboutText(value: string): string {
+  return value.replace(/\r\n?/g, '\n').trim();
 }
 
 /**
@@ -425,6 +519,7 @@ export function offerRequest(
 ): OfferHouseProgramRequest {
   const run = singleSpaced(terms.runName);
   const promise = terms.promise.trim();
+  const about = aboutText(terms.about);
   return {
     suits: terms.suits.trim(),
     runName: run === '' ? null : run,
@@ -438,6 +533,7 @@ export function offerRequest(
     place: terms.place,
     startsHere: terms.startsHere,
     shelfOrder: isLaterBlock(terms) ? null : terms.shelfOrder,
+    about: about === '' ? null : about,
   };
 }
 
@@ -456,6 +552,7 @@ export function listingTerms(listing: HouseListing | null): ListingTerms {
         place: listing.place,
         startsHere: listing.startsHere,
         shelfOrder: listing.shelfOrder,
+        about: listing.about ?? '',
       }
     : {
         suits: '',
@@ -469,6 +566,7 @@ export function listingTerms(listing: HouseListing | null): ListingTerms {
         place: null,
         startsHere: false,
         shelfOrder: null,
+        about: '',
       };
 }
 
@@ -485,6 +583,7 @@ export interface ListingRefusal {
 const FIELDS = [
   'suits',
   'promise',
+  'about',
   'minutesPerSession',
   'startsHere',
   'shelfOrder',

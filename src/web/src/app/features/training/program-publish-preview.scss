@@ -9,6 +9,15 @@
   line-height: 1.5;
   margin: 0;
 }
+// TB Gym's trainees copy what is published next (CX20b9): said in ink, beside the explanation.
+.offered {
+  color: var(--tb-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .client-view {
   display: flex;
   flex-direction: column;

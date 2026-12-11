@@ -34,6 +34,7 @@ import {
   offerRefusal,
   offerRequest,
   roundingHint,
+  startWarning,
   termsErrors,
   weeksWords,
   type HouseListing,
@@ -57,9 +58,10 @@ const NOT_SET = '';
 /**
  * Offering a published program to TB Gym's trainees, or changing its terms (TRN-034, notes plan N9c4): whom
  * it suits, the six facts of trainee plan CX19 (a promise, the level and place the first run's match reads,
- * minutes a session, Start here and the order trainees read), its run and block, and how its loads round. A
- * listing that exists, withdrawn too, sends its version; a new one sends none. The server checks every term
- * again and its words go under their field.
+ * minutes a session, Start here and the order trainees read), what trainees read about it (trainee plan CX20b9,
+ * TRN-042), its run and block, and how its loads round. A listing that exists, withdrawn too, sends its version;
+ * a new one sends none, and an existing one says under its name when the shortest Pro option leaves few days to
+ * start it, without holding Save back. The server checks every term again and its words go under their field.
  */
 @Component({
   selector: 'app-house-listing-sheet',
@@ -79,8 +81,7 @@ const NOT_SET = '';
   template: `
     <form [id]="formId" class="body" (submit)="$event.preventDefault(); submit()" novalidate>
       <p class="copy-note" i18n>
-        A trainee’s copy shows every week, even weeks not shared with clients. Trainees also read
-        the program’s description.
+        A trainee’s copy shows every week, even weeks not shared with clients.
       </p>
 
       @if (fixedTemplate(); as program) {
@@ -90,6 +91,9 @@ const NOT_SET = '';
             &ngsp;<span class="facts">{{ facts }}</span>
           }
         </p>
+        @if (daysWarning(); as warning) {
+          <p class="warning" data-start-warning>{{ warning }}</p>
+        }
       } @else {
         <app-select
           [label]="programLabel"
@@ -136,6 +140,21 @@ const NOT_SET = '';
           (input)="setPromise($any($event.target).value)"
           (blur)="attempt.touch('promise')"
         />
+      </app-field>
+
+      <app-field [label]="aboutLabel" [errors]="shows('about') ? errors()['about'] : null">
+        <textarea
+          appControl
+          class="about"
+          name="about"
+          rows="4"
+          autocomplete="off"
+          dir="auto"
+          [attr.maxlength]="limits.about"
+          [value]="prefill().about"
+          (input)="setAbout($any($event.target).value)"
+          (blur)="attempt.touch('about')"
+        ></textarea>
       </app-field>
 
       <div class="choice">
@@ -352,6 +371,21 @@ const NOT_SET = '';
       padding: 0.75rem 0.875rem;
     }
 
+    /* A note, never an error: the shortest Pro option leaves few days to start it (D2). */
+    .warning {
+      background: var(--tb-warning-soft);
+      border-radius: var(--tb-radius-control);
+      color: var(--tb-warning);
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5rem 0.75rem;
+    }
+
+    /* Grows with its words where the browser can. */
+    .about {
+      field-sizing: content;
+    }
+
     .choice {
       display: flex;
       flex-direction: column;
@@ -427,6 +461,7 @@ export class HouseListingSheet extends SheetForm {
   protected readonly blockHelp = $localize`Its place in the run: 1 for the first block. Empty for a program on its own.`;
   protected readonly promiseLabel = $localize`What it promises (optional)`;
   protected readonly promiseHelp = $localize`One line trainees read under the name, such as “Your first 3 weeks in a gym, two days a week.”`;
+  protected readonly aboutLabel = $localize`What trainees read about it (optional)`;
   protected readonly levelLabel = $localize`Level`;
   protected readonly placeLabel = $localize`Where`;
   protected readonly notSet = NOT_SET;
@@ -489,6 +524,14 @@ export class HouseListingSheet extends SheetForm {
     const weeks = weeksWords(listing.weeks);
     return listing.loadUnit ? `${weeks} · ${unitLabel(listing.loadUnit)}` : weeks;
   });
+  /**
+   * The row's warning when the shortest Pro option leaves few days to start it (D2, the lead's call L241), for a
+   * program listed already, withdrawn too; a new offer is warned on its row once saved. Save goes through anyway.
+   */
+  protected readonly daysWarning = computed(() => {
+    const listing = this.listing();
+    return listing ? startWarning(listing) : null;
+  });
   protected readonly unitWord = computed(() => {
     const unit = this.listing()?.loadUnit;
     return unit ? unitLabel(unit) : null;
@@ -510,6 +553,7 @@ export class HouseListingSheet extends SheetForm {
     () => this.prefill().loadRoundingMode,
   );
   protected readonly promise = kept(() => this.prefill().promise);
+  protected readonly about = kept(() => this.prefill().about);
   protected readonly minutes = kept(() => this.prefill().minutesPerSession);
   protected readonly level = kept<HouseProgramLevel | null>(() => this.prefill().level);
   protected readonly place = kept<HouseProgramPlace | null>(() => this.prefill().place);
@@ -531,6 +575,7 @@ export class HouseListingSheet extends SheetForm {
     place: this.place(),
     startsHere: this.startsHere(),
     shelfOrder: this.order(),
+    about: this.about(),
   }));
   /** A run's block 2 or more follows its first block: no order box. */
   protected readonly laterBlock = computed(() => isLaterBlock(this.terms()));
@@ -567,7 +612,8 @@ export class HouseListingSheet extends SheetForm {
           terms.level !== stored.level ||
           terms.place !== stored.place ||
           terms.startsHere !== stored.startsHere ||
-          terms.shelfOrder !== stored.shelfOrder,
+          terms.shelfOrder !== stored.shelfOrder ||
+          terms.about !== stored.about,
       );
     });
   }
@@ -589,6 +635,11 @@ export class HouseListingSheet extends SheetForm {
   protected setPromise(value: string): void {
     this.promise.set(value);
     this.forget('promise');
+  }
+
+  protected setAbout(value: string): void {
+    this.about.set(value);
+    this.forget('about');
   }
 
   protected setLevel(value: string): void {

@@ -280,6 +280,13 @@ describe('Plans you sell, in coach words', () => {
       expect(planCard(product(), 'en-US').isPack).toBe(false);
     });
 
+    it('carries the house’s tier: Pro or Max in TB Gym’s own space, none on a coach’s plan (CX20b9)', () => {
+      expect(planCard(product({ houseTier: 'ProPlus' }), 'en-US').tier).toBe('ProPlus');
+      expect(planCard(product({ houseTier: 'Max' }), 'en-US').tier).toBe('Max');
+      expect(planCard(product(), 'en-US').tier).toBeNull();
+      expect(planCard(product({ houseTier: null }), 'en-US').tier).toBeNull();
+    });
+
     it('words a clash in the slot it clashed on', () => {
       const clash = new HttpErrorResponse({
         status: 409,

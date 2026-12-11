@@ -54,6 +54,24 @@ describe('HouseListingsApi, TB Gym’s programs for trainees as its staff mark t
     expect(await offered).toMatchObject({ runPosition: 2, version: 1 });
   });
 
+  it('sends what trainees read about it with the terms, its line breaks kept, and reads it back (CX20b9)', async () => {
+    const { api, http } = setUp();
+    const body = {
+      suits: 'Beginners',
+      loadIncrement: 2.5,
+      loadRoundingMode: 'Nearest' as const,
+      version: 3,
+      about: 'Two days a week.\nNo max needed.',
+    };
+
+    const offered = firstValueFrom(api.offer('template-1', body));
+    const request = http.expectOne('/api/training/templates/template-1/house-listing');
+    expect(request.request.body).toEqual(body);
+    request.flush(houseListing({ about: 'Two days a week.\nNo max needed.', version: 4 }));
+
+    expect(await offered).toMatchObject({ about: 'Two days a week.\nNo max needed.', version: 4 });
+  });
+
   it('withdraws a program with its version', async () => {
     const { api, http } = setUp();
 

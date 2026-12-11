@@ -15,7 +15,9 @@ import {
   roundingLine,
   singleSpaced,
   startedWords,
+  startWarning,
   termsErrors,
+  tightestStartWarning,
   toHouseListing,
   withdrawRefusal,
   type ListingTerms,
@@ -33,10 +35,11 @@ const terms = (overrides: Partial<ListingTerms> = {}): ListingTerms => ({
   place: null,
   startsHere: false,
   shelfOrder: null,
+  about: '',
   ...overrides,
 });
 
-/** The six facts as a new listing sends them: none set. */
+/** The six facts as a new listing sends them, and nothing written for trainees (CX20b9): none set. */
 const NO_FACTS = {
   promise: null,
   minutesPerSession: null,
@@ -44,6 +47,7 @@ const NO_FACTS = {
   place: null,
   startsHere: false,
   shelfOrder: null,
+  about: null,
 };
 
 const conflict = (code: string, message = 'Training data was changed by another request.') =>
@@ -125,6 +129,8 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       level: null,
       place: null,
       notStartingHere: null,
+      // No Pro option on sale: no warning.
+      startWarning: null,
       editLabel: 'Edit for trainees, Strength base',
       withdrawLabel: 'Withdraw, Strength base',
       offerAgainLabel: 'Offer again, Strength base',
@@ -469,6 +475,7 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       loadRoundingMode: 'Nearest',
       ...NO_FACTS,
       promise: '',
+      about: '',
     });
     expect(listingTerms(toHouseListing(houseListing({ loadRoundingMode: 'Up' })))).toEqual({
       suits: 'New to the barbell, two days a week.',
@@ -478,6 +485,7 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       loadRoundingMode: 'Up',
       ...NO_FACTS,
       promise: '',
+      about: '',
     });
     expect(
       listingTerms(
@@ -502,10 +510,33 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
     });
   });
 
+  it('sends what trainees read about it trimmed, its line breaks kept, a blank one as none, and starts from it (CX20b9)', () => {
+    expect(offerRequest(terms({ about: '  First line.\r\nSecond line.\n\n  ' }), 1).about).toBe(
+      'First line.\nSecond line.',
+    );
+    expect(offerRequest(terms({ about: ' \n  ' }), 1).about).toBeNull();
+    expect(offerRequest(terms(), null).about).toBeNull();
+    const listing = toHouseListing(houseListing({ about: 'Two days a week.\nNo max needed.' }));
+    expect(listing.about).toBe('Two days a week.\nNo max needed.');
+    expect(listingTerms(listing).about).toBe('Two days a week.\nNo max needed.');
+    expect(toHouseListing(houseListing({ about: '   ' })).about).toBeNull();
+  });
+
+  it('keeps what trainees read about it to 600 characters, each line break one (CX20b9)', () => {
+    expect(termsErrors(terms({ about: 'a'.repeat(600) }))).toEqual({});
+    expect(termsErrors(terms({ about: `  ${'a'.repeat(299)}\r\n${'b'.repeat(300)}  ` }))).toEqual(
+      {},
+    );
+    expect(termsErrors(terms({ about: 'a'.repeat(601) }))).toEqual({
+      about: ['Keep what trainees read about it to 600 characters or fewer.'],
+    });
+  });
+
   it('puts a refused term under its field, in the server’s words, camel or Pascal', () => {
     for (const field of [
       'suits',
       'promise',
+      'about',
       'minutesPerSession',
       'startsHere',
       'shelfOrder',
@@ -599,5 +630,119 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
     expect(notTheHouse(new HttpErrorResponse({ status: 404 }))).toBe(true);
     expect(notTheHouse(new HttpErrorResponse({ status: 500 }))).toBe(false);
     expect(notTheHouse(new Error('x'))).toBe(false);
+  });
+});
+
+/** A listing the shortest Pro option squeezes (SUB-022, CX20a1's facts), as the staff read it. */
+function tight(days: number, overrides: Parameters<typeof houseListing>[0] = {}) {
+  return toHouseListing(
+    houseListing({
+      startDays: days,
+      startsTight: days <= 7,
+      shortestPassDays: 28,
+      shortestPassOfferId: 'offer-pro-4',
+      shortestPassPlanName: 'Pro',
+      shortestPassLabel: '4 weeks',
+      ...overrides,
+    }),
+  );
+}
+
+describe('the days a plan leaves to start a program, in the staff’s words (trainee plan CX20b9)', () => {
+  const ONE_DAY =
+    'With Pro, 4 weeks, a trainee can start Strength base only on the day the plan is booked. Sell a plan at least a week longer than the block.';
+
+  it('maps the server’s facts, numbers sent as text too, and reads a missing one as not tight', () => {
+    expect(tight(3, { startDays: '3' })).toMatchObject({
+      startDays: 3,
+      startsTight: true,
+      shortestPassOfferId: 'offer-pro-4',
+      shortestPassPlanName: 'Pro',
+      shortestPassLabel: '4 weeks',
+    });
+    const old = houseListing() as Partial<ReturnType<typeof houseListing>>;
+    delete old.startsTight;
+    delete old.about;
+    expect(toHouseListing(old as ReturnType<typeof houseListing>)).toMatchObject({
+      startsTight: false,
+      about: null,
+    });
+  });
+
+  it('warns for the booking day alone in T16b’s words, and for 3 and 7 days in the plan’s first days', () => {
+    expect(startWarning(tight(1))).toBe(ONE_DAY);
+    expect(startWarning(tight(3))).toBe(
+      'With Pro, 4 weeks, a trainee can start Strength base only in the plan’s first 3 days. Sell a plan at least a week longer than the block.',
+    );
+    expect(startWarning(tight(7))).toBe(
+      'With Pro, 4 weeks, a trainee can start Strength base only in the plan’s first 7 days. Sell a plan at least a week longer than the block.',
+    );
+  });
+
+  it('says a block longer than the plan can never start, and nothing for 8 days, which are not few', () => {
+    expect(startWarning(tight(0))).toBe(
+      'With Pro, 4 weeks, a trainee can never start Strength base: the block is longer than the plan. Sell a plan at least a week longer than the block.',
+    );
+    expect(startWarning(tight(8))).toBeNull();
+  });
+
+  it('says nothing with a fact missing, or for a program to start here, which needs no plan', () => {
+    expect(startWarning(tight(3, { startDays: null }))).toBeNull();
+    expect(startWarning(tight(3, { shortestPassPlanName: null }))).toBeNull();
+    expect(startWarning(tight(3, { shortestPassLabel: '  ' }))).toBeNull();
+    expect(startWarning(tight(3, { startsHere: true }))).toBeNull();
+  });
+
+  it('writes the option as the plan’s name and the option’s label, as an ask’s line joins them', () => {
+    expect(
+      startWarning(tight(1, { shortestPassPlanName: 'Pro Programs', shortestPassLabel: 'Summer' })),
+    ).toBe(
+      'With Pro Programs, Summer, a trainee can start Strength base only on the day the plan is booked. Sell a plan at least a week longer than the block.',
+    );
+  });
+
+  it('puts the warning on an offered row only', () => {
+    expect(listingRow(tight(1), []).startWarning).toBe(ONE_DAY);
+    expect(listingRow(tight(1, { isOffered: false }), []).startWarning).toBeNull();
+    expect(listingRow(tight(9), []).startWarning).toBeNull();
+  });
+
+  it('names no program when none is tight', () => {
+    expect(tightestStartWarning([])).toBeNull();
+    expect(tightestStartWarning([tight(9), toHouseListing(houseListing())])).toBeNull();
+  });
+
+  it('names the one tight program with the option it counts against', () => {
+    expect(tightestStartWarning([tight(9), tight(1)])).toEqual({
+      offerId: 'offer-pro-4',
+      words: ONE_DAY,
+    });
+  });
+
+  it('names the program with the fewest days, the list’s first on a tie, and never a withdrawn one', () => {
+    const named = (days: number, name: string, offered = true) =>
+      tight(days, { templateName: name, isOffered: offered });
+    expect(tightestStartWarning([named(5, 'Base'), named(2, 'Peak')])?.words).toContain(
+      'start Peak only in the plan’s first 2 days',
+    );
+    expect(tightestStartWarning([named(3, 'First'), named(3, 'Second')])?.words).toContain(
+      'start First only',
+    );
+    expect(tightestStartWarning([named(1, 'Gone', false), named(4, 'Kept')])?.words).toContain(
+      'start Kept only',
+    );
+    expect(tightestStartWarning([named(1, 'Gone', false)])).toBeNull();
+  });
+
+  it('names a block longer than the plan first', () => {
+    const line = tightestStartWarning([
+      tight(1, { templateName: 'Short' }),
+      tight(0, { templateName: 'Long' }),
+    ]);
+    expect(line).toEqual({
+      offerId: 'offer-pro-4',
+      words:
+        'With Pro, 4 weeks, a trainee can never start Long: the block is longer than the plan. Sell a plan at least a week longer than the block.',
+    });
   });
 });

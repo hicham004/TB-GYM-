@@ -6,7 +6,7 @@ import { libraryExercise } from './program-builder.models';
 import { ProgramPublishPreview } from './program-publish-preview';
 import { draftFromVersion } from './training-builder.models';
 
-async function render() {
+async function render(offered?: boolean) {
   const program = draftFromVersion(versionView());
   program.description = 'Private description for the coaching team';
   const exercise = program.weeks[0].sessions[0].exercises[0];
@@ -19,6 +19,7 @@ async function render() {
   const fixture = TestBed.createComponent(ProgramPublishPreview);
   fixture.componentRef.setInput('program', program);
   fixture.componentRef.setInput('library', LIBRARY.map(libraryExercise));
+  if (offered !== undefined) fixture.componentRef.setInput('offered', offered);
   await settle(fixture);
   return { fixture, host: fixture.nativeElement as HTMLElement, program };
 }
@@ -41,6 +42,21 @@ describe('the program’s client preview', () => {
     expect(text).toContain('Day 1');
     expect(text).not.toContain(program.description);
     expect(host.querySelectorAll('.exercise').length).toBe(3);
+  });
+
+  it('says trainees copy what is published next when TB Gym offers the program, and nothing otherwise (CX20b9)', async () => {
+    const offered = await render(true);
+    const line = offered.host.querySelector('[data-offered]');
+    expect((line?.textContent ?? '').replace(/\s+/g, ' ').trim()).toBe(
+      'TB Gym offers this program to trainees. Publishing changes what the next trainee who starts it copies.',
+    );
+    // After the explanation, before the client's view.
+    expect(line?.previousElementSibling?.classList.contains('explanation')).toBe(true);
+    TestBed.resetTestingModule();
+
+    expect((await render(false)).host.querySelector('[data-offered]')).toBeNull();
+    TestBed.resetTestingModule();
+    expect((await render()).host.querySelector('[data-offered]')).toBeNull();
   });
 
   it('names the lifts that will need a training max, and when their weights are worked out', async () => {

@@ -29,6 +29,7 @@ import {
   draftSummary,
   draftView,
   exercise,
+  houseListing,
   LIBRARY,
   prescription,
   saveView,
@@ -41,6 +42,8 @@ import {
 import { type AutosaveTiming, PROGRAM_AUTOSAVE_TIMING } from './program-autosave';
 import { ProgramBuilder } from './program-builder';
 import { ProgramBuilderApi } from './program-builder-api';
+import { HouseListingsApi, HouseListingsMemo } from './house-listings-api';
+import { toHouseListing, type HouseListing } from './house-listings.models';
 
 @Component({ template: '' })
 class ProgramsStub {}
@@ -89,6 +92,8 @@ interface Options {
   api?: Record<string, unknown>;
   drafts?: Partial<DraftCalls>;
   timing?: AutosaveTiming;
+  /** TB Gym's listings for its trainees (CX20b9); none offered when left out. */
+  houseList?: () => Observable<HouseListing[]>;
   /**
    * Opened from the programs list, under the app's router (app.config.ts: a refused Back moves the browser
    * forward again, CX05b), the router hearing the browser's Back.
@@ -142,6 +147,7 @@ async function render(options: Options = {}) {
   };
   const csrf = { refresh: vi.fn().mockResolvedValue(undefined) };
   const toast = { show: vi.fn(() => ({ dismiss: vi.fn() })) };
+  const houseApi = { list: vi.fn(options.houseList ?? (() => of([]))) };
   TestBed.configureTestingModule({
     providers: [
       provideRouter(
@@ -159,6 +165,7 @@ async function render(options: Options = {}) {
       ),
       { provide: ApiClient, useValue: api },
       { provide: ProgramBuilderApi, useValue: programApi },
+      { provide: HouseListingsApi, useValue: houseApi },
       { provide: CsrfService, useValue: csrf },
       { provide: UiToast, useValue: toast },
       { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
@@ -182,6 +189,7 @@ async function render(options: Options = {}) {
     csrf,
     toast,
     getProgram,
+    houseApi,
     router: TestBed.inject(Router),
   };
 }
@@ -743,6 +751,100 @@ describe('the program builder', () => {
     await settle(harness.fixture);
     expect(host.querySelector<HTMLInputElement>('.name-input')?.value).toBe('Reviewed strength');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  describe('the preview of a program TB Gym offers its trainees (CX20b9)', () => {
+    const OFFERED_LINE =
+      'TB Gym offers this program to trainees. Publishing changes what the next trainee who starts it copies.';
+    const offeredLine = () => document.querySelector('[role="dialog"] [data-offered]');
+    const notTheHouse = () => throwError(() => new HttpErrorResponse({ status: 404 }));
+
+    /** Publish waits for a change: the name is edited first, as a coach would before publishing. */
+    async function openPreview(host: HTMLElement, fixture: ComponentFixture<unknown>) {
+      fill(host, 'Program name', 'Strength base, edited');
+      await settle(fixture);
+      press(host, 'Publish');
+      await settle(fixture);
+      await settle(fixture);
+    }
+
+    async function closePreview(fixture: ComponentFixture<unknown>) {
+      press(sheet(), 'Back to editing');
+      await settle(fixture);
+    }
+
+    it('reads the house’s listings once a visit, when the preview first opens, and says trainees copy it', async () => {
+      const { host, harness, houseApi } = await render({
+        timing: HELD_BACK,
+        houseList: () => of([toHouseListing(houseListing())]),
+      });
+      expect(houseApi.list).not.toHaveBeenCalled();
+
+      await openPreview(host, harness.fixture);
+      expect(houseApi.list).toHaveBeenCalledOnce();
+      expect(textOf(offeredLine())).toBe(OFFERED_LINE);
+
+      await closePreview(harness.fixture);
+      await openPreview(host, harness.fixture);
+      expect(houseApi.list).toHaveBeenCalledOnce();
+      expect(textOf(offeredLine())).toBe(OFFERED_LINE);
+    });
+
+    it('says nothing for a program the house withdrew or never offered', async () => {
+      const { host, harness } = await render({
+        timing: HELD_BACK,
+        houseList: () =>
+          of([
+            toHouseListing(houseListing({ isOffered: false })),
+            toHouseListing(houseListing({ listingId: 'listing-2', templateId: 'template-2' })),
+          ]),
+      });
+
+      await openPreview(host, harness.fixture);
+      expect(sheet().querySelector('.explanation')).not.toBeNull();
+      expect(offeredLine()).toBeNull();
+    });
+
+    it('asks nothing in a space the memo marks as not the house', async () => {
+      const { host, harness, houseApi } = await render({ timing: HELD_BACK });
+      TestBed.inject(HouseListingsMemo).markNotTheHouse('tenant-1');
+
+      await openPreview(host, harness.fixture);
+      expect(houseApi.list).not.toHaveBeenCalled();
+      expect(offeredLine()).toBeNull();
+    });
+
+    it('marks the space on a 404, says nothing, and never asks it again', async () => {
+      const { host, harness, houseApi } = await render({
+        timing: HELD_BACK,
+        houseList: notTheHouse,
+      });
+
+      await openPreview(host, harness.fixture);
+      expect(TestBed.inject(HouseListingsMemo).isNotTheHouse('tenant-1')).toBe(true);
+      expect(offeredLine()).toBeNull();
+      expect(alerts(host)).toEqual([]);
+      await closePreview(harness.fixture);
+      await openPreview(host, harness.fixture);
+      expect(houseApi.list).toHaveBeenCalledOnce();
+    });
+
+    it('says nothing when the read fails, and publishing still works', async () => {
+      const { host, harness, houseApi, programApi } = await render({
+        getProgram: () => of(templateSummary({ draft: draftSummary() })),
+        houseList: () => throwError(() => new HttpErrorResponse({ status: 500 })),
+      });
+
+      await publishReviewed(host, harness.fixture);
+      await settle(harness.fixture);
+      await settle(harness.fixture);
+      expect(houseApi.list).toHaveBeenCalledOnce();
+      expect(programApi.publishDraft).toHaveBeenCalledWith('draft-1', {
+        version: 7,
+        replaceNewer: false,
+      });
+      expect(TestBed.inject(HouseListingsMemo).isNotTheHouse('tenant-1')).toBe(false);
+    });
   });
 
   it('closes a private preview when the workspace changes', async () => {

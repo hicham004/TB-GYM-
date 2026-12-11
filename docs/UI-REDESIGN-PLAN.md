@@ -2338,7 +2338,12 @@ limited to the coach's assigned clients.
     the trainee fix plan's CX11b1 its Start here box's help adds that trainees start it free on any plan, each
     session a workout of their own with its sets and reps shown as a guide, a Start here row (or one followed
     before) counts "Started free {n} times", and a Start here row whose newest version needs a max warns that
-    nobody can start it now.
+    nobody can start it now. Since CX20b9 the offer sheet's note is one sentence ("A trainee's copy shows every
+    week, even weeks not shared with clients."), "What trainees read about it (optional)" follows the promise (a
+    text area, 600 characters, line breaks kept, no help: trainees read it on a program's page, never the
+    builder's description), and an offered row, and the sheet of a listed program, warn in the row's warning
+    style when the shortest Pro option on sale leaves few days to start it (the server's `startsTight`; T16b's
+    words for the booking day, L240's for more days or a block longer than the plan). A note, never an error.
   - Beside the grid sits the exercise library: search, movement chips, the first picture of each
     exercise (initials otherwise) and the coach's saved sessions. Since R6.3 it starts closed as a
     rail (the word "Exercises" written downward) and opens beside the grid on a click; the choice
@@ -2400,7 +2405,9 @@ limited to the coach's assigned clients.
   - Publish first opens a read-only week preview with every set and client note. Unshared weeks
     hide their content; the internal description stays private. Dates and calculated client loads
     wait for assignment. Only the confirmation publishes an immutable version; Back to editing
-    keeps the draft, and clients already assigned keep their snapshots.
+    keeps the draft, and clients already assigned keep their snapshots. Since CX20b9, while TB Gym offers the
+    program to its trainees, the preview adds in ink "TB Gym offers this program to trainees. Publishing changes
+    what the next trainee who starts it copies." (the house's listings read once a visit, when it first opens).
   - Screenshots on the Atlas demo: `docs/design/r42b-inline-{390,1440}.png` and
     `docs/design/r42b-preview-{390,1440}.png`.
 
@@ -2596,6 +2603,12 @@ limited to the coach's assigned clients.
   length in weeks or days ("Length counted in"), the number kept as typed when the unit changes; the line
   under the price, an option's default name and the checks follow the unit ("Clients pay USD 90 for 30
   days."). Plans covering one feature side by side stay off screen (declined).
+- Since the trainee fix plan's CX20b9, in TB Gym's own space alone, the Pro plan's card warns under its price
+  options when its shortest option leaves few days to start a program the house offers (one line, for the
+  program with the fewest days, in Programs' words: "With Pro, 4 weeks, a trainee can start {program} only on the
+  day the plan is booked. Sell a plan at least a week longer than the block."). The house's listings are read
+  beside a catalogue holding a Pro plan for sale, after the cards; a coaching space asks nothing more. Words
+  only: nothing is refused.
 
 **C9. Settings, Team, Billing**
 - One settings layout with a sub-navigation.
@@ -3998,6 +4011,12 @@ shelf card and the reveal); "You started {session} on {day}." with "Carry on"; "
 "Open workout"; "Start this program"; "{program} runs until {day}." with "Open Training"; "Finish that workout"; "Start
 it on Programs"; "You're on Max, so your coach picks your program and puts it on Training." ("You're on Max. TB Gym will
 give you a new coach, who picks your program."). A try's page names its program as its way back.
+Since CX20b9, for the house's staff: "What trainees read about it (optional)" in the offer sheet (what trainees read on
+a program's page; the builder's description stays the team's); "With {plan}, {option}, a trainee can start {program}
+only on the day the plan is booked.", "… only in the plan's first {n} days." and "… can never start {program}: the block
+is longer than the plan.", each followed by "Sell a plan at least a week longer than the block."; in the publish preview
+"TB Gym offers this program to trainees. Publishing changes what the next trainee who starts it copies." Gone from the
+offer sheet: "Trainees also read the program's description."
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

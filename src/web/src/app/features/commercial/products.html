@@ -133,6 +133,11 @@
   } @else if (card.isActive) {
     <p class="no-options" i18n>No price option is for sale. Add one, or sell an old one again.</p>
   }
+  @if (startLine(); as line) {
+    @if (line.cardId === card.id) {
+      <p class="warning" data-start-warning>{{ line.words }}</p>
+    }
+  }
 
   @if (card.retired.length > 0) {
     <app-disclosure

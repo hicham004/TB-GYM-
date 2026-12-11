@@ -3,6 +3,12 @@
     Check the workouts and prescriptions before publishing. Clients already on this program keep
     their own copy.
   </p>
+  @if (offered()) {
+    <p class="offered" data-offered i18n>
+      TB Gym offers this program to trainees. Publishing changes what the next trainee who starts it
+      copies.
+    </p>
+  }
   @if (needsMax().length > 0) {
     <app-needs-max-line [lifts]="needsMax()" />
   }

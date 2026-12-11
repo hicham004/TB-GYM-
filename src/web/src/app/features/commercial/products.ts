@@ -27,6 +27,8 @@ import { EmptyState } from '../../ui/empty-state';
 import { Icon } from '../../ui/icon';
 import { UiMenu } from '../../ui/menu';
 import { Skeleton } from '../../ui/skeleton';
+import { HouseListingsApi } from '../training/house-listings-api';
+import { tightestStartWarning, type HouseListing } from '../training/house-listings.models';
 import { ProductSheet, type ProductSheetMode } from './product-sheets';
 import { ProductsApi } from './products-api';
 import {
@@ -42,7 +44,8 @@ import {
  * Plans you sell (C8, R5.1a): each plan a card with its price options, what each includes and how
  * many of the coach's clients are on it (SUB-015). The first thing on the page is New plan (plan §2
  * rule 1); everything else sits in a card's menu or a sheet. Stopping a sale has Undo, and clients
- * already on a plan keep it (SUB-002).
+ * already on a plan keep it (SUB-002). In TB Gym's own space the Pro plan's card warns when its shortest
+ * option leaves few days to start a program the house offers (D2, trainee plan CX20b9): words, never a refusal.
  */
 @Component({
   selector: 'app-products',
@@ -63,6 +66,7 @@ import {
 })
 export class Products extends GuardedSheets {
   private readonly api = inject(ProductsApi);
+  private readonly houseListings = inject(HouseListingsApi);
   private readonly csrf = inject(CsrfService);
   private readonly tenants = inject(TenantStore);
   private readonly locale = inject(LOCALE_ID);
@@ -84,10 +88,24 @@ export class Products extends GuardedSheets {
   /** The plan or option a write is changing, so its menu waits. */
   protected readonly working = signal<string | null>(null);
   protected readonly sheetMode = signal<ProductSheetMode | null>(null);
+  /** The programs TB Gym offers its trainees, as last read beside a catalogue with a Pro plan for sale. */
+  private readonly listings = signal<readonly HouseListing[] | null>(null);
 
   protected readonly cards = computed(() => planCards(this.catalog(), this.locale));
   protected readonly summary = computed(() => catalogSummary(this.catalog()));
   protected readonly currency = computed(() => this.catalog()?.workspaceCurrencyCode ?? 'USD');
+  /**
+   * The one line for the offered program with the fewest days to start (the lead's calls L246 and L247), on the card
+   * of the Pro plan for sale that holds the option counted against; none where no such card holds it.
+   */
+  protected readonly startLine = computed(() => {
+    const line = tightestStartWarning(this.listings() ?? []);
+    if (!line) return null;
+    const card = this.cards().selling.find(
+      (item) => item.tier === 'ProPlus' && item.options.some((row) => row.id === line.offerId),
+    );
+    return card ? { cardId: card.id, words: line.words } : null;
+  });
 
   constructor() {
     super();
@@ -95,6 +113,7 @@ export class Products extends GuardedSheets {
       this.loadedTenantId = null;
       this.closeSheets();
       this.catalog.set(null);
+      this.listings.set(null);
       this.state.set('loading');
       this.working.set(null);
     });
@@ -112,12 +131,36 @@ export class Products extends GuardedSheets {
     return this.scope.run('load', async (owner) => {
       if (!this.catalog()) this.state.set('loading');
       try {
-        this.catalog.set(await owner.wait(firstValueFrom(this.api.getCatalog())));
+        const catalog = await owner.wait(firstValueFrom(this.api.getCatalog()));
+        this.catalog.set(catalog);
         this.state.set('ready');
+        this.readListings(catalog);
       } catch {
         if (!owner.current) return;
         // A reload after a write keeps the cards on screen; only a first load shows the failure.
         if (!this.catalog()) this.state.set('error');
+      }
+    });
+  }
+
+  /**
+   * In TB Gym's own space, the programs it offers its trainees, read again with every load of a catalogue holding a
+   * Pro plan for sale (the lead's call L248). The cards never wait for it: the line comes in after them. A catalogue
+   * with no such plan asks nothing, so a coaching space sends no new request; a failed read or a 404 shows no line.
+   */
+  private readListings(catalog: ProductCatalog): void {
+    const sellsPro = catalog.products.some(
+      (product) => product.isActive && product.houseTier === 'ProPlus',
+    );
+    void this.scope.run('house-listings', async (owner) => {
+      if (!sellsPro) {
+        this.listings.set(null);
+        return;
+      }
+      try {
+        this.listings.set(await owner.wait(firstValueFrom(this.houseListings.list())));
+      } catch {
+        if (owner.current) this.listings.set(null);
       }
     });
   }

@@ -22,6 +22,8 @@ import type { DraftExercise, ProgramDraft } from './training-builder.models';
 export class ProgramPublishPreview {
   readonly program = input.required<ProgramDraft>();
   readonly library = input<readonly LibraryExercise[]>([]);
+  /** TB Gym offers this program to its trainees, so publishing changes what the next one copies (CX20b9). */
+  readonly offered = input(false);
   protected readonly selected = signal('0');
   protected readonly options = computed(() =>
     this.program().weeks.map((week, index) => ({

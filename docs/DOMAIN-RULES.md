@@ -1082,8 +1082,11 @@ each listing the option counted (`shortestPassOfferId`, `shortestPassPlanName`, 
 (`shortestPassDays`), `startDays` and `startsTight`: none for a listing marked Start here (followed with no plan) or
 never published, and a withdrawn listing keeps them. The trainee's read gives the option (`startDaysOfferId`) and each
 program's `startDays`, none for a Start here program, on Free, Pro and Max alike. The app warns the staff and tells the
-trainee; it refuses nothing more than TRN-011 does, and never an offer or a sale. The booking sheet's day to start by,
-before a plan is booked, is phase D's (CX27).
+trainee; it refuses nothing more than TRN-011 does, and never an offer or a sale. Since CX20b9 the staff read it in the
+house alone: an offered program's row on Programs and the sheet of a listed one (withdrawn too) say it from `startsTight`,
+and Plans you sell says it once, for the offered program with the fewest days, on the card of the Pro plan holding the
+option counted; the web words the server's numbers and counts nothing. The booking sheet's day to start by, before a plan
+is booked, is phase D's (CX27).
 
 ### Session packs (1-on-1 sessions, critique B10b, ADR 0038)
 
@@ -2261,7 +2264,7 @@ none, every line ending is kept as one line break, and a problem is answered und
 what trainees read about it to 600 characters or fewer.") or for any other control character ("Use plain text for what
 trainees read about it."). The trainee's `description` on the house's programs is the listing's About and never the
 template's description, which is written for the team: null while the house wrote none, on Free, Pro and Max alike. A
-coach's own programs keep their description; no screen writes an About before CX20b9.
+coach's own programs keep their description. Since CX20b9 the offer sheet writes it ("What trainees read about it").
 
 **TRN-043** A program's page (the trainee fix plan's CX20a5; the coachless review's L14 and L20; the lead's calls L169
 to L173). `GET /api/training/me/house-programs/{listingId}` (`GetMyHouseProgram`) reads one offered program for a current

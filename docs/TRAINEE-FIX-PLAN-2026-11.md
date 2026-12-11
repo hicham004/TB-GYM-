@@ -12272,6 +12272,12 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   filled, and the block above says the price line as the shelf does ("With Pro · not on sale yet", or "With Pro");
   with no try either, no foot. The other way: "Paying opens soon" there too. Recommendation: keep; the block already
   says where Pro stands, and "soon" would promise a plan nobody sells.
+- **CX20b9 · Plans you sell's price options cut mid-word at 390 px with 200% text (seen, outside the row).** An
+  option's length ("4 weeks", "365 days · Free") breaks letter by letter there, on every plan's card, a coach's too:
+  `.length` in `products.scss` has `overflow-wrap: anywhere` and shares its line with the clients' count and the menu.
+  Built: nothing; the row's line on the Pro card wraps whole. The other way: keep the length's words whole and let the
+  clients' count drop under the price at large text. Recommendation: one fix with CX20b5's and CX42b's in the walk's
+  sweep (CX46c). To see it, before any line: `artifacts/trainee-plan/CX20b9/stills/plans-none-390-dark-200.png`.
 - **CX21a · 28 quiet days after "Not interested".** Built: "Not interested" to the Pro-on offer holds for that plan,
   and to the offer after the starter for that program, both for good. Said to the offer after the starter or to a
   stalled lift, it also keeps both of those offers away for 28 house days, whatever the lift (L255). The other way:

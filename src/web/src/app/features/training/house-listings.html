@@ -105,6 +105,9 @@
                 Mixes kg and lb: trainees can’t start it until every load uses one unit.
               </p>
             }
+            @if (row.startWarning; as warning) {
+              <p class="warning" data-start-warning>{{ warning }}</p>
+            }
             <div class="actions">
               @if (row.offered) {
                 <button

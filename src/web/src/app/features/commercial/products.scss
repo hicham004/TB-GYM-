@@ -264,6 +264,18 @@ h1 {
   padding-block: 0.75rem;
 }
 
+// TB Gym's Pro plan: its shortest option leaves few days to start a program (CX20b9), as Programs' rows warn.
+.warning {
+  background: var(--tb-warning-soft);
+  border-radius: var(--tb-radius-control);
+  color: var(--tb-warning);
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.75rem;
+}
+
 // ---------- what is no longer sold (the kit's folds) ----------
 
 .retired {

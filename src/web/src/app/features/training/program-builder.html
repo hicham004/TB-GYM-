@@ -608,7 +608,11 @@
 
 <ng-template #previewSheet let-sheet>
   @if (preview(); as program) {
-    <app-program-publish-preview [program]="program" [library]="knownExercises()" />
+    <app-program-publish-preview
+      [program]="program"
+      [library]="knownExercises()"
+      [offered]="previewOffered()"
+    />
     <app-form-summary>
       @if (newerVersion(); as message) {
         {{ message }}

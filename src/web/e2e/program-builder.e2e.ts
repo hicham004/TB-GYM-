@@ -38,6 +38,8 @@ import { personFacing } from './axe-target-size';
  * server answers 404, which the browser logs, and the section shows nothing.
  */
 const NOT_THE_HOUSE = /status of 404 .*\/api\/training\/house-programs/;
+// Since trainee plan CX20b9 the publish preview asks too, once a visit, so the whole file allows that 404.
+test.use({ allowedConsoleErrors: { patterns: [NOT_THE_HOUSE] } });
 
 /**
  * The program builder (C4, R4.1 and R4.2a) in a real browser: Lea, a coach, opens "Strength base"
@@ -52,6 +54,8 @@ interface Sent {
   published: PublishProgramDraftRequest[];
   /** Each "Duplicate with progression" preview the coach asked for. */
   previews: PreviewWeekProgressionRequest[];
+  /** The reads of TB Gym's programs for trainees (CX20b9: the publish preview asks once a visit). */
+  houseReads: number;
 }
 
 /** The copies the server would calculate: copy N is N steps from the source week. */
@@ -99,20 +103,26 @@ async function openBuilder(
     program?: ProgramTemplateVersionView;
     /** Makes every progression preview answer 400 with this reason. */
     previewRefusal?: string;
+    /** Opens the builder in TB Gym's own space, its programs for trainees as given (CX20b9). */
+    house?: HouseProgramListingView[];
   } = {},
 ): Promise<Sent> {
-  const sent: Sent = { contents: [], started: [], published: [], previews: [] };
+  const sent: Sent = { contents: [], started: [], published: [], previews: [], houseReads: 0 };
   let version = 1;
   await page.emulateMedia({ colorScheme: options.colorScheme ?? 'light' });
   await page.setViewportSize({ width, height });
   await mockSession(page, {
-    memberships: [COACH_MEMBERSHIP],
+    memberships: [options.house ? HOUSE_COACH : COACH_MEMBERSHIP],
     extra: {
       'GET /api/training/templates': (route: Route) =>
         json(route, 200, { items: [templateSummary()], total: 1, skip: 0, take: 100 }),
       'GET /api/training/program-drafts': (route: Route) => json(route, 200, []),
-      // Leaving the builder lands on Programs, which asks for TB Gym's programs for trainees.
-      'GET /api/training/house-programs': (route: Route) => json(route, 404, {}),
+      // Leaving the builder lands on Programs, which asks for TB Gym's programs for trainees, as the
+      // publish preview does (CX20b9); a coach's own space answers 404.
+      'GET /api/training/house-programs': (route: Route) => {
+        sent.houseReads++;
+        return options.house ? json(route, 200, options.house) : json(route, 404, {});
+      },
       'GET /api/training/templates/template-1': (route: Route) =>
         json(route, 200, templateSummary()),
       'GET /api/training/template-versions/version-2': (route: Route) =>
@@ -862,7 +872,7 @@ const HOUSE_COACH = {
 
 const HOME_TAKEN =
   '"Home Starter" is already Start here at home. Take Start here off it first, or withdraw it.';
-/** The six facts of CX19 as an offer with none set sends them. */
+/** The six facts of CX19 as an offer with none set sends them, and nothing written for trainees (CX20b9). */
 const NO_FACTS = {
   promise: null,
   minutesPerSession: null,
@@ -870,7 +880,20 @@ const NO_FACTS = {
   place: null,
   startsHere: false,
   shelfOrder: null,
+  about: null,
 };
+const ABOUT = 'What trainees read about it (optional)';
+/** The shortest Pro option, four weeks, leaves the booking day alone to start Strength base (CX20a1's facts). */
+const TIGHT = {
+  startDays: 1,
+  startsTight: true,
+  shortestPassDays: 28,
+  shortestPassOfferId: 'o-pro-4',
+  shortestPassPlanName: 'Pro',
+  shortestPassLabel: '4 weeks',
+};
+const ONE_DAY =
+  'With Pro, 4 weeks, a trainee can start Strength base only on the day the plan is booked. Sell a plan at least a week longer than the block.';
 const START_HERE = 'Start here: the first program someone new sees at this place';
 const PLACE_TAKEN =
   '"Strength base" is already block 1 of Foundations. Give this one another place, or withdraw that one first.';
@@ -892,10 +915,12 @@ async function openHousePrograms(
   width: number,
   height: number,
   colorScheme: 'light' | 'dark' = 'light',
+  /** The shortest Pro option leaves Strength base the booking day alone (CX20b9). */
+  tight = false,
 ): Promise<HouseSent> {
   const sent: HouseSent = { offers: [], withdrawals: [], calls: [] };
   let listings: HouseProgramListingView[] = [
-    houseListing(),
+    houseListing(tight ? TIGHT : {}),
     houseListing({
       listingId: 'listing-3',
       templateId: 'template-3',
@@ -965,6 +990,14 @@ async function openHousePrograms(
         });
         listings = [listings[0], offered, listings[1]];
         return json(route, 200, offered);
+      },
+      // Strength base's terms changed from its row (CX20b9): the server keeps them and its facts.
+      'PUT /api/training/templates/template-1/house-listing': (route: Route) => {
+        const body = route.request().postDataJSON() as OfferHouseProgramRequest;
+        sent.offers.push(body);
+        const changed = { ...listings[0], about: body.about ?? null, version: 4 };
+        listings = [changed, ...listings.slice(1)];
+        return json(route, 200, changed);
       },
       'POST /api/training/templates/template-1/house-listing/withdraw': (route: Route) => {
         sent.withdrawals.push(route.request().postDataJSON() as WithdrawHouseProgramRequest);
@@ -1109,9 +1142,10 @@ test.describe('TB Gym’s own space: the programs its trainees can start', () =>
           ),
         );
       const from = labels.indexOf('Whom it suits');
-      expect(labels.slice(from, from + 9)).toEqual([
+      expect(labels.slice(from, from + 10)).toEqual([
         'Whom it suits',
         'What it promises (optional)',
+        ABOUT,
         'Level',
         'Where',
         'Minutes a session (optional)',
@@ -1160,6 +1194,7 @@ test.describe('TB Gym’s own space: the programs its trainees can start', () =>
         place: 'Gym',
         startsHere: true,
         shelfOrder: 1,
+        about: null,
       });
 
       const row = houseRow(page, 'Upper lower');
@@ -1240,5 +1275,126 @@ test.describe('TB Gym’s own space: the programs its trainees can start', () =>
         }
       });
     }
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+      test(`at ${width}px in ${colorScheme} a tight program warns on its row and in its sheet, which takes what trainees read by keyboard (CX20b9)`, async ({
+        page,
+      }) => {
+        const sent = await openHousePrograms(page, width, height, colorScheme, true);
+        const row = houseRow(page, 'Strength base');
+
+        await expect(row.locator('[data-start-warning]')).toHaveText(ONE_DAY);
+        await expect(row.locator('[data-start-warning]')).toHaveClass(/warning/);
+        await expect(houseRow(page, 'Powerbuilding').locator('[data-start-warning]')).toHaveCount(
+          0,
+        );
+        // The warning wraps inside the row; its buttons stay on it.
+        const rowBox = (await row.boundingBox())!;
+        for (const part of [row.locator('[data-start-warning]'), row.locator('.actions')]) {
+          const box = (await part.boundingBox())!;
+          expect(box.x + box.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 1);
+        }
+        await expectNoHorizontalOverflow(page);
+        await axe(page);
+        await page.screenshot({
+          path: test.info().outputPath(`cx20b9-house-row-${width}-${colorScheme}.png`),
+          fullPage: true,
+        });
+
+        await row.getByRole('button', { name: 'Edit for trainees, Strength base' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Edit for trainees' });
+        await expect(sheet.locator('.copy-note')).toHaveText(
+          'A trainee’s copy shows every week, even weeks not shared with clients.',
+        );
+        await expect(sheet.locator('[data-start-warning]')).toHaveText(ONE_DAY);
+        // By keyboard: from the promise, Tab reaches what trainees read, then the level.
+        await sheet.getByLabel('What it promises (optional)').focus();
+        await page.keyboard.press('Tab');
+        await expect(sheet.getByLabel(ABOUT)).toBeFocused();
+        await page.keyboard.type('Two days a week, about 45 minutes.');
+        await page.keyboard.press('Enter');
+        await page.keyboard.type('No max needed: weights by feel.');
+        await page.keyboard.press('Tab');
+        await expect(sheet.getByRole('radio', { name: 'Not set' }).first()).toBeFocused();
+        await expect(sheet.getByLabel(ABOUT)).toHaveValue(
+          'Two days a week, about 45 minutes.\nNo max needed: weights by feel.',
+        );
+        await expectNoHorizontalOverflow(page);
+        await axe(page);
+        await page.screenshot({
+          path: test.info().outputPath(`cx20b9-house-sheet-${width}-${colorScheme}.png`),
+        });
+
+        // A note, never an error: Save goes through.
+        await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(sheet).toBeHidden();
+        expect(sent.offers.at(-1)).toMatchObject({
+          version: 3,
+          about: 'Two days a week, about 45 minutes.\nNo max needed: weights by feel.',
+        });
+        await expect(row.locator('[data-start-warning]')).toHaveText(ONE_DAY);
+      });
+    }
   }
+});
+
+test.describe('the publish preview (CX20b9)', () => {
+  test('in TB Gym’s own space it says trainees copy what is published next, read once a visit', async ({
+    page,
+  }) => {
+    const sent = await openBuilder(page, 1440, 900, { house: [houseListing()] });
+    expect(sent.houseReads).toBe(0);
+
+    await page.getByRole('textbox', { name: 'Program name' }).fill('Strength base, reviewed');
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const preview = page.getByRole('dialog', { name: 'Preview before publishing' });
+    const line = preview.locator('[data-offered]');
+    await expect(line).toHaveText(
+      'TB Gym offers this program to trainees. Publishing changes what the next trainee who starts it copies.',
+    );
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: test.info().outputPath('cx20b9-preview-offered-1440.png') });
+
+    await preview.getByRole('button', { name: 'Back to editing' }).click();
+    await expect(preview).toBeHidden();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(line).toBeVisible();
+    expect(sent.houseReads).toBe(1);
+  });
+
+  test('says nothing for a program the house does not offer', async ({ page }) => {
+    const house = await openBuilder(page, 390, 844, {
+      colorScheme: 'dark',
+      house: [houseListing({ isOffered: false })],
+    });
+    await page.getByRole('textbox', { name: 'Program name' }).fill('Strength base, reviewed');
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const preview = page.getByRole('dialog', { name: 'Preview before publishing' });
+    await expect(preview.locator('.explanation').first()).toBeVisible();
+    await expect.poll(() => house.houseReads).toBe(1);
+    await expect(preview.locator('[data-offered]')).toHaveCount(0);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx20b9-preview-withdrawn-390-dark.png'),
+    });
+  });
+
+  test('reads as before in a coach’s own space, whose 404 marks it for the visit', async ({
+    page,
+  }) => {
+    const coach = await openBuilder(page, 390, 844);
+    await page.getByRole('textbox', { name: 'Program name' }).fill('Strength base, reviewed');
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const preview = page.getByRole('dialog', { name: 'Preview before publishing' });
+    await expect(preview.locator('.explanation').first()).toHaveText(
+      'Check the workouts and prescriptions before publishing. Clients already on this program keep their own copy.',
+    );
+    await expect.poll(() => coach.houseReads).toBe(1);
+    await expect(preview.locator('[data-offered]')).toHaveCount(0);
+    await preview.getByRole('button', { name: 'Back to editing' }).click();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(preview).toBeVisible();
+    expect(coach.houseReads).toBe(1);
+  });
 });

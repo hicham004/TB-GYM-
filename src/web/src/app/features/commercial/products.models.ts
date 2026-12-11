@@ -5,6 +5,7 @@ import type {
   CoachingFeature,
   CoachingProductView,
   CreateProductOfferRequest,
+  HouseTier,
   OfferDurationUnit,
   PlanClientCount,
   ProductCatalog,
@@ -137,6 +138,8 @@ export interface PlanCard {
   readonly isActive: boolean;
   /** Whether it sells sessions rather than coaching (SES-001). */
   readonly isPack: boolean;
+  /** The house's tier this plan books (Pro or Max, trainee plan CX20b9); null on a coach's plan. */
+  readonly tier: HouseTier | null;
   readonly clients: string;
   readonly hasClients: boolean;
   /** What every option for sale includes, shown once; null when the options differ. */
@@ -188,6 +191,7 @@ export function planCard(product: CoachingProductView, locale: string): PlanCard
     description: product.description?.trim() || null,
     isActive: product.isActive,
     isPack: product.kind === 'SessionPack',
+    tier: product.houseTier ?? null,
     clients: clientsLine(product.clients),
     hasClients: num(product.clients.now) + num(product.clients.starting) > 0,
     includes: sets.size === 1 ? selling[0].features : null,
