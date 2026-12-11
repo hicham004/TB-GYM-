@@ -537,7 +537,12 @@ Training references no other module; the equipment a program needs (trainee plan
 ADR 0046) `HouseProgramPlans.ShortestOnSaleAsync` also reads the shortest Pro option on sale there, once a request in
 one tagged query, through Subscriptions' `HousePlanAskRule.IsAskable`, and Training's pure `HouseProgramRules.StartDays`
 counts the days it leaves: the staff's `HouseProgramListingView` carries them with the option's id, plan name and label,
-the trainee's `HouseProgramsView` the option and a `finished` program, and each `HouseProgramView` its `startDays`. A listing's facts and the shelf's one order
+the trainee's `HouseProgramsView` the option and a `finished` program, and each `HouseProgramView` its `startDays`.
+Since CX20a2 (TRN-040, ADR 0046) `HouseProgramPlans.Granting` is also composed into two reads' own SQL: Upcoming's first
+page lists a program's workouts left open under a plan that stopped, finish-only (`DatedWorkoutView.finishOnly` and
+`programName`, one query tagged `FinishOnlyTag`, in the house alone), and the shelf's `running` reads `planEnded` and
+`openWorkoutSessionId` in one query tagged `RunningPlanTag` (with `planCancelled` from the stranded blocks); the
+Training read's `ClientProgramView.planClosed` reuses the closed-program check. A listing's facts and the shelf's one order
 (trainee plan CX19a, `HouseProgramRules.OrderShelf`) are Training's too, as is `StarterMatch` 1.0 (TRN-037), a pure rule
 with no route: Infrastructure composes it (CX13a's first run) from Training's listings and their latest versions and the
 person's answers, mapped by name from their own module. A trainee's own max (STR-021) is the Strength module's route

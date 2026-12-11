@@ -678,11 +678,21 @@ public sealed record HouseProgramPassView(
     DateOnly StartDate,
     DateOnly EndDateExclusive);
 
+/// <summary>
+/// The trainee's program still running. Since the trainee plan's CX20a2 (TRN-040, the lead's calls L153 and L156):
+/// <c>PlanEnded</c> when its own plan does not grant Training today (paused, cancelled or ended), <c>PlanCancelled</c>
+/// when that plan was cancelled, so finishing its workout left open lets another program start (never under a paused plan
+/// or for a coach's program), and <c>OpenWorkoutSessionId</c> the session of its workout in progress, the oldest of
+/// several, whether its plan grants or not.
+/// </summary>
 public sealed record HouseProgramRunningView(
     Guid ProgramId,
     string Name,
     DateOnly StartDate,
-    DateOnly EndDateExclusive);
+    DateOnly EndDateExclusive,
+    bool PlanEnded = false,
+    bool PlanCancelled = false,
+    Guid? OpenWorkoutSessionId = null);
 
 /// <summary>A program of the trainee's whose every session is done and which still holds its days until its end.</summary>
 public sealed record HouseProgramFinishedView(
@@ -1626,7 +1636,19 @@ public sealed record ActiveTrainingBlockView(
     int WeekCount,
     bool IsCurrentWeekPublished);
 
-public sealed record DatedWorkoutView(DateOnly Date, string TimeZoneId, ClientWorkoutView Workout, bool HasMoreNotes);
+/// <param name="FinishOnly">
+/// In the house, a program's workout left open when that program's own plan stopped granting: it takes no more sets
+/// and is finished by the trainee, with no deadline (TRN-040, the trainee plan's CX20a2). Only Upcoming's first page
+/// sets it.
+/// </param>
+/// <param name="ProgramName">The program's name, on a finish-only item alone (the lead's call L152).</param>
+public sealed record DatedWorkoutView(
+    DateOnly Date,
+    string TimeZoneId,
+    ClientWorkoutView Workout,
+    bool HasMoreNotes,
+    bool FinishOnly = false,
+    string? ProgramName = null);
 
 /// <param name="LiftStandings">
 /// Where each lift done in the workout stands for its coming session (STR-019): the coach's read alone carries it,
@@ -1900,6 +1922,11 @@ public enum ClientProgramPhase
 }
 
 /// <summary>Counts cover only the weeks the client can see.</summary>
+/// <param name="PlanClosed">
+/// In the house, the program covering today whose own plan does not grant Training today, so its sessions are shut
+/// (TRN-034, the trainee plan's CX20a2); false for a program still to begin, a finished one, the next one and outside the
+/// house.
+/// </param>
 public sealed record ClientProgramView(
     Guid Id,
     string Name,
@@ -1911,7 +1938,8 @@ public sealed record ClientProgramView(
     int SessionCount,
     int CompletedCount,
     int MissedCount,
-    IReadOnlyList<ClientProgramWeekView> Weeks);
+    IReadOnlyList<ClientProgramWeekView> Weeks,
+    bool PlanClosed = false);
 
 /// <summary>
 /// A week the client cannot see yet (TRN-006) carries no sessions: <c>IsShared</c> says whether the

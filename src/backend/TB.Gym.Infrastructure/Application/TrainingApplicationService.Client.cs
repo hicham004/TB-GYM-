@@ -536,7 +536,7 @@ internal sealed partial class TrainingApplicationService
         }
 
         // A workout already started may be finished with what was logged, even once its program's plan has stopped
-        // granting (TRN-034): that is what lets the program close and free its days.
+        // granting (TRN-034, TRN-040): that is what lets the program close and free its days.
         var (refusal, reader) = await ClientExecutionCheckAsync(execution, finishing: true, cancellationToken);
         if (refusal is not null)
         {
@@ -561,13 +561,17 @@ internal sealed partial class TrainingApplicationService
             return Conflict("workout_state_conflict", "The workout session is unavailable.");
         }
 
+        // E2 (trainee plan CX20a2): under a cancelled plan the last finish leaves a block the trainee started open, so it
+        // holds no days and the next Start closes it.
+        var leaveProgramOpen = await FinishLeavesProgramOpenAsync(reader!.Client, mesocycle, sessionId, cancellationToken);
         try
         {
             dbContext.Entry(execution).Property(item => item.Version).OriginalValue = request.Version;
             execution.Complete(clock.UtcNow);
             var mesocycleCompleted = mesocycle.MarkSessionCompleted(
                 sessionId,
-                clock.UtcNow);
+                clock.UtcNow,
+                completeWhenAllDone: !leaveProgramOpen);
             if (mesocycleCompleted)
             {
                 dbContext.MesocycleLifecycleEvents.Add(MesocycleLifecycleEvent.Record(

@@ -298,7 +298,7 @@ internal sealed partial class TrainingApplicationService
         return new HouseProgramsView(
             today,
             pass is null ? null : new HouseProgramPassView(pass.EnrollmentId, pass.Name, pass.StartDate, pass.EndDateExclusive),
-            running is null ? null : new HouseProgramRunningView(running.Id, running.Name, running.StartDate, running.EndDateExclusive),
+            running is null ? null : await RunningViewAsync(running, today, cancellationToken),
             programs,
             shortest?.OfferId,
             finished is null ? null : new HouseProgramFinishedView(finished.Id, finished.Name, finished.EndDateExclusive));
@@ -582,10 +582,12 @@ internal sealed partial class TrainingApplicationService
             var inTheWay = holding[0].IsFinished
                 ? $"You finished \"{holding[0].Name}\", and it keeps its days until {HouseProgramRules.Day(freeOn.AddDays(-1))}."
                 : $"\"{holding[0].Name}\" runs until {HouseProgramRules.Day(freeOn.AddDays(-1))}.";
+            // T16b's words for a workout left open under a cancelled plan (CX20a2), in straight quotes as Start's other
+            // sentences (the lead's call L155).
             return Refuse(
                 HouseProgramCodes.Overlap,
                 open is not null
-                    ? $"Finish the workout you started in \"{open.Name}\" first: its plan has ended, so it closes once that workout is done."
+                    ? $"Finish the workout you started in \"{open.Name}\" first. Then you can start another program."
                     : $"{inTheWay} One program at a time" +
                       (lastStartDay is { } last && freeOn <= last
                           ? $": this one can start from {HouseProgramRules.Day(freeOn)}."
@@ -744,21 +746,90 @@ internal sealed partial class TrainingApplicationService
         Guid clientProfileId,
         DateOnly today,
         CancellationToken cancellationToken) =>
-        await (
-            from start in dbContext.HouseProgramStarts.AsNoTracking()
-            join block in dbContext.TrainingMesocycles.AsNoTracking()
-                on new { start.TenantId, Id = start.MesocycleId } equals new { block.TenantId, block.Id }
-            join pass in dbContext.ClientEnrollments.AsNoTracking()
-                on new { start.TenantId, Id = start.EnrollmentId } equals new { pass.TenantId, pass.Id }
-            where start.ClientProfileId == clientProfileId && pass.Status == EnrollmentStatus.Cancelled &&
-                  block.Status == MesocycleStatus.Planned && block.BlocksPrimaryOverlap && block.EndDateExclusive > today
-            select new
+        await StrandedBlocks(clientProfileId, today)
+            .Select(block => new
             {
                 block.Id,
                 Open = dbContext.WorkoutExecutions.Any(execution =>
                     execution.MesocycleId == block.Id && execution.Status == WorkoutExecutionStatus.InProgress),
             })
             .ToDictionaryAsync(item => item.Id, item => item.Open, cancellationToken);
+
+    /// <summary>The blocks <see cref="StrandedProgramsAsync"/> names: started from the shelf, their plan cancelled, still holding days.</summary>
+    private IQueryable<TrainingMesocycle> StrandedBlocks(Guid clientProfileId, DateOnly today) =>
+        from start in dbContext.HouseProgramStarts.AsNoTracking()
+        join block in dbContext.TrainingMesocycles.AsNoTracking()
+            on new { start.TenantId, Id = start.MesocycleId } equals new { block.TenantId, block.Id }
+        join pass in dbContext.ClientEnrollments.AsNoTracking()
+            on new { start.TenantId, Id = start.EnrollmentId } equals new { pass.TenantId, pass.Id }
+        where start.ClientProfileId == clientProfileId && pass.Status == EnrollmentStatus.Cancelled &&
+              block.Status == MesocycleStatus.Planned && block.BlocksPrimaryOverlap && block.EndDateExclusive > today
+        select block;
+
+    /// <summary>
+    /// Whether finishing this session leaves its block open though every session is then done (E2, the trainee plan's
+    /// CX20a2, the lead's call L154): in the house, a block the trainee started from the shelf whose plan was cancelled.
+    /// Completed, it would keep its days to its last day (TRN-013) and hold the next Start; left open, it holds none once
+    /// no workout of it is open, and that Start closes it. A paused plan's, one ended by its date, a coach's program and
+    /// every coaching space complete as before. Asked only of a self-directed trainee's session that would complete the
+    /// block, so a coach's client costs no query more.
+    /// </summary>
+    private async Task<bool> FinishLeavesProgramOpenAsync(
+        ClientProfile client,
+        TrainingMesocycle mesocycle,
+        Guid sessionId,
+        CancellationToken cancellationToken)
+    {
+        if (!client.IsSelfDirected ||
+            !mesocycle.Weeks.SelectMany(week => week.Sessions).All(session => session.IsCompleted || session.Id == sessionId))
+        {
+            return false;
+        }
+
+        var calendar = await CalendarAsync(cancellationToken);
+        return calendar.IsHouse &&
+               await StrandedBlocks(mesocycle.ClientProfileId, calendar.Today)
+                   .AnyAsync(block => block.Id == mesocycle.Id, cancellationToken);
+    }
+
+    /// <summary>The tag of the shelf's one read of the running program's plan and its workout left open (CX20a2).</summary>
+    internal const string RunningPlanTag = "House programs: the running program's plan and its workout left open";
+
+    /// <summary>
+    /// The running program as the shelf reads it (TRN-040, the lead's calls L153 and L156): whether its own plan grants
+    /// Training today and the session of its oldest workout in progress, in one query; its plan cancelled when Start would
+    /// close it (a stranded block, which holds its days only while that workout is open).
+    /// </summary>
+    private async Task<HouseProgramRunningView> RunningViewAsync(
+        HoldingProgram running,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var granting = HouseProgramPlans.Granting(dbContext, today);
+        var read = await dbContext.TrainingMesocycles.AsNoTracking()
+            .Where(block => block.Id == running.Id)
+            .Select(block => new
+            {
+                Granting = granting.Any(plan => plan.Id == block.EnrollmentId),
+                OpenSessionId = dbContext.WorkoutExecutions
+                    .Where(execution => execution.MesocycleId == block.Id &&
+                        execution.Status == WorkoutExecutionStatus.InProgress && execution.TrainingSessionId != null)
+                    .OrderBy(execution => execution.ScheduledDateSnapshot).ThenBy(execution => execution.Id)
+                    .Select(execution => execution.TrainingSessionId)
+                    .FirstOrDefault(),
+            })
+            .TagWith(RunningPlanTag)
+            .SingleAsync(cancellationToken);
+        var planEnded = !read.Granting;
+        return new HouseProgramRunningView(
+            running.Id,
+            running.Name,
+            running.StartDate,
+            running.EndDateExclusive,
+            planEnded,
+            planEnded && running.HasOpenWorkoutUnderEndedPass,
+            read.OpenSessionId);
+    }
 
     /// <summary>
     /// Closes, under Start's lock, each started block whose Pro+ pass was cancelled, so its days are free for the next

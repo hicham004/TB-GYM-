@@ -52,6 +52,10 @@ internal sealed partial class TrainingApplicationService
                 .Select(item => new ProgramBlockRow(item.Id, item.Name, item.Kind, item.StartDate,
                     item.EndDateExclusive, item.TimeZoneId, item.RevealAllWeeks))
                 .FirstOrDefaultAsync(cancellationToken);
+        // In the house, the program covering today whose own plan does not grant (TRN-034), said as `planClosed` since
+        // CX20a2 in place of the web's inference; never asked of another program, nor outside the house (no query there).
+        var planClosed = described is not null && described == current &&
+            (await HouseProgramsClosedAsync([described.Id], cancellationToken)).Contains(described.Id);
         var program = described is null
             ? null
             : await ReadProgramAsync(described, described == current ? ClientProgramPhase.Current
@@ -59,9 +63,8 @@ internal sealed partial class TrainingApplicationService
                 today,
                 // A self-directed trainee starts a session of the current week before its day (TRN-020, TRN-034),
                 // while the program's own plan grants.
-                client.IsSelfDirected && described == current &&
-                    !(await HouseProgramsClosedAsync([described.Id], cancellationToken)).Contains(described.Id),
-                cancellationToken);
+                client.IsSelfDirected && described == current && !planClosed,
+                cancellationToken) with { PlanClosed = planClosed };
         var nextShown = early.FirstOrDefault(item => item != described);
         return new(access.IsAllowed, access.Reason.ToString(), today, program,
             access.IsAllowed ? next?.StartDate : described?.StartDate,

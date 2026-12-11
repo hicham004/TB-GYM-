@@ -182,13 +182,17 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.AreEqual((HouseProgramCodes.PlanClosed, N9c3SClosedMessage), await A7ConflictAsync(response), route);
         }
 
-        // Today, Upcoming and the week leave the program out while Training stays open, and nothing starts early.
+        // Today, Upcoming and the week leave the program out while Training stays open, and nothing starts early. Since
+        // CX20a2 (TRN-040) Upcoming lists the workout left open, finish-only, and nothing else of the program.
         var shutToday = await N9b2ATodayAsync(talia.Client);
         Assert.AreEqual((true, 0), (shutToday.IsAllowed, shutToday.Workouts.Count));
         var shutUpcoming = await ReadSliceAsync<ClientTrainingUpcomingView>(talia.Client, "/api/training/me/upcoming");
         Assert.AreEqual((true, false), (shutUpcoming.IsAllowed, shutUpcoming.HasVisibleSessions));
         Assert.IsNull(shutUpcoming.NextSession);
-        Assert.IsEmpty(shutUpcoming.UnfinishedWorkouts);
+        Assert.AreEqual(
+            ((Guid?)workout.Id, true, (string?)"N9c3S Gate Block"),
+            (shutUpcoming.UnfinishedWorkouts.Single().Workout.WorkoutExecutionId, shutUpcoming.UnfinishedWorkouts.Single().FinishOnly,
+             shutUpcoming.UnfinishedWorkouts.Single().ProgramName));
         var shutWeek = await ReadSliceAsync<ClientTrainingWeekView>(talia.Client, "/api/training/me/week");
         Assert.AreEqual((true, 0), (shutWeek.IsAllowed, shutWeek.Days.Sum(item => item.Scheduled)));
         Assert.IsFalse((await N9c3SSessionsAsync(talia.Client)).Single(item => item.SessionId == dayThree.SessionId).CanStartEarly);
@@ -396,16 +400,22 @@ public sealed partial class Phase3TrainingWorkflowTests
         await N9c3SStatusAsync(house.Owner, talia.ProfileId, firstPass, "cancel");
         var nextPass = (await N9c1AskAndBookAsync(space, talia)).Outcome!.EnrollmentId!.Value;
 
-        // The block with the open workout still runs for the read, and each program reads the overlap, with no day it
-        // opens: it waits for the workout, not a date.
+        // The block with the open workout still runs for the read, its plan ended and cancelled, naming the workout's
+        // session (CX20a2), and each program reads the overlap, with no day it opens: it waits for the workout, not a date.
         var held = await N9c3SHouseProgramsAsync(talia.Client);
         Assert.AreEqual(((Guid?)nextPass, (Guid?)old.ProgramId), (held.Pass?.EnrollmentId, held.Running?.ProgramId));
+        Assert.AreEqual((true, true, (Guid?)day.SessionId), (held.Running!.PlanEnded, held.Running.PlanCancelled, held.Running.OpenWorkoutSessionId));
         Assert.AreEqual((false, (string?)HouseProgramCodes.Overlap, (DateOnly?)null), N9c3SVerdict(held, shortListing.ListingId));
         Assert.AreEqual((false, (string?)HouseProgramCodes.Overlap, (DateOnly?)null), N9c3SVerdict(held, longListing.ListingId));
 
-        // Start says why, and changes nothing: the old block is not cancelled and nothing new was written.
+        // Upcoming lists the workout left open, finish-only (TRN-040).
+        var listed = (await ReadSliceAsync<ClientTrainingUpcomingView>(talia.Client, "/api/training/me/upcoming")).UnfinishedWorkouts.Single();
+        Assert.AreEqual(((Guid?)workout.Id, true, (string?)old.Name), (listed.Workout.WorkoutExecutionId, listed.FinishOnly, listed.ProgramName));
+
+        // Start says why in T16b's words (CX20a2, L155), and changes nothing: the old block is not cancelled and nothing
+        // new was written.
         var finishFirst =
-            $"Finish the workout you started in \"{old.Name}\" first: its plan has ended, so it closes once that workout is done.";
+            $"Finish the workout you started in \"{old.Name}\" first. Then you can start another program.";
         foreach (var listingId in new[] { shortListing.ListingId, longListing.ListingId })
         {
             Assert.AreEqual(

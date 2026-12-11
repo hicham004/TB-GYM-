@@ -100,9 +100,55 @@ internal sealed partial class TrainingApplicationService
             TrainingCalendarPolicy.GetWeekAvailability(candidate.StartDate, candidate.WeekNumber,
                 candidate.TimeZoneId, clock.UtcNow, candidate.RevealAllWeeks, true).IsVisible)
             .Select(item => item.Id).ToArray();
-        var unfinished = await ReadWorkoutDetailsAsync(visibleIds, 0, cancellationToken, clientRead: true);
+        // TRN-040 (trainee plan CX20a2): in the house, a program's workout left open when that program's own plan stopped
+        // granting comes first on the first page, finish-only, whatever its day. The list above drops a closed block's
+        // workouts, so none is listed twice, and its cursor counts it alone.
+        var finishOnly = skip == 0 && calendar.IsHouse
+            ? await FinishOnlyWorkoutsAsync(client.Id, today, cancellationToken)
+            : [];
+        var programNames = finishOnly.ToDictionary(item => item.Id, item => item.ProgramName);
+        var unfinished = (await ReadWorkoutDetailsAsync(
+                [.. finishOnly.Select(item => item.Id), .. visibleIds.Where(id => !programNames.ContainsKey(id))],
+                0,
+                cancellationToken,
+                clientRead: true))
+            .Select(item => item.Workout.WorkoutExecutionId is { } id && programNames.TryGetValue(id, out var programName)
+                ? item with { FinishOnly = true, ProgramName = programName }
+                : item)
+            .ToArray();
         return new(true, access.Reason.ToString(), today, timeZoneId, hasProgram, hasVisibleSessions, through,
             next, unfinished, candidates.Count > UnfinishedPageSize ? skip + UnfinishedPageSize : null, coverage, stillHere);
+    }
+
+    /// <summary>The tag of Upcoming's one read of a program's workouts left open when its plan stopped (TRN-040).</summary>
+    internal const string FinishOnlyTag = "Upcoming: a program's workouts left open when its plan stopped";
+
+    /// <summary>
+    /// The client's program workouts in progress whose program has begun and whose own plan does not grant Training
+    /// today, oldest first (the day planned, then the id), five at most, each with its program's name: one query, the plan
+    /// checked in it as <see cref="HouseProgramsClosedAsync"/> checks it. Asked in the house alone.
+    /// </summary>
+    private async Task<IReadOnlyList<(Guid Id, string ProgramName)>> FinishOnlyWorkoutsAsync(
+        Guid clientProfileId,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var granting = HouseProgramPlans.Granting(dbContext, today);
+        var rows = await (
+                from execution in dbContext.WorkoutExecutions.AsNoTracking()
+                join block in dbContext.TrainingMesocycles.AsNoTracking()
+                    on new { execution.TenantId, Id = execution.MesocycleId } equals new { block.TenantId, Id = (Guid?)block.Id }
+                where execution.ClientProfileId == clientProfileId &&
+                      execution.Status == WorkoutExecutionStatus.InProgress &&
+                      execution.TrainingSessionId != null && execution.RemovedAtUtc == null &&
+                      block.StartDate <= today &&
+                      !granting.Any(plan => plan.Id == block.EnrollmentId)
+                orderby execution.ScheduledDateSnapshot, execution.Id
+                select new { execution.Id, block.Name })
+            .Take(UnfinishedPageSize)
+            .TagWith(FinishOnlyTag)
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(row => (row.Id, row.Name))];
     }
 
     private async Task<TodayTrainingCoverageView> GetTodayCoverageAsync(

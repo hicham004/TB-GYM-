@@ -90,7 +90,11 @@ internal static class HouseProgramPlans
             .ToHashSet();
     }
 
-    private static IQueryable<ClientEnrollment> Granting(GymDbContext dbContext, DateOnly today) =>
+    /// <summary>
+    /// The plans that grant Training on <paramref name="today"/>, as a query another read composes in its own SQL, so a
+    /// program whose plan stopped is found in one query (TRN-040, the trainee plan's CX20a2).
+    /// </summary>
+    internal static IQueryable<ClientEnrollment> Granting(GymDbContext dbContext, DateOnly today) =>
         dbContext.ClientEnrollments.AsNoTracking()
             .Where(item =>
                 item.Status == EnrollmentStatus.Active &&

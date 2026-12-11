@@ -464,14 +464,19 @@ public sealed class TrainingMesocycle : TenantEntity
         RegisterMutation();
     }
 
-    public bool MarkSessionCompleted(Guid sessionId, DateTimeOffset now)
+    /// <summary>
+    /// Marks a started session done and, by default, completes the block once every session is (TRN-015). With
+    /// <paramref name="completeWhenAllDone"/> false the block is left as it is, whatever is done: a block a trainee started
+    /// whose plan was cancelled, which the next Start closes instead (TRN-013, the trainee plan's CX20a2, E2).
+    /// </summary>
+    public bool MarkSessionCompleted(Guid sessionId, DateTimeOffset now, bool completeWhenAllDone = true)
     {
         EnsureNonTerminal();
         var session = weeks.SelectMany(item => item.Sessions).SingleOrDefault(item => item.Id == sessionId)
             ?? throw new ArgumentException("The session does not belong to this mesocycle.", nameof(sessionId));
         session.MarkCompleted();
         RegisterMutation();
-        if (weeks.SelectMany(item => item.Sessions).All(item => item.IsCompleted))
+        if (completeWhenAllDone && weeks.SelectMany(item => item.Sessions).All(item => item.IsCompleted))
         {
             Complete(now);
             return true;

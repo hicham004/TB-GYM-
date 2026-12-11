@@ -1407,7 +1407,11 @@ finished, its sessions never done stay on record as missed and can no longer be 
 lifecycle event says how many were not done. A workout in progress blocks completion too.
 A terminal mesocycle's programming is never edited, and an assignment is never deleted to
 correct it. A trainee's read of the house's programs names a finished program still holding its days as `finished`,
-never as running (TRN-034, trainee plan CX20a1).
+never as running (TRN-034, trainee plan CX20a1). In the house, under a cancelled plan, the last finish of a block the
+trainee started from the shelf marks its session done and leaves the block open (trainee plan CX20a2, E2, the lead's
+call L154): completed, it would keep its days to its last day and hold the next Start; open, it holds none once no
+workout of it is open, and that Start closes it as cancelled with its reason. A paused plan's block, one whose plan
+ended by its date, a coach's program on Max and every coaching space complete as before.
 
 **TRN-014** One Training-owned coverage policy authorizes every date-changing operation:
 assignment, rescheduling, and progression apply. Preview exposes projected overflow, but the
@@ -1415,7 +1419,8 @@ backend always recomputes on apply. Rejection is atomic and leaves the mesocycle
 starter (TRN-038) is no date-changing operation of a mesocycle: it holds no enrollment's days, so the policy never
 weighs it, nor its first day moved, a week paused or a session moved (CX11a3).
 
-**TRN-015** Completing the last programmed session may make the mesocycle terminal, but the
+**TRN-015** Completing the last programmed session may make the mesocycle terminal (not, since the trainee plan's
+CX20a2, a block a trainee started under a plan since cancelled, which the next Start closes, TRN-013), but the
 completed workout remains visible in the client's read model on its scheduled local date (the program's
 weeks and the week strip; history dates it the day it was done, TRN-035).
 Prescribed values and actual performance remain separate and visible after completion. A finished
@@ -1919,7 +1924,15 @@ CX20a1 (`HouseProgramStart` 1.1) the trainee's read names as `running` only a pr
 every session is done (E5), and the first such finished program still holding its days as `finished` (its id, name and
 end, the lead's call L151); when a finished program is the first in the way, Start's `mesocycle_overlap` reads "You
 finished "{program}", and it keeps its days until {day}. One program at a time: this one can start from {day}." (or
-ends "One program at a time."). Both reads carry the days a plan leaves to start each program (SUB-022).
+ends "One program at a time."). Both reads carry the days a plan leaves to start each program (SUB-022). Since CX20a2
+(TRN-040, the lead's calls L153 to L156) `running` also says `planEnded` (its own plan does not grant Training today,
+paused included), `planCancelled` (that plan was cancelled, so finishing its workout left open lets another program
+start; false under a paused plan and for a coach's program on Max) and `openWorkoutSessionId` (its oldest workout in
+progress, whether its plan grants or not), read in one tagged query only when a program runs; the Training read's
+program says `planClosed` for the program covering today whose own plan does not grant, in the house; and while a
+workout is open in a block whose plan was cancelled, Start's `mesocycle_overlap` (no `opensOn`) reads "Finish the
+workout you started in "{program}" first. Then you can start another program." Under a cancelled plan the last finish
+of a block the trainee started leaves it open (TRN-013), so it holds no days and the next Start closes it.
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a
@@ -2147,6 +2160,18 @@ rest of their days a week; its line names the program's week and what is done of
 score. From the house week holding the start day until the starter is finished, the bar's options pause this week or
 carry it on, and a session still here moves to `moveTo` ("Move it to {Monday}"); each is sent through CX11a3's routes
 with the follow's version read, after a fresh antiforgery token, and Today reads the day and the week again after it.
+
+**TRN-040** A program's workout left open when its plan stops is finish-only (the trainee fix plan's CX20a2; decision D2,
+the lead's call L13: finished by the trainee, never closed for them). In the house, a program's workout in progress
+whose program has begun and whose own plan no longer grants Training today (paused, cancelled or ended by its date)
+takes no more sets (409 `program_plan_closed`, TRN-034), is finished by the trainee alone with what was logged, and has
+no deadline. Upcoming's first page (`skip` 0) lists such workouts first in `unfinishedWorkouts`, whatever their day (a
+session started early too, no week's visibility asked), oldest first by the day planned then the id, five at most, each
+with `finishOnly` true and its program's name (`programName`, set on these alone, L152), read in one tagged query with
+the plan checked in it; the rest follow as those are finished. The ordinary list does not change: it still drops a
+closed block's workouts, so none is listed twice, and `nextSkip` counts it alone; a later page lists none. Nothing is
+stored: each read asks the plan again, so a paused plan resumed clears it. Outside the house nothing is asked or added.
+On Max one path serves all: a coach's program whose Max plan stopped is listed the same way. No notice is raised.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

@@ -34,11 +34,23 @@ session was done read as "running" until its last day (E5).
 - **A finished program is said as finished** (L151): `running` names only a program still running, `finished` the first
   finished one still holding its days (TRN-013), and Start's refusal for it says "You finished …, and it keeps its days
   until …".
+- **A workout left open when its plan stops is finished by the trainee, never closed for them** (CX20a2, L13, TRN-040):
+  it takes no more sets, has no deadline and is listed on Upcoming finish-only whatever its day; the shelf's `running`
+  says its plan ended, whether it was cancelled and which workout is open, and the Training read says `planClosed`, so
+  no screen infers them. Nothing is stored: each read asks the plan, and a resumed plan clears it.
+- **Under a cancelled plan the last finish leaves the block open** (CX20a2, E2, L154). A completed block keeps its days
+  to its last day (TRN-013), so finishing a cancelled plan's last session held every Start until then. Two ways were
+  weighed: leave such a block open, every session done, for the next Start to close as it closes any stranded block;
+  or complete it and teach Start to ignore a completed block under a cancelled plan. The first was taken: it keeps one
+  rule for what holds days and one place that closes a cancelled plan's block, at the cost of that block reading as
+  cancelled, not completed, once the next program starts. It applies only to a block the trainee started from the shelf:
+  a coach's program on Max, a paused plan's block (which keeps its days) and every coaching space complete as before.
 
 ## Consequences
 
 - The codes Start answers do not change; screens read the new fields from CX20b1 on, and until then fall back to their
-  built words.
+  built words. A workout left open under a cancelled plan now makes Start say T16b's "Finish the workout you started in
+  … first. Then you can start another program." (L155).
 - Nothing is refused at the door for few days to start, and no sale or offer is refused; the booking sheet's day to
   start by, before a plan is booked, is phase D's (CX27).
 - Coaches' spaces do not change: the staff's list answers 404 outside the house and the trainee's read is the house's.
