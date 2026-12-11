@@ -210,11 +210,11 @@ export class TrainingProgram extends GuardedSheets {
   protected readonly doItNowConfirm = $localize`Start workout`;
   protected readonly doItNowCancel = $localize`Not now`;
   /**
-   * Who reads the page (CLI-026), asked once on each arrival, Training open or closed: while no program
-   * runs a trainee of TB Gym's own space, Max included, starts workouts of their own here and from their
-   * history (notes plan N9b3); TB Gym's programs are the dock's Programs place (the trainee fix plan's
-   * CX16b), not a link here. 'max' is apart only for its words (T3b), and 'unknown' is when the profile
-   * could not say.
+   * Who reads the page (CLI-026), asked once on each arrival, Training open or closed: a trainee of TB Gym's
+   * own space starts workouts of their own here and from their history (notes plan N9b3), beside a running
+   * program too (TRN-045), and Max while none runs; TB Gym's programs are the dock's Programs place (the
+   * trainee fix plan's CX16b), not a link here. 'max' is apart only for its words (T3b), and 'unknown' is
+   * when the profile could not say.
    */
   protected readonly profile = signal<'trainee' | 'max' | 'coached' | 'unknown' | null>(null);
   /** A trainee Max coaches who has no coach for now: the coach's read answered 404 (N9d1b). */
@@ -273,14 +273,20 @@ export class TrainingProgram extends GuardedSheets {
     () => this.profile() === 'trainee' && this.self.profile()?.houseTier === 'ProPlus',
   );
   /**
-   * A trainee starts workouts of their own whenever no program runs (TRN-033): with none, beside one
-   * that is finished or yet to begin, and beside one whose plan stopped. Only a running program leads.
+   * A trainee whom Max does not coach starts workouts of their own whatever program runs (TRN-045, the trainee fix
+   * plan's CX20b6): paying for Pro never puts the free logbook away. Max keeps TRN-033's rule, their coach planning
+   * their week (L215): with no program, beside one finished or yet to begin, and beside one whose plan stopped.
    */
   protected readonly ownWorkouts = computed(() => {
     if (!this.houseTrainee()) return false;
-    const program = this.program();
-    return program === null || program.phase !== 'Current' || this.planClosed();
+    if (this.profile() === 'trainee') return true;
+    return !this.programRuns();
   });
+  /** A program runs now and leads the page: the foot's start beside it is outlined, "of your own" (CX20b6). */
+  private readonly programRuns = computed(
+    () => this.program()?.phase === 'Current' && !this.planClosed(),
+  );
+  protected readonly ownBeside = computed(() => this.ownWorkouts() && this.programRuns());
   /** The workout of one's own on its way to starting: 'new', or the finished one it starts from. */
   protected readonly startingOwn = signal<string | null>(null);
   protected readonly ownProblem = signal<{

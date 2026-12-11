@@ -1833,8 +1833,8 @@ on it answer 404 for another client's workout, or a row not in it, and 409 `own_
 workout. Database checks keep its program and session empty together, its exercises their own and its sets with
 nothing prescribed, and the workout triggers refuse any other shape. The house keeps its mark while it holds one, or a routine
 (`platform-admin house clear` refuses), so a workout of one's own never sits in an ordinary coach's space. On
-screen (notes plan N9b3) a self-directed trainee's Today and Training offer "Start a workout", Today "Carry on" while one
-is unfinished, and history "Start from this workout"; the player shows nothing prescribed (but for a coach's workout's
+screen (notes plan N9b3) a self-directed trainee's Today and Training offer "Start a workout" (beside a running program
+too since CX20b6, TRN-045), Today "Carry on" while one is unfinished, and history "Start from this workout"; the player shows nothing prescribed (but for a coach's workout's
 guide, TRN-038, CX11b2), its sets starting at last
 time's numbers in the unit the workout shows (TRN-029, which nothing prescribed leaves open; once known, the unit holds
 for every set as a chosen one does), and asks before a finish with nothing logged. Since T5a ✓ with neither reps nor
@@ -2294,6 +2294,23 @@ day to start and the days to start (TRN-034) stay as counted. With today a chose
 the first chosen day, six days on at most. A later change of days moves no session of a started block, and Start's key
 replayed answers the program as it was placed; a staff swap keeps a session's day, and moving one stays Edit weeks'
 (TRN-028). Assign program never uses the rule, in the house or elsewhere.
+
+**TRN-045** Workouts of one's own beside a program (the trainee fix plan's CX20b6; the coachless review's L21 and the
+trainee review's P9, paying for Pro must not put the free logbook away; T16b's item 4; the lead's calls L215 to L220).
+In the house a trainee whom Max does not coach starts workouts of their own (TRN-033), from their routines (TRN-036) and
+from the exercise pool whatever program runs. A workout of one's own never stands for a program's session: it moves
+none, changes no target and counts toward no program's week, so the session stays due (and the plate reads START for it
+again once the workout of one's own is finished). The server refuses a start only by TRN-033's own checks (one
+unfinished at a time, an exercise in use, ten a house day); a program running is not one of them, and no server rule
+changed for this. A trainee Max coaches keeps TRN-033's screens, a workout of their own only while no program runs,
+their coach planning their week (L215); a coach's client starts none. On screen: Training's foot beside a running
+program reads "Start a workout of your own", outlined, beside "Browse exercises", with "Your routines" and "Start from
+this workout" on the logbook's rows, the hero's action the page's one filled button; Today's card of a program's
+session due, done or rest day offers the link-styled "Start a workout of your own" through the start card's own start
+and refusals, after "At the gym today anyway?" on a day with nothing due (L217, L218), never while a workout is in
+progress; the card of a workout of one's own open says "Also scheduled today: {session}", today's first program session
+not finished, linked to the player (L219); and the shelf's lede says "Follow one at a time; your own workouts stay open
+beside it." (L220).
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

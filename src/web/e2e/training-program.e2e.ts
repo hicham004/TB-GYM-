@@ -724,7 +724,7 @@ test.describe('a trainee’s program of TB Gym’s (notes plan N9c4)', () => {
     [390, 844],
     [1440, 900],
   ] as const) {
-    test(`at ${width}px it offers Start now on a later session of this week and nothing at its foot`, async ({
+    test(`at ${width}px it offers Start now on a later session of this week and workouts of one’s own at its foot`, async ({
       page,
     }) => {
       await openHouseProgram(page, width, height);
@@ -740,13 +740,16 @@ test.describe('a trainee’s program of TB Gym’s (notes plan N9c4)', () => {
         page.locator('.hero').getByRole('link', { name: 'Start workout' }),
       ).toBeVisible();
 
-      // TB Gym's programs are the dock's Programs place (CX16b): a running program's foot draws nothing.
+      // TB Gym's programs are the dock's Programs place (CX16b, L216): nothing of them at the foot.
       await expect(page.getByRole('link', { name: 'TB Gym’s programs' })).toHaveCount(0);
       await expect(page.locator('main a[href^="/training/house-programs"]')).toHaveCount(0);
-      await expect(page.locator('.house-next')).toHaveCount(0);
       await expect(page.getByText('See what’s next')).toHaveCount(0);
-      // Beside a program a trainee starts no workout of their own; history stands.
-      await expect(page.locator('[data-start-own], [data-start-from]')).toHaveCount(0);
+      // Beside a running program a trainee starts workouts of their own (TRN-045, CX20b6); history stands.
+      await expect(page.locator('.house-next > *')).toHaveText([
+        'Start a workout of your own',
+        'Browse exercises',
+      ]);
+      await expect(page.locator('[data-start-from]')).toHaveCount(2);
       await expect(page.locator('.history-item')).toHaveCount(2);
       await expectNoHorizontalOverflow(page);
       await axe(page);
@@ -1991,6 +1994,176 @@ test('at 390px a coach’s client’s Training keeps Finished workouts, and thei
 
 // The trainee fix plan's CX20b5 (TRN-040, T16b's item 2): Training's closed hero says a workout left open with
 // "Finish it", and a Pro plan running again with "Choose a program"; the week under it stays closed.
+test.describe('workouts of one’s own beside a running program (TRN-045, CX20b6)', () => {
+  /** No two lines of words cross on the page's foot, the routines and the logbook (CX06a's check). */
+  async function expectNoOverlappingWords(page: Page): Promise<void> {
+    const crossings = await page.evaluate(() => {
+      const parts = document.querySelectorAll('.house-next, .own-problem, .history-item');
+      const boxes = [...parts]
+        .flatMap((part) => [
+          part,
+          ...part.querySelectorAll<HTMLElement>(
+            'a, button, strong, p, span:not(.tb-visually-hidden)',
+          ),
+        ])
+        .filter((element) => element.getClientRects().length > 0)
+        // Line by line: a span that wraps spans both lines' width in its bounding box, not in its line boxes.
+        .map((element) => ({ element, lines: [...element.getClientRects()] }));
+      const found: string[] = [];
+      for (const [index, a] of boxes.entries()) {
+        for (const b of boxes.slice(index + 1)) {
+          if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+          const crosses = a.lines.some((one) =>
+            b.lines.some(
+              (two) =>
+                Math.min(one.right, two.right) - Math.max(one.left, two.left) > 1 &&
+                Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 1,
+            ),
+          );
+          if (crosses) {
+            found.push(`${a.element.textContent?.trim()} / ${b.element.textContent?.trim()}`);
+          }
+        }
+      }
+      return found;
+    });
+    expect(crossings).toEqual([]);
+  }
+
+  for (const [width, height, look] of [
+    [390, 844, 'light'],
+    [390, 844, 'dark'],
+    [360, 800, '200% dark'],
+  ] as const) {
+    test(`at ${width}px${look === 'light' ? '' : `, ${look},`} a Pro trainee reads the outlined start under the week, the library and each finished workout, by keyboard clear of the dock`, async ({
+      page,
+    }) => {
+      if (look !== 'light') await page.emulateMedia({ colorScheme: 'dark' });
+      await openHouseProgram(page, width, height, { tier: 'ProPlus' });
+      if (look === '200% dark') {
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      }
+
+      const hero = page.locator('section.hero');
+      await expect(hero.getByRole('link', { name: 'Start workout' })).toHaveClass(
+        /tb-button--accent/,
+      );
+      const foot = page.locator('.house-next');
+      await expect(foot).toHaveAttribute('data-own-beside', '');
+      await expect(foot.locator(':scope > *')).toHaveText([
+        'Start a workout of your own',
+        'Browse exercises',
+      ]);
+      const start = foot.getByRole('button', { name: 'Start a workout of your own' });
+      await expect(start).toHaveClass(/tb-button--outlined/);
+      const browse = foot.getByRole('link', { name: 'Browse exercises' });
+      await expect(browse).toHaveClass(/tb-button--outlined/);
+      await expect(browse).toHaveAttribute('href', '/training/pool');
+      // The hero's Start workout is the page's one filled action.
+      await expect(page.locator('main .tb-button--filled, main .tb-button--accent')).toHaveCount(1);
+      await expect(page.locator('.history-item [data-start-from]')).toHaveCount(2);
+      // Under the week.
+      const week = (await page.locator('section[aria-labelledby="focus-heading"]').boundingBox())!;
+      expect((await foot.boundingBox())!.y).toBeGreaterThanOrEqual(week.y + week.height - 1);
+
+      await expectNoHorizontalOverflow(page);
+      await expectNoOverlappingWords(page);
+      if (look === '200% dark') {
+        // The two buttons stack, each a whole line.
+        const [first, second] = [(await start.boundingBox())!, (await browse.boundingBox())!];
+        expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
+      }
+      await foot.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      await axe(page);
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`cx20b6-training-beside-${width}-${look.replace(/\W+/g, '-')}.png`),
+      });
+
+      // By keyboard: the start, then the library, then the logbook's first start, each clear of the dock.
+      const dock = (await page.locator('app-client-tabs nav.client-tabs').boundingBox())!;
+      await start.focus();
+      let box = (await start.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+      await page.keyboard.press('Tab');
+      await expect(browse).toBeFocused();
+      box = (await browse.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+      const fromFirst = page.locator('.history-item').first().locator('[data-start-from]');
+      await fromFirst.focus();
+      box = (await fromFirst.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(
+            `cx20b6-training-beside-${width}-${look.replace(/\W+/g, '-')}-start-from-focused.png`,
+          ),
+      });
+    });
+  }
+
+  test('the outlined start starts a workout of one’s own by keyboard and opens the player on it', async ({
+    page,
+  }) => {
+    const sent: unknown[] = [];
+    const view = started(null);
+    await openHouseProgram(page, 390, 844, {
+      tier: 'ProPlus',
+      extra: {
+        'POST /api/training/me/workouts': (route: Route) => {
+          sent.push(route.request().postDataJSON());
+          return json(route, 200, view);
+        },
+        'GET /api/training/me/today': (route: Route) =>
+          json(route, 200, {
+            isAllowed: true,
+            accessReason: 'Granted',
+            localDate: '2026-09-30',
+            workouts: [],
+            ownWorkout: view,
+          }),
+      },
+    });
+
+    const start = page.getByRole('button', { name: 'Start a workout of your own' });
+    await start.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL('/training/today?sessionId=own-new');
+    await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+    expect(sent).toEqual([{}]);
+  });
+
+  test('Start from this workout beside it starts from that workout', async ({ page }) => {
+    const sent: unknown[] = [];
+    const view = started('own-past');
+    await openHouseProgram(page, 390, 844, {
+      tier: 'ProPlus',
+      extra: {
+        'POST /api/training/me/workouts': (route: Route) => {
+          sent.push(route.request().postDataJSON());
+          return json(route, 200, view);
+        },
+        'GET /api/training/me/today': (route: Route) =>
+          json(route, 200, {
+            isAllowed: true,
+            accessReason: 'Granted',
+            localDate: '2026-09-30',
+            workouts: [],
+            ownWorkout: view,
+          }),
+      },
+    });
+
+    await page.locator('.history-item').first().locator('[data-start-from]').click();
+
+    await expect(page).toHaveURL('/training/today?sessionId=own-new');
+    expect(sent).toEqual([{ fromWorkoutId: 'own-past' }]);
+  });
+});
+
 test.describe('the closed hero: a workout left open, and a plan running again (CX20b5)', () => {
   const CLOSED =
     'This program came with a plan that isn’t running now, so its sessions are closed. What you logged stays yours.';

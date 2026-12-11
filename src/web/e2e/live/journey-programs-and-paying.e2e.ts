@@ -208,7 +208,7 @@ test('on Free with asks closed, the dock’s Programs opens the shelf with the s
 
   // The lede names TB Gym's coach from the coach card's settings (CX19c, T24a fills them).
   await expect(page.locator('[data-lede-coach]')).toHaveText(
-    /^\s*Written by .+, TB Gym’s coach\. You follow one at a time\.\s*$/,
+    /^\s*Written by .+, TB Gym’s coach\. Follow one at a time; your own workouts stay open beside it\.\s*$/,
   );
   // Nothing above the cards on Free with no ask open.
   await expect(page.locator('[data-pass]')).toHaveCount(0);

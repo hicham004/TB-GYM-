@@ -469,6 +469,19 @@
                   <span i18n>No exercises yet</span>
                 }
               </p>
+              <!-- A program's session due today stays due beside it (TRN-045, CX20b6): named alone, never the
+                   starter's (L219), and linked to the player as the in-progress card links it. -->
+              @if (current.alsoToday; as also) {
+                <a
+                  class="text-link"
+                  routerLink="/training/today"
+                  [queryParams]="{ sessionId: also.sessionId }"
+                  data-also-today
+                >
+                  <ng-container i18n>Also scheduled today:</ng-container>
+                  <bdi dir="auto"> {{ also.name }}</bdi>
+                </a>
+              }
               <!-- A start refused because this one was already running says so here (notes plan N9b3). -->
               @if (startProblem(); as problem) {
                 <p class="today-problem" role="alert">{{ problem }}</p>
@@ -866,11 +879,15 @@
               }
             </figure>
           }
-          <!-- A starter's day with nothing due or begun (CX14b): a workout of one's own, through the start card's
-               own start and refusals; a text button, since the plate is the day's one button. -->
+          <!-- A starter's day with nothing due or begun (CX14b), and a program's day for a trainee whom Max does
+               not coach (TRN-045, CX20b6): a workout of one's own, through the start card's own start and refusals;
+               a text button, since the plate is the day's one button. Beside a session due it stands alone (L218). -->
           @if (ownOffered()) {
             <p class="starter-own" data-starter-own>
-              <span i18n>At the gym today anyway?</span>&ngsp;<button
+              @if (ownLeadIn()) {
+                <span i18n>At the gym today anyway?</span>&ngsp;
+              }
+              <button
                 appButton
                 type="button"
                 variant="link"

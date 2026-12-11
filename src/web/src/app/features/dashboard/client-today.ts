@@ -391,12 +391,20 @@ export class ClientToday {
   );
   /**
    * A day of TB Gym's starter with nothing due or begun (CX14b item 4): "At the gym today anyway?" offers a workout of
-   * one's own, through the start card's own start and refusals.
+   * one's own, through the start card's own start and refusals. A trainee whom Max does not coach is offered one on a
+   * program's card too, a session due, done or a rest day, never while one is in progress (TRN-045, CX20b6, L217).
    */
   protected readonly ownOffered = computed(() => {
     const kind = this.card()?.kind;
-    return this.houseTrainee() && (kind === 'starter-rest' || kind === 'starter-done');
+    if (!this.houseTrainee()) return false;
+    if (kind === 'starter-rest' || kind === 'starter-done') return true;
+    return (
+      this.voice() === 'trainee' &&
+      (kind === 'scheduled' || kind === 'completed' || kind === 'rest-day')
+    );
   });
+  /** Beside a session due the link stands alone; on a day with nothing due it keeps its lead-in (L218). */
+  protected readonly ownLeadIn = computed(() => this.card()?.kind !== 'scheduled');
 
   /** The day's card is one of TB Gym's starter's (CX14b): a session due or still here, one done today, or a rest. */
   protected readonly starterCard = computed(() => {

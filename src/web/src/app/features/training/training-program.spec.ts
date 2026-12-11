@@ -867,8 +867,14 @@ describe('TrainingProgram', () => {
       expect(row.querySelector('button[data-start-own]')?.classList).toContain('tb-button--filled');
     });
 
-    it('offers the pool to nobody else: not beside a program, not a coach’s client, not when the profile is unread', async () => {
-      const running = await render({ getSelfProfile: trainee() });
+    it('offers the pool to nobody else: not Max beside their coach’s program, not a coach’s client, not when the profile is unread', async () => {
+      // A trainee whom Max does not coach keeps it beside a running program (TRN-045, CX20b6); Max does not (L215).
+      const running = await render({
+        getSelfProfile: vi.fn(() =>
+          of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+        ),
+        getOwnCoach: vi.fn(() => of({ name: 'Nadim Khoury' })),
+      });
       expect(running.host.querySelector('.hero')).not.toBeNull();
       expect(running.host.querySelector('[data-browse-pool]')).toBeNull();
       TestBed.resetTestingModule();
@@ -1187,14 +1193,16 @@ describe('TrainingProgram', () => {
       expect(meta.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
     });
 
-    it('offers no workout of their own beside a program, which leads while it runs (notes plan N9c4)', async () => {
+    it('offers workouts of their own beside a running program too, which still leads (TRN-045, CX20b6)', async () => {
       const getSelfProfile = trainee();
       const { host } = await render({ getSelfProfile });
 
       expect(host.querySelector('.hero')).not.toBeNull();
       expect(host.querySelectorAll('.history-item')).toHaveLength(2);
-      expect(host.querySelector('[data-start-own]')).toBeNull();
-      expect(host.querySelector('[data-start-from]')).toBeNull();
+      expect(host.querySelector('button[data-start-own]')?.classList).toContain(
+        'tb-button--outlined',
+      );
+      expect(host.querySelectorAll('.history-item button[data-start-from]')).toHaveLength(2);
       // Asked once all the same; TB Gym's programs are the dock's Programs place, not a link here (CX16b).
       expect(getSelfProfile).toHaveBeenCalledTimes(1);
       expect(host.querySelector('a[data-house-programs]')).toBeNull();
@@ -1285,12 +1293,15 @@ describe('TrainingProgram', () => {
         'a[data-house-programs], a[href^="/training/house-programs"]',
       );
 
-    it('has no link to TB Gym’s programs and draws nothing at a running program’s foot, for anyone (CX16b)', async () => {
+    it('has no link to TB Gym’s programs at a running program’s foot, for anyone (CX16b, L216)', async () => {
       const getSelfProfile = trainee();
-      const { host, read } = await render({ getSelfProfile });
+      const { host, read, textOf } = await render({ getSelfProfile });
       expect(host.querySelector('.hero')).not.toBeNull();
       expect(housePrograms(host)).toHaveLength(0);
-      expect(host.querySelector('.house-next')).toBeNull();
+      // A trainee's foot holds workouts of their own beside it (CX20b6), and nothing more.
+      expect(
+        Array.from(host.querySelector('.house-next')!.children).map((action) => textOf(action)),
+      ).toEqual(['Start a workout of your own', 'Browse exercises']);
       expect(read()).not.toContain('TB Gym’s programs');
       expect(read()).not.toContain('See what’s next');
       expect(getSelfProfile).toHaveBeenCalledTimes(1);
@@ -1299,6 +1310,7 @@ describe('TrainingProgram', () => {
       const coached = await render();
       expect(coached.host.querySelector('.hero')).not.toBeNull();
       expect(housePrograms(coached.host)).toHaveLength(0);
+      expect(coached.host.querySelector('.house-next')).toBeNull();
       TestBed.resetTestingModule();
 
       const unknown = await render({
@@ -1778,17 +1790,7 @@ describe('TrainingProgram', () => {
         expect(navigate).not.toHaveBeenCalled();
       });
 
-      it('offers none beside a running program, nor to a coach’s client whose program finished', async () => {
-        const running = await render({
-          getMyTrainingProgram: vi.fn(() => of(early())),
-          getSelfProfile: trainee(),
-        });
-        expect(running.host.querySelector('[data-start-own], [data-browse-pool]')).toBeNull();
-        expect(running.host.querySelector('[data-start-from]')).toBeNull();
-        // A running program's foot draws nothing (CX16b).
-        expect(foot(running.host)).toBeNull();
-        TestBed.resetTestingModule();
-
+      it('offers none to a coach’s client whose program finished', async () => {
         const coached = await render({
           getMyTrainingProgram: vi.fn(() => of(finishedView())),
         });
@@ -1796,6 +1798,205 @@ describe('TrainingProgram', () => {
         expect(coached.host.querySelector('[data-start-own], [data-browse-pool]')).toBeNull();
         expect(coached.host.querySelector('[data-start-from]')).toBeNull();
         expect(foot(coached.host)).toBeNull();
+      });
+    });
+
+    describe('workouts of one’s own beside a running program (TRN-045, CX20b6)', () => {
+      const foot = (host: HTMLElement) => host.querySelector<HTMLElement>('.house-next');
+      const max = () =>
+        vi.fn(() => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })));
+      /** Every filled or accent button on the page: the page's one filled action (UI plan §2 rule 5). */
+      const filled = (host: HTMLElement) =>
+        Array.from(host.querySelectorAll('.tb-button--filled, .tb-button--accent'));
+      const refused = (code: string, message: string) => ({
+        start: vi.fn(() =>
+          throwError(() => new HttpErrorResponse({ status: 409, error: { code, message } })),
+        ),
+      });
+
+      it('offers a trainee the outlined start, the library and each finished workout, the hero’s action the one filled', async () => {
+        const { host, ownApi, settle, textOf } = await render({
+          getMyTrainingProgram: vi.fn(() => of(early())),
+          getSelfProfile: trainee(),
+        });
+        const navigate = navigation();
+
+        expect(textOf(host.querySelector('.hero-eyebrow'))).toBe('Week 3 of 4');
+        const actions = foot(host)!;
+        expect(actions.hasAttribute('data-own-beside')).toBe(true);
+        expect(Array.from(actions.children).map((action) => textOf(action))).toEqual([
+          'Start a workout of your own',
+          'Browse exercises',
+        ]);
+        expect(actions.querySelector('button[data-start-own]')?.classList).toContain(
+          'tb-button--outlined',
+        );
+        expect(actions.querySelector('a[data-browse-pool]')?.classList).toContain(
+          'tb-button--outlined',
+        );
+        expect(actions.querySelector('a[data-browse-pool]')?.getAttribute('href')).toBe(
+          '/training/pool',
+        );
+        // Under the week and the program's other blocks, before the logbook.
+        expect(
+          host.querySelector('#focus-heading')!.compareDocumentPosition(actions) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        const rows = host.querySelectorAll<HTMLButtonElement>(
+          '.history-item button[data-start-from]',
+        );
+        expect(rows).toHaveLength(2);
+        rows.forEach((row) => expect(row.classList).toContain('tb-button--outlined'));
+        // The hero's Start workout stays the page's one filled action.
+        expect(filled(host)).toHaveLength(1);
+        expect(filled(host)[0].classList).toContain('hero-action');
+        expect(textOf(filled(host)[0])).toBe('Start workout');
+        // Nothing of TB Gym's programs at the foot (L216).
+        expect(host.querySelector('a[href^="/training/house-programs"]')).toBeNull();
+
+        press(host, 'Start a workout of your own');
+        await settle();
+
+        expect(ownApi.start).toHaveBeenCalledExactlyOnceWith(null);
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/training/today'], {
+          queryParams: { sessionId: 'own-new' },
+        });
+      });
+
+      it('starts one from a finished workout of the logbook beside it', async () => {
+        const { host, ownApi, settle } = await render({
+          getMyTrainingProgram: vi.fn(() => of(early())),
+          getSelfProfile: trainee(),
+        });
+        const navigate = navigation();
+
+        host
+          .querySelectorAll<HTMLButtonElement>('.history-item button[data-start-from]')[1]
+          .click();
+        await settle();
+
+        expect(ownApi.start).toHaveBeenCalledExactlyOnceWith('w-s3');
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/training/today'], {
+          queryParams: { sessionId: 'own-copy' },
+        });
+      });
+
+      it('lists the trainee’s routines beside it, each started in one tap', async () => {
+        const startFromRoutine = vi.fn(() =>
+          of(ownWorkout({ workoutExecutionId: 'own-routine', version: 1 })),
+        );
+        const { host, ownApi, settle, textOf } = await render(
+          { getMyTrainingProgram: vi.fn(() => of(early())), getSelfProfile: trainee() },
+          fakeClientAccess(),
+          '/',
+          {
+            routines: vi.fn(() => of(routinesView([routineView()]))),
+            startFromRoutine,
+          },
+        );
+        const navigate = navigation();
+
+        const list = query(host, '[data-routines]');
+        expect(textOf(list.querySelector('h2'))).toBe('Your routines');
+        const start = list.querySelector<HTMLButtonElement>('button[data-start-routine]')!;
+        expect(start.classList).toContain('tb-button--outlined');
+        expect(filled(host)).toHaveLength(1);
+
+        start.click();
+        await settle();
+
+        expect(ownApi.start).not.toHaveBeenCalled();
+        expect(startFromRoutine).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/training/today'], {
+          queryParams: { sessionId: 'own-routine' },
+        });
+      });
+
+      it('says under the start why it was refused: one already open, with Carry on', async () => {
+        const { host, settle, textOf } = await render(
+          { getMyTrainingProgram: vi.fn(() => of(early())), getSelfProfile: trainee() },
+          fakeClientAccess(),
+          '/',
+          refused(
+            'own_workout_in_progress',
+            'You have a workout you have not finished. Carry on with it, or finish it first.',
+          ),
+        );
+        const navigate = navigation();
+
+        press(host, 'Start a workout of your own');
+        await settle();
+
+        const problem = host.querySelector('.house-next + .own-problem');
+        expect(textOf(problem?.querySelector('[role="alert"]'))).toBe(
+          'You have a workout you haven’t finished. Carry on with it, or finish it first.',
+        );
+        expect(problem?.querySelector('a')?.getAttribute('href')).toBe('/training/today');
+        expect(textOf(problem?.querySelector('a'))).toBe('Carry on');
+        expect(navigate).not.toHaveBeenCalled();
+        // The hero's action is untouched by the refusal.
+        expect(textOf(host.querySelector('.hero a.hero-action'))).toBe('Start workout');
+      });
+
+      it('says the day’s limit in the page’s words, with no Carry on', async () => {
+        const { host, settle, textOf } = await render(
+          { getMyTrainingProgram: vi.fn(() => of(early())), getSelfProfile: trainee() },
+          fakeClientAccess(),
+          '/',
+          refused(
+            'own_workout_daily_limit',
+            'You have started 10 workouts today, the most one day holds. Start the next one tomorrow.',
+          ),
+        );
+
+        press(host, 'Start a workout of your own');
+        await settle();
+
+        const problem = host.querySelector('.house-next + .own-problem');
+        expect(textOf(problem?.querySelector('[role="alert"]'))).toBe(
+          'You’ve started 10 workouts today, the most one day holds. Start the next one tomorrow.',
+        );
+        expect(problem?.querySelector('a')).toBeNull();
+      });
+
+      it('offers Max none beside their coach’s program (L215), nor a coach’s client beside theirs', async () => {
+        const onMax = await render(
+          {
+            getMyTrainingProgram: vi.fn(() => of(early())),
+            getSelfProfile: max(),
+            getOwnCoach: vi.fn(() => of({ name: 'Nadim Khoury' })),
+          },
+          fakeClientAccess(),
+          '/',
+          { routines: vi.fn(() => of(routinesView([routineView()]))) },
+        );
+        expect(onMax.host.querySelector('.hero')).not.toBeNull();
+        expect(foot(onMax.host)).toBeNull();
+        expect(onMax.host.querySelector('[data-start-own], [data-browse-pool]')).toBeNull();
+        expect(onMax.host.querySelector('[data-start-from], [data-routines]')).toBeNull();
+        TestBed.resetTestingModule();
+
+        const coached = await render({ getMyTrainingProgram: vi.fn(() => of(early())) });
+        expect(coached.host.querySelector('.hero')).not.toBeNull();
+        expect(foot(coached.host)).toBeNull();
+        expect(coached.host.querySelector('[data-start-own], [data-start-from]')).toBeNull();
+      });
+
+      it('keeps the foot as built with no program running: Start a workout, filled', async () => {
+        const finished = programView();
+        finished.program!.phase = 'Finished';
+        finished.program!.currentWeekNumber = null;
+        const { host, textOf } = await render({
+          getMyTrainingProgram: vi.fn(() => of(finished)),
+          getSelfProfile: trainee(),
+        });
+
+        const actions = foot(host)!;
+        expect(actions.hasAttribute('data-own-beside')).toBe(false);
+        expect(textOf(actions.querySelector('button[data-start-own]'))).toBe('Start a workout');
+        expect(actions.querySelector('button[data-start-own]')?.classList).toContain(
+          'tb-button--filled',
+        );
       });
     });
 

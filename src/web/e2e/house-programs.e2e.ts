@@ -682,7 +682,7 @@ for (const [width, height] of SIZES) {
     await openPrograms(page, width, height, { programs: BOTH_STARTERS, coach: RAMI_CARD });
 
     await expect(page.locator('.lede')).toHaveText(
-      'Written by Rami, TB Gym’s coach. You follow one at a time.',
+      'Written by Rami, TB Gym’s coach. Follow one at a time; your own workouts stay open beside it.',
     );
     const cards = page.locator('[data-program]');
     await expect(cards.first()).toBeVisible();

@@ -2538,7 +2538,10 @@ describe('ClientToday', () => {
       expect(links).toHaveLength(1);
       expect(links[0].getAttribute('href')).toBe('/training/today?sessionId=own-1');
       expect(section.querySelectorAll('.today-action')).toHaveLength(0);
-      expect(textOf(section)).not.toContain('Upper Body');
+      // The session due stays due beside it, named in its "Also scheduled today" link alone (TRN-045, CX20b6).
+      expect(textOf(section.querySelector('a[data-also-today]'))).toBe(
+        'Also scheduled today: Upper Body — Strength B',
+      );
       expect(section.querySelector('[data-start-own]')).toBeNull();
     });
 
@@ -5109,5 +5112,179 @@ describe('ClientToday: a workout left open when its plan stopped (CX20b5)', () =
     const { host } = await render({ ...maxTrainee(), day: day([]), upcoming: closed() });
     expect(textOf(card(host).querySelector('.today-state'))).toBe('Finish your workout');
     expect(textOf(card(host).querySelector('[data-finish-only]'))).toBe(SENTENCE);
+  });
+});
+
+describe('ClientToday: a workout of one’s own beside a program (TRN-045, CX20b6)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const card = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-day-card]')!;
+  const offer = (host: HTMLElement) => card(host).querySelector<HTMLElement>('[data-starter-own]');
+  const done = workout({ status: 'Completed', workoutExecutionId: 'execution-b' });
+  /** A day of the program with nothing due: its block covers today, and the next session is Tuesday's. */
+  const restDay = () =>
+    upcoming({ nextSession: { sessionId: 'session-c', date: '2026-09-22', name: 'Lower A' } });
+
+  it('offers the link alone beside a session due, on the hero’s ground, and starts one through the start card’s start', async () => {
+    const { fixture, host, ownApi } = await render({ ...trainee(), day: day([workout()]) });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const refresh = vi.mocked(TestBed.inject(CsrfService).refresh);
+    refresh.mockClear();
+
+    expect(card(host).classList).toContain('today-card--hero');
+    expect(textOf(card(host).querySelector('h2'))).toBe('Upper Body — Strength B');
+    // Beside a session due the link stands alone (L218), a text button: the plate stays the day's one button.
+    expect(textOf(offer(host))).toBe('Start a workout of your own');
+    const start = offer(host)!.querySelector<HTMLButtonElement>('button')!;
+    expect(start.classList).toContain('tb-button--link');
+    expect(card(host).querySelectorAll('button')).toHaveLength(1);
+    expect(card(host).querySelector('.tb-button--filled, .tb-button--outlined')).toBeNull();
+    // After the card's own lines, the hint first.
+    const hint = card(host).querySelector('.hint')!;
+    expect(
+      hint.compareDocumentPosition(offer(host)!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The plate keeps the session due.
+    expect(TestBed.inject(ClientDayStore).day()).toMatchObject({
+      kind: 'scheduled',
+      sessionId: 'session-b',
+    });
+
+    press(host, 'Start a workout of your own');
+    await settle(fixture);
+
+    expect(ownApi.start).toHaveBeenCalledWith();
+    expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(
+      ownApi.start.mock.invocationCallOrder[0],
+    );
+    expect(navigate).toHaveBeenCalledWith('/training/today?sessionId=own-new');
+  });
+
+  it('keeps the lead-in on a session done today and on the program’s rest day', async () => {
+    const completed = await render({ ...trainee(), day: day([done]) });
+    expect(textOf(card(completed.host).querySelector('h2'))).toBe('Upper Body — Strength B');
+    expect(textOf(offer(completed.host))).toBe(
+      'At the gym today anyway? Start a workout of your own',
+    );
+    // View workout stays as it was, outlined.
+    expect(card(completed.host).querySelector('a.today-action')?.classList).toContain(
+      'tb-button--outlined',
+    );
+    TestBed.resetTestingModule();
+
+    const rest = await render({ ...trainee(), day: day([]), upcoming: restDay() });
+    expect(textOf(card(rest.host).querySelector('h2'))).toBe('Rest day');
+    expect(card(rest.host).classList).not.toContain('today-card--hero');
+    expect(textOf(offer(rest.host))).toBe('At the gym today anyway? Start a workout of your own');
+    expect(TestBed.inject(ClientDayStore).day()).toMatchObject({ kind: 'rest-day' });
+  });
+
+  it('says a refused start under the link, in the page’s words', async () => {
+    const { fixture, host } = await render({
+      ...trainee(),
+      day: day([workout()]),
+      ownApi: {
+        start: vi.fn(() =>
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 409,
+                error: {
+                  code: 'own_workout_daily_limit',
+                  message:
+                    'You have started 10 workouts today, the most one day holds. Start the next one tomorrow.',
+                },
+              }),
+          ),
+        ),
+      },
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    press(host, 'Start a workout of your own');
+    await settle(fixture);
+
+    const problem = offer(host)!.nextElementSibling!;
+    expect(problem.getAttribute('role')).toBe('alert');
+    expect(textOf(problem)).toBe(
+      'You’ve started 10 workouts today, the most one day holds. Start the next one tomorrow.',
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('offers none while a program’s workout is in progress, today’s or an earlier one (L217)', async () => {
+    const today = await render({
+      ...trainee(),
+      day: day([workout({ status: 'InProgress', workoutExecutionId: 'execution-b' })]),
+    });
+    expect(textOf(card(today.host).querySelector('.today-state'))).toContain('In progress');
+    expect(offer(today.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    const earlier = workout({
+      sessionId: 'session-a',
+      name: 'Lower A',
+      status: 'InProgress',
+      workoutExecutionId: 'execution-a',
+      startedAtUtc: '2026-09-18T07:00:00.000Z',
+    });
+    const before = await render({
+      ...trainee(),
+      day: day([]),
+      upcoming: upcoming({
+        timeZoneId: 'Asia/Beirut',
+        unfinishedWorkouts: [{ date: '2026-09-18', workout: earlier, hasMoreNotes: false }],
+      }),
+    });
+    expect(textOf(card(before.host).querySelector('h2'))).toBe('Lower A');
+    expect(offer(before.host)).toBeNull();
+  });
+
+  it('offers none on Max (L215), nor to a coach’s client', async () => {
+    const onMax = await render({ ...maxTrainee(), day: day([workout()]) });
+    expect(textOf(card(onMax.host).querySelector('h2'))).toBe('Upper Body — Strength B');
+    expect(offer(onMax.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    const maxRest = await render({ ...maxTrainee(), day: day([]), upcoming: restDay() });
+    expect(textOf(card(maxRest.host).querySelector('h2'))).toBe('Rest day');
+    expect(offer(maxRest.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    const client = await render({ day: day([done]) });
+    expect(offer(client.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    const clientRest = await render({ day: day([]), upcoming: restDay() });
+    expect(offer(clientRest.host)).toBeNull();
+  });
+
+  it('names a program’s session due today on the card of a workout of one’s own, linked to the player (L219)', async () => {
+    const { host } = await render({ ...trainee(), day: dayWithOwn(ownWorkout(), [workout()]) });
+
+    const today = card(host);
+    expect(textOf(today.querySelector('h2'))).toBe('Your workout');
+    const also = today.querySelector<HTMLAnchorElement>('a[data-also-today]')!;
+    expect(textOf(also)).toBe('Also scheduled today: Upper Body — Strength B');
+    expect(also.classList).toContain('text-link');
+    expect(also.getAttribute('href')).toBe('/training/today?sessionId=session-b');
+    expect(also.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
+    // No offer to start another beside the one open, and the plate carries on the workout of one's own.
+    expect(offer(host)).toBeNull();
+    expect(TestBed.inject(ClientDayStore).day()).toMatchObject({
+      kind: 'own-in-progress',
+      sessionId: 'own-1',
+    });
+  });
+
+  it('names none once today’s sessions are done, nor on a day with none', async () => {
+    const finished = await render({ ...trainee(), day: dayWithOwn(ownWorkout(), [done]) });
+    expect(textOf(card(finished.host).querySelector('h2'))).toBe('Your workout');
+    expect(finished.host.querySelector('[data-also-today]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const none = await render({ ...trainee(), day: dayWithOwn(ownWorkout()), upcoming: restDay() });
+    expect(textOf(card(none.host).querySelector('h2'))).toBe('Your workout');
+    expect(none.host.querySelector('[data-also-today]')).toBeNull();
   });
 });

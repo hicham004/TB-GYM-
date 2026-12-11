@@ -210,7 +210,9 @@ test.describe('addresses typed with nothing after them', () => {
       'Strength Base 1',
     );
     await expect(
-      page.getByText('Programs written by TB Gym’s coach. You follow one at a time.'),
+      page.getByText(
+        'Programs written by TB Gym’s coach. Follow one at a time; your own workouts stay open beside it.',
+      ),
     ).toBeVisible();
     // The trainee's own profile decided it, read through the guard.
     expect(profileReads).toBeGreaterThan(0);

@@ -3106,3 +3106,209 @@ test.describe('a workout left open when its plan stopped (CX20b5)', () => {
     );
   });
 });
+
+// The trainee fix plan's CX20b6 (TRN-045, T16b's item 4): a trainee whom Max does not coach starts a workout of their
+// own from a program's card, and a program's session due stays due beside one open; Max and a coach's client change
+// nothing.
+test.describe('a workout of one’s own beside a program (CX20b6)', () => {
+  const SESSION_B = '00000000-0000-4000-8000-00000000b001';
+
+  /** No two lines of words on Today's card cross (CX06a's check, read for the card). */
+  async function expectNoOverlappingWords(page: Page): Promise<void> {
+    const crossings = await page.evaluate(() => {
+      const card = document.querySelector('section.today-card');
+      const boxes = [...(card?.querySelectorAll<HTMLElement>('h2, p, a, span, button') ?? [])]
+        .filter((element) => element.getClientRects().length > 0)
+        // Line by line: a span that wraps spans both lines' width in its bounding box, not in its line boxes.
+        .map((element) => ({ element, lines: [...element.getClientRects()] }));
+      const found: string[] = [];
+      for (const [index, a] of boxes.entries()) {
+        for (const b of boxes.slice(index + 1)) {
+          if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+          const crosses = a.lines.some((one) =>
+            b.lines.some(
+              (two) =>
+                Math.min(one.right, two.right) - Math.max(one.left, two.left) > 1 &&
+                Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 1,
+            ),
+          );
+          if (crosses) {
+            found.push(`${a.element.textContent?.trim()} / ${b.element.textContent?.trim()}`);
+          }
+        }
+      }
+      return found;
+    });
+    expect(crossings).toEqual([]);
+  }
+  const look = (name: string) => name.replace(/\W+/g, '-');
+
+  for (const [width, height, mode] of [
+    [390, 844, 'light'],
+    [390, 844, 'dark'],
+    [360, 800, '200% dark'],
+  ] as const) {
+    test(`at ${width}px${mode === 'light' ? '' : `, ${mode},`} a session due offers the link alone, reached by keyboard from the name, and starts a workout of one’s own`, async ({
+      page,
+    }) => {
+      if (mode !== 'light') await page.emulateMedia({ colorScheme: 'dark' });
+      let started = false;
+      const sent: unknown[] = [];
+      const empty = ownWorkout({ exercises: [], version: 1 });
+      await openTraineeToday(page, width, height, {
+        heading: 'Upper Body — Strength B',
+        tier: 'ProPlus',
+        day: () => ({ ...STATES.scheduled.day, ownWorkout: started ? empty : null }),
+        extra: {
+          'GET /api/training/me/upcoming': (route: Route) =>
+            json(route, 200, STATES.scheduled.upcoming),
+          'POST /api/training/me/workouts': (route: Route) => {
+            sent.push(route.request().postDataJSON());
+            started = true;
+            return json(route, 200, empty);
+          },
+        },
+      });
+      if (mode === '200% dark') {
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      }
+
+      const card = page.locator('section.today-card');
+      await expect(card).toHaveClass(/today-card--hero/);
+      const offer = card.locator('[data-starter-own]');
+      await expect(offer).toHaveText('Start a workout of your own');
+      const own = offer.getByRole('button', { name: 'Start a workout of your own' });
+      await expect(own).toHaveClass(/tb-button--link/);
+      // The plate stays the day's one button: the card's only button is the link-styled one.
+      await expect(card.locator('button, a.tb-button')).toHaveCount(1);
+      await expect(page.locator('app-client-tabs app-today-plate a.plate')).toHaveAttribute(
+        'aria-label',
+        'Start workout: Upper Body — Strength B',
+      );
+      // On the hero's ground the link takes the hero's ink.
+      const [ink, heading] = await Promise.all([
+        own.evaluate((element) => getComputedStyle(element).color),
+        card.locator('h2').evaluate((element) => getComputedStyle(element).color),
+      ]);
+      expect(ink).toBe(heading);
+      expect((await own.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      await expectNoHorizontalOverflow(page);
+      await expectNoOverlappingWords(page);
+      await expectNoAxeViolations(page);
+      await card.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+      await page.screenshot({
+        path: test.info().outputPath(`cx20b6-today-scheduled-${width}-${look(mode)}.png`),
+      });
+
+      // By keyboard from the card's name (and the more-sessions link, none here) to the link, clear of the dock.
+      await card.locator('a.today-open').focus();
+      await page.keyboard.press('Tab');
+      await expect(own).toBeFocused();
+      const dock = (await page.locator('app-client-tabs nav.client-tabs').boundingBox())!;
+      const box = (await own.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+      await page.screenshot({
+        path: test.info().outputPath(`cx20b6-today-scheduled-${width}-${look(mode)}-focused.png`),
+      });
+      await page.keyboard.press('Enter');
+
+      await expect(page).toHaveURL(`/training/today?sessionId=${OWN_WORKOUT_ID}`);
+      await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+      expect(sent).toEqual([{}]);
+    });
+  }
+
+  for (const state of ['completed', 'rest day'] as const) {
+    test(`at 390px a ${state} keeps the lead-in before the link`, async ({ page }) => {
+      await openTraineeToday(page, 390, 844, {
+        heading: STATES[state].heading,
+        tier: 'ProPlus',
+        day: () => STATES[state].day,
+        extra: {
+          'GET /api/training/me/upcoming': (route: Route) =>
+            json(route, 200, STATES[state].upcoming),
+        },
+      });
+      const card = page.locator('section.today-card');
+      await expect(card.locator('[data-starter-own]')).toHaveText(
+        'At the gym today anyway? Start a workout of your own',
+      );
+      await expectNoHorizontalOverflow(page);
+      await expectNoOverlappingWords(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx20b6-today-${look(state)}-390.png`),
+      });
+    });
+  }
+
+  for (const [width, height, mode] of [
+    [390, 844, 'light'],
+    [390, 844, 'dark'],
+    [360, 800, '200% dark'],
+  ] as const) {
+    test(`at ${width}px${mode === 'light' ? '' : `, ${mode},`} a workout of one’s own open names the session still due, reached by keyboard and opening the player there`, async ({
+      page,
+    }) => {
+      if (mode !== 'light') await page.emulateMedia({ colorScheme: 'dark' });
+      await openTraineeToday(page, width, height, {
+        carryOn: true,
+        tier: 'ProPlus',
+        day: () => ({ ...STATES.scheduled.day, ownWorkout: ownWorkout() }),
+        extra: {
+          'GET /api/training/me/upcoming': (route: Route) =>
+            json(route, 200, STATES.scheduled.upcoming),
+        },
+      });
+      if (mode === '200% dark') {
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      }
+
+      const card = page.locator('section.today-card');
+      await expect(card.locator('.today-state')).toHaveText('In progress · 1 of 3 sets logged');
+      const also = card.getByRole('link', {
+        name: 'Also scheduled today: Upper Body — Strength B',
+      });
+      await expect(also).toHaveAttribute('href', `/training/today?sessionId=${SESSION_B}`);
+      await expect(card.locator('[data-starter-own]')).toHaveCount(0);
+      // The plate carries on the workout of one's own.
+      await expect(page.locator('app-client-tabs app-today-plate a.plate')).toHaveAttribute(
+        'href',
+        `/training/today?sessionId=${OWN_WORKOUT_ID}`,
+      );
+      expect((await also.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      await expectNoHorizontalOverflow(page);
+      await expectNoOverlappingWords(page);
+      await expectNoAxeViolations(page);
+      await card.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+      await page.screenshot({
+        path: test.info().outputPath(`cx20b6-today-own-also-${width}-${look(mode)}.png`),
+      });
+
+      await card.locator('a.today-open').focus();
+      await page.keyboard.press('Tab');
+      await expect(also).toBeFocused();
+      const dock = (await page.locator('app-client-tabs nav.client-tabs').boundingBox())!;
+      const box = (await also.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(`/training/today?sessionId=${SESSION_B}`);
+    });
+  }
+
+  test('a trainee Max coaches reads a session due with no link (L215)', async ({ page }) => {
+    await openTraineeToday(page, 390, 844, {
+      heading: 'Upper Body — Strength B',
+      max: 'coached',
+      day: () => STATES.scheduled.day,
+      extra: {
+        'GET /api/training/me/upcoming': (route: Route) =>
+          json(route, 200, STATES.scheduled.upcoming),
+      },
+    });
+    await expect(page.locator('section.today-card [data-starter-own]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Start a workout of your own' })).toHaveCount(0);
+  });
+});

@@ -328,7 +328,7 @@ describe('HousePrograms', () => {
 
       expect(textOf(host.querySelector('h1'))).toBe('Programs');
       expect(textOf(host.querySelector('.lede'))).toBe(
-        'Programs written by TB Gym’s coach. You follow one at a time.',
+        'Programs written by TB Gym’s coach. Follow one at a time; your own workouts stay open beside it.',
       );
       expect(host.querySelector('app-skeleton')).not.toBeNull();
       expect(host.querySelector('[data-program]')).toBeNull();
@@ -2346,7 +2346,7 @@ describe('HousePrograms', () => {
 
       expect(houseCoach.read).toHaveBeenCalledTimes(1);
       expect(textOf(host.querySelector('.lede'))).toBe(
-        'Written by Rami, TB Gym’s coach. You follow one at a time.',
+        'Written by Rami, TB Gym’s coach. Follow one at a time; your own workouts stay open beside it.',
       );
       expect(host.querySelector('.lede bdi')?.getAttribute('dir')).toBe('auto');
       const cards = [...host.querySelectorAll<HTMLElement>('[data-program]')];
@@ -2365,7 +2365,7 @@ describe('HousePrograms', () => {
 
       expect(houseCoach.read).not.toHaveBeenCalled();
       expect(textOf(host.querySelector('.lede'))).toBe(
-        'Programs written by TB Gym’s coach. You follow one at a time.',
+        'Programs written by TB Gym’s coach. Follow one at a time; your own workouts stay open beside it.',
       );
     });
 
@@ -2374,7 +2374,7 @@ describe('HousePrograms', () => {
         const { host } = await render({ programs: shelf, houseCoach, photo: PHOTO });
 
         expect(textOf(host.querySelector('.lede'))).toBe(
-          'Programs written by TB Gym’s coach. You follow one at a time.',
+          'Programs written by TB Gym’s coach. Follow one at a time; your own workouts stay open beside it.',
         );
         expect(host.querySelector('[data-by-coach]')).toBeNull();
         // No name, no photo: the photo never shows on its own.

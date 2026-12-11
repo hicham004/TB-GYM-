@@ -451,6 +451,7 @@ describe('Today and workouts of one’s own (notes plan N9b3, TRN-033)', () => {
       workout: own,
       summary: { exercises: 1, sets: 2, setsLogged: 1 },
       startedOn: TODAY,
+      alsoToday: null,
     });
 
     // Started on an earlier day and still empty: the house's day it was started on, nothing to count.
@@ -460,6 +461,7 @@ describe('Today and workouts of one’s own (notes plan N9b3, TRN-033)', () => {
       workout: older,
       summary: { exercises: 0, sets: 0, setsLogged: 0 },
       startedOn: '2026-09-18',
+      alsoToday: null,
     });
   });
 
@@ -490,6 +492,33 @@ describe('Today and workouts of one’s own (notes plan N9b3, TRN-033)', () => {
     expect(trainingCard(dayWithOwn(ownWorkout(), [startedToday]), upcoming(), false).kind).toBe(
       'own-in-progress',
     );
+  });
+
+  it('names today’s first program session not finished beside it, which stays due (TRN-045, CX20b6, L219)', () => {
+    // A session due today, and one started today: the first not finished in the programmed order is named.
+    const due = trainingCard(dayWithOwn(ownWorkout(), [workout()]), upcoming(), false);
+    expect(due.kind === 'own-in-progress' && due.alsoToday?.sessionId).toBe('session-b');
+    const first = workout({ sessionId: 'session-c', name: 'Lower A', status: 'InProgress' });
+    const second = workout({ sessionId: 'session-d', name: 'Upper A' });
+    const two = trainingCard(dayWithOwn(ownWorkout(), [first, second]), upcoming(), false);
+    expect(two.kind === 'own-in-progress' && two.alsoToday?.name).toBe('Lower A');
+
+    // Every session of today done: none is named.
+    const done = workout({ status: 'Completed', workoutExecutionId: 'execution-done' });
+    expect(trainingCard(dayWithOwn(ownWorkout(), [done]), upcoming(), false)).toMatchObject({
+      kind: 'own-in-progress',
+      alsoToday: null,
+    });
+    // A done session first, a session still due after it: the one due.
+    const after = workout({ sessionId: 'session-e', name: 'Arms' });
+    const mixed = trainingCard(dayWithOwn(ownWorkout(), [done, after]), upcoming(), false);
+    expect(mixed.kind === 'own-in-progress' && mixed.alsoToday?.sessionId).toBe('session-e');
+
+    // No session today at all: none.
+    expect(trainingCard(dayWithOwn(ownWorkout()), upcoming(), false)).toMatchObject({
+      kind: 'own-in-progress',
+      alsoToday: null,
+    });
   });
 
   it('passes over a workout of one’s own already finished, and a read that carries none', () => {

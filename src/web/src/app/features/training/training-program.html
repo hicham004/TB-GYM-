@@ -305,22 +305,27 @@
         </section>
       }
 
-      <!-- While no program runs, a trainee of TB Gym's own space, Max included, starts workouts of their own
-           at the program's foot (TRN-033); a running program's foot draws nothing. TB Gym's programs are the
-           dock's Programs place (the trainee fix plan's CX16b), and Max's program is their coach's. -->
+      <!-- A trainee starts workouts of their own at the program's foot whatever program runs (TRN-045, CX20b6);
+           beside a running one the start is outlined, the hero's action the page's one filled button. Max starts
+           them only while no program runs (TRN-033, L215): their program is their coach's. TB Gym's programs are
+           the dock's Programs place (the trainee fix plan's CX16b, L216). -->
       @if (ownWorkouts()) {
-        <div class="house-next">
+        <div class="house-next" [attr.data-own-beside]="ownBeside() ? '' : null">
           <button
             appButton
             type="button"
             size="touch"
             data-start-own
+            [variant]="ownBeside() ? 'outlined' : 'filled'"
             [loading]="startingOwn() === 'new'"
             [disabled]="startingOwn() !== null && startingOwn() !== 'new'"
             (click)="startOwn(null)"
-            i18n
           >
-            Start a workout
+            @if (ownBeside()) {
+              <ng-container i18n>Start a workout of your own</ng-container>
+            } @else {
+              <ng-container i18n>Start a workout</ng-container>
+            }
           </button>
           <a
             appButton
@@ -652,8 +657,8 @@
                   </ul>
                 }
                 @if (ownWorkouts()) {
-                  <!-- Its exercises still in the pool, in their order, with empty sets (TRN-033); not beside
-                       a running program, which leads while it runs. -->
+                  <!-- Its exercises still in the pool, in their order, with empty sets (TRN-033); beside a
+                       running program too for a trainee (TRN-045), never for Max while one runs. -->
                   <button
                     appButton
                     type="button"

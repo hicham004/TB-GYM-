@@ -2835,8 +2835,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   and on Max there is no heading. A card's fact line reads "{n} weeks · {d} days a week · about {m} minutes ·
   {level}", each part only when known, then "· at home" for a home program; "Who it's for" stands only on a
   card with no level. The shelf sorts nothing. Once the house's card settings hold TB Gym's coach's first name
-  (trainee fix plan CX19c, Q2 (a)), the lede reads "Written by {name}, TB Gym's coach. You follow one at a time.",
-  every card reads "by {name}" under its name, and a Start here card shows the coach's 40 px round photo beside it
+  (trainee fix plan CX19c, Q2 (a)), the lede reads "Written by {name}, TB Gym's coach. Follow one at a time; your own
+  workouts stay open beside it." (since CX20b6, L220; with no name "Programs written by TB Gym's coach. Follow one at a
+  time; your own workouts stay open beside it."), every card reads "by {name}" under its name, and a Start here card shows the coach's 40 px round photo beside it
   when the web build holds one; with no name the shelf names nobody. Since CX11b1 each start-here card is TB Gym's
   starter's, free on Free and Pro alike, with no price and no Start: "Free" and "Start today" (a follow, then the
   first session's page); "{done} of {total} sessions done" with "Open {session}" or "Carry on", and the text button
@@ -3207,6 +3208,13 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   "Finish your workout" (L214), the session's name as the link, the sets line, then "“{session}” in {program} is still
   open. Its plan isn't running now, so nothing more can be logged. Finish it to keep what you logged in your history."
   and the text link "Open workout" to the player (L211). No coach's note, "Also scheduled today" or more sessions.
+- Trainee fix plan CX20b6 (2026-12-11, TRN-045): for a trainee whom Max does not coach, a program's card of a session
+  due, done or rest day ends with CX14b's text button "Start a workout of your own" (the start card's start and
+  refusals), alone beside a session due and after "At the gym today anyway?" on the other two (L217, L218), in
+  `--tb-on-brand` on the hero; never while a workout is in progress, on Max or for a coach's client. The card of a
+  workout of one's own open says "Also scheduled today: {session}", today's first program session not finished, a text
+  link to the player there (L219); the plate keeps CONTINUE for the workout of one's own and reads START for the session
+  again once it is finished.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3386,6 +3394,11 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   it" (the accent action, named "Finish it: {session}") to the player at the workout Upcoming marks finish-only, and,
   while the trainee's own profile says Pro runs, "Your plan is running." with "Choose a program" to Programs: a quiet
   link beside Finish it, the accent action without it (L213). The week under the hero stays closed; never on Max.
+- Trainee fix plan CX20b6 (2026-12-11, TRN-045): a trainee whom Max does not coach keeps workouts of their own beside a
+  running program. Its foot, under the weeks, reads "Start a workout of your own" (outlined) beside "Browse exercises";
+  "Your routines" and the logbook's "Start from this workout" stay; the hero's Start or Continue workout is the page's
+  one filled button. With no program running the foot is as before ("Start a workout", filled). Max keeps nothing
+  beside their coach's program (L215), and no "TB Gym's programs" link comes back (L216).
 
 **M4. Nutrition day**
 - A **day strip** instead of a date input.
@@ -3938,7 +3951,10 @@ a time…". Gone: "Last day to start it under this plan: {day}" and the two "…
 on Today's card: "Finish your workout"; "“{session}” in {program} is still open. Its plan isn't running now, so nothing
 more can be logged. Finish it to keep what you logged in your history." (without a program's name "“{session}” is still
 open. …"); "Open workout". On Training's closed hero: "One workout is still open."; "Finish it" ("Finish it: {session}");
-"Your plan is running."; "Choose a program".
+"Your plan is running."; "Choose a program". Since CX20b6, beside a running program: "Start a workout of your own" (Training's
+foot and Today's program card, "At the gym today anyway?" before it where nothing is due); "Also scheduled today:
+{session}" on the card of a workout of one's own; the shelf's lede "… Follow one at a time; your own workouts stay open
+beside it." Gone: "You follow one at a time."
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

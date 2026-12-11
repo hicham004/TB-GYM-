@@ -1,14 +1,18 @@
 <div class="house-programs tb-theme">
   <header class="page-head">
     <h1 #heading tabindex="-1" i18n>Programs</h1>
-    <!-- Once the house names its coach (CX19c), the lede names them; the own-workouts half waits for CX20. -->
+    <!-- Once the house names its coach (CX19c), the lede names them; workouts of one's own stay open beside a
+         running program (TRN-045, CX20b6, L220). -->
     @if (coachName(); as name) {
       <p class="lede" data-lede-coach i18n>
         Written by <bdi dir="auto">{{ name }}</bdi
-        >, TB Gym’s coach. You follow one at a time.
+        >, TB Gym’s coach. Follow one at a time; your own workouts stay open beside it.
       </p>
     } @else {
-      <p class="lede" i18n>Programs written by TB Gym’s coach. You follow one at a time.</p>
+      <p class="lede" i18n>
+        Programs written by TB Gym’s coach. Follow one at a time; your own workouts stay open beside
+        it.
+      </p>
     }
   </header>
 

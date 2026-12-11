@@ -269,6 +269,8 @@ export type TrainingCard =
       summary: WorkoutSummary;
       /** The house's day it was started on. */
       startedOn: string;
+      /** Today's first program session not finished, which a workout of one's own never stands for (TRN-045). */
+      alsoToday: ClientWorkoutView | null;
     }
   | {
       kind: 'rest-day';
@@ -321,6 +323,9 @@ export function trainingCard(
     return { kind: 'access-closed', reason };
   }
 
+  // Today's sessions arrive in their programmed order.
+  const openToday = day.workouts.filter((workout) => workout.status !== 'Completed');
+
   // A workout of one's own not finished comes first: it is what the trainee is in the middle of.
   const own = day.ownWorkout;
   if (own && own.status !== 'Completed') {
@@ -329,11 +334,9 @@ export function trainingCard(
       workout: own,
       summary: workoutSummary(own),
       startedOn: own.date,
+      alsoToday: openToday[0] ?? null,
     };
   }
-
-  // Today's sessions arrive in their programmed order.
-  const openToday = day.workouts.filter((workout) => workout.status !== 'Completed');
   const earlier = upcoming.unfinishedWorkouts[0];
   if (earlier) {
     const started = earlier.workout.startedAtUtc;
