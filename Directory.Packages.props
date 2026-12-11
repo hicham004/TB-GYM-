@@ -13,32 +13,33 @@
          protocol, not a convenience, and hand-rolling a signer for the one credential that can
          write every workspace's media is not a place to save a dependency. -->
     <PackageVersion Include="AWSSDK.S3" Version="4.0.102.5" />
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.11" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.11" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!-- MIT-licensed, Microsoft-published. The SignalR Redis backplane, referenced only by
          TB.Gym.Api so it never travels into the Worker image. It is required when more than one API
          replica holds hub connections: without it a frame reaches only the replica that published
          it. It is not a cache and not a source of truth — a send lost during a Redis outage is lost,
-         which is why the durable event lives in PostgreSQL and catch-up can replay it. Both SignalR
-         packages sit four patches ahead of the other Microsoft packages here and move in lockstep,
-         because an advisory (NU1903) fails the restore under TreatWarningsAsErrors: 10.0.11 pulled
-         Microsoft.AspNetCore.SignalR.Common 10.0.11 (GHSA-334f-vvp4-7g6p), and GHSA-wr8v-9x5q-ggcm
-         names this package up to 10.0.14. 10.0.15 carries both fixes. A no-op restore replays its
-         old audit and hides a new advisory, so prove a bump with dotnet restore's force-evaluate
-         switch. -->
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.15" />
+         which is why the durable event lives in PostgreSQL and catch-up can replay it. Every
+         Microsoft package here moves in lockstep on one .NET 10 patch, because an advisory (NU1902,
+         NU1903) fails the restore under TreatWarningsAsErrors: 10.0.11 pulled
+         Microsoft.AspNetCore.SignalR.Common 10.0.11 (GHSA-334f-vvp4-7g6p), GHSA-wr8v-9x5q-ggcm
+         names this package up to 10.0.14, and GHSA-47j5-f64q-w7xc names the Identity packages up to
+         10.0.15. 10.0.16 carries all three fixes; Identity 10.0.16 needs EF Core 10.0.16, so EF Core
+         moves with it. A no-op restore replays its old audit and hides a new advisory, so prove a
+         bump with dotnet restore's force-evaluate switch. -->
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.16" />
     <!-- MIT-licensed, Microsoft-published. The SignalR client, referenced only by the integration
          test project, so the real WebSocket path is exercised over a real network rather than
          through TestServer internals or a mocked hub context. -->
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.11" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.11" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
     <!-- MIT-licensed, Microsoft-published. The generic host the Microsoft.NET.Sdk.Worker template
          requires, used by TB.Gym.Worker for BackgroundService, configuration and JSON console
          logging. Pinned to the same .NET 10 patch as every other Microsoft package here. It is the
          only dependency Phase 6B-1 added. -->
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.11" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageVersion Include="MSTest" Version="4.0.2" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageVersion Include="Npgsql" Version="10.0.3" />
