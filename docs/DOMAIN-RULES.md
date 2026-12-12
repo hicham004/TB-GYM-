@@ -1743,7 +1743,9 @@ T12a every read shows records by `StrengthRecords` v2, old workouts included; a 
 shows. The finish summary of the workout
 that completes a program carries the same facts. Another client's or workspace's program, a cancelled
 one, one still running and one the coach keeps back (TRN-031) answer 404; a closed plan answers with its
-reason and no facts; a former client is refused at the workspace (ADR 0027).
+reason and no facts; a former client is refused at the workspace (ADR 0027). Since the trainee fix plan's CX22a the
+end's read (`GET /api/training/me/programs/{programId}/end`, TRN-050) stands beside these facts and shares their sense of
+finished.
 
 **TRN-031** Can see finished programs (critique B19, the partner's note of 2026-10-31). A coach protects
 what they wrote by deciding whether a client keeps seeing the programs that finished: one choice per
@@ -1975,6 +1977,12 @@ words, which each card it holds back repeats without the link (L206), else that 
 finished program that still holds its days is said as finished on the plan card and on each card it holds back (L207).
 Since CX20b7 a card no longer lists week 1 or prints the house's words: "See week 1" ("See the week" on a start-here card)
 opens the program's page (TRN-046), which holds both (L226).
+Since CX22a (TRN-051, the lead's call L280) each entry of the trainee's read carries `lastRun`: the caller's newest start
+of it whose program is finished in TRN-030's sense and holds a finished workout, with its program, its start day and the
+day its last finished workout was done (TRN-035); a stopped or cancelled start, and one nothing was done in, is no run.
+Each max carries `lastRunValue`, the working max in use that run ended with for the lift (STR-014), in the program's unit;
+null with no run, for a lift it did not read and in another unit. The program's page (TRN-046) carries both, from the
+same builder, and `timesStarted` still counts every start.
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a
@@ -2169,6 +2177,8 @@ its program where they say "Your own workout" of any other, and its actions stay
 is headed "Day A done." for a starter's session (the summary's `starterLetter`), and under the starting line says the
 summary's `next`, "Next: Saturday · Day B", the day in Today's words ("Today" on the same day) and a program's session
 by its name, after "Back at it. That's what counts." when `cameBack` holds; a coach's client's finish says neither.
+The starter has no dated end: it ends when every session of the follow's version holds a finished workout of it (the
+coachless plan's R14), and since CX22a the finish that does the last one says so with the end's facts (TRN-050).
 
 **TRN-039** Placing a starter's sessions on a trainee's house weeks (`StarterWeek` 2.0, the trainee fix plan's CX14a1;
 1.0, CX13a2's, placed week 1 alone, the same way). A pure, named and versioned rule in Training (`Key` "StarterWeek",
@@ -2399,6 +2409,40 @@ the one showing. An answer to `ProOn` holds for that plan only; the program answ
 either of Free's answers holds every Free offer for 28 house days (`QuietDays`: the answer's day and the 27 after it). An
 answer belongs to the profile `ClientProfiles.CurrentFor` finds, so a trainee who comes back is offered again. It holds
 ids and a day, no words, and reaches no log, notice, email or staff screen.
+
+**TRN-050** A program's end (`ProgramProgress` v1, the trainee fix plan's CX22a; the coachless plan's 3.5 and R14; the
+lead's calls L279 to L284). `ProgramProgress` v1 reads one run's finished workouts (a block's by `MesocycleId`, a follow's
+by `StarterFollowId`). A line is `StrengthRecords`' line (one lift in one unit, or with no weight; kg and lb are never
+compared); a workout's mark on it is its strongest set there in `StrengthRecords` v2's order (`SetStrength` v1, then the
+heavier load; with no weight the most reps). A line's workouts stand by the day done (TRN-035), then the finish, then the
+id, and only a line two workouts hold is given: its first and last marks, its best (the earliest on a tie, sent only when
+above both, L279) and `stronger` when the last stands above the first (a tie is not). Lines come in the order the run
+first met them; the headline (L281) is the first stronger line whose last workout is the run's last, else the first
+stronger line, else none. A lighter last is given as it is and never ranked. `WorkoutRecordsReader.ReadProgressAsync`
+reads the marks in two tagged commands whatever the run's length, a corrected set or a removed workout as it stands now.
+The end's facts (`ProgramEndView`): the kind (`Program` or `Starter`), the id, the name and the house's today; the
+version's weeks; the sessions and those done (a block's completed, a follow's holding a finished workout of it); the
+first and last finished workouts' days and the house weeks from one to the other, both counted (L282; null with none);
+the lines, each lift named as the line's last workout holds it; `again`, the entry the run came from while it is on the
+shelf (a block's start row's; the follow's while still Start here) and no run of it is under way or to begin; `next`, a
+block's run's next place offered and not yet held by a start of theirs that is not cancelled, or after the starter the
+program `HouseProgramRules.AfterStarter` names (TRN-047). Links carry no date or refusal. Two reads write nothing and
+answer 200 `ProgramEndResult`: `GET /api/training/me/programs/{programId}/end` for a finished program (TRN-030, not kept
+back, TRN-031) and `GET /api/training/me/starter/{followId}/end` for a follow, live or ended, whose every session is
+done. They answer 401 signed out; 403 for staff and a released trainee (ADR 0027); 404 with no body outside the house,
+for a coach's client, a trainee Max coaches today (L283), another trainee's program or follow, a program running, to
+begin, cancelled or stopped, and a follow not done; with Training closed 200 with the reason and no end. For the same
+trainees the finish that completes a house program's block (beside `finishedProgram`) and the finish of a coach's
+workout that does a live follow's last session carry the same facts as `programEnd`; a session removed and done again
+ends the starter again; any other finish and the past workout's read carry none. A block left open under a cancelled
+plan follows TRN-030 (L284). Reference cases: `CX22ProgramProgressDomainTests`.
+
+**TRN-051** Running a program again (the trainee fix plan's CX22a, the lead's call L278). It is the ordinary Start
+(TRN-034) or follow (TRN-038): a new block or follow from week 1 at the latest published version, its maxes picked as
+any Start picks them (STR-009, STR-014), while the earlier run's block, workouts, sets and maxes stay as they were. TB
+Gym raises no weight, max or guide by itself. So that a screen can say what heavier means, the trainee's shelf says each
+entry's last run (`lastRun`) and the max that run used for each lift (`lastRunValue`, TRN-034); a stopped or cancelled
+start, and one nothing was done in, is no run.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

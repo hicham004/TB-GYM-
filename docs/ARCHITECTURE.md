@@ -610,6 +610,11 @@ composes the read (`/api/training/me/offers`) from the plan Infrastructure reads
 only when the rule can use it, in tagged queries; the write is `.../{kind}/{subjectId}/not-interested`. Neither reads
 another module's tables, and neither raises a notice. The routines read adds one grouped, tagged query
 (`WorkoutRecordsReader.ReadBestsAsync`) for each routine's best.
+A program's end (CX22a, TRN-050 and TRN-051) is Training's pure rule `ProgramProgress` v1 over the marks
+`WorkoutRecordsReader.ReadProgressAsync` reads for one run's finished workouts, in two tagged commands whatever the run's
+length (`program-progress`, `program-progress-names`). `TrainingApplicationService.ProgramEnd.cs` composes the two reads
+(`/api/training/me/programs/{programId}/end`, `/api/training/me/starter/{followId}/end`) and the finish's `programEnd`,
+each only for an end, and the shelf's `lastRun` in two tagged queries; nothing reads another module's tables or writes.
 
 Closing an account (CLI-027, notes plan N9e) is Identity's route, record (`identity."AccountClosures"`) and port
 (`IAccountClosureService`), composed by `AccountClosureService` in Infrastructure, because it reaches every module that

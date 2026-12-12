@@ -424,6 +424,57 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(1L, await CX11aLiveFollowsOfAsync(talia.ProfileId));
     }
 
+    // ---------- 7. following again leaves the round before as it was (trainee plan CX22a, TRN-051) ----------
+
+    [TestMethod]
+    public async Task CX11aCX22aFollowingAgainLeavesTheFinishedFollowsWorkoutsAndSetsAsTheyWere()
+    {
+        var today = N9b1FStartAtMidday();
+        using var setup = await CX11a2HouseAsync("cx22-again");
+        using var talia = await N9a1TraineeAsync(setup.House.TenantId, "cx11a-cx22-again-talia@example.test", "Talia", "Wexford", address: "10.22.13.1");
+        var follow = await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, today, Guid.NewGuid());
+        foreach (var session in await CX11a2SessionsAsync(setup.Starter.Id))
+        {
+            await CX11a2DoneAsync(talia.Client, await CX11a2StartedAsync(talia.Client, session));
+        }
+
+        var before = await CX11aCX22aRoundAsync(follow.FollowId);
+        Assert.AreEqual(4, before.Split(' ').Select(item => item.Split(':')[0]).Distinct().Count(), "Four workouts of the round.");
+
+        // Followed again the next day: a new follow from week 1; the round before keeps its workouts and sets untouched.
+        N9b1FSetHouseDay(today.AddDays(1));
+        var again = await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, today.AddDays(1), Guid.NewGuid());
+        Assert.AreNotEqual(follow.FollowId, again.FollowId);
+        Assert.AreEqual(before, await CX11aCX22aRoundAsync(follow.FollowId));
+        Assert.AreEqual(string.Empty, await CX11aCX22aRoundAsync(again.FollowId));
+    }
+
+    /// <summary>
+    /// A follow's workouts and their sets as stored, each with its row version: "workout:status:day:set:reps:load:version",
+    /// in a fixed order; empty with none.
+    /// </summary>
+    private async Task<string> CX11aCX22aRoundAsync(Guid followId)
+    {
+        await using var connection = new NpgsqlConnection(RequiredDatabaseConnection);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT coalesce(string_agg(
+                concat_ws(':', workout."Id", workout."Status", workout."StartedOn", workout.xmin::text, exercise.xmin::text,
+                    logged."Id", logged."ActualRepetitions", logged."ActualLoad", logged."IsCompleted", logged.xmin::text),
+                ' ' ORDER BY workout."Id", exercise."Position", logged."Position"), '')
+            FROM training."WorkoutExecutions" workout
+            JOIN training."WorkoutExercisePerformances" exercise
+                ON exercise."TenantId" = workout."TenantId" AND exercise."WorkoutExecutionId" = workout."Id"
+            JOIN training."WorkoutSetPerformances" logged
+                ON logged."TenantId" = exercise."TenantId" AND logged."WorkoutExercisePerformanceId" = exercise."Id"
+            WHERE workout."StarterFollowId" = @id
+            """;
+        command.Parameters.AddWithValue("id", followId);
+        return (string)(await command.ExecuteScalarAsync())!;
+    }
+
     // ---------- helpers ----------
 
     /// <summary>The house of N9c3 with a gym's and a home starter offered, each a one-week program of rows by weight.</summary>

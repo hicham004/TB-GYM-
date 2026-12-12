@@ -204,13 +204,16 @@ internal sealed partial class TrainingApplicationService
     /// What comes next at a trainee's finish (CX14a item 7), on a program's or one's own finish route: a coach's workout's
     /// starter letter, whether the session came back (done later than placed or planned, or carried from an earlier house
     /// week; never for a workout of one's own), and the next session by whose week it is (a program covering today first,
-    /// then the starter; a logger none). Anyone else's finish, and the past workout's read, keep them null.
+    /// then the starter; a logger none). Anyone else's finish, and the past workout's read, keep them null. Since CX22a
+    /// (TRN-050) the finish that completes a program (<paramref name="completedProgram"/>), or a coach's workout of a live
+    /// follow once every session of it is done, carries the end's facts for a trainee whom nobody coaches: asked only then.
     /// </summary>
     private async Task<WorkoutFinishSummaryView> WithWhatComesNextAsync(
         WorkoutFinishSummaryView summary,
         WorkoutExecution execution,
         RecordReader reader,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TrainingMesocycle? completedProgram = null)
     {
         var client = reader.Client;
         var trainee = await TraineeTodayAsync(client, cancellationToken);
@@ -223,15 +226,24 @@ internal sealed partial class TrainingApplicationService
         var today = calendar.Today;
         string? letter = null;
         var cameBack = false;
+        StarterFollow? endedFollow = null;
         if (execution.StarterFollowId is { } followId && execution.SourceTemplateSessionId is { } sessionId)
         {
-            var input = trainee.Starter is { } live && live.Live.Follow.Id == followId
-                ? live.Input
+            var (input, follow) = trainee.Starter is { } live && live.Live.Follow.Id == followId
+                ? (live.Input, live.Live.Follow)
                 : await FollowInputAsync(followId, client, today, calendar.WeekStartsOn, cancellationToken);
             // As things stood on the day it was done (`WorkoutDay` v1), this finish set aside.
             if (input is not null && StarterWeek.ReadFinish(input with { Today = execution.StartedOn }, sessionId) is { } finish)
             {
                 (letter, cameBack) = (finish.Letter, finish.CameBack);
+            }
+
+            // CX22a (the coachless plan's R14): the starter ends by its count of sessions done, this one counted, read from
+            // what the finish already read; a follow ended meanwhile ends nothing.
+            if (input is not null && follow is { IsLive: true } &&
+                input.Sessions.All(item => input.Finishes.Any(done => done.SessionId == item.Id)))
+            {
+                endedFollow = follow;
             }
         }
         else if (execution.TrainingSessionId is not null)
@@ -245,7 +257,16 @@ internal sealed partial class TrainingApplicationService
             { Starter: { } starter } => StarterNext(starter, today),
             _ => null,
         };
-        return summary with { StarterLetter = letter, Next = next, CameBack = cameBack };
+        ProgramEndView? end = null;
+        if ((completedProgram is not null || endedFollow is not null) &&
+            await houseTiers.UncoachedTraineeAsync(client.Id, isSelfDirected: true, cancellationToken))
+        {
+            end = completedProgram is not null
+                ? await ProgramEndOfAsync(completedProgram.Id, completedProgram.Name, client.Id, today, cancellationToken)
+                : await StarterEndOfAsync(endedFollow!, client.Id, today, cancellationToken);
+        }
+
+        return summary with { StarterLetter = letter, Next = next, CameBack = cameBack, ProgramEnd = end };
     }
 
     /// <summary>The starter's session after a finish: today's if one is still to do today, else the first placed after today.</summary>
@@ -296,8 +317,11 @@ internal sealed partial class TrainingApplicationService
         return first is null ? null : new WorkoutFinishNextView(first.ScheduledDate, first.Name, null);
     }
 
-    /// <summary>`StarterWeek`'s input for a follow of the client by its id (a coach's workout's follow, live or not); null with none.</summary>
-    private async Task<StarterWeekInput?> FollowInputAsync(
+    /// <summary>
+    /// `StarterWeek`'s input for a follow of the client by its id (a coach's workout's follow, live or not), with the follow;
+    /// both null with none, the input null when its version holds no session.
+    /// </summary>
+    private async Task<(StarterWeekInput? Input, StarterFollow? Follow)> FollowInputAsync(
         Guid followId,
         ClientProfile client,
         DateOnly today,
@@ -310,13 +334,13 @@ internal sealed partial class TrainingApplicationService
             .SingleOrDefaultAsync(cancellationToken);
         if (follow is null)
         {
-            return null;
+            return (null, null);
         }
 
         var facts = await StarterFactsAsync(follow, cancellationToken);
         return facts.Sessions.Count == 0
-            ? null
-            : StarterWeekInputOf(follow, facts, today, weekStartsOn, TraineeAnswersRule.FromBits(client.TrainingDays));
+            ? (null, follow)
+            : (StarterWeekInputOf(follow, facts, today, weekStartsOn, TraineeAnswersRule.FromBits(client.TrainingDays)), follow);
     }
 
     /// <summary>The trainee's live follow of the starter, its program's name and its listing's minutes and place.</summary>

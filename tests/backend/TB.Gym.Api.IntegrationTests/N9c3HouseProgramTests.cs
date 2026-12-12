@@ -1835,6 +1835,187 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(1L, await N9c3AMaxesOfAsync(trainee.ProfileId));
     }
 
+    // ---------- 10. the last run and running again (trainee plan CX22a, TRN-051) ----------
+
+    [TestMethod]
+    public async Task N9c3ACX22aLastRunIsTheNewestStartThatReachedItsEndWithAWorkoutDone()
+    {
+        var today = N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx22-last", withCoach: true);
+        var program = await PublishProgramAsync(house.Owner, N9c3AProgram("N9c3 Last Run", 1, house.SquatId, house.RowId));
+        var listing = await N9c3AOfferedAsync(house.Owner, program.TemplateId, "Anyone");
+        using var talia = await N9a1TraineeAsync(house.TenantId, "n9c3a-cx22-last-talia@example.test", "Talia", "Wexford", address: "10.22.10.1");
+        await N9c1AskAndBookAsync(house.Space, talia);
+        await N9c3ATypedAsync(talia.Client, house.SquatId, 100m);
+        async Task<(HouseProgramLastRunView? LastRun, int TimesStarted)> ShelfAsync()
+        {
+            var entry = (await N9c3AReadAsync(talia.Client)).Programs.Single(item => item.ListingId == listing.ListingId);
+            return (entry.LastRun, entry.TimesStarted);
+        }
+
+        // Before any run: none.
+        Assert.AreEqual(((HouseProgramLastRunView?)null, 0), await ShelfAsync());
+
+        // Started and stopped the same day: no run, though Start counted it.
+        var stopped = await N9c3AStartedAsync(talia.Client, listing.ListingId, program.Id, Guid.NewGuid());
+        await CX20SStoppedAsync(talia.Client, stopped.ProgramId, (await N9c3AReadAsync(talia.Client)).Running!.Version);
+        Assert.AreEqual(((HouseProgramLastRunView?)null, 1), await ShelfAsync());
+
+        // Started again and run out with nothing done: no run.
+        await N9c3AStartedAsync(talia.Client, listing.ListingId, program.Id, Guid.NewGuid());
+        N9b1FSetHouseDay(today.AddDays(7));
+        Assert.AreEqual(((HouseProgramLastRunView?)null, 2), await ShelfAsync());
+
+        // A third start with its Lower day done: no run while it runs; past its last day, its start day and the day of its
+        // last finished workout.
+        var third = await N9c3AStartedAsync(talia.Client, listing.ListingId, program.Id, Guid.NewGuid());
+        var (lower, version) = await CX22ProgramOpenAsync(talia.Client, (await N9c3SSessionsAsync(talia.Client))[0].SessionId, (5, 70m));
+        await CX22FinishAsync(talia.Client, lower, version);
+        Assert.AreEqual(((HouseProgramLastRunView?)null, 3), await ShelfAsync());
+        N9b1FSetHouseDay(today.AddDays(14));
+        Assert.AreEqual(
+            ((HouseProgramLastRunView?)new HouseProgramLastRunView(third.ProgramId, today.AddDays(7), today.AddDays(7)), 3),
+            await ShelfAsync());
+
+        // A fourth, both its days done: the newer of the two runs, finished on its Pull day; the program's page says the same.
+        var fourth = await N9c3AStartedAsync(talia.Client, listing.ListingId, program.Id, Guid.NewGuid());
+        var sessions = await N9c3SSessionsAsync(talia.Client);
+        (lower, version) = await CX22ProgramOpenAsync(talia.Client, sessions[0].SessionId, (5, 70m));
+        await CX22FinishAsync(talia.Client, lower, version);
+        N9b1FSetHouseDay(today.AddDays(16));
+        var (pull, pullVersion) = await CX22ProgramOpenAsync(talia.Client, sessions[1].SessionId, (10, 30m));
+        Assert.IsNotNull((await CX22FinishAsync(talia.Client, pull, pullVersion)).ProgramEnd);
+        var newest = new HouseProgramLastRunView(fourth.ProgramId, today.AddDays(14), today.AddDays(16));
+        Assert.AreEqual(((HouseProgramLastRunView?)newest, 4), await ShelfAsync());
+        Assert.AreEqual(newest, (await CX20PPageAsync(talia.Client, listing.ListingId)).Program!.LastRun);
+    }
+
+    [TestMethod]
+    public async Task N9c3ACX22aEachMaxSaysWhatTheLastRunUsedBesideTheMaxAStartWouldPick()
+    {
+        var today = N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx22-value", withCoach: true);
+        var program = await PublishProgramAsync(house.Owner, N9c3AProgram("N9c3 Last Value", 1, house.SquatId, house.RowId));
+        var listing = await N9c3AOfferedAsync(house.Owner, program.TemplateId, "Anyone");
+        using var talia = await N9a1TraineeAsync(house.TenantId, "n9c3a-cx22-value-talia@example.test", "Talia", "Wexford", address: "10.22.11.1");
+        await N9c1AskAndBookAsync(house.Space, talia);
+        await N9c3ATypedAsync(talia.Client, house.SquatId, 100m);
+        async Task<HouseProgramView> EntryAsync() =>
+            (await N9c3AReadAsync(talia.Client)).Programs.Single(item => item.ListingId == listing.ListingId);
+
+        // No run: nothing it used, beside the typed max a Start would pick.
+        var squat = (await EntryAsync()).Maxes.Single();
+        Assert.AreEqual(
+            (house.SquatId, (decimal?)100m, (HouseProgramMaxSource?)HouseProgramMaxSource.Typed, (decimal?)null),
+            (squat.ExerciseId, squat.Value, squat.From, squat.LastRunValue));
+
+        // A run with its Lower day done, past its last day: the max it used. The rows are typed weights: no max.
+        await N9c3AStartedAsync(talia.Client, listing.ListingId, program.Id, Guid.NewGuid());
+        var (lower, version) = await CX22ProgramOpenAsync(talia.Client, (await N9c3SSessionsAsync(talia.Client))[0].SessionId, (5, 70m));
+        await CX22FinishAsync(talia.Client, lower, version);
+        N9b1FSetHouseDay(today.AddDays(7));
+        squat = (await EntryAsync()).Maxes.Single();
+        Assert.AreEqual((house.SquatId, (decimal?)100m, (decimal?)100m), (squat.ExerciseId, squat.Value, squat.LastRunValue));
+
+        // A max typed since: picked as typed, and what the last run used stays the old one.
+        await N9c3ATypedAsync(talia.Client, house.SquatId, 110m);
+        squat = (await EntryAsync()).Maxes.Single();
+        Assert.AreEqual(
+            ((decimal?)110m, (HouseProgramMaxSource?)HouseProgramMaxSource.Typed, (DateOnly?)today.AddDays(7), (decimal?)100m),
+            (squat.Value, squat.From, squat.On, squat.LastRunValue));
+
+        // A newer version in pounds: the last run's max was in kilograms, so it names none.
+        await PublishProgramAsync(house.Owner, CX22PoundProgram("N9c3 Last Value", house.SquatId), program, 1);
+        squat = (await EntryAsync()).Maxes.Single();
+        Assert.AreEqual((TrainingLoadUnit.Pound, (decimal?)null), (squat.Unit, squat.LastRunValue));
+    }
+
+    [TestMethod]
+    public async Task N9c3ACX22aTheSameEntryStartedAgainIsANewBlockFromWeekOneAtTheLatestVersionAndTheFirstStandsAsItWas()
+    {
+        var today = N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx22-again", withCoach: true);
+        var first = await PublishProgramAsync(house.Owner, N9c3AProgram("N9c3 Again", 1, house.SquatId, house.RowId));
+        var listing = await N9c3AOfferedAsync(house.Owner, first.TemplateId, "Anyone");
+        using var talia = await N9a1TraineeAsync(house.TenantId, "n9c3a-cx22-again-talia@example.test", "Talia", "Wexford", address: "10.22.12.1");
+        using var nour = await N9a1TraineeAsync(house.TenantId, "n9c3a-cx22-again-nour@example.test", "Nour", "Khoury", address: "10.22.12.2");
+        foreach (var trainee in new[] { talia, nour })
+        {
+            await N9c1AskAndBookAsync(house.Space, trainee);
+            await N9c3ATypedAsync(trainee.Client, house.SquatId, 100m);
+            await N9c3AStartedAsync(trainee.Client, listing.ListingId, first.Id, Guid.NewGuid());
+        }
+
+        var hers = (await N9c3AReadAsync(talia.Client)).Running!.ProgramId;
+        var (lower, version) = await CX22ProgramOpenAsync(talia.Client, (await N9c3SSessionsAsync(talia.Client))[0].SessionId, (5, 70m));
+        await CX22FinishAsync(talia.Client, lower, version);
+
+        // Past its last day, with a newer version published: her first block and its workout as they stand.
+        N9b1FSetHouseDay(today.AddDays(7));
+        var newer = await PublishProgramAsync(house.Owner, N9c3AProgram("N9c3 Again", 1, house.SquatId, house.RowId, share: 75m), first, 1);
+        var workoutUrl = $"/api/training/me/workouts/{lower}";
+        var block = JsonSerializer.Serialize(await N9c3ABlockAsync(house.House.Coach!, hers));
+        var workout = JsonSerializer.Serialize(await ReadSliceAsync<ClientWorkoutDetailResult>(talia.Client, workoutUrl));
+
+        // Started again: a new block from week 1 at the newer version, from today, its max picked as any Start picks it;
+        // the same key answers the same program.
+        var key = Guid.NewGuid();
+        var again = await N9c3AStartedAsync(talia.Client, listing.ListingId, newer.Id, key);
+        Assert.AreNotEqual(hers, again.ProgramId);
+        Assert.AreEqual((today.AddDays(7), today.AddDays(14)), (again.StartDate, again.EndDateExclusive));
+        var second = await N9c3ABlockAsync(house.House.Coach!, again.ProgramId);
+        Assert.AreEqual((newer.Id, 1, 100m), (second.SourceTemplateVersionId, second.Weeks.Min(week => week.WeekNumber), second.WorkingMaxes.Single().Value));
+        Assert.AreEqual(again, await N9c3AStartedAsync(talia.Client, listing.ListingId, newer.Id, key));
+        Assert.AreEqual((2L, 2L), (await N9c3AProgramsOfAsync(talia.ProfileId), await N9c3AStartsOfAsync(talia.ProfileId)));
+        Assert.AreEqual(2, (await N9c3AReadAsync(talia.Client)).Programs.Single().TimesStarted);
+
+        // The first block, with its maxes and dates, and its workout with its sets stand exactly as they were.
+        Assert.AreEqual(block, JsonSerializer.Serialize(await N9c3ABlockAsync(house.House.Coach!, hers)));
+        Assert.AreEqual(workout, JsonSerializer.Serialize(await ReadSliceAsync<ClientWorkoutDetailResult>(talia.Client, workoutUrl)));
+
+        // Nour starts it again twice at once under two keys: one block, the other refused by the days it holds.
+        await RefreshCsrfAsync(nour.Client);
+        var answers = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => nour.Client.PostAsJsonAsync(
+            N9c3AStartUrl(listing.ListingId),
+            new { templateVersionId = newer.Id, idempotencyKey = Guid.NewGuid() })));
+        CollectionAssert.AreEquivalent(
+            new[] { HttpStatusCode.OK, HttpStatusCode.Conflict },
+            answers.Select(item => item.StatusCode).ToArray());
+        Assert.AreEqual((2L, 2L), (await N9c3AProgramsOfAsync(nour.ProfileId), await N9c3AStartsOfAsync(nour.ProfileId)));
+    }
+
+    /// <summary>A program of one week whose Lower day squats two sets of 5 at 70 % of the max, in pounds.</summary>
+    private static object CX22PoundProgram(string name, Guid squatId) => new
+    {
+        name,
+        description = (string?)null,
+        weeks = new[]
+        {
+            new
+            {
+                label = "Week 1",
+                isPublished = true,
+                sessions = new[]
+                {
+                    new
+                    {
+                        name = "Lower",
+                        dayOffset = 0,
+                        coachNotes = (string?)null,
+                        exercises = new[]
+                        {
+                            N9c3ALift(
+                                squatId,
+                                true,
+                                N9c3ASet(1, "PercentageWorkingMax", 5, 5, percentage: 70m, unit: "Pound"),
+                                N9c3ASet(2, "PercentageWorkingMax", 5, 5, percentage: 70m, unit: "Pound")),
+                        },
+                    },
+                },
+            },
+        },
+    };
+
     // ---------- helpers ----------
 
     /// <summary>The house with its four-week Pro+ plan on sale (N9c1), and a squat and a row in its library.</summary>

@@ -226,6 +226,19 @@ public interface ITrainingApplicationService
         Guid programId,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// A finished program's end for the house's self-directed trainee whom nobody coaches (TRN-050, the trainee fix plan's
+    /// CX22a): first numbers against last and what comes next. Null outside the house, for a coach's client, a trainee Max
+    /// coaches, and a program that is not theirs, not finished, cancelled or kept back (TRN-031).
+    /// </summary>
+    Task<ProgramEndResult?> GetMyProgramEndAsync(Guid programId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The starter's end for the same trainee (TRN-050, CX22a): a follow of theirs, live or ended, whose every session holds
+    /// a finished workout of it. Null otherwise, as <see cref="GetMyProgramEndAsync"/>.
+    /// </summary>
+    Task<ProgramEndResult?> GetMyStarterEndAsync(Guid followId, CancellationToken cancellationToken);
+
     Task<ClientTrainingUpcomingView> GetUpcomingAsync(int skip, CancellationToken cancellationToken);
 
     Task<CoachWorkoutDetailResult?> GetCoachWorkoutAsync(
@@ -857,6 +870,16 @@ public sealed record HouseProgramFinishedView(
     DateOnly EndDateExclusive);
 
 /// <summary>
+/// The caller's newest run of a list entry that reached its end (TRN-034, TRN-051, the trainee fix plan's CX22a, the lead's
+/// call L280): a start of the entry whose program is finished (TRN-030's sense) and holds a finished workout.
+/// </summary>
+/// <param name="LastWorkoutOn">The house day that run's last finished workout was done (TRN-035).</param>
+public sealed record HouseProgramLastRunView(
+    Guid ProgramId,
+    DateOnly StartDate,
+    DateOnly LastWorkoutOn);
+
+/// <summary>
 /// One program on the house's list. <c>Refusal</c> is the code Start would answer today (null when it can start),
 /// <c>OpensOn</c> the day a block before it or a running program frees it, <c>LastStartDay</c> the last day it can
 /// start inside the pass that grants today. <c>Maxes</c> lists each lift that works its weight out from a max, with
@@ -872,7 +895,8 @@ public sealed record HouseProgramFinishedView(
 /// today, in the sessions' order; <c>FollowsOwnDays</c> whether those are the trainee's own chosen weekdays; and
 /// <c>DaysNeeded</c> the sessions of the latest published version's busiest week, the same for every trainee
 /// (<c>HouseProgramDays</c> 1.0, TRN-044, trainee plan CX20a6). A start-here program reads the starter's placement
-/// (<c>StarterWeek</c>, TRN-039) from the day a follow would start.
+/// (<c>StarterWeek</c>, TRN-039) from the day a follow would start. <c>LastRun</c> is the caller's newest run of the entry
+/// that reached its end (TRN-051, trainee plan CX22a), null with none; <c>TimesStarted</c> counts every start.
 /// </summary>
 public sealed record HouseProgramView(
     Guid ListingId,
@@ -901,7 +925,8 @@ public sealed record HouseProgramView(
     int? StartDays,
     IReadOnlyList<DateOnly> FirstWeekDays,
     bool FollowsOwnDays,
-    int DaysNeeded);
+    int DaysNeeded,
+    HouseProgramLastRunView? LastRun = null);
 
 /// <summary>
 /// A kind of equipment a house program needs (TRN-034, trainee plan CX16a). Training references no other module, so
@@ -937,13 +962,19 @@ public sealed record HouseProgramSampleExerciseView(
     int? RepetitionsMinimum,
     int? RepetitionsMaximum);
 
+/// <summary>A lift that works its weight out from a max, with the max a Start would pick for it.</summary>
+/// <param name="LastRunValue">
+/// The max the entry's last run (<see cref="HouseProgramView.LastRun"/>) used for the lift at its end, its working max in use,
+/// in the program's unit (TRN-051, trainee plan CX22a); null with no run, for a lift it did not read and in another unit.
+/// </param>
 public sealed record HouseProgramMaxView(
     Guid ExerciseId,
     string ExerciseName,
     TrainingLoadUnit Unit,
     decimal? Value,
     HouseProgramMaxSource? From,
-    DateOnly? On);
+    DateOnly? On,
+    decimal? LastRunValue = null);
 
 public sealed record ProgramTemplatePage(
     int Total,
@@ -2284,6 +2315,11 @@ public sealed record WorkoutVolumeView(TrainingLoadUnit Unit, decimal LoadTimesR
 /// At a trainee's finish (CX14a): the session was done on a later day than placed or planned, or carried from an earlier
 /// house week; false for a workout of one's own; null for anyone else and on the past workout's read.
 /// </param>
+/// <param name="ProgramEnd">
+/// At the finish that ends a program or the starter, for the house's self-directed trainee whom nobody coaches (TRN-050,
+/// the trainee fix plan's CX22a): the end's facts, as its read gives them; null on any other finish, for anyone else and
+/// on the past workout's read.
+/// </param>
 public sealed record WorkoutFinishSummaryView(
     int DurationSeconds,
     int CompletedSetCount,
@@ -2294,7 +2330,8 @@ public sealed record WorkoutFinishSummaryView(
     ClientProgramSummaryView? FinishedProgram = null,
     string? StarterLetter = null,
     WorkoutFinishNextView? Next = null,
-    bool? CameBack = null);
+    bool? CameBack = null,
+    ProgramEndView? ProgramEnd = null);
 
 /// <summary>The session after a finish (CX14a).</summary>
 /// <param name="Letter">The starter's session's letter; null for a program's.</param>
@@ -2341,6 +2378,85 @@ public sealed record ClientProgramSummaryView(
     int PersonalRecordCount,
     string PersonalRecordRuleKey,
     int PersonalRecordRuleVersion);
+
+/// <summary>What ended (TRN-050, the trainee fix plan's CX22a).</summary>
+public enum ProgramEndKind
+{
+    /// <summary>A program block: its last session was done, or its last day has passed.</summary>
+    Program = 1,
+
+    /// <summary>A follow of TB Gym's starter: every session of its version is done (the coachless plan's R14).</summary>
+    Starter = 2,
+}
+
+/// <summary>
+/// A program's or the starter's end as its read answers it (TRN-050, CX22a). Training closed carries its reason and no end,
+/// as the share facts answer.
+/// </summary>
+public sealed record ProgramEndResult(
+    bool IsAllowed,
+    string AccessReason,
+    ProgramEndView? End);
+
+/// <summary>
+/// The end's facts (TRN-050, the trainee fix plan's CX22a; the coachless plan's 3.5 "After" and 3.4 "Sixth session"):
+/// what ended, its counts and days, its lines by `ProgramProgress` v1, and what comes next from the shelf. Every day is the
+/// house's.
+/// </summary>
+/// <param name="Id">The program's id, or the follow's.</param>
+/// <param name="Today">The house's day.</param>
+/// <param name="WeekCount">The weeks of the version it ran.</param>
+/// <param name="DoneCount">
+/// A program: its sessions completed. The starter: its sessions holding a finished workout of the follow.
+/// </param>
+/// <param name="FirstWorkoutOn">The day the run's first finished workout was done (TRN-035); null with none.</param>
+/// <param name="LastWorkoutOn">The day its last finished workout was done; null with none.</param>
+/// <param name="WeeksTaken">
+/// House weeks by the house's first weekday, from the week holding the first finished workout to the week holding the last,
+/// both counted (the lead's call L282); null with none.
+/// </param>
+/// <param name="Lines">The run's lines in the order it first met them; empty when no lift was done twice.</param>
+/// <param name="Again">The entry it came from, to run again; null when it cannot be read from the shelf.</param>
+/// <param name="Next">The program that comes after it on the shelf; null with none.</param>
+public sealed record ProgramEndView(
+    ProgramEndKind Kind,
+    Guid Id,
+    string Name,
+    DateOnly Today,
+    int WeekCount,
+    int SessionCount,
+    int DoneCount,
+    DateOnly? FirstWorkoutOn,
+    DateOnly? LastWorkoutOn,
+    int? WeeksTaken,
+    IReadOnlyList<ProgramProgressLineView> Lines,
+    ProgramEndLinkView? Again,
+    ProgramEndLinkView? Next,
+    string ProgressRuleKey,
+    int ProgressRuleVersion);
+
+/// <summary>
+/// One lift's first numbers against its last in a run (`ProgramProgress` v1): <c>Best</c> only when it is stronger than both
+/// (the lead's call L279), <c>Stronger</c> when the last stands above the first, <c>Headline</c> on the one line a finish
+/// says (L281). Said, never marked (ADR 0043).
+/// </summary>
+/// <param name="ExerciseName">The lift as the line's last workout names it.</param>
+/// <param name="Unit">The line's unit; null on a line with no weight.</param>
+public sealed record ProgramProgressLineView(
+    Guid ExerciseId,
+    string ExerciseName,
+    TrainingLoadUnit? Unit,
+    ProgramProgressMarkView First,
+    ProgramProgressMarkView Last,
+    ProgramProgressMarkView? Best,
+    bool Stronger,
+    bool Headline);
+
+/// <summary>A workout's strongest set on a line, and the house day it was done; <c>Load</c> null with no weight.</summary>
+public sealed record ProgramProgressMarkView(DateOnly On, int Repetitions, decimal? Load);
+
+/// <summary>A program on the shelf an end points to: no date and no refusal, which are the shelf's and the page's to say.</summary>
+public sealed record ProgramEndLinkView(Guid ListingId, string Name);
 
 public sealed record WorkoutExecutionView(
     Guid Id,

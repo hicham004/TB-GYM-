@@ -252,13 +252,16 @@ internal sealed partial class TrainingApplicationService
         // SUB-022 (trainee plan CX20a1): the days the shortest Pro option on sale leaves, said on every tier, so Free's
         // card says them before paying and a card under a plan keeps its last day to start.
         var shortest = await HouseProgramPlans.ShortestOnSaleAsync(dbContext, cancellationToken);
+        // TRN-051 (trainee plan CX22a): the caller's last run of each entry that reached its end, and its maxes.
+        var lastRuns = await ShelfLastRunsAsync(client.Id, today, cancellationToken);
 
         // TRN-034 (trainee plan CX19a): the shelf's one order, the start-here programs first.
         var views = shown
             .Select(listing => ShelfItem(
                 listing,
                 versions[listing.TemplateId],
-                new ShelfFacts(access.IsAllowed, pass, facts, kinds, shortest, today, OwnDaysOf(client), calendar.WeekStartsOn)))
+                new ShelfFacts(
+                    access.IsAllowed, pass, facts, kinds, shortest, today, OwnDaysOf(client), calendar.WeekStartsOn, lastRuns)))
             .ToDictionary(view => view.ListingId);
         var programs = HouseProgramRules.OrderShelf(shown.Select(listing => ShelfEntry(listing, versions[listing.TemplateId], null)))
             .Select(entry => views[entry.ListingId])
@@ -303,12 +306,18 @@ internal sealed partial class TrainingApplicationService
     /// <summary>
     /// One program as the shelf reads it (TRN-034): the one builder the shelf and a program's page both call (TRN-043,
     /// trainee plan CX20a5), so <c>canStart</c>, <c>refusal</c>, <c>opensOn</c>, <c>lastStartDay</c>, <c>startDays</c>,
-    /// <c>maxes</c>, <c>equipment</c>, <c>timesStarted</c> and <c>description</c> cannot differ between them.
+    /// <c>maxes</c>, <c>equipment</c>, <c>timesStarted</c> and <c>description</c> cannot differ between them. Since CX22a
+    /// <c>lastRun</c> and each max's <c>lastRunValue</c> too (TRN-051): what the last run used, beside the max a Start would
+    /// pick, which does not change.
     /// </summary>
     private static HouseProgramView ShelfItem(HouseProgramListing listing, ProgramTemplateVersion version, ShelfFacts shelf)
     {
         var verdict = Evaluate(listing, version, null, shelf.TrainingOpen, shelf.Pass, shelf.Facts, shelf.Today);
         var days = ProgramDaysOf(listing, version, shelf);
+        var lastRun = shelf.LastRuns.GetValueOrDefault(listing.Id);
+        IReadOnlyList<HouseProgramMaxView> maxes = lastRun is null
+            ? verdict.Maxes
+            : [.. verdict.Maxes.Select(max => max with { LastRunValue = lastRun.ValueFor(max.ExerciseId, max.Unit) })];
         return new HouseProgramView(
             listing.Id,
             listing.TemplateId,
@@ -327,7 +336,7 @@ internal sealed partial class TrainingApplicationService
             version.Weeks.Count,
             verdict.Unit,
             SampleWeek(version),
-            verdict.Maxes,
+            maxes,
             EquipmentOf(version, shelf.Kinds),
             verdict.Code is null,
             verdict.Code,
@@ -337,7 +346,8 @@ internal sealed partial class TrainingApplicationService
             StartDaysOf(listing, version, shelf.Shortest),
             days.FirstWeek,
             days.Follows,
-            days.Needed);
+            days.Needed,
+            lastRun?.Run);
     }
 
     /// <summary>The weekdays a trainee chose (CLI-032), Monday first; none for a count of days alone, "Not sure yet" or no answer.</summary>
@@ -1564,7 +1574,8 @@ internal sealed partial class TrainingApplicationService
 
     /// <summary>
     /// What the shelf's builder reads beside a listing and its version: the same for every program of one read, the
-    /// trainee's chosen weekdays and the house's week start among them (TRN-044).
+    /// trainee's chosen weekdays and the house's week start among them (TRN-044), and since CX22a the caller's last run of
+    /// each entry by its id (TRN-051).
     /// </summary>
     private sealed record ShelfFacts(
         bool TrainingOpen,
@@ -1574,5 +1585,6 @@ internal sealed partial class TrainingApplicationService
         HouseProgramPlans.ShortestPlan? Shortest,
         DateOnly Today,
         IReadOnlyList<DayOfWeek> OwnDays,
-        DayOfWeek WeekStartsOn);
+        DayOfWeek WeekStartsOn,
+        IReadOnlyDictionary<Guid, ShelfLastRun> LastRuns);
 }

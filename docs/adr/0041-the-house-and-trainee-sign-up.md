@@ -201,6 +201,10 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   program's own days counted from today, as it did, with the shelf only saying which days those are and no "Change".
   The block's dates do not move, so no coverage, overlap or money rule changes, and a later change of days moves no
   started block (L177): moving sessions not started is rescheduling, with its own checks (TRN-011).
+- Running a program again is the ordinary Start or follow (12 Dec 2026, the trainee fix plan's CX22a, the lead's call
+  L278, TRN-051): a new block or follow from week 1 at the latest published version, its maxes picked as any Start picks
+  them, the earlier run left as it was; TB Gym raises no weight, max or guide by itself. A program's end (TRN-050) is two
+  reads and a field of the finish for the house's trainees nobody coaches, and writes nothing.
 
 ## Migration and recovery
 

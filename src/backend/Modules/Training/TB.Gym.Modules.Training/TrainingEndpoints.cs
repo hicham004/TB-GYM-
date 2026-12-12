@@ -905,6 +905,32 @@ public static class TrainingEndpoints
         .Produces<ClientProgramSummaryResult>()
         .Produces(StatusCodes.Status404NotFound);
 
+        // A program's and the starter's end (TRN-050, trainee plan CX22a): the house's self-directed trainee whom nobody
+        // coaches reads first numbers against last and what comes next; not found for anyone else. Nothing is written.
+        client.MapGet("/programs/{programId:guid}/end", async (
+            Guid programId,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await service.GetMyProgramEndAsync(programId, cancellationToken);
+            return result is null ? Results.NotFound() : Results.Ok(result);
+        })
+        .WithName("GetMyProgramEnd")
+        .Produces<ProgramEndResult>()
+        .Produces(StatusCodes.Status404NotFound);
+
+        client.MapGet("/starter/{followId:guid}/end", async (
+            Guid followId,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await service.GetMyStarterEndAsync(followId, cancellationToken);
+            return result is null ? Results.NotFound() : Results.Ok(result);
+        })
+        .WithName("GetMyStarterEnd")
+        .Produces<ProgramEndResult>()
+        .Produces(StatusCodes.Status404NotFound);
+
         client.MapPost("/sessions/{sessionId:guid}/start", async (
             Guid sessionId,
             HttpContext context,

@@ -595,7 +595,11 @@ internal sealed partial class TrainingApplicationService
             // What comes next is the finish's alone, for a trainee of the house (CX14a); the past workout's read shares
             // the summary without it.
             var summary = await WithWhatComesNextAsync(
-                await BuildFinishSummaryAsync(execution, reader!, cancellationToken), execution, reader!, cancellationToken);
+                await BuildFinishSummaryAsync(execution, reader!, cancellationToken),
+                execution,
+                reader!,
+                cancellationToken,
+                mesocycleCompleted ? mesocycle : null);
             if (mesocycleCompleted)
             {
                 summary = summary with

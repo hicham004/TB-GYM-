@@ -51,10 +51,11 @@ internal sealed partial class TrainingApplicationService
         var kinds = await EquipmentKindsAsync([version], cancellationToken);
         var shortest = await HouseProgramPlans.ShortestOnSaleAsync(dbContext, cancellationToken);
         var weekStartsOn = (await CalendarAsync(cancellationToken)).WeekStartsOn;
+        var lastRuns = await ShelfLastRunsAsync(client.Id, today, cancellationToken);
         var program = ShelfItem(
             listing,
             version,
-            new ShelfFacts(true, pass, facts, kinds, shortest, today, OwnDaysOf(client), weekStartsOn));
+            new ShelfFacts(true, pass, facts, kinds, shortest, today, OwnDaysOf(client), weekStartsOn, lastRuns));
         var standing = await ShelfStandingAsync(pass, facts, today, cancellationToken);
 
         // Week 1 of the version on offer now, by place, every move as the page before a session reads it, set-based.

@@ -27,6 +27,23 @@ internal static class WorkoutRecordsReader
 
     internal const string BestsTag = "Workout records: a client's best weighted sets of some lifts";
 
+    /// <summary>The tag of a run's grouped counted sets, workout by workout (`ProgramProgress` v1, CX22a).</summary>
+    internal const string ProgressTag = "program-progress";
+
+    /// <summary>The tag of each lift's place and name in a run's workouts (CX22a).</summary>
+    internal const string ProgressNamesTag = "program-progress-names";
+
+    /// <summary>
+    /// A run's rows for `ProgramProgress` v1 (TRN-050), and each lift's name in each of its workouts, as the workout holds it
+    /// (<c>ActualExerciseName</c> of the lift's first exercise there).
+    /// </summary>
+    internal sealed record ProgressRead(
+        IReadOnlyList<ProgramProgressRow> Rows,
+        IReadOnlyDictionary<(Guid WorkoutId, Guid ExerciseId), string> Names)
+    {
+        internal static readonly ProgressRead None = new([], new Dictionary<(Guid, Guid), string>());
+    }
+
     /// <summary>
     /// One lift's best weighted set (TRN-036, TRN-019): the strongest by `SetStrength` 1, the heavier on a tie, in the unit
     /// of its most recently finished counted set.
@@ -307,6 +324,69 @@ internal static class WorkoutRecordsReader
         }
 
         return bests;
+    }
+
+    /// <summary>
+    /// The rows `ProgramProgress` v1 reads for one run (TRN-050, the trainee fix plan's CX22a): over the sets the rule counts in
+    /// <paramref name="workoutIds"/> (a program block's or a follow's finished workouts), each workout's heaviest load at each
+    /// lift, unit and rep count (a set with no weight one row for each rep count) with the day the workout was done and its
+    /// finish, in one grouped command; and each of those lifts' places and names in those workouts in one more. Two commands
+    /// whatever the run's length, none for no workout; a set corrected or a workout removed since is read as it stands now.
+    /// </summary>
+    internal static async Task<ProgressRead> ReadProgressAsync(
+        GymDbContext dbContext,
+        IReadOnlyCollection<Guid> workoutIds,
+        CancellationToken cancellationToken)
+    {
+        if (workoutIds.Count == 0)
+        {
+            return ProgressRead.None;
+        }
+
+        var ids = workoutIds.Distinct().ToArray();
+        var grouped = await CountedSets(dbContext)
+            .Where(item => ids.Contains(item.WorkoutId))
+            .GroupBy(item => new
+            {
+                item.WorkoutId, item.StartedOn, item.CompletedAtUtc, item.ExerciseId, item.Weighted, item.Unit, item.Repetitions,
+            })
+            .Select(best => new
+            {
+                best.Key.WorkoutId,
+                best.Key.StartedOn,
+                best.Key.CompletedAtUtc,
+                best.Key.ExerciseId,
+                best.Key.Weighted,
+                best.Key.Unit,
+                best.Key.Repetitions,
+                Load = best.Max(item => item.Load),
+            })
+            .TagWith(ProgressTag)
+            .ToListAsync(cancellationToken);
+        var exerciseIds = grouped.Select(item => item.ExerciseId).Distinct().ToArray();
+        var exercises = await dbContext.WorkoutExercisePerformances.AsNoTracking()
+            .Where(item => ids.Contains(item.WorkoutExecutionId) && exerciseIds.Contains(item.ActualExerciseId))
+            .Select(item => new { item.WorkoutExecutionId, item.ActualExerciseId, item.Position, item.Id, item.ActualExerciseName })
+            .TagWith(ProgressNamesTag)
+            .ToListAsync(cancellationToken);
+        var firstPlaces = exercises
+            .GroupBy(item => (item.WorkoutExecutionId, item.ActualExerciseId))
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderBy(item => item.Position).ThenBy(item => item.Id).First());
+        var rows = grouped
+            .Select(item => new ProgramProgressRow(
+                item.WorkoutId,
+                item.StartedOn,
+                item.CompletedAtUtc,
+                firstPlaces.TryGetValue((item.WorkoutId, item.ExerciseId), out var place) ? place.Position : int.MaxValue,
+                item.Weighted
+                    ? new RecordRow(new RecordLine(item.ExerciseId, item.Unit!.Value), item.Repetitions, item.Load!.Value)
+                    : new RecordRow(new RecordLine(item.ExerciseId, null), item.Repetitions, null)))
+            .ToArray();
+        return new ProgressRead(
+            rows,
+            firstPlaces.ToDictionary(item => (item.Key.WorkoutExecutionId, item.Key.ActualExerciseId), item => item.Value.ActualExerciseName));
     }
 
     /// <summary>A grouped read's row: the heaviest load at one rep count of one lift, in one workout or over many.</summary>

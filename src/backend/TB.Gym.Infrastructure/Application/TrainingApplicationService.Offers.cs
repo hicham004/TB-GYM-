@@ -191,12 +191,8 @@ internal sealed partial class TrainingApplicationService
         }
 
         var (shown, versions) = await ShownListingsAsync(null, cancellationToken);
-        // The shelf's one order (TRN-034); a listing marked Start here whose newer version needs a max is out of the
-        // starter's slot yet cannot be started either (Start refuses it by its mark), so it is never the program offered.
-        var marked = shown.Where(item => item.StartsHere).Select(item => item.Id).ToHashSet();
-        var shelf = HouseProgramRules.OrderShelf(shown.Select(item => ShelfEntry(item, versions[item.TemplateId], null)))
-            .Select(entry => marked.Contains(entry.ListingId) ? entry with { StartsHere = true } : entry)
-            .ToArray();
+        // The shelf's one order (TRN-034), shared with the starter's end (CX22a) so both name the same program.
+        var shelf = AfterStarterShelf(shown, versions);
         var after = HouseProgramRules.AfterStarter(shelf, live?.Place);
         var next = TraineeOfferRule.Next(new TraineeOfferFacts(
             today,
