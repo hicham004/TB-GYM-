@@ -2182,8 +2182,10 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(textOf(query(host, '[data-routine-limit]'))).toBe(
         'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
       );
-      // CX21b2 (L270): the price in the shelf's words, with no way to pay before paying opens.
+      // CX21b2 (L270): the price in the shelf's words, with no way to pay before paying opens. It lands a turn
+      // after the limit, which a loaded machine shows.
       expect(housePlans.plans).toHaveBeenCalledTimes(1);
+      await settle(fixture);
       expect(textOf(query(host, '[data-price-line]'))).toBe(
         'With Pro · USD 10 for 5 weeks · paying opens soon',
       );
