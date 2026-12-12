@@ -181,8 +181,9 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   coverage, overlap or money rule moves, Start refuses the starter, a follow never blocks a paying trainee's program,
   and it outlives Free's yearly renewal. A trigger keeps follows in the house. Since CX11a2 the starter's sessions run
   as coach's workouts, read with their guide, and a follow whose every session is done may be followed again. Try Day A
-  (the coachless plan's R15, once a program whatever became of it) is built on the server and waits for Q7's button
-  (CX20). Since CX11a3 a follow keeps its paused house weeks and moved sessions as dates alone, beside it, its first day
+  (the coachless plan's R15, once a program whatever became of it) is built on the server; since the owner's Q7 (a) of
+  10 Dec 2026, CX20b8 offers it on Free from a program's page, a paid card and the first run's reveal (TRN-038).
+  Since CX11a3 a follow keeps its paused house weeks and moved sessions as dates alone, beside it, its first day
   moves until a session is begun, and the starter and each of its sessions are read before a start; none of them is a
   date operation of a mesocycle or dates a workout.
 - The health self-check (the coachless plan's default 16 and R21; the trainee fix plan's CX15, CLI-031) opens once built

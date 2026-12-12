@@ -152,8 +152,11 @@ web container after changing any of the three. Write the privacy note yourself; 
   the test copy; a sheet of links alone needs no photos setup and loads on either.
 - **The house's programs** (TRN-034): as the house's Coach, offer each published program from Programs ("Offer a
   program") with its facts: whom it suits, what it promises, its level and where it is done (the first run matches
-  people by these two; a program with either not set is listed but never matched), minutes a session and the
-  order trainees read. Before sign-up opens, mark the starter Start here at a gym and its home version Start here at home (the
+  people by these two; a program with either not set is listed but never matched), minutes a session, the
+  order trainees read and "What trainees read about it" (TRN-042, the trainee fix plan's CX20b9: empty, a program's
+  page shows no words from TB Gym's coach; the template's description stays the team's). Programs and Plans you sell warn
+  while the shortest Pro option on sale leaves seven days or fewer to start an offered program (SUB-022): sell Pro at
+  least a week longer than the longest program, as below. Before sign-up opens, mark the starter Start here at a gym and its home version Start here at home (the
   trainee fix plan's CX19b and CX13d, CX10b's step 5): one a place, for people new to the gym, with weights picked by
   feel. With none, no trainee gets the first run, and `/train` promises a first week nobody gets.
 - **TB Gym's coach card** (CLI-026, the trainee fix plan's CX19c, CX10b's step 6): only once the coach has agreed in
@@ -196,7 +199,10 @@ and pages take 4-15 seconds instead of about one.
    `.\scripts\test-copy-demo.ps1 -DatabaseUrl '<External Database URL>'` (tb-gym-test-db > Connect >
    External). It replaces whatever the copy held, and prints the sign-in emails and their password.
    TB Gym's own space comes with its sign-up closed and no platform admin: grant one with
-   `bash /app/start.sh platform-admin grant <email>` only for someone who runs the copy.
+   `bash /app/start.sh platform-admin grant <email>` only for someone who runs the copy. Its trainees, coach card,
+   prices, maxes and numbers are samples (the trainee fix plan's T24a and CX46a), none a real person or price: show
+   them as a demo, never as TB Gym's own. The demo command refuses outside Development, so a live server never holds
+   them.
 3. To update the copy, push to GitHub, then Manual Deploy > Deploy latest commit, and check its
    edge with `.\scripts\edge-proof.ps1 -Url <the copy's link>`. To remove it, delete the service and
    the database in Render.

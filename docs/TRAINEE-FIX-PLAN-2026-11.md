@@ -9544,24 +9544,27 @@ The architecture tests stay as they are: the rule lives in Training and reads Tr
 
 **Today.** After CX46d, phase C is built and walked, each row reported. The runner stops at this row, as at every 🚦 row (`Get-RowProblem` in `scripts/plan-runner.ps1`: a gate needs the owner), and, having built rows in that run, runs its final check (the full backend suite and Vitest) into `artifacts/plan-runner/summary.md`.
 
-**Builds.** Nothing: the owner looks, in this order.
+**Builds.** Nothing: the owner looks, in this order. Each look names the demo's person who shows it (CX46a; the lead's call L312), and a look that spends a person's state for good on that demo says so: rebuild the demo to see it again.
 
-1. After 09:00 on a day that is not the house week's first, `.\scripts\demo-day.ps1`: it rebuilds the demo into `tbgym_demo` (never `tbgym`), serves the app on the laptop's addresses over HTTPS, and prints a QR code and the house's sign-ins, CX46a's new people among them, each with what they show. It starts no Worker, so a notice raised during the look waits for one.
+1. After 09:00 on a day that is not the house week's first (Monday in the demo: on that day Hiba's full ring and Rima's dinner face cannot show, and the summary says so; phase C's people hold their states on any weekday), `.\scripts\demo-day.ps1`: it rebuilds the demo into `tbgym_demo` (never `tbgym`), serves the app on the laptop's addresses over HTTPS, and prints a QR code and the house's sign-ins (`first.last@mail.example`, the demo's one password), each with what it shows. CX46a's are Marwan (a program finished, Pro again), Roula (a program's last session today), Carla (a program stopped yesterday), Ghadi (a rest day in a program), Tony (Pro cancelled, a workout left open), Jana (the bench press stuck), Zeina (Day A of Strength Base 1 tried), Rawad (the starter's last session today) and Yara (the starter finished), beside Mira (Max, Strength Base 1 from Joelle) and Wael (both of Free's limits). It starts no Worker, so a notice raised during the look waits for one.
 2. On the owner's phone (and an iPhone's Safari and a Samsung phone's Internet if at hand: every build chat checked Chromium alone):
-   - a program's page, from "See week 1" on the shelf: week 1 in full with each move's demo, one line on the later weeks, {Coach}'s words where the house wrote them, the six questions, the price with "paying opens soon" (CX20b7, CX20b8);
-   - "Try {session} free" on a person on Free (Q7 (a)): the health self-check, then Day A as a workout of one's own with the coach's sets as its guide, once per program; the demo's person who tried it reads the day they did (CX20b8);
-   - the start sheet on a person on Pro: the days line with "Change", the last day to start, "Your best lifts" with "Work it out from a recent set", "Start today"; then in the player the share of the max beside a weight (CX20b1 to CX20b3, CX20a6);
-   - a running program: "Stop this program" with its question, and a workout of one's own beside the program (CX20b4, CX20b6);
-   - the person whose plan the house cancelled with a workout open: Today, Training, Programs and the player each say it can only be finished (CX20b3 to CX20b5);
-   - Today's one offer, labelled "TB Gym offer", with "Not interested": Pro is on, after the starter, a lift that stalled (CX21b1); Free's two limits with what Pro keeps, and "Manage your exercises" (CX21b2, CX21b3);
-   - a program's end: the starter's last session finished on the phone ("{program} finished.", the first numbers against today's, {Coach}'s line), a paid program's last session, then "Program complete" on Training with "Run it again, heavier" and the next block (CX22b, CX22c).
-3. On the laptop, at 1440 px and 1024 px, as the house's Owner: the offer sheet's "What trainees read about it", the warning where the shortest Pro option leaves few days to start a program, on Programs and on Plans you sell, and the publish preview's line for an offered program (CX20b9).
-4. Section 3's Waiting for the owner lines added by phase C's rows, each with its recommendation: first that a program a trainee starts falls on the days they chose (CX20a6), and that the price block names no seller yet (CX20b8). Then the owner's own steps phase C added: the trainer partner's words for each offered program, the partner's read of the training-max paragraph, of the page's six answers and of {Coach}'s finishing line, and the lawyer's question on in-app offers (CX21a).
+   - a program's page, from "See week 1" on the shelf (Rima or Fadi, on Free): week 1 in full with "How to do it" on each move, one line on the later weeks, the six questions, the price with "paying opens soon" and "Try Day A free" (CX20b7, CX20b8). The demo uploads no clips, so no move opens a demo, and its listings hold no words for trainees, so "From Joelle" shows only once the owner types some (item 3);
+   - "Try Day A free" on Free (Q7 (a)): from Rima's or Fadi's page, the page before Day A, the health self-check, then Day A as a workout of one's own with Joelle's sets as its guide, once per program (a try started is spent); Zeina's page reads "You tried Day A on {day}." with "Open workout" (CX20b8);
+   - the start sheet under Pro (Carla, whose program was stopped yesterday): "Your days" with "Change" (Day A, started today, waits two days for Carla's own day until "Change" moves it, and a change keeps Carla's new days), the last day to start (the day after tomorrow), "Your best lifts" with "Work it out from a recent set", "Start today"; "Not now" keeps Carla as built (CX20b1, CX20b2, CX20a6). The share of the max beside a weight in the player: Sami's Day B ("Target: 5 reps · {weight} · {share}% of your {max} max", CX20b3);
+   - a running program: "Stop this program" with its question (Ghadi, on a rest day under Pro with "At the gym today anyway?" on Today; "Keep going" keeps Ghadi as built, and Carla shows a program stopped), and "Start a workout of your own" beside a program on Today's card and Training's foot (Sami) (CX20b4, CX20b6);
+   - a workout left open when its plan stopped (Tony, back on Free): Today's "Finish your workout", Training's "One workout is still open.", Programs' plan card with "Finish that workout", and the player that can only finish it, its clock counting the days in minutes (section 3); finishing it is for good (CX20b3 to CX20b5);
+   - Today's one offer, labelled "TB Gym offer", with "Not interested": Pro is on (Marwan, Carla), after the starter (Rawad, Yara), a stalled lift (Jana's bench press) (CX21b1). "Not interested" cannot be taken back on that demo, and on Free it quiets the person's offers for 28 days. Free's two limits (Wael): three routines with what Pro keeps on a finish's "Save as a routine", and seven exercises of one's own with "Manage your exercises" in the picker, where a removal is for good (CX21b2, CX21b3);
+   - a program's end: Rawad's last starter session finished on the phone ("Full Body Starter finished.", the first numbers against today's, Joelle's line), which the owner may remove from the logbook (T9b) to see again; Roula's last session, finished once a demo, with "PROGRAM COMPLETE" on its finish and "Program complete" on Training; Marwan's "Program complete" on Training with "Run it again, heavier" and the next block, the program's page with "You finished it on {day}.", and its sheet "Run Strength Base 1 again", closed with "Not now" (CX22b, CX22c);
+   - Mira on Max with a program from Joelle (no Stop, no try, Max's line on a program's page, no share of the max), and Atlas's Maya, a coach's client, for whom nothing changed.
+3. On the laptop, at 1440 px and 1024 px, as the house's Owner (Nadim), then its Coach (Joelle): on Programs, Strength Base 1's offer sheet ("Edit for trainees") with "What trainees read about it", typed and saved to read on Fadi's page under "From Joelle", then cleared again; the warning where the shortest Pro option leaves few days to start a program, shown by adding a four-week option to Pro in Plans you sell (on Strength Base 1's row and sheet, and once on Pro's card), then taking it off sale (an option is never deleted, and while it is on sale the trainees' price line names it); the publish preview's line for an offered program (in the builder, change the name so Publish opens, read the preview, "Back to editing", then "Discard changes") (CX20b9); and a trainee's page for Tony, Carla and Marwan, where the Coach reads Carla's stop as "Cancelled" and Tony's program as running (section 3).
+4. What the demo does not hold: a Max rest day, an offer answered "Not interested", a second run started, a run in the fasting month, a plan that leaves few days to start (until item 3 adds one), exercise clips, and words for trainees (until item 3 types some).
+5. Section 3's Waiting for the owner lines added by phase C's rows, each with its recommendation: first that a program a trainee starts falls on the days they chose (CX20a6), and that the price block names no seller yet (CX20b8); then CX21a's two (28 quiet days after "Not interested"; what counts as a stalled lift) and CX22c's ("Run it again, heavier" raises no weight by itself); then what the walk saw outside its rows, each recommended before the gate or in the sweep and not built: Today's bar lettering a program's sessions by the house week and the lighter last week read as the last numbers (CX46a), the reveal's "a little heavier each week" (CX46b1a), the staff's card for a stopped or plan-closed program and the player's clock (CX46b1b), and words cut at 200% text (CX20b4, CX20b5, CX20b9, CX21b3, CX46b2a, CX46b2b); then the rest (CX20b2, CX20b3, CX20b5, CX20b7 and CX20b8). Then the owner's own steps phase C added: the trainer partner's words for each offered program, the partner's read of the training-max paragraph, of the page's six answers and of {Coach}'s finishing line, and the lawyer's question on in-app offers (CX21a).
 
 **Small details.**
 
 - The owner says go, or names what to change; a change becomes a row of this plan before it is built, as at CXB.g.
-- CX46d brings this list up to date against what was built, as T24c2 did for CXB.g.
+- CX46d (2026-12-12) brought this list up to date against what was built and walked, as T24c2 did for CXB.g: each
+  look names its demo person, the looks that spend a person's state say so, and items 4 and 5 are new.
 - Phase D, paying, opens with the owner's go and Q15 (the coachless plan's section 7). It is built switched off, and no money is taken until T18, T19, CX44 and the lawyer's price block exist.
 - The chat that records the owner's answer sets this row to "Done · {date} · the owner's go", with the owner's words, and builds nothing.
 
@@ -10077,10 +10080,10 @@ Phase B's specs leave these out (registered on 4 December 2026):
   per program.
 - **CX19c · Me's who-can-see sentence naming {Coach} (the coachless plan's 3.10):** it is the lawyer's wording, and
   would include the owner's first name.
-- **CX15** · Try Day A's call to the gate and the over-45 line in its start sheet (CX20, phase C); the questions in
-  Arabic (default 15); a self-check on Max, whose coach and health consent come with CX40 and CX41.
-  The gate built by CX20b8 (2026-12-11): every door to a try leads to the session's page, whose Start asks the check;
-  a try has no over-45 line, which stays the start sheet's for a program worked out from maxes.
+- **CX15** · the questions in Arabic (default 15); a self-check on Max, whose coach and health consent come with CX40
+  and CX41. Phase C built the rest of this line: Try Day A's call to the gate (CX20b8, 2026-12-11: every door to a try
+  leads to the session's page, whose Start asks the check) and the over-45 line in the start sheet (CX20b1). A try has
+  no over-45 line: it stays the sheet's, for a program worked out from maxes.
 - **CX12** · a rest's end heard on a locked phone (no service worker, the UI plan's R7.3 line); a "−15 s" on the rest
   card, since the chip sets the length; a rest length kept on a routine on the server.
 - **CX13a · CX23a's TraineeCohorts v2:** started from (the followed starter, the logbook, a home ask), from CX11a2's
@@ -10090,7 +10093,7 @@ Phase B's specs leave these out (registered on 4 December 2026):
 - **CX13c** · the reveal's labelled line ("Twice a week is enough to start." — {Coach}, to everyone starting out).
   {Coach}'s standing lines are content not yet written, and labelled lines are CX14b's.
 - **CX13c** · "Be coached" on the first screen and "I want a coach instead" on the reveal while Max is off (default
-  20; CX40), and "Try Day A free" on a paid pick (CX20, phase C). The try built by CX20b8 (2026-12-11): the reveal's
+  20; CX40). "Try Day A free" on a paid pick, once in this line, was built by CX20b8 (2026-12-11): the reveal's
   accent button on a paid pick on Free, the free starter stepped back to an outline.
 - **CX13d · below `/train`'s first screen, "Programs by {Coach}" with the program names, and the three tiers' names
   with what each holds, without prices:** the coachless plan's 3.1 gives both "from phase A", and CX06a left them for
@@ -10101,8 +10104,6 @@ Phase B's specs leave these out (registered on 4 December 2026):
   a paused week; untouched, the week's end carries it to the next week's first chosen day.
 - **CX14b · a coach's client's session missed this week, on Today:** coaches' spaces do not change in this phase, and
   their Training shows it.
-- **CX14b · "Start a workout of your own" under a running program's hero (the coachless review's L21):** CX20's.
-  Built by CX20b6 (2026-12-11, TRN-045): on Training's foot and Today's program card.
 - **CX14d · a memory line in Today's ask slot:** the coachless plan names it with no words.
 - **CX14d · the calendar line and the install moment after the first finish (CX29).**
 - **CX42b** · renaming a finished workout from the logbook, and sharing a record from the logbook or a past workout's
@@ -10856,7 +10857,9 @@ Rows add their lines here: the row, the question, what was built, the other way,
   way: the same button under "Your exercises", and "on the Exercises page" in the limit's sentence. Recommendation: add
   both with T24's journey pass if testers look for them. No T24 pass opened the library page or added an exercise of
   one's own; at T24c2 adding is still the picker's alone (`own-exercise-offer.ts`), and the limit's sentence names no
-  page.
+  page. CX21b3 (2026-12-12) put "Manage your exercises" under the limit's sentence in the picker, a sheet that removes
+  one of one's own with the library page's question; at CX46d the library page still edits and removes with no add
+  button, and the limit's sentence still names no page.
 - **T11b · the words the row did not give.** Built: the sheet's title "Add your own exercise", its type starting at
   Strength (as the staff's sheet starts), "Adding…" and "Cancel"; in the picker "Your exercises" and "TB Gym's exercises"
   as small headings, and "None of TB Gym's exercises matches “{search}”." when only one's own match (on the library page
@@ -12149,6 +12152,11 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   at the place before, and the cancelled pass's start counts there as ended on the cancel day. The server still
   refuses a second program at once, so only the words differ. Built: nothing (a server rule of T16a, folded into CX20,
   phase C). The other way: the newest start at the place before decides. Recommendation: the other way, in CX20.
+  CX20a1 (2026-12-11, `HouseProgramStart` 1.1, L150) built the other way: CX46b1b's run of `journey-plan-cancelled`
+  read, after the rebuy and the new start, "Strength Base 2: comes after Strength Base 1. It opens on Sat 9 Jan
+  2027.", the day after the new run ends (`artifacts/trainee-plan/CX46b1b/stills/old-two/j7-66-programs-running-again-2.png`),
+  and journey 3 (`journey-stop-and-own-beside`) pins that line after a Stop and a new start. That spec still records
+  the line after the rebuy as a note, not a check.
 - **T24b2 · a closed account's mailbox may take a second place the same week.** Seen by reading, not walked (it
   costs a place): the week's "one mailbox, one place" check (T2a, `TraineeSignUpService.MailboxHasPlaceAsync`)
   compares the addresses of the week's accounts, and closing an account erases its address (CLI-027), so the same
@@ -12245,7 +12253,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   the kit draws it; its message and buttons wrap and stack inside the screen. The other way: a smaller title, or the
   close button on its own line, at large text sizes, for every dialog. Recommendation: one kit fix in a later row (or
   the walk, CX46c), checked on a coach's dialogs too. To see it: the mocked still
-  `artifacts/trainee-plan/CX20b4/mocked/cx20b4-stop-360-200-dark-dialog.png`.
+  `artifacts/trainee-plan/CX20b4/mocked/cx20b4-stop-360-200-dark-dialog.png`. The walk (CX46a to CX46c) changed no
+  app code, so the kit's dialog is as seen.
 - **CX20b5 · "more sessions today" beside a workout left open.** The row hides "Also scheduled today" and the coach's
   note on Today's finish-only card and says nothing of "{n} more sessions today". Built: that link goes too, since it
   counts the sessions after the one "Also scheduled today" names, so alone it would miscount; in the house a program's
@@ -12258,6 +12267,7 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   did. Recommendation: one fix with CX42b's in the walk's sweep (CX46c). To see it: the mocked still
   `artifacts/trainee-plan/CX20b5/mocked/cx20b5-training-left-open-pro-360-200-dark-top.png`; the demo's
   "Strength Base 1" wraps whole (`artifacts/trainee-plan/CX20b5/stills/sami-training-left-open-360-200-dark-top.png`).
+  The walk (CX46a to CX46c) changed no app code, so the hero's heading is as seen.
 - **CX20b7 · which free starter the third answer names.** The row says "start with {starter}: it is free" where the
   shelf holds a start-here program, but not which one when it holds two (a gym's and home's). Built: the one at this
   program's place where the shelf has one there, else the first in the shelf's order. The other way: always the first,
@@ -12287,6 +12297,7 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   Built: nothing; the row's line on the Pro card wraps whole. The other way: keep the length's words whole and let the
   clients' count drop under the price at large text. Recommendation: one fix with CX20b5's and CX42b's in the walk's
   sweep (CX46c). To see it, before any line: `artifacts/trainee-plan/CX20b9/stills/plans-none-390-dark-200.png`.
+  The walk (CX46a to CX46c) changed no app code, so the options' lengths are as seen.
 - **CX21a · 28 quiet days after "Not interested".** Built: "Not interested" to the Pro-on offer holds for that plan,
   and to the offer after the starter for that program, both for good. Said to the offer after the starter or to a
   stalled lift, it also keeps both of those offers away for 28 house days, whatever the lift (L255). The other way:
@@ -12307,7 +12318,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   T11b). The row changed only that page's words. Built: nothing; the picker's sheet "Your exercises" wraps its names
   whole there. The other way: at large text the name takes the tile's width and the square or the menu goes under it.
   Recommendation: one fix with CX20b5's, CX20b9's and CX42b's in the walk's sweep (CX46c). To see it:
-  `artifacts/trainee-plan/CX21b3/stills/09-library-360-200.png`.
+  `artifacts/trainee-plan/CX21b3/stills/09-library-360-200.png`. The walk (CX46a to CX46c) changed no app code, so
+  the tiles are as seen.
 - **CX22c · "Run it again, heavier" raises no weight by itself.** Built: a program run to its end reads "Run it again,
   heavier" on its card and on its page. TB Gym raises nothing (TRN-051): the start sheet opens with the maxes of the
   last run and says "These are the maxes you ran it with last time, so every weight will be the same. To run it
@@ -12358,14 +12370,16 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   Dec". The row changes no screen. Built: nothing. The other way: past an hour the clock reads hours ("37:22:20"), or
   a workout started on an earlier day shows no running clock, its "Started for {day}" line saying enough.
   Recommendation: no running clock for a workout started on an earlier day, in the walk's sweep (CX46c). To see it:
-  `artifacts/trainee-plan/CX46b1b/stills/final/j4-17-tony-player.png`.
+  `artifacts/trainee-plan/CX46b1b/stills/final/j4-17-tony-player.png`. CX46c changed no app code: Tony's clock still
+  counts minutes alone, and the sweep reads Tony's player and leaves it unfinished (L311).
 - **CX46b2a · The picker's search box cuts its placeholder at 200% text (seen, outside the row).** At 360 × 800 with
   200% text, "Add an exercise" shows "Search by" in its box, the rest of "Search by name" cut at the box's edge
   (`features/training/pool-picker.html:10`). The box still works and is heard by its whole name; the walk's word
   check reads cards' words, not a box's placeholder. The row changes no screen. Built: nothing. The other way: a
   shorter placeholder ("Search"), or one that wraps. Recommendation: "Search" in the picker, in the sweep (CX46c),
   which reads every open sheet at 200% text. To see it:
-  `artifacts/trainee-plan/CX46b2a/stills/final/j6-12-picker-limit-200-3.png`.
+  `artifacts/trainee-plan/CX46b2a/stills/final/j6-12-picker-limit-200-3.png`. CX46c changed no app code, so the
+  placeholder is as seen.
 - **CX46b2b · The share card's kicker breaks inside its words at 200% text (seen, outside the row).** At 360 × 800
   with 200% text, the completing finish's share card reads "PROG / RAM / COMPL / ETE" over four lines: the kicker
   shares its line with the 2.5rem mark and may break anywhere (`overflow-wrap: anywhere`,
@@ -12375,7 +12389,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   other way: the card's top row wraps (`flex-wrap: wrap` on `.top`), so a kicker too wide for its line takes the
   line alone, the mark under it, and breaks between words only; at 100% nothing moves. Recommendation: that wrap, in
   the sweep (CX46c), with `share-cards.e2e.ts` at 200% text. To see it:
-  `artifacts/trainee-plan/CX46b2b/stills/final/j7-16-roula-finish-200.png`.
+  `artifacts/trainee-plan/CX46b2b/stills/final/j7-16-roula-finish-200.png`. CX46c changed no app code and does not
+  sweep a paid program's completing finish (L309), so the kicker is as seen.
 
 ## 4. Where each finding went
 

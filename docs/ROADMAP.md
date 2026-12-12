@@ -1165,9 +1165,11 @@ Work follows this order; anything outside it needs the user's approval first.
   data is kept, Food (a calorie log on Free; protein, carbs and fat, a daily target and the plate guide on Pro),
   the dinner face, TB Gym's WhatsApp, and the whole journey walked again. Phase C (the owner's go and Q7 (a) of
   2026-12-10) is open as rows CX20a1 to CXC.g, programs in depth: a program's page with week 1 in full, "Try Day A
-  free", a start sheet that says the days and the last day to start, the trainee's max calculator, Stop, a workout
-  left open that can still be finished, workouts of one's own beside a program, offers on Today with "Not
-  interested", honest limits, a program's end, and the phase walked again. It absorbs T16a and T16b. Phases D to H
+  free", a start sheet that says the days and the last day to start, a program placed on the days the trainee
+  chose, the trainee's max calculator and the share of the max beside a weight, Stop, a workout left open that can
+  still be finished, workouts of one's own beside a program, what the staff write for trainees about a program and
+  their warning when a plan leaves few days to start one, offers on Today with "Not interested", honest limits, a
+  program's end, and the phase walked again. It absorbs T16a and T16b. Phases D to H
   are written into that table when the owner opens each one.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.

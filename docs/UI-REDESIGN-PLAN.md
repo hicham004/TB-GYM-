@@ -160,8 +160,9 @@ gains its door to it (CX06a, CX06b), the player and the sign-in steps change the
 the §5 paragraphs it changes, as its spec says. Phase B (rows CX10a to CXB.g, opened 2026-12-04) changes Today and
 the plate, the shelf, `/train`, Me, Food, Progress, Training, the player, Get help, and the staff's House page and
 lists, the same way. Phase C (rows CX20a1 to CXC.g, opened 2026-12-10) adds a program's page and the start sheet,
-and changes the shelf, Today's card and its one offer, Training's hero, the player, the finish, the exercise
-picker, and the house's staff screens for Programs and Plans you sell, the same way.
+and changes the shelf, Today's card and its one offer, Training's hero, the player, the finish and a past workout's
+page, the first run's reveal, the exercise picker, and the house's staff screens for Programs and Plans you sell, the
+same way.
 
 ### Follow-ups
 
