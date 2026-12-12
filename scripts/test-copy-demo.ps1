@@ -1,12 +1,18 @@
 param(
     [string] $DatabaseUrl = $env:TB_GYM_TEST_DATABASE_URL,
-    [string] $Password
+    [string] $Password,
+    [string] $LibrarySheet
 )
 
 # Loads the Atlas Performance demo into the test copy on Render (render.yaml, docs/GO-LIVE.md
 # "Before launch: a test copy on Render"), replacing everything the copy held. Needs Docker.
 #
 #   .\scripts\test-copy-demo.ps1 -DatabaseUrl 'postgresql://tbgym:...@dpg-...-a.frankfurt-postgres.render.com/tbgym'
+#   .\scripts\test-copy-demo.ps1 -DatabaseUrl '...' -LibrarySheet .\artifacts\exercise-review\tbgym-library-all.csv
+#
+# -LibrarySheet also loads an exercise library sheet (LIB-007's form) into TB Gym's own space before the demo goes
+# across, through the house-library command of the same build; a sheet of links needs no uploads, so the copy can
+# hold it. A line it refuses stops the copy before anything is replaced.
 #
 # The URL is the database's External Database URL (Render > tb-gym-test-db > Connect > External).
 # Every demo account gets the same new password, printed at the end, unless -Password gives one
@@ -43,6 +49,12 @@ if ($target.Scheme -notin @('postgres', 'postgresql') -or $target.IsLoopback -or
 }
 if (-not $Password) {
     do { $Password = 'Atlas-' + [guid]::NewGuid().ToString('N').Substring(0, 8) } until ($Password -match '\d')
+}
+if ($LibrarySheet) {
+    if (-not (Test-Path -LiteralPath $LibrarySheet -PathType Leaf)) {
+        throw "No library sheet at $LibrarySheet."
+    }
+    $LibrarySheet = (Resolve-Path -LiteralPath $LibrarySheet).Path
 }
 
 $container = 'tbgym-test-copy-seed'
@@ -86,6 +98,24 @@ try {
         --launch-profile http -- demo-workspace --password $Password --house closed
     Assert-TbGymCommandSucceeded 'Demo workspace'
 
+    if ($LibrarySheet) {
+        # TB Gym's own space by its slug, read from a file for the same reason as the migrations query below.
+        $houseQuery = Join-Path ([IO.Path]::GetTempPath()) 'tbgym-test-copy-house.sql'
+        [IO.File]::WriteAllText($houseQuery, 'SELECT "Slug" FROM tenancy."Tenants" WHERE "IsHouse";', [Text.UTF8Encoding]::new($false))
+        $null = Invoke-TbGymDocker cp $houseQuery "${container}:/tmp/house.sql"
+        $house = Invoke-TbGymDocker exec $container psql --username tbgym --dbname tbgym --tuples-only --no-align --file /tmp/house.sql
+        $houseSlug = $house.Output.Trim()
+        if ($house.ExitCode -ne 0 -or -not $houseSlug) {
+            throw "The demo has no house to load the library into: $($house.Output)"
+        }
+        Write-Host "Loading the exercise library into $houseSlug..."
+        & dotnet run --no-build --configuration Release --project (Join-Path $source 'src\backend\TB.Gym.Api\TB.Gym.Api.csproj') `
+            --launch-profile http -- house-library $houseSlug $LibrarySheet
+        if ($LASTEXITCODE -ne 0) {
+            throw "The library did not load in full (exit $LASTEXITCODE), so nothing was copied: read the lines above, then run this again."
+        }
+    }
+
     $seedMigrations = Invoke-TbGymDocker exec $container psql --username tbgym --dbname tbgym --tuples-only --no-align --file /tmp/migrations.sql
     if ($seedMigrations.ExitCode -ne 0 -or $seedMigrations.Output -ne $copyMigrations.Output) {
         throw 'The test copy runs a different version from main on GitHub, so nothing was copied. In Render, Manual Deploy > Deploy latest commit, wait until it is live, then run this again.'
@@ -120,3 +150,11 @@ Write-Host '  karim@atlas.example          the gym owner, who also coaches (best
 Write-Host '  lea@atlas.example            a coach, Maya''s'
 Write-Host '  omar@atlas.example           a coach'
 Write-Host '  maya.fakhoury@mail.example   a client (best on a phone)'
+Write-Host '  TB Gym''s own space, the same password (sign-up closed; its people are samples):'
+Write-Host '  joelle@tbgym.example         its coach (best on a computer)'
+Write-Host '  lara.nehme@mail.example      a trainee on Free (best on a phone)'
+Write-Host '  sami.chidiac@mail.example    a trainee on Pro'
+Write-Host '  mira.sleiman@mail.example    a trainee on Max, coached by Joelle'
+if ($LibrarySheet) {
+    Write-Host "  TB Gym's exercise library holds the sheet's exercises: $LibrarySheet"
+}

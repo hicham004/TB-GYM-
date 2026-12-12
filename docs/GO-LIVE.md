@@ -200,6 +200,8 @@ and pages take 4-15 seconds instead of about one.
 2. With Docker running, load the demo workspace:
    `.\scripts\test-copy-demo.ps1 -DatabaseUrl '<External Database URL>'` (tb-gym-test-db > Connect >
    External). It replaces whatever the copy held, and prints the sign-in emails and their password.
+   Add `-LibrarySheet <sheet.csv>` to load an exercise library sheet (LIB-007) into TB Gym's own space first, such
+   as the trainer partner's sheet of links, which is kept out of the repository.
    TB Gym's own space comes with its sign-up closed and no platform admin: grant one with
    `bash /app/start.sh platform-admin grant <email>` only for someone who runs the copy. Its trainees, coach card,
    prices, maxes and numbers are samples (the trainee fix plan's T24a and CX46a), none a real person or price: show
