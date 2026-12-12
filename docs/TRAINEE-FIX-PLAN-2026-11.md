@@ -12290,6 +12290,14 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   whatever was lifted in them, where the card would name the standing best and not what was lifted; two workouts; or a
   count of weeks. Recommendation: keep, and read the cards on real logs before loosening it: the stricter reading
   offers less often, and the card's sentence stays true.
+- **CX21b3 · the library page's own tiles at 360 px with 200% text (seen, outside the row).** "Your exercises" on the
+  library page keeps T6's letters square and the menu's 44 px beside an exercise's name at that size, so the name and
+  its type get a column about 70 px wide and break letter by letter ("Battl / e / rope / s", "Condi / tionin / g");
+  nothing overlaps or passes the screen's edge, so the checks pass (`.own-exercise .body` in `exercise-pool-own.scss`,
+  T11b). The row changed only that page's words. Built: nothing; the picker's sheet "Your exercises" wraps its names
+  whole there. The other way: at large text the name takes the tile's width and the square or the menu goes under it.
+  Recommendation: one fix with CX20b5's, CX20b9's and CX42b's in the walk's sweep (CX46c). To see it:
+  `artifacts/trainee-plan/CX21b3/stills/09-library-360-200.png`.
 - **CX22c · "Run it again, heavier" raises no weight by itself.** Built: a program run to its end reads "Run it again,
   heavier" on its card and on its page. TB Gym raises nothing (TRN-051): the start sheet opens with the maxes of the
   last run and says "These are the maxes you ran it with last time, so every weight will be the same. To run it

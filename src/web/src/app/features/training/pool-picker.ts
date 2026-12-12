@@ -28,6 +28,7 @@ import {
   mapOwnExercises,
   matchesOwnSearch,
   withOwnExercise,
+  withoutOwnExercise,
   type OwnExerciseCard,
   type OwnExerciseList,
 } from './own-exercises.models';
@@ -52,8 +53,9 @@ export interface PickedExercise {
  * (trainee fix plan T7). A press adds the exercise; the picker stays open for the next. While the house keeps
  * exercises of one's own on, the trainee's own are listed above TB Gym's under "Your exercises", searched by
  * the same words, and "Can't find it? Add your own exercise" opens a sheet over the picker, dark as the player,
- * whose new exercise is added to the workout at once (the trainee fix plan's T11b, D4). The server decides
- * what may be added (TRN-033, LIB-008).
+ * whose new exercise is added to the workout at once (the trainee fix plan's T11b, D4). At the limit, "Manage
+ * your exercises" opens "Your exercises" over it to remove one, and the offer comes back (CX21b3). The server
+ * decides what may be added (TRN-033, LIB-008).
  */
 @Component({
   selector: 'app-pool-picker',
@@ -271,6 +273,14 @@ export class PoolPicker {
       },
       { injector: this.injector },
     );
+  }
+
+  /**
+   * Removed in "Your exercises": it leaves the list at once, so "Your exercises" here and the offer follow, and the
+   * limit gives way to "Add your own exercise", which starts with the name searched for. The sheet said it.
+   */
+  protected ownRemoved(exerciseId: string): void {
+    this.own.update((list) => (list ? withoutOwnExercise(list, exerciseId) : list));
   }
 
   /**

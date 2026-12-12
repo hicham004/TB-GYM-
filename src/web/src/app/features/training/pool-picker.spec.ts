@@ -10,6 +10,7 @@ import type {
   MediaAccessView,
   OwnExercisesView,
   OwnExerciseView,
+  WorkoutRoutinesView,
 } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -36,10 +37,14 @@ import {
   POOL_WALKING_LUNGE,
   poolExercise,
   poolPage,
+  routineExerciseView,
+  routinesView,
+  routineView,
 } from '../../../testing/own-workout-fixtures';
 import { PoolPicker } from './pool-picker';
 import { ExercisePoolApi } from './exercise-pool-api';
 import { OwnExerciseApi } from './own-exercise-api';
+import { OwnWorkoutApi } from './own-workout-api';
 
 /** The house keeps exercises of one's own off: every route answers 404 (T11a). */
 const OWN_OFF = () => throwError(() => new HttpErrorResponse({ status: 404 }));
@@ -164,6 +169,10 @@ interface Options {
   /** The trainee's own (T11b); switched off unless told. */
   readonly own?: () => Observable<OwnExercisesView>;
   readonly addOwn?: (name: string, type: ExerciseClassification) => Observable<OwnExerciseView>;
+  /** A removal in "Your exercises" (CX21b3); 204 unless told. */
+  readonly removeOwn?: OwnExerciseApi['remove'];
+  /** The routines "Your exercises" reads for its question (CX21b3); none unless told. */
+  readonly routines?: () => Observable<WorkoutRoutinesView>;
 }
 
 async function render(options: Options = {}) {
@@ -182,13 +191,15 @@ async function render(options: Options = {}) {
       options.addOwn ?? ((name, type) => of(keptOwnExercise(name, { type }))),
     ),
     change: vi.fn<OwnExerciseApi['change']>(),
-    remove: vi.fn<OwnExerciseApi['remove']>(),
+    remove: vi.fn<OwnExerciseApi['remove']>(options.removeOwn ?? (() => of(undefined))),
   };
+  const workouts = { routines: vi.fn(options.routines ?? (() => of(routinesView([])))) };
   TestBed.configureTestingModule({
     imports: [PoolPicker],
     providers: [
       { provide: ExercisePoolApi, useValue: pool },
       { provide: OwnExerciseApi, useValue: own },
+      { provide: OwnWorkoutApi, useValue: workouts },
       { provide: TenantStore, useValue: { selectedTenantId: signal('house') } },
       // Demos ask the server for their grants (MED-017) through the app's client: a link's button
       // one at a time, the thumbnails together once seen (notes plan N9b4).
@@ -1076,6 +1087,8 @@ describe('PoolPicker, exercises of one’s own (the trainee fix plan’s T11b)',
 
     expect(textOf(query(host, '[data-own-offer]'))).toBe('Can’t find it? Add your own exercise');
     expect(button(host, 'Add your own exercise').getAttribute('aria-haspopup')).toBe('dialog');
+    // Below the limit the library page manages them (L274).
+    expect(host.querySelector('[data-manage-own]')).toBeNull();
     // The next page's first row takes focus, never one of one's own above.
     expect(document.activeElement).toBe(pick(host, 'Add Walking lunge'));
   });
@@ -1088,6 +1101,13 @@ describe('PoolPicker, exercises of one’s own (the trainee fix plan’s T11b)',
       'You can keep 7 exercises of your own. Remove one to add another.',
     );
     expect(host.querySelector('[data-add-own]')).toBeNull();
+    // Where the dead end was, a way out of it (CX21b3, L274).
+    const manage = query<HTMLButtonElement>(host, '[data-manage-own]');
+    expect(textOf(manage)).toBe('Manage your exercises');
+    expect(manage.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(textOf(query(host, '[data-own-offer]'))).toBe(
+      'You can keep 7 exercises of your own. Remove one to add another. Manage your exercises',
+    );
   });
 
   it('opens a dark sheet with the name searched for, the type, who can pick it and how many are used; Add exercise adds it and hands it to the player', async () => {
@@ -1143,6 +1163,7 @@ describe('PoolPicker, exercises of one’s own (the trainee fix plan’s T11b)',
     expect(textOf(query(host, '[data-own-limit]'))).toBe(
       'You can keep 7 exercises of your own. Remove one to add another.',
     );
+    expect(button(host, 'Manage your exercises')).toBeTruthy();
     expect(document.activeElement).toBe(field(host, 'Search exercises'));
   });
 
@@ -1236,6 +1257,7 @@ describe('PoolPicker, exercises of one’s own (the trainee fix plan’s T11b)',
     expect(textOf(query(host, '[data-own-limit]'))).toBe(
       'You can keep 3 exercises of your own. Remove one to add another.',
     );
+    expect(button(host, 'Manage your exercises')).toBeTruthy();
   });
 
   it('keeps the sheet open on a name another phone took, with the words under the summary', async () => {
@@ -1289,5 +1311,151 @@ describe('PoolPicker, exercises of one’s own (the trainee fix plan’s T11b)',
       'No exercise can be added now.',
       'Training is closed for now. Check back soon.',
     ]);
+  });
+
+  describe('"Manage your exercises" at the limit (the trainee fix plan’s CX21b3)', () => {
+    const SEVEN = [
+      keptOwnExercise('Couch stretch', { type: 'Mobility', version: 2 }),
+      ...Array.from({ length: 5 }, (_, index) => keptOwnExercise(`Drill ${index + 1}`)),
+      keptOwnExercise('Sled push', { type: 'Conditioning', version: 3 }),
+    ];
+    const AT_LIMIT = () => of(ownExercisesList(SEVEN));
+    const manageSheet = () =>
+      dialogs().find((dialog) => textOf(dialog.querySelector('h2')) === 'Your exercises') ?? null;
+
+    async function openManage(fixture: Awaited<ReturnType<typeof render>>['fixture']) {
+      const host = fixture.nativeElement as HTMLElement;
+      const manage = query<HTMLButtonElement>(host, '[data-manage-own]');
+      manage.focus();
+      manage.click();
+      await settle(fixture);
+      return manageSheet()!;
+    }
+
+    it('opens "Your exercises" dark over the picker; a removal there frees a place, and "Add your own exercise" comes back with the name searched for', async () => {
+      const { fixture, host, own } = await render({
+        own: AT_LIMIT,
+        search: NOTHING_MATCHES,
+        routines: () =>
+          of(
+            routinesView([
+              routineView({
+                exercises: [
+                  routineExerciseView({
+                    exerciseId: 'own-sled-push',
+                    exerciseName: 'Sled push',
+                  }),
+                ],
+              }),
+            ]),
+          ),
+      });
+      fill(host, 'Search exercises', 'Zercher squat');
+      await settle(fixture);
+
+      const opened = await openManage(fixture);
+
+      expect(opened.closest('.tb-modal-pane')?.getAttribute('data-mode')).toBe('dark');
+      expect(textOf(query(opened, '[data-own-used]'))).toBe('7 of 7 used');
+      query<HTMLButtonElement>(opened, 'button[aria-label="Remove Sled push"]').click();
+      await settle(fixture);
+      expect(
+        Array.from(query(opened, '[data-own-question]').querySelectorAll('p')).map(textOf),
+      ).toEqual([
+        'Workouts you did with it stay in your history.',
+        'Routines that have it start without it.',
+      ]);
+      query<HTMLButtonElement>(opened, '[data-own-remove-confirm]').click();
+      await settle(fixture);
+
+      expect(own.remove).toHaveBeenCalledExactlyOnceWith('own-sled-push', 3);
+      expect(textOf(query(opened, '[data-own-used]'))).toBe('6 of 7 used');
+      // The picker follows at once, under the sheet: the limit gives way to the offer.
+      expect(host.querySelector('[data-own-limit], [data-manage-own]')).toBeNull();
+      expect(textOf(query(host, '[data-own-offer]'))).toBe('Can’t find it? Add your own exercise');
+      // The sheet said it; the picker says nothing more.
+      expect(textOf(query(host, 'p.tb-visually-hidden[role="status"]'))).toBe('');
+
+      press(opened, 'Done');
+      await settle(fixture);
+
+      expect(manageSheet()).toBeNull();
+      expect(document.activeElement).toBe(button(host, 'Add your own exercise'));
+      const adding = await openSheet(fixture);
+      expect(field(adding, 'Name').value).toBe('Zercher squat');
+      expect(textOf(query(adding, '[data-own-used]'))).toBe('6 of 7 used');
+    });
+
+    it('drops one removed from “Your exercises” in the picker, so it cannot be added again', async () => {
+      const { fixture, host } = await render({ own: AT_LIMIT });
+      expect(host.querySelector('[data-own-exercise="own-couch-stretch"]')).not.toBeNull();
+      const opened = await openManage(fixture);
+
+      query<HTMLButtonElement>(opened, 'button[aria-label="Remove Couch stretch"]').click();
+      await settle(fixture);
+      query<HTMLButtonElement>(opened, '[data-own-remove-confirm]').click();
+      await settle(fixture);
+
+      expect(host.querySelector('[data-own-exercise="own-couch-stretch"]')).toBeNull();
+      expect(
+        listed(host)
+          .slice(0, 6)
+          .map(([name]) => name),
+      ).toEqual(['Drill 1', 'Drill 2', 'Drill 3', 'Drill 4', 'Drill 5', 'Sled push']);
+    });
+
+    it('gives focus back to “Manage your exercises” when nothing was removed', async () => {
+      const { fixture, host, own } = await render({ own: AT_LIMIT });
+      const opened = await openManage(fixture);
+
+      press(opened, 'Done');
+      await settle(fixture);
+
+      expect(manageSheet()).toBeNull();
+      expect(own.remove).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(query(host, '[data-manage-own]'));
+    });
+
+    it('reads the list again when a removal is refused as changed elsewhere, and shows what comes back', async () => {
+      let reads = 0;
+      const { fixture, own } = await render({
+        own: () =>
+          of(
+            ++reads === 1
+              ? ownExercisesList(SEVEN)
+              : ownExercisesList(
+                  SEVEN.map((item) =>
+                    item.exerciseId === 'own-sled-push' ? { ...item, version: 4 } : item,
+                  ),
+                ),
+          ),
+        removeOwn: (id, version) =>
+          version === 3
+            ? throwError(
+                () =>
+                  new HttpErrorResponse({ status: 409, error: { code: 'concurrency_conflict' } }),
+              )
+            : of(undefined),
+      });
+      const opened = await openManage(fixture);
+
+      query<HTMLButtonElement>(opened, 'button[aria-label="Remove Sled push"]').click();
+      await settle(fixture);
+      query<HTMLButtonElement>(opened, '[data-own-remove-confirm]').click();
+      await settle(fixture);
+
+      expect(textOf(query(opened, '[data-own-row="own-sled-push"] [data-own-problem]'))).toBe(
+        'This exercise changed on another phone or tab. It’s up to date now, so try again.',
+      );
+      expect(own.list).toHaveBeenCalledTimes(2);
+
+      // Trying again sends the version read again, and works.
+      query<HTMLButtonElement>(opened, 'button[aria-label="Remove Sled push"]').click();
+      await settle(fixture);
+      query<HTMLButtonElement>(opened, '[data-own-remove-confirm]').click();
+      await settle(fixture);
+      expect(own.remove).toHaveBeenLastCalledWith('own-sled-push', 4);
+      expect(textOf(query(opened, '[data-own-used]'))).toBe('6 of 7 used');
+    });
   });
 });

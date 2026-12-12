@@ -214,13 +214,14 @@
     }
   }
   <!-- At the end of TB Gym's list, and when nothing of it matches: one of one's own (D4), or the limit
-       in its place, while the house keeps them on. -->
+       in its place with "Manage your exercises" (CX21b3), while the house keeps them on. -->
   @if (offersOwn() && own(); as list) {
     <app-own-exercise-offer
       data-own-offer
       [list]="list"
       [suggestedName]="ownSuggestion()"
       (added)="ownAdded($event)"
+      (removed)="ownRemoved($event)"
       (stale)="ownStale()"
     />
   }

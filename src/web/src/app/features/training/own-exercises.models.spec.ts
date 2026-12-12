@@ -1,6 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
-import { keptOwnExercise, ownExercisesList } from '../../../testing/own-workout-fixtures';
+import {
+  keptOwnExercise,
+  ownExercisesList,
+  routineExerciseView,
+  routineView,
+} from '../../../testing/own-workout-fixtures';
 import {
   mapOwnExercise,
   mapOwnExercises,
@@ -9,9 +14,12 @@ import {
   ownExerciseLimitWords,
   ownExerciseRefusal,
   ownExerciseRefusalWords,
+  ownExerciseRemoveTitle,
+  ownExerciseRemoveWords,
   ownExercisesUsedLine,
   ownNameIssues,
   ownNameLength,
+  routineNames,
   withOwnExercise,
   withoutOwnExercise,
 } from './own-exercises.models';
@@ -229,5 +237,38 @@ describe('exercises of one’s own (the trainee fix plan’s T11b)', () => {
       'Training isn’t open for you right now, so your exercises can’t change.',
     );
     expect(ownExerciseRefusalWords(new Error('offline'), 'add', fallback)).toBe(fallback);
+  });
+});
+
+describe('removing one of one’s own, the library page’s words and the picker’s sheet’s (the trainee fix plan’s CX21b3)', () => {
+  it('words the question, what it keeps, the answers and what is said after, as the library page typed them', () => {
+    expect(ownExerciseRemoveTitle('Sled push')).toBe('Remove Sled push?');
+    expect(ownExerciseRemoveWords.keeps()).toBe('Workouts you did with it stay in your history.');
+    expect(ownExerciseRemoveWords.routines()).toBe('Routines that have it start without it.');
+    expect(ownExerciseRemoveWords.confirm()).toBe('Remove exercise');
+    expect(ownExerciseRemoveWords.cancel()).toBe('Keep it');
+    expect(ownExerciseRemoveWords.done()).toBe('Exercise removed.');
+    expect(ownExerciseRemoveWords.failed()).toBe('The exercise couldn’t be removed. Try again.');
+  });
+
+  it('says whether a routine names the exercise, among exercises out of use too', () => {
+    const sled = 'own-sled-push';
+    const naming = routineView({
+      exercises: [routineExerciseView({ exerciseId: sled, exerciseName: 'Sled push' })],
+    });
+    const another = routineView({ routineId: 'routine-2', exercises: [routineExerciseView()] });
+    const amongOutOfUse = routineView({
+      routineId: 'routine-3',
+      exercises: [
+        routineExerciseView({ exerciseId: 'gone-1', inUse: false }),
+        routineExerciseView({ exerciseId: sled, exerciseName: 'Sled push', position: 2 }),
+        routineExerciseView({ exerciseId: 'gone-2', inUse: false, position: 3 }),
+      ],
+    });
+
+    expect(routineNames([another, naming], sled)).toBe(true);
+    expect(routineNames([another], sled)).toBe(false);
+    expect(routineNames([amongOutOfUse], sled)).toBe(true);
+    expect(routineNames([], sled)).toBe(false);
   });
 });

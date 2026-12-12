@@ -55,7 +55,10 @@ import {
   mapOwnExercises,
   matchesOwnSearch,
   ownExerciseRefusalWords,
+  ownExerciseRemoveTitle,
+  ownExerciseRemoveWords,
   ownExercisesUsedLine,
+  routineNames,
   withOwnExercise,
   withoutOwnExercise,
   type OwnExerciseCard,
@@ -65,9 +68,6 @@ import { ownRefusal, ownTrainingClosedWords } from './own-workout.models';
 
 /** One page of the pool, as the picker reads it. */
 const PAGE = 50;
-/** What removing an exercise of one's own keeps (LIB-008: archived when a workout names it). */
-const REMOVE_KEEPS = $localize`Workouts you did with it stay in your history.`;
-
 type PoolState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
 
 /**
@@ -209,8 +209,8 @@ export class ExercisePool extends GuardedSheets {
   });
   /** What removing it keeps, and, when a routine of theirs names it, that the routine starts without it. */
   protected readonly removeMessage = signal('');
-  protected readonly removeConfirm = $localize`Remove exercise`;
-  protected readonly removeCancel = $localize`Keep it`;
+  protected readonly removeConfirm = ownExerciseRemoveWords.confirm();
+  protected readonly removeCancel = ownExerciseRemoveWords.cancel();
   /** A clip plays by itself only for an uploaded video: one pause for all of them then (WCAG 2.2.2). */
   protected readonly hasVideo = computed(() =>
     this.cards().some((card) => chosenDemo(card.demos)?.kind === 'Video'),
@@ -463,10 +463,10 @@ export class ExercisePool extends GuardedSheets {
    */
   private async requestRemove(exercise: OwnExerciseCard): Promise<void> {
     this.ownInHand.set(exercise);
-    this.removeMessage.set(REMOVE_KEEPS);
+    this.removeMessage.set(ownExerciseRemoveWords.keeps());
     void this.sayRoutines(exercise.id);
     const dialog = this.dialogs.open<boolean>(this.removeQuestion(), {
-      title: $localize`Remove ${exercise.name}:name:?`,
+      title: ownExerciseRemoveTitle(exercise.name),
       closeLabel: $localize`Close`,
     });
     if ((await firstValueFrom(dialog.closed)) !== true) return;
@@ -476,17 +476,13 @@ export class ExercisePool extends GuardedSheets {
         await owner.wait(this.csrf.refresh());
         await owner.wait(firstValueFrom(this.ownExercises.remove(exercise.id, exercise.version)));
         this.own.update((list) => (list ? withoutOwnExercise(list, exercise.id) : list));
-        this.toast.show($localize`Exercise removed.`, { tone: 'success' });
+        this.toast.show(ownExerciseRemoveWords.done(), { tone: 'success' });
         this.focusOwn(null);
       } catch (error) {
         if (!owner.current) return;
         this.ownProblem.set({
           id: exercise.id,
-          message: ownExerciseRefusalWords(
-            error,
-            'change',
-            $localize`The exercise couldn’t be removed. Try again.`,
-          ),
+          message: ownExerciseRefusalWords(error, 'change', ownExerciseRemoveWords.failed()),
         });
         if (ownRefusal(error) !== null) void this.loadOwn();
       } finally {
@@ -502,12 +498,9 @@ export class ExercisePool extends GuardedSheets {
   private async sayRoutines(exerciseId: string): Promise<void> {
     try {
       const routines = await firstValueFrom(this.ownWorkouts.routines());
-      const named = routines.routines.some((routine) =>
-        routine.exercises.some((item) => item.exerciseId === exerciseId),
-      );
-      if (named && this.ownInHand()?.id === exerciseId) {
+      if (routineNames(routines.routines, exerciseId) && this.ownInHand()?.id === exerciseId) {
         this.removeMessage.set(
-          `${REMOVE_KEEPS} ${$localize`Routines that have it start without it.`}`,
+          `${ownExerciseRemoveWords.keeps()} ${ownExerciseRemoveWords.routines()}`,
         );
       }
     } catch {

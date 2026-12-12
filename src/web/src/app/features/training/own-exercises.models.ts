@@ -5,6 +5,7 @@ import type {
   ExerciseClassification,
   OwnExercisesView,
   OwnExerciseView,
+  WorkoutRoutineView,
 } from '../../core/api/generated';
 import { exerciseClassificationLabel } from '../../core/i18n/display-labels';
 import { ownRefusal } from './own-workout.models';
@@ -121,6 +122,35 @@ export function ownExerciseLimitWords(list: OwnExerciseList): string {
   return list.limit === 1
     ? $localize`You can keep 1 exercise of your own. Remove it to add another.`
     : $localize`You can keep ${list.limit}:limit: exercises of your own. Remove one to add another.`;
+}
+
+/** "Remove {name}?": the removal's question, on the library page and in the picker's sheet (LIB-008). */
+export function ownExerciseRemoveTitle(name: string): string {
+  return $localize`Remove ${name}:name:?`;
+}
+
+/**
+ * The words of removing one of one's own, the library page's and the picker's sheet's alike (the trainee fix plan's
+ * T11b and CX21b3): what it keeps (LIB-008: archived when a workout names it), what a routine does without it
+ * (TRN-036), the two answers, and what is said after.
+ */
+export const ownExerciseRemoveWords = {
+  keeps: () => $localize`Workouts you did with it stay in your history.`,
+  routines: () => $localize`Routines that have it start without it.`,
+  confirm: () => $localize`Remove exercise`,
+  cancel: () => $localize`Keep it`,
+  done: () => $localize`Exercise removed.`,
+  failed: () => $localize`The exercise couldn’t be removed. Try again.`,
+} as const;
+
+/** Whether a routine of the trainee names the exercise, among exercises in use or out of it alike. */
+export function routineNames(
+  routines: readonly Pick<WorkoutRoutineView, 'exercises'>[],
+  exerciseId: string,
+): boolean {
+  return routines.some((routine) =>
+    routine.exercises.some((item) => item.exerciseId === exerciseId),
+  );
 }
 
 /** How long a name is as the server counts it: by characters, so an emoji is one. */

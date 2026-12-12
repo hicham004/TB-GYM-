@@ -3366,6 +3366,14 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   app is open, and the workout opened again shows them unticked, on the first exercise holding them, the note's fold
   open. A sign-out, a space switch or an ended session with the player on screen still asks "Leave without saving?";
   a reload gets the browser's question.
+- **The picker at the limit of exercises of one's own** (the trainee fix plan's CX21b3, LIB-008): under the limit's
+  sentence, an outlined "Manage your exercises" opens "Your exercises", dark over the picker: "{7} of {7} used", then
+  each one's name and type with an outlined "Remove". "Remove" asks in the row's place, one question at a time, with
+  the library page's words, "Remove exercise" in the danger colour beside "Keep it" (L276); every button waits while it
+  is sent. Removed, the row goes, the count drops, "Exercise removed." is said and focus moves to the next row's
+  "Remove"; a refusal is said under its row. The sheet removes and nothing else (L275), and stays open with "Done"
+  (L277); closed, "Add your own exercise" is back with focus and starts with the name searched for, else focus returns
+  to "Manage your exercises". Below the limit the picker is as before, and the library page manages them (L274).
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).
@@ -4071,6 +4079,12 @@ saved: {2} of {3}". At the limit: "{Free} keeps {3} routines. Remove one to save
 keeps 1 routine. Remove it to save another. {Pro} keeps {50}."), the shelf's "With {Pro} · {USD 10} for {5 weeks} ·
 paying opens soon" and "Get {Pro}" (heard "Get {Pro}, to keep {50} routines"). Today's Next up: "· best {Deadlift}
 {125 kg × 3}".
+
+**Exercises of one's own at the limit** (trainee fix plan CX21b3, 12 Dec 2026). In the picker, under "You can keep {7}
+exercises of your own. Remove one to add another.": "Manage your exercises", which opens "Your exercises" with "{7} of
+{7} used" and, on each row, "Remove" (heard "Remove {name}"); its question, in the row's place, is the library page's:
+"Remove {name}?", "Workouts you did with it stay in your history.", "Routines that have it start without it.", "Remove
+exercise" and "Keep it"; then "Exercise removed." and "Done". These words live once, in `own-exercises.models.ts`.
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

@@ -4418,7 +4418,11 @@ list, and when nothing of it matches, "Can't find it? Add your own exercise" ope
 used"), whose new exercise goes into the workout at once, or the limit is said in its place. The library page
 (`/training/pool`) lists them above TB Gym's as compact tiles with no page of their own, none under a muscle or equipment
 filter, each with a menu to edit it (its type only until a set is logged) or remove it. A 404 from the list shows none of
-this; the server decides every write.
+this; the server decides every write. Since CX21b3, at the limit the picker offers "Manage your exercises" under the
+limit's sentence: a sheet, "Your exercises", removes one through the same `DELETE` with the library page's question
+("Remove {name}?", what history keeps and, when a routine names it, that the routine starts without it), and nothing
+else; one removed leaves the picker at once and "Add your own exercise" comes back. One in the running workout stays in
+it with its sets.
 
 ## 9. Theme and gamification
 

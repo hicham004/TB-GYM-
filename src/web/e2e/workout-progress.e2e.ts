@@ -18,6 +18,7 @@ import {
   gobletGuideView,
   keptOwnExercise,
   ownExercisesList,
+  routineExerciseView,
   routinesView,
   routineView,
 } from '../src/testing/own-workout-fixtures';
@@ -4253,6 +4254,229 @@ test.describe('Exercises of one’s own in the picker (T11b)', () => {
       // The pool's own read never lists one of one's own.
       expect(server.poolReads.every((read) => !read.includes('own'))).toBe(true);
       await accessible(page);
+    });
+  }
+});
+
+// The trainee fix plan's CX21b3: at the limit of exercises of one's own, "Manage your exercises" under the limit's
+// sentence opens "Your exercises" over the picker, where one is removed in place, and "Add your own exercise" comes
+// back with the name searched for (L274 to L277).
+test.describe('“Manage your exercises” at the limit, in the picker (CX21b3)', () => {
+  test.use({
+    allowedConsoleErrors: { patterns: [/status of 409 .*\/api\/exercise-library\/me\/own\//] },
+  });
+  const ZERCHER: PoolExerciseView = {
+    ...poolExercise('zercher', 'Zercher squat', 'Other', 'Other', 'Abdominals'),
+    muscles: [],
+  };
+  /** Seven of one's own, the owner's number (D4), in the server's order of name. */
+  const SEVEN = [
+    keptOwnExercise('Battle ropes', { exerciseId: 'ropes', type: 'Conditioning' }),
+    keptOwnExercise('Couch stretch', { exerciseId: 'couch', type: 'Mobility' }),
+    keptOwnExercise('Farmer carry', { exerciseId: 'carry' }),
+    keptOwnExercise('Landmine press', { exerciseId: 'landmine', version: 2 }),
+    keptOwnExercise('Nordic curl', { exerciseId: 'nordic' }),
+    keptOwnExercise('Sled push', { exerciseId: 'sled', type: 'Conditioning', version: 3 }),
+    keptOwnExercise('Tibialis raise', { exerciseId: 'tibialis' }),
+  ];
+  const BOTH = [
+    'Workouts you did with it stay in your history.',
+    'Routines that have it start without it.',
+  ];
+
+  /** Tab, as a keyboard alone would, until `target` holds focus. */
+  async function tabTo(page: Page, target: Locator): Promise<void> {
+    for (let step = 0; step < 30; step += 1) {
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused();
+  }
+
+  for (const [width, large] of [
+    [390, false],
+    [390, true],
+    [1440, false],
+  ] as const) {
+    test(`at ${width}px${large ? ' at 200% text' : ''} “Manage your exercises” removes one in place, by keyboard too, and “Add your own exercise” comes back`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 3), {
+        own: [ZERCHER],
+      });
+      let kept = [...SEVEN];
+      let listReads = 0;
+      const deletes: { id: string; body: unknown }[] = [];
+      const adds: unknown[] = [];
+      const handlers: Record<string, (route: Route) => Promise<void> | void> = {
+        ...server.handlers,
+        'GET /api/exercise-library/me/own': (route) => {
+          listReads += 1;
+          return json(route, 200, ownExercisesList(kept));
+        },
+        // A routine of theirs names the sled push: its question says the routine starts without it.
+        'GET /api/training/me/routines': (route) =>
+          json(
+            route,
+            200,
+            routinesView([
+              routineView({
+                name: 'Pull day',
+                exercises: [routineExerciseView({ exerciseId: 'sled', exerciseName: 'Sled push' })],
+              }),
+            ]),
+          ),
+        'POST /api/exercise-library/me/own': (route) => {
+          adds.push(route.request().postDataJSON());
+          const made = keptOwnExercise('Zercher squat', { exerciseId: 'zercher' });
+          kept = [...kept, made];
+          return json(route, 200, made);
+        },
+      };
+      for (const item of SEVEN) {
+        handlers[`DELETE /api/exercise-library/me/own/${item.exerciseId}`] = (route) => {
+          const body = route.request().postDataJSON() as { version: number };
+          deletes.push({ id: item.exerciseId, body });
+          if (item.exerciseId === 'landmine' && body.version === 2) {
+            // Renamed on another phone meanwhile: its version moved on.
+            kept = kept.map((each) =>
+              each.exerciseId === 'landmine' ? { ...each, version: 5 } : each,
+            );
+            return json(route, 409, { code: 'concurrency_conflict', title: 'Changed elsewhere.' });
+          }
+          kept = kept.filter((each) => each.exerciseId !== item.exerciseId);
+          return route.fulfill({ status: 204 });
+        };
+      }
+      await traineeSession(page, handlers);
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto('/training/today');
+      await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+      await waitForFonts(page);
+      if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const suffix = `${width}${large ? '-200' : ''}`;
+      const sheetParts =
+        '.tb-modal__body, .tb-modal__footer, .tb-modal__footer button, app-own-exercises p, app-own-exercises li, app-own-exercises button, app-own-exercises .name, app-own-exercises h3';
+
+      // A search nobody's exercise matches, at the limit: the sentence, and the way out of it under it.
+      await page.getByRole('button', { name: 'Add an exercise' }).click();
+      const picker = page.getByRole('dialog', { name: 'Add an exercise' });
+      await picker.getByRole('searchbox', { name: 'Search exercises' }).fill('zercher');
+      await expect(picker.getByText('No exercise matches “zercher”.')).toBeVisible();
+      await expect(picker.locator('[data-own-limit]')).toHaveText(
+        'You can keep 7 exercises of your own. Remove one to add another.',
+      );
+      await expect(picker.getByRole('button', { name: 'Add your own exercise' })).toHaveCount(0);
+      const manage = picker.getByRole('button', { name: 'Manage your exercises' });
+      await expect(manage).toHaveAttribute('aria-haspopup', 'dialog');
+      await axeClean(page);
+      await page.screenshot({ path: test.info().outputPath(`cx21b3-limit-${suffix}.png`) });
+      if (large) {
+        expect
+          .soft(
+            await pastTheEdge(
+              page,
+              'app-own-exercise-offer, app-own-exercise-offer p, app-own-exercise-offer button',
+            ),
+          )
+          .toEqual([]);
+      }
+
+      // By keyboard alone: Enter opens the sheet, dark, and Escape closes it with focus kept in the picker.
+      await manage.focus();
+      await page.keyboard.press('Enter');
+      const sheet = page.getByRole('dialog', { name: 'Your exercises' });
+      await expectDark(page, 'Your exercises');
+      await expect(sheet.locator('[data-own-used]')).toHaveText('7 of 7 used');
+      await expect(sheet.locator('[data-own-row] .name')).toHaveText(
+        SEVEN.map((each) => each.name),
+      );
+      await expect(sheet.getByRole('button', { name: 'Done' })).toBeVisible();
+      await axeClean(page);
+      await page.screenshot({ path: test.info().outputPath(`cx21b3-sheet-${suffix}.png`) });
+      if (large) expect.soft(await pastTheEdge(page, sheetParts)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+      await expect(manage).toBeFocused();
+
+      // "Remove" on the one a routine names asks in its row's place, both sentences; "Keep it" puts the row back.
+      await page.keyboard.press('Enter');
+      await expect(sheet).toBeVisible();
+      await tabTo(page, sheet.getByRole('button', { name: 'Remove Sled push' }));
+      await page.keyboard.press('Enter');
+      const question = sheet.getByRole('group', { name: 'Remove Sled push?' });
+      await expect(question.locator('p')).toHaveText(BOTH);
+      await expect(question.getByRole('button', { name: 'Keep it' })).toBeFocused();
+      await axeClean(page);
+      await page.screenshot({ path: test.info().outputPath(`cx21b3-question-${suffix}.png`) });
+      if (large) expect.soft(await pastTheEdge(page, sheetParts)).toEqual([]);
+      await page.keyboard.press('Enter');
+      await expect(question).toHaveCount(0);
+      await expect(sheet.getByRole('button', { name: 'Remove Sled push' })).toBeFocused();
+      expect(deletes).toEqual([]);
+
+      // A removal refused as changed elsewhere is said under its row, and the list is read again.
+      const readsBefore = listReads;
+      await sheet.getByRole('button', { name: 'Remove Landmine press' }).click();
+      await expect(
+        sheet.getByRole('group', { name: 'Remove Landmine press?' }).locator('p'),
+      ).toHaveText([BOTH[0]]);
+      await sheet.getByRole('button', { name: 'Remove exercise' }).click();
+      await expect(sheet.locator('[data-own-row="landmine"] [role="alert"]')).toHaveText(
+        'This exercise changed on another phone or tab. It’s up to date now, so try again.',
+      );
+      await expect.poll(() => listReads).toBe(readsBefore + 1);
+      await expect(sheet.locator('[data-own-used]')).toHaveText('7 of 7 used');
+      await axeClean(page);
+      await page.screenshot({ path: test.info().outputPath(`cx21b3-refused-${suffix}.png`) });
+
+      // "Remove" again on the sled push and "Remove exercise", by keyboard: one DELETE with its version.
+      await sheet.getByRole('button', { name: 'Remove Sled push' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(question.getByRole('button', { name: 'Keep it' })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(question.getByRole('button', { name: 'Remove exercise' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(sheet.locator('[data-own-row="sled"]')).toHaveCount(0);
+      await expect(sheet.locator('[data-own-used]')).toHaveText('6 of 7 used');
+      await expect(sheet.locator('[data-own-said]')).toHaveText('Exercise removed.');
+      await expect(sheet.getByRole('button', { name: 'Remove Tibialis raise' })).toBeFocused();
+      expect(deletes).toEqual([
+        { id: 'landmine', body: { version: 2 } },
+        { id: 'sled', body: { version: 3 } },
+      ]);
+      // Under the sheet the picker follows at once: the limit gives way to the offer.
+      await expect(picker.locator('[data-own-limit]')).toHaveCount(0);
+      await expect(picker.locator('[data-own-offer]')).toContainText('Can’t find it?');
+      await axeClean(page);
+      await page.screenshot({ path: test.info().outputPath(`cx21b3-removed-${suffix}.png`) });
+      if (large) expect.soft(await pastTheEdge(page, sheetParts)).toEqual([]);
+
+      // "Done": "Add your own exercise" has focus, its sheet starts with the name searched for, and the new one goes in.
+      await tabTo(page, sheet.getByRole('button', { name: 'Done' }));
+      await page.keyboard.press('Enter');
+      await expect(sheet).toHaveCount(0);
+      const offer = picker.getByRole('button', { name: 'Add your own exercise' });
+      await expect(offer).toBeFocused();
+      await page.keyboard.press('Enter');
+      const added = page.getByRole('dialog', { name: 'Add your own exercise' });
+      await expect(added.getByRole('textbox', { name: 'Name' })).toHaveValue('zercher');
+      await expect(added.locator('[data-own-used]')).toHaveText('6 of 7 used');
+      await added.getByRole('textbox', { name: 'Name' }).fill('Zercher squat');
+      const zercherSet = page.waitForRequest(
+        (request) =>
+          request.method() === 'POST' && request.url().endsWith('/exercises/perf-zercher/sets'),
+      );
+      await added.getByRole('button', { name: 'Add exercise' }).click();
+      await zercherSet;
+      await expect(added).toHaveCount(0);
+      expect(adds).toEqual([{ name: 'Zercher squat', type: 'Strength' }]);
+      await expect(picker.getByRole('button', { name: 'Add Zercher squat again' })).toBeFocused();
+      // Seven kept again: the limit, and its way out, are back.
+      await expect(picker.locator('[data-own-limit]')).toBeVisible();
+      await expect(manage).toBeVisible();
+      await axeClean(page);
     });
   }
 });
