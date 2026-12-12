@@ -11,6 +11,7 @@ import type {
   WorkoutFinishSummaryView,
   WorkoutStartingLineView,
 } from '../src/app/core/api/generated';
+import { housePlansView, proPlusOffer } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
   coachSourceView,
@@ -4020,6 +4021,107 @@ test.describe('Routines at the finish (T10b)', () => {
         summary.getByText('Saved as a routine. Start it from Today or Training.'),
       ).toBeVisible();
       expect(saves).toEqual([{ name: 'Push day', fromWorkoutId: OWN }]);
+    });
+  }
+});
+
+// The trainee fix plan's CX21b2: at the finish of a workout of one's own, on Free, how many routines are saved before
+// the limit, and at the limit what Pro keeps and costs in Save's place. The finish is always dark.
+test.describe('What Free keeps of routines, at the finish (CX21b2)', () => {
+  const threeKept = () =>
+    routinesView([
+      routineView(),
+      routineView({ routineId: 'routine-2' }),
+      routineView({ routineId: 'routine-3' }),
+    ]);
+  /** Pro at USD 10 for 5 weeks before paying opens, as the shelf's cards say it. */
+  const proBeforePaying = () =>
+    housePlansView({
+      asksOpen: false,
+      whishNumber: null,
+      plans: [proPlusOffer({ priceAmount: 10, durationCount: 5 })],
+      contact: null,
+    });
+
+  /** A finished workout of one's own at `width` px, the routines read answering `routines`. */
+  async function finish(
+    page: Page,
+    width: number,
+    routines: ReturnType<typeof routinesView>,
+    more: Record<string, (route: Route) => Promise<void> | void> = {},
+  ) {
+    await page.setViewportSize({ width, height: 844 });
+    const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1, true)])], 3));
+    await traineeSession(page, {
+      ...server.handlers,
+      'GET /api/training/me/routines': (route) => json(route, 200, routines),
+      ...more,
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto('/training/today');
+    await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+    await waitForFonts(page);
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    await page
+      .getByRole('dialog', { name: 'Finish workout?' })
+      .getByRole('button', { name: 'Confirm finish' })
+      .click();
+    return page.getByRole('region', { name: 'Workout summary' });
+  }
+
+  for (const width of [320, 390]) {
+    test(`at ${width}px the finish counts the routines saved under Save as a routine`, async ({
+      page,
+    }) => {
+      const summary = await finish(page, width, routinesView([]));
+      const save = summary.getByRole('button', { name: 'Save as a routine' });
+      const count = summary.locator('[data-routine-count]');
+      await expect(count).toHaveText('Routines saved: 0 of 3');
+      expect((await count.boundingBox())!.y).toBeGreaterThan((await save.boundingBox())!.y);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx21b2-finish-count-${width}.png`),
+        fullPage: true,
+      });
+    });
+
+    test(`at ${width}px at Free’s limit the finish says what Pro keeps and costs, and Back to Today stays where it stood`, async ({
+      page,
+    }) => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const summary = await finish(page, width, threeKept(), {
+        'GET /api/house-plans/me': async (route) => {
+          await held;
+          return json(route, 200, proBeforePaying());
+        },
+      });
+
+      // The sentence at once, before the plans answer; the price's place is held meanwhile.
+      await expect(summary.locator('[data-routine-limit]')).toHaveText(
+        'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
+      );
+      await expect(summary.getByRole('button', { name: 'Save as a routine' })).toHaveCount(0);
+      // Held at two lines of the price's size while empty.
+      expect((await summary.locator('[data-routine-price]').boundingBox())!.height).toBeGreaterThan(
+        40,
+      );
+      await expect(summary.locator('[data-price-line]')).toHaveCount(0);
+      const home = summary.getByRole('link', { name: 'Back to Today' });
+      const before = (await home.boundingBox())!;
+
+      release();
+      await expect(summary.locator('[data-price-line]')).toHaveText(
+        'With Pro · USD 10 for 5 weeks · paying opens soon',
+      );
+      await expect(summary.locator('[data-get-pro]')).toHaveCount(0);
+      const after = (await home.boundingBox())!;
+      expect(after.y).toBe(before.y);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx21b2-finish-limit-${width}.png`),
+        fullPage: true,
+      });
     });
   }
 });

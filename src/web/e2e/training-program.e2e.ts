@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import type { OwnWorkoutView } from '../src/app/core/api/generated';
-import { housePrograms, starterView } from '../src/testing/house-program-fixtures';
+import {
+  housePlansView,
+  housePrograms,
+  proPlusOffer,
+  starterView,
+} from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
   coachSourceView,
@@ -1569,20 +1574,153 @@ for (const [width, height, dark] of [
   });
 }
 
-test('at the limit a past workout’s page says Free keeps 3 routines in Save’s place (T10b)', async ({
+// The trainee fix plan's CX21b2: at Free's limit what Pro keeps and costs, before it the count, under Pro neither.
+
+/** Pro on sale at USD 10 for 5 weeks, asks closed (paying opens soon) unless `open`. */
+const proOnSale = (open = false) => ({
+  'GET /api/house-plans/me': (route: Route) =>
+    json(
+      route,
+      200,
+      housePlansView({
+        asksOpen: open,
+        whishNumber: open ? '+961 70 123456' : null,
+        plans: [proPlusOffer({ priceAmount: 10, durationCount: 5 })],
+        contact: null,
+      }),
+    ),
+});
+const threeKept = () =>
+  routinesView([
+    routineView(),
+    routineView({ routineId: 'routine-2' }),
+    routineView({ routineId: 'routine-3' }),
+  ]);
+
+for (const [width, height, dark] of [
+  [320, 640, false],
+  [390, 844, false],
+  [1440, 900, false],
+  [320, 640, true],
+  [390, 844, true],
+  [1440, 900, true],
+] as const) {
+  test(`at ${width}px${dark ? ' in dark mode' : ''} a past workout’s page at Free’s limit says what Pro keeps and costs in Save’s place (T10b, CX21b2)`, async ({
+    page,
+  }) => {
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    await openTraineeTraining(page, width, height, {
+      ...routinesOn(threeKept()),
+      ...proOnSale(),
+      [PAST_ROUTE]: (route: Route) => json(route, 200, ownPast()),
+    });
+    await openPastWorkout(page);
+
+    await expect(page.getByRole('button', { name: 'Save as a routine' })).toHaveCount(0);
+    await expect(page.locator('[data-routine-count]')).toHaveCount(0);
+    await expect(page.locator('[data-routine-limit]')).toHaveText(
+      'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
+    );
+    await expect(page.locator('[data-price-line]')).toHaveText(
+      'With Pro · USD 10 for 5 weeks · paying opens soon',
+    );
+    await expect(page.locator('[data-get-pro]')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx21b2-past-limit-${width}${dark ? '-dark' : ''}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('at 360px with 200% text a past workout’s page keeps the limit and its price apart, nothing sideways (CX21b2)', async ({
+  page,
+}) => {
+  await openTraineeTraining(page, 360, 800, {
+    ...routinesOn(threeKept()),
+    ...proOnSale(true),
+    [PAST_ROUTE]: (route: Route) => json(route, 200, ownPast()),
+  });
+  await openPastWorkout(page);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  const limit = page.locator('[data-routine-limit]');
+  const price = page.locator('[data-price-line]');
+  const getPro = page.locator('a[data-get-pro]');
+  await expect(price).toHaveText('With Pro · USD 10 for 5 weeks');
+  const [limitBox, priceBox, linkBox] = [
+    (await limit.boundingBox())!,
+    (await price.boundingBox())!,
+    (await getPro.boundingBox())!,
+  ];
+  // One under the other, never over each other.
+  expect(priceBox.y).toBeGreaterThanOrEqual(limitBox.y + limitBox.height - 1);
+  expect(linkBox.y).toBeGreaterThanOrEqual(priceBox.y + priceBox.height - 1);
+  expect(linkBox.height).toBeGreaterThanOrEqual(44);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx21b2-past-limit-360-200.png'),
+    fullPage: true,
+  });
+});
+
+test('at Free’s limit with asks open, Get Pro on a past workout’s page opens Membership (CX21b2)', async ({
   page,
 }) => {
   await openTraineeTraining(page, 390, 844, {
-    ...routinesOn(routinesView([routineView(), routineView(), routineView()])),
+    ...routinesOn(threeKept()),
+    ...proOnSale(true),
     [PAST_ROUTE]: (route: Route) => json(route, 200, ownPast()),
   });
   await openPastWorkout(page);
 
-  await expect(page.getByRole('button', { name: 'Save as a routine' })).toHaveCount(0);
-  await expect(page.locator('[data-routine-limit]')).toHaveText(
-    'Free keeps 3 routines. Remove one to save another.',
-  );
+  await expect(page.locator('[data-price-line]')).toHaveText('With Pro · USD 10 for 5 weeks');
+  const getPro = page.getByRole('link', { name: 'Get Pro, to keep 50 routines' });
+  await expect(getPro).toHaveText('Get Pro');
+  expect((await getPro.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await axe(page);
+  await getPro.click();
+  await expect(page).toHaveURL('/plan');
+  await expect(page.getByRole('heading', { level: 1, name: 'Membership' })).toBeVisible();
+});
+
+test('before Free’s limit a past workout’s page counts the routines saved under Save, and under Pro says nothing (CX21b2)', async ({
+  page,
+}) => {
+  await openTraineeTraining(page, 390, 844, {
+    ...routinesOn(routinesView([routineView(), routineView({ routineId: 'routine-2' })])),
+    [PAST_ROUTE]: (route: Route) => json(route, 200, ownPast()),
+  });
+  await openPastWorkout(page);
+
+  const save = page.getByRole('button', { name: 'Save as a routine' });
+  const count = page.locator('[data-routine-count]');
+  await expect(count).toHaveText('Routines saved: 2 of 3');
+  expect((await count.boundingBox())!.y).toBeGreaterThan((await save.boundingBox())!.y);
+  await expect(page.locator('[data-routine-limit]')).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({ path: test.info().outputPath('cx21b2-past-count-390.png') });
+
+  // Under Pro: the button, no count, and no plans read.
+  let plansRead = 0;
+  await page.route('**/api/house-plans/me', (route) => {
+    plansRead += 1;
+    return route.fallback();
+  });
+  await page.route('**/api/training/me/routines', (route) =>
+    json(
+      route,
+      200,
+      routinesView([routineView()], { limit: 50, isFreeLimit: false, canSave: true }),
+    ),
+  );
+  await page.reload();
+  await expect(save).toBeVisible();
+  await expect(page.locator('[data-routine-count]')).toHaveCount(0);
+  expect(plansRead).toBe(0);
 });
 
 test('a trainee corrects a set, then removes the workout, and Training says so (T9c)', async ({

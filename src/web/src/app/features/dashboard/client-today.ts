@@ -64,6 +64,7 @@ import {
   mapRoutines,
   nextUpRoutine,
   ROUTINES_FRAGMENT,
+  routineBestWords,
   routineLastDoneLine,
   routineStartRefusalWords,
   todayRoutineOrder,
@@ -312,6 +313,14 @@ export class ClientToday {
   protected readonly nextUpDone = computed(() => {
     const routine = this.nextUp();
     return routine ? routineLastDoneLine(routine, this.locale) : null;
+  });
+  /**
+   * Next up's "best Deadlift 125 kg × 3" (CX21b2, the lead's call L273), from the best the routines read already
+   * carries: no request is added. Null with no best.
+   */
+  protected readonly nextUpBest = computed(() => {
+    const routine = this.nextUp();
+    return routine ? routineBestWords(routine, this.locale) : null;
   });
   /** Today offers three, Next up first (CX14d); past three, "All routines" opens Training's list. */
   protected readonly todayRoutines = computed(() =>

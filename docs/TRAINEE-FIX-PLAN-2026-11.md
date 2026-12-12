@@ -10097,7 +10097,6 @@ Phase B's specs leave these out (registered on 4 December 2026):
   their Training shows it.
 - **CX14b · "Start a workout of your own" under a running program's hero (the coachless review's L21):** CX20's.
   Built by CX20b6 (2026-12-11, TRN-045): on Training's foot and Today's program card.
-- **CX14d · "best deadlift 125 × 3" on Next up:** Today reads no records; CX21's offers from the log will.
 - **CX14d · a memory line in Today's ask slot:** the coachless plan names it with no words.
 - **CX14d · the calendar line and the install moment after the first finish (CX29), and the starter's last finish,
   "Full Body Starter finished." (CX22).**

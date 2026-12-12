@@ -21,6 +21,7 @@ import { REDESIGNED } from '../../core/theme/redesigned-route';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UiToast } from '../../ui/toast';
 import { button, field, fill, menuChoices, press, query, settle } from '../../../testing/dom';
+import { housePlansView, proPlusOffer } from '../../../testing/house-program-fixtures';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import {
   coachWorkoutView,
@@ -33,6 +34,8 @@ import {
   routineView,
 } from '../../../testing/own-workout-fixtures';
 import { programView } from '../../../testing/training-program-fixtures';
+import { HousePlansApi } from '../account/house-plans-api';
+import { toHousePlans, type HousePlans } from '../account/house-plans.models';
 import { OwnWorkoutApi } from './own-workout-api';
 import { PastWorkoutPage } from './past-workout';
 import { trainingRoutes } from './training.routes';
@@ -212,7 +215,19 @@ interface Options {
   readonly accountUnit?: 'Kilogram' | 'Pound';
   /** The antiforgery read, held or failed by a test. */
   readonly refresh?: () => Promise<void>;
+  /** The house's plans, read for Pro's price at Free's routines limit (CX21b2): before paying opens, unless told. */
+  readonly housePlans?: () => Observable<HousePlans>;
 }
+
+/** Pro before paying opens: USD 10 for 5 weeks, asks closed. */
+const plansBeforePaying = () =>
+  toHousePlans(
+    housePlansView({
+      asksOpen: false,
+      whishNumber: null,
+      plans: [proPlusOffer({ priceAmount: 10, durationCount: 5 })],
+    }),
+  );
 
 async function render(options: Options = {}) {
   const api = {
@@ -249,6 +264,7 @@ async function render(options: Options = {}) {
     ...options.own,
   };
   const refresh = vi.fn(options.refresh ?? (() => Promise.resolve()));
+  const housePlans = { plans: vi.fn(options.housePlans ?? (() => of(plansBeforePaying()))) };
   const selectedTenantId = signal<string | null>('tenant-house');
   TestBed.configureTestingModule({
     providers: [
@@ -261,6 +277,7 @@ async function render(options: Options = {}) {
       { provide: OwnWorkoutApi, useValue: ownApi },
       { provide: CsrfService, useValue: { refresh } },
       { provide: TenantStore, useValue: { selectedTenantId } },
+      { provide: HousePlansApi, useValue: housePlans },
       ...(options.accountUnit
         ? [{ provide: AccountWeightUnit, useValue: { chosen: signal(options.accountUnit) } }]
         : []),
@@ -278,6 +295,7 @@ async function render(options: Options = {}) {
     refresh,
     navigate,
     selectedTenantId,
+    housePlans,
     settle: () => settle(harness.fixture),
   };
 }
@@ -853,6 +871,19 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       const save = button(host, 'Save as a routine');
       expect(save.classList).toContain('tb-button--outlined');
       expect(save.classList).toContain('tb-button--touch');
+      // What Free keeps, before the limit (CX21b2, L271): a quiet line under the button.
+      const count = query(offer, '[data-routine-count]');
+      expect(textOf(count)).toBe('Routines saved: 0 of 3');
+      expect(save.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('says nothing before the limit under a paid plan', async () => {
+      const { host, housePlans } = await render({
+        own: routinesOn(routinesView([routineView()], { limit: 50, isFreeLimit: false })),
+      });
+      expect(button(host, 'Save as a routine')).toBeTruthy();
+      expect(host.querySelector('[data-routine-count]')).toBeNull();
+      expect(housePlans.plans).not.toHaveBeenCalled();
     });
 
     it('offers nothing to save while routines are switched off, nor on a program’s workout', async () => {
@@ -904,6 +935,43 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       expect(toast).toHaveBeenCalledWith('Routine saved. Start it from Today or Training.', {
         tone: 'success',
       });
+      // The list moved on with the save, and the count with it.
+      expect(textOf(query(host, '[data-routine-count]'))).toBe('Routines saved: 1 of 3');
+    });
+
+    it('says the limit with its price once a save takes the last place, reading the plans only then', async () => {
+      const saveRoutine = vi.fn(() => of(routineView({ routineId: 'routine-3', name: 'Legs' })));
+      const {
+        host,
+        housePlans,
+        settle: done,
+      } = await render({
+        own: {
+          ...routinesOn(routinesView([routineView(), routineView({ routineId: 'routine-2' })])),
+          saveRoutine,
+        },
+      });
+      expect(textOf(query(host, '[data-routine-count]'))).toBe('Routines saved: 2 of 3');
+      expect(housePlans.plans).not.toHaveBeenCalled();
+
+      press(host, 'Save as a routine');
+      await done();
+      fill(dialog()!, 'Name', 'Legs');
+      await done();
+      press(dialog()!, 'Save routine');
+      await done();
+      // The plans are read as the limit is drawn; the price lands a turn later.
+      await done();
+
+      expect(host.querySelector('[data-save-routine]')).toBeNull();
+      expect(host.querySelector('[data-routine-count]')).toBeNull();
+      expect(textOf(query(host, '[data-routine-limit]'))).toBe(
+        'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
+      );
+      expect(housePlans.plans).toHaveBeenCalledTimes(1);
+      expect(textOf(query(host, '[data-price-line]'))).toBe(
+        'With Pro · USD 10 for 5 weeks · paying opens soon',
+      );
     });
 
     it('starts the box from the workout’s own name', async () => {
@@ -917,22 +985,43 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       expect(field(dialog()!, 'Name').value).toBe('Upper');
     });
 
-    it('says Free’s limit in the button’s place once the trainee keeps as many as they may', async () => {
+    it('says Free’s limit in the button’s place once the trainee keeps as many as they may, with what Pro keeps and costs', async () => {
       const { host } = await render({
         own: routinesOn(routinesView([routineView(), routineView(), routineView()])),
       });
 
       expect(host.querySelector('[data-save-routine]')).toBeNull();
       expect(textOf(query(host, '[data-routine-limit]'))).toBe(
-        'Free keeps 3 routines. Remove one to save another.',
+        'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
       );
+      expect(textOf(query(host, '[data-price-line]'))).toBe(
+        'With Pro · USD 10 for 5 weeks · paying opens soon',
+      );
+      expect(host.querySelector('[data-get-pro]')).toBeNull();
+    });
+
+    it('offers Get Pro to Membership at the limit while asks are open (L270, L272)', async () => {
+      const { host, settle: done } = await render({
+        own: routinesOn(routinesView([routineView(), routineView(), routineView()])),
+        housePlans: () => of(toHousePlans(housePlansView())),
+      });
+      await done();
+      expect(textOf(query(host, '[data-price-line]'))).toBe('With Pro · USD 47.50 for 4 weeks');
+      const link = query(host, 'a[data-get-pro]');
+      expect(textOf(link)).toBe('Get Pro');
+      expect(link.getAttribute('href')).toBe('/plan');
+      expect(link.getAttribute('aria-label')).toBe('Get Pro, to keep 50 routines');
     });
 
     it('keeps the sheet open with the server’s limit when it was reached on another phone, and reads the routines again', async () => {
       const routines = vi.fn(() => of(routinesView([])));
+      // The server's sentence ends with what Pro keeps (CX21a); the sheet shows it as sent.
       const saveRoutine = vi.fn(() =>
         throwError(() =>
-          refused('routine_limit', 'Free keeps 3 routines. Remove one to save another.'),
+          refused(
+            'routine_limit',
+            'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
+          ),
         ),
       );
       const { host, settle: done } = await render({ own: { routines, saveRoutine } });
@@ -948,11 +1037,11 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
 
       expect(dialog()).toBe(sheet);
       expect(textOf(query(sheet, 'app-form-summary'))).toBe(
-        'Free keeps 3 routines. Remove one to save another.',
+        'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
       );
       expect(routines).toHaveBeenCalledTimes(2);
       expect(textOf(query(host, '[data-routine-limit]'))).toBe(
-        'Free keeps 3 routines. Remove one to save another.',
+        'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
       );
     });
   });

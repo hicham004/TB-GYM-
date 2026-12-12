@@ -733,12 +733,19 @@
                 <!-- Saved routines (T10b, D9): each an outlined start by its name, Start a workout the one
                      filled action; past three, Training's list. -->
                 @if (todayRoutines().length > 0) {
-                  <!-- A logger's Next up (CX14d item 3): the routine started longest ago, its start first below. -->
+                  <!-- A logger's Next up (CX14d item 3): the routine started longest ago, its start first below; its
+                       best set last (CX21b2), the set kept whole when the line wraps. -->
                   @if (nextUp(); as next) {
                     <p class="today-next-up" data-next-up>
                       <strong i18n>Next up</strong> · <bdi dir="auto">{{ next.name }}</bdi>
                       @if (nextUpDone(); as done) {
                         · {{ done }}
+                      }
+                      @if (nextUpBest(); as best) {
+                        <!-- The space before the dot is the span's own: with no "last done" nothing else gives it. -->
+                        <span data-next-up-best i18n>
+                          · best <bdi dir="auto">{{ best.exercise }}</bdi> {{ best.set }}</span
+                        >
                       }
                     </p>
                   }

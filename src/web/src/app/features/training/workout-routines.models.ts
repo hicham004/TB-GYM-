@@ -5,10 +5,12 @@ import { toNumber } from '../../core/api/api-client';
 import { houseTierName } from '../../core/i18n/house-tier-names';
 import type {
   ClientWorkoutView,
+  TrainingLoadUnit,
   WorkoutRoutinesView,
   WorkoutRoutineView,
 } from '../../core/api/generated';
 import { ownRefusal } from './own-workout.models';
+import { bestSet } from './starting-lines.models';
 
 /** A routine's name, as the server keeps it (TRN-036): 1 to 60 characters, once per trainee whatever its case. */
 export const ROUTINE_NAME_MAX = 60;
@@ -24,9 +26,22 @@ export interface RoutineStep {
 }
 
 /**
+ * A routine's best set as the server reads it (CX21a, the lead's call L260): the strongest set of its first exercise
+ * still in use that the trainee lifted with a weight, in the unit lifted most recently, never converted.
+ */
+export interface RoutineBest {
+  /** The library's name for the lift ("Deadlift"). */
+  readonly exercise: string;
+  readonly repetitions: number;
+  /** As the server sends it: an exact decimal, never rounded here. */
+  readonly load: number | string;
+  readonly unit: TrainingLoadUnit;
+}
+
+/**
  * A saved routine (the trainee fix plan's T10a and T10b, D9): its name, the version a change sends, the steps a
  * start takes (an exercise taken out of the library stays on the server, and a start leaves it out, so it is
- * left out here too) and the day a workout was last started from it.
+ * left out here too), the day a workout was last started from it, and its best set (CX21b2), null with none.
  */
 export interface RoutineCard {
   readonly id: string;
@@ -34,14 +49,19 @@ export interface RoutineCard {
   readonly version: number;
   readonly steps: readonly RoutineStep[];
   readonly lastStartedOn: string | null;
+  readonly best: RoutineBest | null;
 }
 
-/** Every routine of the trainee in the order saved, with the number they may keep and whether one more fits. */
+/**
+ * Every routine of the trainee in the order saved, with the number they may keep, whether one more fits, and the
+ * number any paid plan keeps (CX21a's `paidLimit`), which Free's limit names (the coachless plan's default 12).
+ */
 export interface RoutineList {
   readonly routines: readonly RoutineCard[];
   readonly limit: number;
   readonly isFreeLimit: boolean;
   readonly canSave: boolean;
+  readonly paidLimit: number;
 }
 
 export function mapRoutine(view: WorkoutRoutineView): RoutineCard {
@@ -54,6 +74,14 @@ export function mapRoutine(view: WorkoutRoutineView): RoutineCard {
       .sort((a, b) => toNumber(a.position) - toNumber(b.position))
       .map((exercise) => ({ exerciseId: exercise.exerciseId, sets: toNumber(exercise.sets) })),
     lastStartedOn: view.lastStartedOn ?? null,
+    best: view.best
+      ? {
+          exercise: view.best.exerciseName,
+          repetitions: toNumber(view.best.repetitions),
+          load: view.best.load,
+          unit: view.best.unit,
+        }
+      : null,
   };
 }
 
@@ -63,10 +91,14 @@ export function mapRoutines(view: WorkoutRoutinesView): RoutineList {
     limit: toNumber(view.limit),
     isFreeLimit: view.isFreeLimit,
     canSave: view.canSave,
+    paidLimit: toNumber(view.paidLimit),
   };
 }
 
-/** The list with one routine saved or changed: in its place, or last as the server orders a new one. */
+/**
+ * The list with one routine saved or changed: in its place, or last as the server orders a new one. The routine is
+ * the server's answer, so it carries the best that answer holds.
+ */
 export function withRoutine(list: RoutineList, routine: RoutineCard): RoutineList {
   const known = list.routines.some((item) => item.id === routine.id);
   const routines = known
@@ -87,6 +119,20 @@ export function routineLastDoneLine(routine: RoutineCard, locale: string): strin
   if (!routine.lastStartedOn) return null;
   const day = formatDate(`${routine.lastStartedOn}T12:00:00`, 'EEE d MMM', locale);
   return $localize`last done ${day}:day:`;
+}
+
+/**
+ * Next up's best on Today (CX21b2, the lead's call L273): the lift under the library's name and the set as the app
+ * writes sets ("125 kg × 3"), its spaces kept from breaking so the load and its unit wrap together. Null with none.
+ */
+export function routineBestWords(
+  routine: Pick<RoutineCard, 'best'>,
+  locale: string,
+): { readonly exercise: string; readonly set: string } | null {
+  const best = routine.best;
+  if (best === null) return null;
+  const set = bestSet(best.repetitions, best.load, best.unit, locale).replace(/ /g, '\u00a0');
+  return { exercise: best.exercise, set };
 }
 
 /**
@@ -124,16 +170,33 @@ export function todayRoutineOrder(
 
 /**
  * What stands in a save's place once the trainee keeps as many routines as they may, as the server's
- * `routine_limit` says it: Free's number, or a paid plan's.
+ * `routine_limit` says it: Free's number with what Pro keeps (CX21b2, the coachless plan's default 12; both numbers
+ * from the read, never typed), or a paid plan's alone.
  */
-export function routineLimitWords(list: Pick<RoutineList, 'limit' | 'isFreeLimit'>): string {
+export function routineLimitWords(
+  list: Pick<RoutineList, 'limit' | 'isFreeLimit' | 'paidLimit'>,
+): string {
   const limit = list.limit;
   if (!list.isFreeLimit) {
     return $localize`You can keep ${limit}:limit: routines. Remove one to save another.`;
   }
+  const free = houseTierName('Free');
+  const pro = houseTierName('ProPlus');
+  const paid = list.paidLimit;
   return limit === 1
-    ? $localize`${houseTierName('Free')}:tier: keeps 1 routine. Remove it to save another.`
-    : $localize`${houseTierName('Free')}:tier: keeps ${limit}:limit: routines. Remove one to save another.`;
+    ? $localize`${free}:tier: keeps 1 routine. Remove it to save another. ${pro}:paidTier: keeps ${paid}:paidLimit:.`
+    : $localize`${free}:tier: keeps ${limit}:limit: routines. Remove one to save another. ${pro}:paidTier: keeps ${paid}:paidLimit:.`;
+}
+
+/**
+ * Before the limit on Free (the lead's call L271): "Routines saved: 2 of 3", the routines kept as the read counts
+ * them (one whose exercises all left the library still counts). Null at the limit and under a paid plan.
+ */
+export function routineCountLine(
+  list: Pick<RoutineList, 'routines' | 'limit' | 'isFreeLimit' | 'canSave'>,
+): string | null {
+  if (!list.isFreeLimit || !list.canSave) return null;
+  return $localize`Routines saved: ${list.routines.length}:count: of ${list.limit}:limit:`;
 }
 
 /**

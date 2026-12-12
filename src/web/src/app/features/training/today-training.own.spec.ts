@@ -42,6 +42,7 @@ import {
 } from '../../../testing/dom';
 import { fakeFasting } from '../../../testing/fasting';
 import { fakeHealthCheck } from '../../../testing/health-check';
+import { housePlansView, proPlusOffer } from '../../../testing/house-program-fixtures';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import {
   COACH_WORKOUT_ID,
@@ -66,6 +67,8 @@ import {
 } from '../../../testing/own-workout-fixtures';
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
 import { ShareCardMaker } from '../share-cards/share-card-maker';
+import { HousePlansApi } from '../account/house-plans-api';
+import { toHousePlans } from '../account/house-plans.models';
 import { AnswersApi } from '../answers/answers-api';
 import { ExercisePoolApi } from './exercise-pool-api';
 import { OwnExerciseApi } from './own-exercise-api';
@@ -233,6 +236,11 @@ interface Options {
   readonly route?: Record<string, string>;
   /** Providers a test adds, such as the health self-check faked (CX15). */
   readonly providers?: Provider[];
+  /**
+   * The house's plans, which the finish reads for Pro's price at Free's routines limit (CX21b2): USD 10 for 5 weeks
+   * before paying opens, unless told.
+   */
+  readonly housePlans?: Partial<HousePlansApi>;
 }
 
 async function render(options: Options = {}) {
@@ -279,6 +287,20 @@ async function render(options: Options = {}) {
     ...options.ownExercises,
   };
   const units = { chosen: signal(options.accountUnit ?? null), adopt: vi.fn() };
+  const housePlans = {
+    plans: vi.fn<HousePlansApi['plans']>(() =>
+      of(
+        toHousePlans(
+          housePlansView({
+            asksOpen: false,
+            whishNumber: null,
+            plans: [proPlusOffer({ priceAmount: 10, durationCount: 5 })],
+          }),
+        ),
+      ),
+    ),
+    ...options.housePlans,
+  };
   await TestBed.configureTestingModule({
     imports: [TodayTraining],
     providers: [
@@ -298,6 +320,7 @@ async function render(options: Options = {}) {
       },
       { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
       { provide: AccountWeightUnit, useValue: units },
+      { provide: HousePlansApi, useValue: housePlans },
       ...(options.route
         ? [
             {
@@ -322,6 +345,7 @@ async function render(options: Options = {}) {
     refresh,
     tenant,
     units,
+    housePlans,
   };
 }
 
@@ -2060,6 +2084,10 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       const save = button(query(host, '.finish-summary'), 'Save as a routine');
       expect(save.classList).toContain('tb-button--outlined');
+      // What Free keeps, before the limit (CX21b2, L271): a quiet line under the button.
+      const count = query(host, '[data-routine-count]');
+      expect(textOf(count)).toBe('Routines saved: 0 of 3');
+      expect(save.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // Back to Today stays the finish screen's one filled way on, after it.
       expect(
         save.compareDocumentPosition(query(host, '.finish-home')) &
@@ -2079,6 +2107,8 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(savedLine.getAttribute('role')).toBe('status');
       expect(document.activeElement).toBe(savedLine);
       expect(host.querySelector('[data-save-routine]')).toBeNull();
+      expect(host.querySelector('[data-routine-count]')).toBeNull();
+      expect(host.querySelector('[data-routine-limit]')).toBeNull();
     });
 
     it('reads the routines for a workout started in the player itself, and asks its name at the finish', async () => {
@@ -2136,20 +2166,64 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(saveRoutine).not.toHaveBeenCalled();
     });
 
-    it('says Free’s limit in Save’s place once the trainee keeps as many as they may', async () => {
-      const { fixture, host } = await render({
+    it('says Free’s limit in Save’s place once the trainee keeps as many as they may, with what Pro keeps and costs', async () => {
+      const { fixture, host, housePlans } = await render({
         own: routinesOn(routinesView([routineView(), routineView(), routineView()])),
       });
 
       press(host, 'Finish workout');
       await settle(fixture);
+      expect(housePlans.plans).not.toHaveBeenCalled();
       press(dialog()!, 'Confirm finish');
       await settle(fixture);
 
       expect(host.querySelector('[data-save-routine]')).toBeNull();
+      expect(host.querySelector('[data-routine-count]')).toBeNull();
       expect(textOf(query(host, '[data-routine-limit]'))).toBe(
-        'Free keeps 3 routines. Remove one to save another.',
+        'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
       );
+      // CX21b2 (L270): the price in the shelf's words, with no way to pay before paying opens.
+      expect(housePlans.plans).toHaveBeenCalledTimes(1);
+      expect(textOf(query(host, '[data-price-line]'))).toBe(
+        'With Pro · USD 10 for 5 weeks · paying opens soon',
+      );
+      expect(host.querySelector('[data-get-pro]')).toBeNull();
+      // Back to Today stays after it, the finish's one filled way on.
+      expect(
+        query(host, '[data-price-line]').compareDocumentPosition(query(host, '.finish-home')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('says a paid plan’s limit alone at the finish, with no count before it and no price', async () => {
+      const paid = await render({
+        own: routinesOn(routinesView([routineView()], { limit: 50, isFreeLimit: false })),
+      });
+      press(paid.host, 'Finish workout');
+      await settle(paid.fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(paid.fixture);
+      expect(button(paid.host, 'Save as a routine')).toBeTruthy();
+      expect(paid.host.querySelector('[data-routine-count]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const full = await render({
+        own: routinesOn(
+          routinesView(
+            Array.from({ length: 50 }, (_, index) => routineView({ routineId: `r${index}` })),
+            { limit: 50, isFreeLimit: false, canSave: false },
+          ),
+        ),
+      });
+      press(full.host, 'Finish workout');
+      await settle(full.fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(full.fixture);
+      expect(textOf(query(full.host, '[data-routine-limit]'))).toBe(
+        'You can keep 50 routines. Remove one to save another.',
+      );
+      expect(full.host.querySelector('[data-price-line]')).toBeNull();
+      expect(full.housePlans.plans).not.toHaveBeenCalled();
     });
 
     it('offers Update {name} to match, in one tap, after a workout from a routine that came out different', async () => {

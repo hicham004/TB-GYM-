@@ -2638,6 +2638,77 @@ for (const [width, height, text] of [
   });
 }
 
+// The trainee fix plan's CX21b2 (the lead's call L273): Next up ends with the routine's best set, from the routines
+// read Today already makes; at 320 px it wraps, its set whole, never sideways.
+for (const [width, height] of [
+  [320, 640],
+  [390, 844],
+] as const) {
+  test(`at ${width}px Next up ends with the routine’s best set, wrapped and never sideways (CX21b2)`, async ({
+    page,
+  }) => {
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/')) requests.push(new URL(request.url()).pathname);
+    });
+    await openTraineeToday(page, width, height, {
+      extra: {
+        'GET /api/training/me/routines': (route: Route) =>
+          json(
+            route,
+            200,
+            routinesView([
+              routineView({
+                routineId: 'routine-1',
+                name: 'Push day',
+                lastStartedOn: '2026-10-12',
+              }),
+              routineView({
+                routineId: 'routine-2',
+                name: 'Pull day',
+                lastStartedOn: '2026-10-05',
+                best: {
+                  exerciseId: 'deadlift',
+                  exerciseName: 'Romanian deadlift',
+                  repetitions: 3,
+                  load: '125',
+                  unit: 'Kilogram',
+                },
+              }),
+            ]),
+          ),
+      },
+    });
+
+    const nextUp = page.locator('section.today-card [data-next-up]');
+    await expect(nextUp).toHaveText(
+      'Next up · Pull day · last done Mon 5 Oct · best Romanian deadlift 125 kg × 3',
+    );
+    // The set keeps its load, unit and reps on one line whatever wraps before it.
+    const setLines = await nextUp.locator('[data-next-up-best]').evaluate((span) => {
+      const set = span.lastChild!;
+      const range = document.createRange();
+      range.selectNodeContents(set);
+      return new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size;
+    });
+    expect(setLines).toBe(1);
+    // It wraps at 320 px, and nothing goes past the screen's edge.
+    if (width === 320) {
+      const box = (await nextUp.boundingBox())!;
+      const line = await nextUp.evaluate((p) => parseFloat(getComputedStyle(p).lineHeight));
+      expect(box.height).toBeGreaterThan(line * 1.5);
+    }
+    // No request is added: the best rides on the routines read.
+    expect(requests.filter((path) => path === '/api/training/me/routines')).toHaveLength(1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx21b2-today-next-up-best-${width}.png`),
+      fullPage: true,
+    });
+  });
+}
+
 test('a trainee on Free with nothing else to ask is offered the app in the ask’s place, under the day’s card (CX14d)', async ({
   page,
 }) => {

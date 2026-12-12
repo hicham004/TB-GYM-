@@ -2026,7 +2026,11 @@ Training closed: 403; the same person in a coach's space: 404. Routines are tena
 `platform-admin house clear` refuses while one exists. On screen (T10b) a 404 from the list reads as routines switched
 off and shows none of them; while they are on, a workout of one's own is named in its "Finish workout?", and "Update
 {name} to match" compares the workout with its routine as a save would write it, the server deciding either way. A
-routine's workout rests as any workout of one's own (TRN-033, CX12); nothing is kept on the routine.
+routine's workout rests as any workout of one's own (TRN-033, CX12); nothing is kept on the routine. Since CX21b2 the
+finish and a past workout's page say on Free "Routines saved: {n} of {limit}" under "Save as a routine" while one more
+fits, and at the limit the list's sentence in its place (Free's naming `paidLimit`), with on Free the shelf's price line
+for Pro under it ("Get Pro" to Membership only while asks are open); under a paid plan nothing before the limit. Today's
+Next up names its routine's `best` from the same read ("best Deadlift 125 kg × 3", in the unit sent, never converted).
 
 **TRN-037** Matching a person to a starting program (`StarterMatch` 1.0, the trainee fix plan's CX19a, the coachless
 plan's 3.5). A pure, named and versioned rule in Training (`Key` "StarterMatch", `Version` "1.0") with fixed reference

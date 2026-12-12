@@ -17,7 +17,9 @@ import {
   mapRoutine,
   mapRoutines,
   nextUpRoutine,
+  routineBestWords,
   routineChangeRefusalWords,
+  routineCountLine,
   routineExercisesLine,
   routineLastDoneLine,
   routineLimitWords,
@@ -99,7 +101,37 @@ describe('saved routines on screen (the trainee fix plan’s T10b, D9)', () => {
           { exerciseId: 'b', sets: 2 },
         ],
         lastStartedOn: '2026-11-15',
+        best: null,
       });
+    });
+
+    it('carries the number a paid plan keeps and each routine’s best set as sent, null with none (CX21b2)', () => {
+      const list = mapRoutines(
+        routinesView(
+          [
+            routineView({
+              best: {
+                exerciseId: POOL_BENCH_PRESS.id,
+                exerciseName: 'Deadlift',
+                repetitions: '3',
+                load: '125.5',
+                unit: 'Kilogram',
+              },
+            }),
+            routineView({ routineId: 'routine-2', name: 'Legs' }),
+          ],
+          { paidLimit: '50' },
+        ),
+      );
+
+      expect(list.paidLimit).toBe(50);
+      expect(list.routines[0].best).toEqual({
+        exercise: 'Deadlift',
+        repetitions: 3,
+        load: '125.5',
+        unit: 'Kilogram',
+      });
+      expect(list.routines[1].best).toBeNull();
     });
 
     it('keeps the number the trainee may keep, whether it is Free’s, and whether one more fits', () => {
@@ -124,6 +156,27 @@ describe('saved routines on screen (the trainee fix plan’s T10b, D9)', () => {
       expect(third.routines.map((routine) => routine.name)).toEqual(['Push day', 'Legs', 'Pull']);
       expect(third.canSave).toBe(false);
     });
+
+    it('keeps the paid number through a save, and takes the best the server’s answer holds (CX21b2)', () => {
+      const list = mapRoutines(routinesView([routineView()], { paidLimit: 40 }));
+      const answer = mapRoutine(
+        routineView({
+          version: 2,
+          best: {
+            exerciseId: POOL_BENCH_PRESS.id,
+            exerciseName: POOL_BENCH_PRESS.name,
+            repetitions: 5,
+            load: 60,
+            unit: 'Kilogram',
+          },
+        }),
+      );
+
+      const changed = withRoutine(list, answer);
+      expect(changed.paidLimit).toBe(40);
+      expect(changed.routines[0].best?.exercise).toBe(POOL_BENCH_PRESS.name);
+      expect(withRoutine(changed, { ...answer, best: null }).routines[0].best).toBeNull();
+    });
   });
 
   describe('a routine’s card', () => {
@@ -141,16 +194,43 @@ describe('saved routines on screen (the trainee fix plan’s T10b, D9)', () => {
       );
     });
 
-    it('says Free’s limit as the server does, for one and for more, and a paid plan’s', () => {
-      expect(routineLimitWords({ limit: 3, isFreeLimit: true })).toBe(
-        'Free keeps 3 routines. Remove one to save another.',
+    it('says Free’s limit as the server does, for one and for more, with what Pro keeps; a paid plan’s alone', () => {
+      expect(routineLimitWords({ limit: 3, isFreeLimit: true, paidLimit: 50 })).toBe(
+        'Free keeps 3 routines. Remove one to save another. Pro keeps 50.',
       );
-      expect(routineLimitWords({ limit: 1, isFreeLimit: true })).toBe(
-        'Free keeps 1 routine. Remove it to save another.',
+      expect(routineLimitWords({ limit: 1, isFreeLimit: true, paidLimit: 50 })).toBe(
+        'Free keeps 1 routine. Remove it to save another. Pro keeps 50.',
       );
-      expect(routineLimitWords({ limit: 50, isFreeLimit: false })).toBe(
+      // Both numbers are the read's, never typed.
+      expect(routineLimitWords({ limit: 4, isFreeLimit: true, paidLimit: 30 })).toBe(
+        'Free keeps 4 routines. Remove one to save another. Pro keeps 30.',
+      );
+      expect(routineLimitWords({ limit: 50, isFreeLimit: false, paidLimit: 50 })).toBe(
         'You can keep 50 routines. Remove one to save another.',
       );
+    });
+
+    it('counts the routines saved against Free’s limit while one more fits, and says nothing else (L271)', () => {
+      const of = (count: number, overrides: Parameters<typeof routinesView>[1] = {}) =>
+        mapRoutines(
+          routinesView(
+            Array.from({ length: count }, (_, index) => routineView({ routineId: `r${index}` })),
+            overrides,
+          ),
+        );
+
+      expect(routineCountLine(of(0))).toBe('Routines saved: 0 of 3');
+      expect(routineCountLine(of(2))).toBe('Routines saved: 2 of 3');
+      // A routine none of whose exercises is in the library still counts, as the server counts it.
+      expect(
+        routineCountLine(
+          mapRoutines(
+            routinesView([routineView({ exercises: [routineExerciseView({ inUse: false })] })]),
+          ),
+        ),
+      ).toBe('Routines saved: 1 of 3');
+      expect(routineCountLine(of(3))).toBeNull();
+      expect(routineCountLine(of(2, { limit: 50, isFreeLimit: false, canSave: true }))).toBeNull();
     });
   });
 
@@ -260,6 +340,25 @@ describe('Next up on a logger’s Today (the trainee fix plan’s CX14d item 3)'
     expect(nextUpRoutine([routine('A', null), routine('B', null)])?.id).toBe('A');
     expect(nextUpRoutine([routine('A', '2026-10-05'), routine('B', '2026-10-05')])?.id).toBe('A');
     expect(nextUpRoutine([])).toBeNull();
+  });
+
+  it('says a routine’s best as the app writes sets, its spaces kept whole, in the unit lifted (CX21b2, L273)', () => {
+    const best = (load: number | string, unit: 'Kilogram' | 'Pound', repetitions = 3) =>
+      routineBestWords(
+        mapRoutine(
+          routineView({
+            best: { exerciseId: 'dl', exerciseName: 'Deadlift', repetitions, load, unit },
+          }),
+        ),
+        LOCALE,
+      );
+
+    expect(best(125, 'Kilogram')).toEqual({
+      exercise: 'Deadlift',
+      set: '125\u00a0kg\u00a0×\u00a03',
+    });
+    expect(best('102.5', 'Pound', 5)?.set).toBe('102.5\u00a0lb\u00a0×\u00a05');
+    expect(routineBestWords(routine('Push', null), LOCALE)).toBeNull();
   });
 
   it('puts Next up first on Today, even past the first three, then the others in the order saved', () => {

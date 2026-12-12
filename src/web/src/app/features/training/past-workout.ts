@@ -55,11 +55,11 @@ import { recordMark, type RecordKind } from './record-marks';
 import { startingLineRows } from './starting-lines.models';
 import { mapTrainingProgram } from './training-program.models';
 import { trainingReadAccessLabel } from './training-read.models';
+import { RoutineLimit } from './routine-limit';
 import { RoutineNameSheet } from './routine-name-sheet';
 import { countLines, startingLineHeading } from './workout-counts';
 import {
   mapRoutines,
-  routineLimitWords,
   withRoutine,
   type RoutineCard,
   type RoutineList,
@@ -93,6 +93,7 @@ interface Problem {
     EmptyState,
     Icon,
     RouterLink,
+    RoutineLimit,
     RoutineNameSheet,
     Skeleton,
     UiConfirm,
@@ -140,7 +141,7 @@ export class PastWorkoutPage extends GuardedSheets {
    * The trainee's routines (T10b), read for a finished workout of their own; null while the house keeps them
    * switched off, when Save as a routine never shows.
    */
-  private readonly routines = signal<RoutineList | null>(null);
+  protected readonly routines = signal<RoutineList | null>(null);
   /** The set the correction sheet is open on, with its exercise's name. */
   protected readonly correcting = signal<{ set: PastSet; exerciseName: string } | null>(null);
 
@@ -203,8 +204,9 @@ export class PastWorkoutPage extends GuardedSheets {
   });
 
   /**
-   * Save as a routine (T10b, D9): under the start, for a finished workout of one's own with an exercise in it.
-   * At the limit its place says how many may be kept; the server decides either way.
+   * Save as a routine (T10b, D9): under the start, for a finished workout of one's own with an exercise in it, with
+   * what may be kept under it (CX21b2). At the limit its place says how many may be kept, and on Free what Pro costs;
+   * the server decides either way.
    */
   protected readonly saveOffered = computed(() => {
     const workout = this.workout();
@@ -215,10 +217,6 @@ export class PastWorkoutPage extends GuardedSheets {
       !workout.running &&
       workout.exercises.length > 0
     );
-  });
-  protected readonly saveLimitWords = computed(() => {
-    const list = this.routines();
-    return list && !list.canSave ? routineLimitWords(list) : null;
   });
   /** The routine's name to start from: the workout's own, unless it is only "Workout". */
   protected readonly suggestedName = computed(() => {

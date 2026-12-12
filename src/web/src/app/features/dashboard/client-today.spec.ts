@@ -12,6 +12,7 @@ import type {
   ClientTrainingDayResult,
   HouseCoachCardView,
   OwnWorkoutView,
+  WorkoutRoutineBestView,
 } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
@@ -256,6 +257,15 @@ async function render(
 
 const nothingAssigned = () =>
   upcoming({ todayCoverage: { activeBlock: null, nextBlockStartDate: null } });
+/** A routine's best set as CX21a reads it: Deadlift 125 kg × 3 unless told. */
+const deadliftBest = (overrides: Partial<WorkoutRoutineBestView> = {}): WorkoutRoutineBestView => ({
+  exerciseId: 'deadlift',
+  exerciseName: 'Deadlift',
+  repetitions: 3,
+  load: '125',
+  unit: 'Kilogram',
+  ...overrides,
+});
 /** The house's trainee (notes plan N9a2): their own profile says so, in TB Gym's own space. */
 const trainee = (api: Record<string, unknown> = {}) => ({
   spaceName: HOUSE_NAME,
@@ -2042,17 +2052,82 @@ describe('ClientToday', () => {
       });
 
       it('names none for a trainee Max coaches, whose routines keep the order saved', async () => {
+        const list = dated(['A', '2026-09-18'], ['B', '2026-09-10']);
+        // A best on the routines changes nothing for Max (CX21b2): Today names no Next up there.
+        list.routines[1] = { ...list.routines[1], best: deadliftBest() };
         const { host } = await render({
           ...maxTrainee(),
           day: day(),
           upcoming: nothingAssigned(),
-          ownApi: {
-            routines: vi.fn(() => of(dated(['A', '2026-09-18'], ['B', '2026-09-10']))),
-          },
+          ownApi: { routines: vi.fn(() => of(list)) },
         });
 
         expect(starts(host).map((item) => textOf(item))).toEqual(['A', 'B']);
         expect(nextUp(host)).toBeNull();
+        expect(host.querySelector('[data-next-up-best]')).toBeNull();
+      });
+
+      describe('its best set (the trainee fix plan’s CX21b2, the lead’s call L273)', () => {
+        const best = (host: HTMLElement) => host.querySelector('.today-card [data-next-up-best]');
+        /** `name` started on `lastStartedOn` with the best given, after a routine started later. */
+        const withBest = (
+          lastStartedOn: string | null,
+          routineBest: ReturnType<typeof deadliftBest> | null,
+        ) => {
+          const list = dated(['Push day', '2026-09-18'], ['Pull day', lastStartedOn]);
+          list.routines[1] = { ...list.routines[1], best: routineBest };
+          return withRoutines(list);
+        };
+
+        it('ends Next up with the routine’s best, the lift by its name and the set as the app writes sets', async () => {
+          const shown = withBest('2026-09-10', deadliftBest());
+          const { host } = await render(shown);
+
+          expect(textOf(nextUp(host))).toBe(
+            'Next up · Pull day · last done Thu 10 Sep · best Deadlift 125 kg × 3',
+          );
+          const said = best(host)!;
+          expect(said.querySelector('bdi')!.getAttribute('dir')).toBe('auto');
+          expect(textOf(said.querySelector('bdi'))).toBe('Deadlift');
+          // The set wraps whole: its spaces do not break.
+          expect(said.textContent).toContain('125\u00a0kg\u00a0×\u00a03');
+          // No request is added: the best rides on the routines Today already reads.
+          expect(shown.ownApi.routines).toHaveBeenCalledTimes(1);
+        });
+
+        it('says the best of a routine never started, right after its name', async () => {
+          const { host } = await render(withBest(null, deadliftBest()));
+          expect(textOf(nextUp(host))).toBe('Next up · Pull day · best Deadlift 125 kg × 3');
+        });
+
+        it('says a best in pounds in pounds, and a lift named in Arabic inside its own direction', async () => {
+          const pounds = await render(
+            withBest(
+              '2026-09-10',
+              deadliftBest({
+                exerciseName: 'Bench press',
+                load: '135',
+                unit: 'Pound',
+                repetitions: 5,
+              }),
+            ),
+          );
+          expect(textOf(best(pounds.host))).toBe('· best Bench press 135 lb × 5');
+          TestBed.resetTestingModule();
+
+          const arabic = await render(
+            withBest('2026-09-10', deadliftBest({ exerciseName: 'رفعة مميتة' })),
+          );
+          const lift = best(arabic.host)!.querySelector('bdi')!;
+          expect(lift.getAttribute('dir')).toBe('auto');
+          expect(textOf(lift)).toBe('رفعة مميتة');
+        });
+
+        it('says Next up as built when the routine has no best', async () => {
+          const { host } = await render(withBest('2026-09-10', null));
+          expect(textOf(nextUp(host))).toBe('Next up · Pull day · last done Thu 10 Sep');
+          expect(best(host)).toBeNull();
+        });
       });
     });
 

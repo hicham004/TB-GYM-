@@ -3267,6 +3267,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   only beside the start card or the starter's cards, the last two only while the house's plans hold a Pro option on
   sale. The slot's order: Pro on, the fasting ask, the starter's offer or a stall, the install banner. Never "Get Pro"
   on a card; no card on Max, beside a workout in progress or for a coach's client.
+- Trainee fix plan CX21b2 (2026-12-12, TRN-036): Next up ends with its routine's best set when the routines read sends
+  one: "**Next up** · Pull day · last done Mon 7 Dec · best Deadlift 125 kg × 3", the lift in its own direction, the
+  set as the app writes sets and kept whole when the line wraps (L273). No request is added; no best, as before.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3343,6 +3346,12 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   train?" (2, 3, 4, "Not sure yet", 48 px rows; CLI-032), sent with the profile's version, a conflict read again and
   sent once more, the answer becoming one focused line. The finish's heading is held to 21vw so "Workout" stays whole
   at 200% text on a narrow phone. A coach's client's finish is as before.
+  Since CX21b2 (TRN-036), on Free a quiet "Routines saved: 2 of 3" stands under "Save as a routine" while one more
+  fits (L271); at the limit the sentence takes the button's place, "Free keeps 3 routines. Remove one to save another.
+  Pro keeps 50.", with the shelf's price line under it ("With Pro · USD 10 for 5 weeks · paying opens soon"; "Get Pro",
+  heard "Get Pro, to keep 50 routines", to Membership only while asks are open; L270, L272), read once as the limit is
+  drawn and held at two lines meanwhile, so Back to Today never moves. Under a paid plan nothing before the limit and
+  its own sentence at it. Neither after "Saved as a routine.".
 - **A save that hangs** (the trainee fix plan's CX05a): every request the player waits on gives up after 8 seconds. A ✓
   out for a second says "Saving…" on its set's own line in the muted colour (other writes on the page's line, held
   still, or the picker's own line while it is open); at the limit "TB Gym didn’t answer in time, so this set may not
@@ -3452,6 +3461,9 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   "Your routines" and the logbook's "Start from this workout" stay; the hero's Start or Continue workout is the page's
   one filled button. With no program running the foot is as before ("Start a workout", filled). Max keeps nothing
   beside their coach's program (L215), and no "TB Gym's programs" link comes back (L216).
+- Trainee fix plan CX21b2 (2026-12-12, TRN-036): a past workout's page of one's own says what the finish says under
+  and in "Save as a routine"'s place (M2): the count on Free before the limit, the sentence with Pro's price line at
+  it; after a save the count or the limit follows.
 
 **M4. Nutrition day**
 - A **day strip** instead of a date input.
@@ -4053,6 +4065,12 @@ interested": "{Pro} is on until {Sun 24 Jan}." with "Choose your program"; "Afte
 program can get it moving again. Week 1 is free to read." and "See the programs"; "Couldn't save that. Check your
 connection and try again.". Gone: "You're on Pro until {day}.", "Choose a program to follow." and the card's "Choose a
 program".
+
+**What Free keeps of routines** (trainee fix plan CX21b2, 12 Dec 2026). Under "Save as a routine" on Free: "Routines
+saved: {2} of {3}". At the limit: "{Free} keeps {3} routines. Remove one to save another. {Pro} keeps {50}." ("{Free}
+keeps 1 routine. Remove it to save another. {Pro} keeps {50}."), the shelf's "With {Pro} · {USD 10} for {5 weeks} ·
+paying opens soon" and "Get {Pro}" (heard "Get {Pro}, to keep {50} routines"). Today's Next up: "· best {Deadlift}
+{125 kg × 3}".
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

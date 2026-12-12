@@ -21,25 +21,25 @@ import { Button } from '../../ui/button';
 import { UiConfirm } from '../../ui/confirm';
 import { OwnWorkoutApi } from './own-workout-api';
 import { OWN_WORKOUT_NAME, ownRefusal, type OwnPlayedWorkout } from './own-workout.models';
+import { RoutineLimit } from './routine-limit';
 import { RoutineNameSheet } from './routine-name-sheet';
 import {
   differsFromRoutine,
   routineChangeRefusalWords,
-  routineLimitWords,
   type RoutineCard,
   type RoutineList,
 } from './workout-routines.models';
 
 /**
  * The finish screen's routine (the trainee fix plan's T10b, D9), under a workout of one's own just finished:
- * "Save as a routine", or Free's limit in its place; for a workout started from a routine that came out
- * different, "Update {name} to match" in one tap with no question, as Hevy and Strong ask at the finish. Its
- * own component, so the player's flat button look never reaches its outlined buttons; it hosts the save sheet,
- * dark over the player, which asks before a typed name is lost.
+ * "Save as a routine" with what may be kept under it (CX21b2), or the limit and on Free what Pro costs in its place;
+ * for a workout started from a routine that came out different, "Update {name} to match" in one tap with no
+ * question, as Hevy and Strong ask at the finish. Its own component, so the player's flat button look never reaches
+ * its outlined buttons; it hosts the save sheet, dark over the player, which asks before a typed name is lost.
  */
 @Component({
   selector: 'app-finish-routine',
-  imports: [Button, RoutineNameSheet, UiConfirm],
+  imports: [Button, RoutineLimit, RoutineNameSheet, UiConfirm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (source(); as routine) {
@@ -68,21 +68,23 @@ import {
         <p #said class="said" role="status" tabindex="-1" data-routine-saved i18n>
           Saved as a routine. Start it from Today or Training.
         </p>
-      } @else if (limitWords(); as limit) {
-        <p class="limit" data-routine-limit>{{ limit }}</p>
       } @else {
-        <button
-          appButton
-          type="button"
-          variant="outlined"
-          size="touch"
-          class="routine-action"
-          data-save-routine
-          (click)="openSave()"
-          i18n
-        >
-          Save as a routine
-        </button>
+        @if (routines().canSave) {
+          <button
+            appButton
+            type="button"
+            variant="outlined"
+            size="touch"
+            class="routine-action"
+            data-save-routine
+            (click)="openSave()"
+            i18n
+          >
+            Save as a routine
+          </button>
+        }
+        <!-- The count under the button, or the limit (on Free with what Pro costs) where it stood (CX21b2). -->
+        <app-routine-limit [list]="routines()" />
       }
     }
     @if (problem(); as text) {
@@ -133,8 +135,7 @@ import {
       overflow-wrap: anywhere;
     }
 
-    .said,
-    .limit {
+    .said {
       color: var(--tb-muted);
       font-size: 0.9375rem;
     }
@@ -186,9 +187,6 @@ export class FinishRoutine extends GuardedSheets {
     const routine = this.source();
     return routine !== null && differsFromRoutine(this.workout(), routine);
   });
-  protected readonly limitWords = computed(() =>
-    this.routines().canSave ? null : routineLimitWords(this.routines()),
-  );
   protected readonly suggestedName = computed(() => {
     const name = this.workout().name;
     return name === OWN_WORKOUT_NAME ? '' : name;

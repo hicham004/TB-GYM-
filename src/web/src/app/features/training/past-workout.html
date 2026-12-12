@@ -106,11 +106,10 @@
                 Start from this workout
               </button>
             }
-            <!-- Save as a routine (T10b, D9): outlined under the start; at the limit, how many may be kept. -->
-            @if (saveOffered()) {
-              @if (saveLimitWords(); as limit) {
-                <p class="routine-limit" data-routine-limit>{{ limit }}</p>
-              } @else {
+            <!-- Save as a routine (T10b, D9): outlined under the start, what may be kept under it (CX21b2); at the
+                 limit, how many may be kept and on Free what Pro costs, in its place. -->
+            @if (saveOffered() && routines(); as list) {
+              @if (list.canSave) {
                 <button
                   appButton
                   type="button"
@@ -125,6 +124,7 @@
                   Save as a routine
                 </button>
               }
+              <app-routine-limit [list]="list" />
             }
           </div>
         }
