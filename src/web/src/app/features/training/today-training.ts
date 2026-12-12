@@ -570,6 +570,16 @@ export class TodayTraining implements HoldsUnsavedWork {
    * a coach's client's finish carries none.
    */
   protected readonly finishedStarter = computed(() => this.starterEndOf(this.finishSummary()));
+  /**
+   * The end of a house program at the finish that completes it (TRN-050, the trainee fix plan's CX22c), in TB Gym's own
+   * space: "PROGRAM COMPLETE" over the finish, and the end's program face under the one line. The server carries it to
+   * the house's self-directed trainees alone (L283), so a coach's client and a trainee Max coaches read the finish as
+   * built.
+   */
+  protected readonly finishedProgramEnd = computed(() => {
+    const end = this.endOf(this.finishSummary());
+    return end?.kind === 'Program' ? end : null;
+  });
   /** {Coach}'s first name for the end's sentence, read with the finish that ends the starter; null unlabels it. */
   protected readonly endCoach = signal<string | null>(null);
   /** How the summary writes its time and its volume, so the count ends on the page's own strings (W4). */
@@ -3270,9 +3280,13 @@ export class TodayTraining implements HoldsUnsavedWork {
 
   /** The starter's end a finish carries (CX22b), in TB Gym's own space alone; null for any other finish. */
   private starterEndOf(summary: WorkoutFinishSummaryView | null | undefined): ProgramEnd | null {
-    if (!this.plainWords()) return null;
-    const end = mapProgramEnd(summary?.programEnd);
+    const end = this.endOf(summary);
     return end?.kind === 'Starter' ? end : null;
+  }
+
+  /** The end a finish carries (CX22a), the starter's or a house program's, in TB Gym's own space alone. */
+  private endOf(summary: WorkoutFinishSummaryView | null | undefined): ProgramEnd | null {
+    return this.plainWords() ? mapProgramEnd(summary?.programEnd) : null;
   }
 
   /**

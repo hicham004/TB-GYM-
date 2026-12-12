@@ -7,6 +7,8 @@ import {
   houseProgram,
   houseProgramPageView,
   housePlansView,
+  LAST_RUN_ID,
+  ranBeforeProgram,
   powerbuilding,
   programMax,
   proPass,
@@ -27,6 +29,7 @@ import {
   pageTry,
   pageWeekBar,
   planBlock,
+  ranBeforeLine,
   starterToName,
   toHouseProgramPage,
   weekSetsLine,
@@ -639,5 +642,89 @@ describe('pageFoot, the foot by state (CX20b8)', () => {
     expect(foot(PRO_READY, { max: { waiting: false } })).toBeNull();
     expect(foot({ program: starterProgram() })).toEqual({ kind: 'starter' });
     expect(foot({ program: starterProgram(), pass: proPass() })).toEqual({ kind: 'starter' });
+  });
+});
+
+describe('ranBeforeLine, a program run before (the trainee fix plan’s CX22c, L294)', () => {
+  it('says the day of the last run’s last workout under Pro and on Free, as the page writes its days', () => {
+    expect(ranBeforeLine(page({ pass: proPass(), program: ranBeforeProgram() }), LOCALE)).toBe(
+      'You finished it on Fri 23 Oct.',
+    );
+    expect(
+      ranBeforeLine(
+        page({
+          program: ranBeforeProgram({ canStart: false, refusal: 'house_program_needs_pass' }),
+        }),
+        LOCALE,
+      ),
+    ).toBe('You finished it on Fri 23 Oct.');
+    // A run in another year carries its year.
+    expect(
+      ranBeforeLine(
+        page({
+          pass: proPass(),
+          program: ranBeforeProgram({
+            lastRun: {
+              programId: LAST_RUN_ID,
+              startDate: '2025-12-01',
+              lastWorkoutOn: '2025-12-26',
+            },
+          }),
+        }),
+        LOCALE,
+      ),
+    ).toBe('You finished it on Fri 26 Dec 2025.');
+  });
+
+  it('says nothing with no run that reached its end, while the program runs, or while it holds its days', () => {
+    // Never run, or only stopped or cancelled: the server sends no `lastRun` (L280).
+    expect(ranBeforeLine(page({ pass: proPass() }), LOCALE)).toBeNull();
+    expect(
+      ranBeforeLine(
+        page({
+          pass: proPass(),
+          program: ranBeforeProgram(),
+          running: runningBlock({ listingId: BASE_1_LISTING }),
+        }),
+        LOCALE,
+      ),
+    ).toBeNull();
+    expect(
+      ranBeforeLine(
+        page({
+          pass: proPass(),
+          program: ranBeforeProgram({ refusal: 'mesocycle_overlap', canStart: false }),
+          finished: {
+            programId: LAST_RUN_ID,
+            name: 'Strength Base 1',
+            endDateExclusive: '2026-11-28',
+          },
+        }),
+        LOCALE,
+      ),
+    ).toBeNull();
+    // Another program running, or another one holding its days, leaves this one's line.
+    expect(
+      ranBeforeLine(
+        page({
+          pass: proPass(),
+          program: ranBeforeProgram(),
+          running: runningBlock({ listingId: 'another-listing' }),
+        }),
+        LOCALE,
+      ),
+    ).toBe('You finished it on Fri 23 Oct.');
+  });
+
+  it('leaves the foot as built: Start where it can start, its refusal where it cannot', () => {
+    const foot = (overrides: Parameters<typeof houseProgramPageView>[0]) =>
+      pageFoot({ page: page(overrides), plans: null, max: null, programs: [] }, LOCALE);
+    expect(foot({ pass: proPass(), program: ranBeforeProgram() })).toEqual({ kind: 'start' });
+    expect(
+      foot({
+        pass: proPass(),
+        program: ranBeforeProgram({ canStart: false, refusal: 'house_program_does_not_fit' }),
+      }),
+    ).toMatchObject({ kind: 'refused' });
   });
 });

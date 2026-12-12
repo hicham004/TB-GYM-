@@ -38,6 +38,8 @@ import type { ShareFact } from '../share-cards/share-card.models';
 import { ShareSheet, shareSheetTitle } from '../share-cards/share-sheet';
 import { HealthCheck } from './health-check';
 import { OwnWorkoutApi } from './own-workout-api';
+import { ProgramEndApi } from './program-end-api';
+import { endRowWords, runAgainName, runAgainWords, type ProgramEnd } from './program-end.models';
 import { ownRefusal, shownWorkoutName, startRefusalWords } from './own-workout.models';
 import { RoutineNameSheet } from './routine-name-sheet';
 import { trainingReadAccessLabel } from './training-read.models';
@@ -200,6 +202,43 @@ export class TrainingProgram extends GuardedSheets {
     const program = this.program();
     return program?.phase === 'Finished' && program.completedCount > 0;
   });
+  /**
+   * "Program complete" over a trainee's finished program whose every session was done (the trainee fix plan's CX22c, the
+   * lead's call L290), from the program's own read, so the eyebrow never changes once drawn; one that ran out with
+   * sessions missed keeps "Program finished". Max and a coach's client keep the hero as built.
+   */
+  protected readonly programComplete = computed(() => {
+    const program = this.program();
+    return (
+      this.profile() === 'trainee' &&
+      program?.phase === 'Finished' &&
+      program.sessionCount > 0 &&
+      program.completedCount === program.sessionCount
+    );
+  });
+  /**
+   * A trainee's finished program's end (TRN-050, CX22c), read once the page has drawn: null while it is out, when it
+   * failed and for anyone else, when the hero stands as built. Nothing is worked out here: the rows, `again` and `next`
+   * are the server's.
+   */
+  private readonly programEnd = signal<ProgramEnd | null>(null);
+  /** What the hero says of it: the rows under "Your first numbers against your last", and the ways on. */
+  protected readonly finishedEnd = computed(() => {
+    const end = this.programEnd();
+    const read = this.read();
+    if (!end || !read || end.id !== read.program?.id) return null;
+    return {
+      rows: end.lines.map((line) => ({
+        key: line.key,
+        lift: line.exerciseName,
+        words: endRowWords(line, end, read.localDate, this.locale),
+      })),
+      again: end.again,
+      againName: end.again ? runAgainName(end.again.name) : null,
+      next: end.next,
+    };
+  });
+  protected readonly runAgainWords = runAgainWords();
   protected readonly sharing = signal(false);
   protected readonly shareProblem = signal<string | null>(null);
   protected readonly shareFacts = signal<readonly ShareFact[]>([]);
@@ -562,6 +601,7 @@ export class TrainingProgram extends GuardedSheets {
     return this.scope.run('program', async (owner) => {
       this.loading.set(true);
       this.error.set(null);
+      this.programEnd.set(null);
       try {
         const read = mapTrainingProgram(
           await owner.wait(firstValueFrom(this.api.getMyTrainingProgram())),
@@ -587,12 +627,33 @@ export class TrainingProgram extends GuardedSheets {
         this.read.set(read);
         this.openWeeks.set(new Set());
         this.followWeekLink();
+        // A trainee's finished program says its end once the hero is drawn (CX22c); Max and a coach's client ask nothing.
+        if (this.profile() === 'trainee' && read.program?.phase === 'Finished') {
+          void this.loadEnd(read.program.id);
+        }
       } catch (error) {
         if (owner.current) {
           this.error.set(apiErrorMessage(error, $localize`Your program could not be loaded.`));
         }
       } finally {
         if (owner.current) this.loading.set(false);
+      }
+    });
+  }
+
+  /**
+   * The finished program's end (TRN-050, CX22c): extra to the hero, so while it is out and when it fails (Training closed
+   * since, a 404, no signal) nothing is said and the hero stands as built.
+   */
+  private async loadEnd(programId: string): Promise<void> {
+    return this.scope.run('program-end', async (owner) => {
+      try {
+        // Asked for here alone, so a coach's client's Training never builds it.
+        const api = this.injector.get(ProgramEndApi);
+        const end = await owner.wait(firstValueFrom(api.programEnd(programId)));
+        this.programEnd.set(end?.kind === 'Program' && end.id === programId ? end : null);
+      } catch {
+        if (owner.current) this.programEnd.set(null);
       }
     });
   }
@@ -894,6 +955,7 @@ export class TrainingProgram extends GuardedSheets {
     this.openWeeks.set(new Set());
     this.sharing.set(false);
     this.shareProblem.set(null);
+    this.programEnd.set(null);
     this.starting.set(null);
     this.startProblem.set(null);
     this.profile.set(null);

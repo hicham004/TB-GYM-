@@ -97,9 +97,78 @@ describe('a program’s end, said (CX22b)', () => {
     expect(words(host)).not.toMatch(/share|↑|↗|\+|%/i);
     expect(host.querySelector('app-share-teaser, [data-share]')).toBeNull();
   });
+});
 
-  it('draws nothing for a house program’s end, which is CX22c’s', async () => {
-    const { host } = await render(starterEndView({ kind: 'Program', name: 'Strength Base 1' }));
-    expect(host.querySelector('[data-program-end]')).toBeNull();
+/** The trainee fix plan's CX22c: a house program's end, said on the finish that completes it. */
+describe('a house program’s end, said (CX22c)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const programEnd = (overrides: Partial<ProgramEndView> = {}) =>
+    starterEndView({
+      kind: 'Program',
+      id: 'program-1',
+      name: 'Strength Base 1',
+      again: { listingId: 'listing-strength-base-1', name: 'Strength Base 1' },
+      next: { listingId: 'listing-strength-base-2', name: 'Strength Base 2' },
+      ...overrides,
+    });
+
+  it('says the marked lift’s line, then "Run it again, heavier" and "Next: {program}" as text links', async () => {
+    const { host } = await render(programEnd(), { coach: 'Joelle' });
+
+    expect(host.querySelector('[data-program-end="program"]')).not.toBeNull();
+    expect(words(host.querySelector('[data-end-line]'))).toBe(
+      'Goblet squat: 8 kg × 10 on day 1, 14 kg × 10 today',
+    );
+    // No {Coach}'s sentence and no "See {program}" button: those are the starter's.
+    expect(host.querySelector('[data-end-coach]')).toBeNull();
+    expect(host.querySelector('[data-end-next]')).toBeNull();
+    expect(host.querySelector('.tb-button')).toBeNull();
+
+    const again = host.querySelector<HTMLAnchorElement>('a[data-end-again]')!;
+    expect(words(again)).toBe('Run it again, heavier');
+    expect(again.getAttribute('aria-label')).toBe('Run Strength Base 1 again, heavier');
+    expect(again.getAttribute('href')).toBe('/training/house-programs/listing-strength-base-1');
+
+    const next = host.querySelector<HTMLAnchorElement>('a[data-end-next-program]')!;
+    expect(words(next)).toBe('Next: Strength Base 2');
+    expect(next.getAttribute('href')).toBe('/training/house-programs/listing-strength-base-2');
+    expect(next.querySelector('bdi')!.getAttribute('dir')).toBe('auto');
+    // Said, never marked (ADR 0043), and nothing to share in the part: the finish offers the program's card.
+    expect(words(host)).not.toMatch(/↑|↗|\+|%/);
+    expect(host.querySelector('button')).toBeNull();
+  });
+
+  it('names the last day where it is not this finish’s, and stands without a line when no lift ended stronger', async () => {
+    const named = await render(
+      programEnd({ lines: [endLine({ last: { on: '2026-09-17', repetitions: 10, load: 14 } })] }),
+    );
+    expect(words(named.host.querySelector('[data-end-line]'))).toBe(
+      'Goblet squat: 8 kg × 10 on day 1, 14 kg × 10 on Thu 17 Sep',
+    );
+    TestBed.resetTestingModule();
+
+    const { host } = await render(
+      programEnd({ lines: [endLine({ headline: false, stronger: false })] }),
+    );
+    expect(host.querySelector('[data-end-line]')).toBeNull();
+    expect(host.querySelector('[data-end-again]')).not.toBeNull();
+    expect(host.querySelector('[data-end-next-program]')).not.toBeNull();
+  });
+
+  it('offers each way only when the server gives it, and nothing at all with neither', async () => {
+    const againOnly = await render(programEnd({ next: null }));
+    expect(againOnly.host.querySelector('[data-end-again]')).not.toBeNull();
+    expect(againOnly.host.querySelector('[data-end-next-program]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const nextOnly = await render(programEnd({ again: null }));
+    expect(nextOnly.host.querySelector('[data-end-again]')).toBeNull();
+    expect(nextOnly.host.querySelector('[data-end-next-program]')).not.toBeNull();
+    TestBed.resetTestingModule();
+
+    const { host } = await render(programEnd({ again: null, next: null }));
+    expect(host.querySelector('.end-ways')).toBeNull();
+    expect(host.querySelector('[data-end-line]')).not.toBeNull();
   });
 });

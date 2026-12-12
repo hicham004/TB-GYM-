@@ -6,6 +6,7 @@ import type {
   HousePlanAskView,
   HousePlanOfferView,
   HousePlansView,
+  HouseProgramLastRunView,
   HouseProgramMaxView,
   HouseProgramPassView,
   HouseProgramRunningView,
@@ -100,6 +101,36 @@ export function programMax(overrides: Partial<HouseProgramMaxView> = {}): HouseP
     on: null,
     ...overrides,
   };
+}
+
+/** The block CX22c's tests read as Strength Base 1's last run: started Mon 12 Oct, its last workout Fri 23 Oct. */
+export const LAST_RUN_ID = '00000000-0000-4000-8000-00000000f031';
+
+/** A run of a program that reached its end (CX22a's `lastRun`, TRN-051). */
+export function lastRunView(
+  overrides: Partial<HouseProgramLastRunView> = {},
+): HouseProgramLastRunView {
+  return {
+    programId: LAST_RUN_ID,
+    startDate: '2026-10-12',
+    lastWorkoutOn: '2026-10-23',
+    ...overrides,
+  };
+}
+
+/**
+ * Strength Base 1 under Pro, run to its end before (CX22c): the Back squat's max typed Thu 12 Nov, 100 kg, the one that
+ * run used, so a Start today would run it at the same weights.
+ */
+export function ranBeforeProgram(overrides: Partial<HouseProgramView> = {}): HouseProgramView {
+  return houseProgram({
+    canStart: true,
+    refusal: null,
+    lastStartDay: '2026-11-27',
+    maxes: [programMax({ value: 100, from: 'Typed', on: '2026-11-12', lastRunValue: 100 })],
+    lastRun: lastRunView(),
+    ...overrides,
+  });
 }
 
 /** Strength Base 1 on Free: Pro+ is needed, and its Back squat has no max yet. */

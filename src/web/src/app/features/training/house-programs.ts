@@ -61,6 +61,7 @@ import {
   startHerePrograms,
   starterStartDay,
   startOffered,
+  startSheetTitle,
   stopQuestion,
   suitsShown,
   trainingClosed,
@@ -69,6 +70,7 @@ import {
   type RefusalContext,
 } from './house-programs.models';
 import { ownTrainingClosedWords } from './own-workout.models';
+import { runAgainName, runAgainWords } from './program-end.models';
 import { StarterApi } from './starter-api';
 import {
   followRefusal,
@@ -235,6 +237,8 @@ export class HousePrograms extends GuardedSheets {
   /** The house week's first day from the first run's read, which orders the days question's letters. */
   protected readonly weekStartsOn = computed(() => this.firstRun()?.weekStartsOn ?? null);
 
+  /** The label of Start on a program run before (CX22c, L289). */
+  protected readonly runAgainWords = runAgainWords();
   protected readonly closedWords = computed(() => ownTrainingClosedWords(''));
   private readonly context = computed<RefusalContext | null>(() => {
     const read = this.read();
@@ -322,6 +326,8 @@ export class HousePrograms extends GuardedSheets {
       tryDay: this.free() ? cardTry(program) : null,
       // Under Pro, Start opens the start sheet where it can start or a max is all that is missing (E25).
       startOffered: startOffered(program),
+      // A program run to its end before (CX22a's `lastRun`) reads "Run it again, heavier" there (CX22c, L289).
+      runAgainName: program.lastRun !== null ? runAgainName(program.name) : null,
       refusal: program.refusal === null ? null : refusalWords(program.refusal, program, context),
       // Under a plan: the day to start it by (T16b's item 1, the lead's call L202).
       startBy: startByLine(program, read, this.locale),
@@ -465,10 +471,7 @@ export class HousePrograms extends GuardedSheets {
       this.startSheetFor.set({ program, today: read.today });
       this.rereadOnClose = false;
       this.sheetBusy.set(false);
-      const sheet = this.show<boolean>(
-        this.startSheet(),
-        $localize`Start ${program.name}:program:`,
-      );
+      const sheet = this.show<boolean>(this.startSheet(), startSheetTitle(program));
       go = (await firstValueFrom(sheet.closed)) === true;
     } finally {
       this.sheetBusy.set(false);

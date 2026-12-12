@@ -30,6 +30,8 @@ import {
   houseProgram,
   housePlansView,
   housePrograms,
+  LAST_RUN_ID,
+  ranBeforeProgram,
   POWER_LISTING,
   powerbuilding,
   programMax,
@@ -38,6 +40,7 @@ import {
   proPlusOffer,
   runningBlock,
   secondBlock,
+  SQUAT_ID,
   STARTER_FOLLOW_ID,
   STARTER_LISTING,
   starterProgram,
@@ -2956,6 +2959,89 @@ describe('HousePrograms', () => {
           'You finished “Strength Base 1”, and it keeps its days until Fri 27 Nov. One program at a time: this one can start from Sat 28 Nov.',
         );
       });
+    });
+  });
+
+  describe('a program run before (the trainee fix plan’s CX22c, TRN-051)', () => {
+    /** Strength Base 1 run to its end before (its Back squat 100 kg, as that run used it) beside the shelf under Pro. */
+    const ranBefore = (overrides: Parameters<typeof ranBeforeProgram>[0] = {}) =>
+      read(underPass({ programs: [ranBeforeProgram(overrides), secondBlock()] }));
+
+    it('reads "Run it again, heavier" in Start’s place, heard with the program named, and opens "Run {program} again"', async () => {
+      const { host, settle } = await render({ programs: ranBefore() });
+
+      const start = card(host, BASE_1_LISTING).querySelector<HTMLButtonElement>(
+        '[data-start-program]',
+      )!;
+      expect(textOf(start)).toBe('Run it again, heavier');
+      expect(start.getAttribute('aria-label')).toBe('Run Strength Base 1 again, heavier');
+      // A program never run to its end keeps its Start, as built.
+      expect(card(host, BASE_2_LISTING).querySelector('[data-start-program]')).toBeNull();
+
+      press(card(host, BASE_1_LISTING), 'Run it again, heavier');
+      await settle();
+      await settle();
+      const sheet = dialog()!;
+      expect(textOf(sheet.querySelector('.tb-modal__title'))).toBe('Run Strength Base 1 again');
+      expect(textOf(sheet.querySelector('[data-last-run-words]'))).toBe(
+        'These are the maxes you ran it with last time, so every weight will be the same. To run it heavier, raise a max here first.',
+      );
+      expect(field(sheet, 'Back squat').value).toBe('100');
+      fill(sheet, 'Back squat', '102.5');
+      await settle();
+      expect(textOf(sheet.querySelector('[data-last-run-words]'))).toBe(
+        'Heavier than last time on Back squat.',
+      );
+      expect(textOf(sheet.querySelector(`[data-max="${SQUAT_ID}"] .tb-field__support`))).toBe(
+        'Typed Thu 12 Nov. Last time 100 kg.',
+      );
+    });
+
+    it('offers it where only a max is missing too, and keeps the refusal words of a program that cannot start', async () => {
+      const missing = await render({
+        programs: ranBefore({
+          canStart: false,
+          refusal: 'house_program_needs_maxes',
+          maxes: [programMax({ lastRunValue: 100 })],
+        }),
+      });
+      expect(textOf(card(missing.host, BASE_1_LISTING).querySelector('[data-start-program]'))).toBe(
+        'Run it again, heavier',
+      );
+      TestBed.resetTestingModule();
+
+      // Finished, it keeps its days (TRN-013): CX20b4's sentence and no button, until the day it can start.
+      const { host } = await render({
+        programs: read(
+          underPass({
+            finished: {
+              programId: LAST_RUN_ID,
+              name: 'Strength Base 1',
+              endDateExclusive: '2026-11-28',
+            },
+            programs: [
+              ranBeforeProgram({
+                canStart: false,
+                refusal: 'mesocycle_overlap',
+                opensOn: '2026-11-28',
+                lastStartDay: '2026-12-11',
+              }),
+            ],
+          }),
+        ),
+      });
+      const base = card(host, BASE_1_LISTING);
+      expect(base.querySelector('[data-start-program]')).toBeNull();
+      expect(textOf(base.querySelector('[data-refusal]'))).toBe(
+        'You finished “Strength Base 1”, and it keeps its days until Fri 27 Nov. One program at a time: this one can start from Sat 28 Nov.',
+      );
+    });
+
+    it('reads "Start {program}" on a program with no run that reached its end, a stopped one among them', async () => {
+      const { host } = await render({ programs: ranBefore({ lastRun: null }) });
+      const start = card(host, BASE_1_LISTING).querySelector('[data-start-program]')!;
+      expect(textOf(start)).toBe('Start Strength Base 1');
+      expect(start.hasAttribute('aria-label')).toBe(false);
     });
   });
 });

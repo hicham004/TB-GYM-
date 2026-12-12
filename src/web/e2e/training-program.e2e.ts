@@ -8,6 +8,7 @@ import {
   starterView,
 } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
+import { houseProgramEndView } from '../src/testing/program-end-fixtures';
 import {
   coachSourceView,
   POOL_BENCH_PRESS,
@@ -930,6 +931,13 @@ test.describe('a trainee’s program of TB Gym’s (notes plan N9c4)', () => {
     await openHouseProgram(page, 390, 844, {
       extra: {
         'GET /api/training/me/program': (route: Route) => json(route, 200, finished),
+        // A trainee's finished program reads its end (CX22c): nothing to say here, and no way on.
+        'GET /api/training/me/programs/block-1/end': (route: Route) =>
+          json(route, 200, {
+            isAllowed: true,
+            accessReason: 'Granted',
+            end: houseProgramEndView({ id: 'block-1', lines: [], again: null, next: null }),
+          }),
         'POST /api/training/me/workouts': (route: Route) => {
           sent.push(route.request().postDataJSON());
           return json(route, 200, view);
@@ -2490,4 +2498,162 @@ test.describe('the closed hero: a workout left open, and a plan running again (C
       await expect(page).toHaveURL('/training/house-programs');
     });
   }
+});
+
+// The trainee fix plan's CX22c: a program of TB Gym's finished, every session done, on Training.
+test.describe('a trainee’s program of TB Gym’s finished, every session done (CX22c)', () => {
+  /** Strength Foundations ended on Sat 10 Oct with all its sessions done. */
+  const completeProgram = () => {
+    const view = programView({ localDate: '2026-10-12' });
+    const program = view.program!;
+    program.phase = 'Finished';
+    program.currentWeekNumber = null;
+    program.completedCount = 6;
+    program.missedCount = 0;
+    program.weeks = program.weeks.map((week) => ({
+      ...week,
+      sessions: week.sessions.map((session) => ({ ...session, state: 'Completed' as const })),
+    }));
+    return view;
+  };
+  const theEnd = () => ({
+    isAllowed: true,
+    accessReason: 'Granted',
+    end: houseProgramEndView({
+      id: 'block-1',
+      name: 'Strength Foundations',
+      today: '2026-10-12',
+      again: { listingId: 'listing-foundations', name: 'Strength Foundations' },
+      next: { listingId: 'listing-foundations-2', name: 'Strength Foundations 2' },
+    }),
+  });
+  const ROWS = [
+    'Back Squat: 70 kg × 5 on day 1, 72.5 kg × 5 on Sat 26 Sep · best 80 kg × 5',
+    'Bench Press: 50 kg × 5 on day 1, 47.5 kg × 5 on Sat 26 Sep · best 55 kg × 5',
+    'Barbell Row: 50 kg × 8 on Sat 5 Sep, 55 kg × 8 on Thu 24 Sep',
+  ];
+  const open = async (page: Page, width: number, height: number) => {
+    const reads: string[] = [];
+    await openHouseProgram(page, width, height, {
+      extra: {
+        'GET /api/training/me/program': (route: Route) => json(route, 200, completeProgram()),
+        'GET /api/training/me/programs/block-1/end': (route: Route) => {
+          reads.push(route.request().url());
+          return json(route, 200, theEnd());
+        },
+      },
+    });
+    await expect(page.locator('[data-program-numbers]')).toBeVisible();
+    return reads;
+  };
+  const rowsOf = async (page: Page) =>
+    (await page.locator('[data-end-row]').allTextContents()).map((row) =>
+      row
+        .replace(/\u00a0/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+
+  for (const dark of [false, true]) {
+    test(`at 390px${dark ? ' in the dark' : ''} it says "Program complete", every line, Share, "Run it again, heavier" and the next block`, async ({
+      page,
+    }) => {
+      if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+      const reads = await open(page, 390, 844);
+
+      expect(reads).toHaveLength(1);
+      const hero = page.locator('.hero');
+      await expect(hero.locator('.hero-eyebrow')).toHaveText('Program complete');
+      await expect(
+        hero.getByRole('heading', { name: 'Your first numbers against your last' }),
+      ).toBeVisible();
+      expect(await rowsOf(page)).toEqual(ROWS);
+      const again = hero.getByRole('link', { name: 'Run Strength Foundations again, heavier' });
+      await expect(again).toHaveText('Run it again, heavier');
+      await expect(again).toHaveAttribute('href', '/training/house-programs/listing-foundations');
+      const next = hero.getByRole('link', { name: 'Next: Strength Foundations 2' });
+      await expect(next).toHaveAttribute('href', '/training/house-programs/listing-foundations-2');
+      // Said, never marked (ADR 0043).
+      await expect(hero.locator('[data-program-numbers]')).not.toContainText(/↑|↓|\+|−|%/);
+      // Each way on is a full target.
+      for (const way of [again, next]) {
+        const box = (await way.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+      await hero.screenshot({
+        path: test.info().outputPath(`cx22c-training-complete-390${dark ? '-dark' : ''}.png`),
+      });
+    });
+  }
+
+  test('at 360px with 200% text every line wraps whole, nothing sideways, and the keyboard reaches Share, Run it again and Next in order', async ({
+    page,
+  }) => {
+    await open(page, 360, 780);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    await expectNoHorizontalOverflow(page);
+    expect(await rowsOf(page)).toEqual(ROWS);
+    const hero = page.locator('.hero');
+    await hero.screenshot({ path: test.info().outputPath('cx22c-training-complete-360-200.png') });
+
+    const share = hero.getByRole('button', { name: /Share/ });
+    await share.focus();
+    await page.keyboard.press('Tab');
+    await expect(
+      hero.getByRole('link', { name: 'Run Strength Foundations again, heavier' }),
+    ).toBeFocused();
+    await hero.screenshot({ path: test.info().outputPath('cx22c-training-complete-keyboard.png') });
+    await page.keyboard.press('Tab');
+    await expect(hero.getByRole('link', { name: 'Next: Strength Foundations 2' })).toBeFocused();
+  });
+
+  test.describe(() => {
+    test.use({
+      allowedConsoleErrors: {
+        patterns: [/status of 500 .*\/api\/training\/me\/programs\/block-1\/end/],
+      },
+    });
+
+    test('if the end cannot be read the hero still says "Program complete" with Share, and offers no way on', async ({
+      page,
+    }) => {
+      await openHouseProgram(page, 390, 844, {
+        extra: {
+          'GET /api/training/me/program': (route: Route) => json(route, 200, completeProgram()),
+          'GET /api/training/me/programs/block-1/end': (route: Route) => json(route, 500, {}),
+        },
+      });
+
+      const hero = page.locator('.hero');
+      await expect(hero.locator('.hero-eyebrow')).toHaveText('Program complete');
+      await expect(hero.getByRole('button', { name: /Share/ })).toBeVisible();
+      await expect(
+        page.locator('[data-program-numbers], [data-run-again], [data-next-program]'),
+      ).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+    });
+  });
+});
+
+test('a coach’s client’s finished program never reads a program’s end and keeps "Program finished" (CX22c)', async ({
+  page,
+}) => {
+  const ends: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/end')) ends.push(request.url());
+  });
+  const finished = programView();
+  finished.program!.phase = 'Finished';
+  finished.program!.currentWeekNumber = null;
+  finished.program!.completedCount = finished.program!.sessionCount;
+  await openTraining(page, 390, 844, finished);
+
+  await expect(page.locator('.hero-eyebrow')).toHaveText('Program finished');
+  await expect(
+    page.locator('[data-program-numbers], [data-run-again], [data-next-program]'),
+  ).toHaveCount(0);
+  expect(ends).toEqual([]);
 });

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { finishedProfile } from '../src/testing/intake-fixtures';
-import { endLine, starterEndView } from '../src/testing/program-end-fixtures';
+import { endLine, houseProgramEndView, starterEndView } from '../src/testing/program-end-fixtures';
 import { mostRepsRecord, personalRecord, programSummary } from '../src/testing/share-card-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import {
@@ -171,7 +171,12 @@ async function finishWorkout(
   await page.getByRole('button', { name: 'Finish workout' }).click();
   await page.getByRole('button', { name: 'Confirm finish' }).click();
   await expect(
-    page.getByRole('heading', { name: options.end ? /finished\./ : /Workout done/ }),
+    page.getByRole('heading', {
+      name:
+        (options.end as { kind?: string } | undefined)?.kind === 'Starter'
+          ? /finished\./
+          : /Workout done/,
+    }),
   ).toBeVisible();
   await waitForFonts(page);
 }
@@ -182,11 +187,21 @@ async function openTraining(
   summary: unknown,
   dark = false,
   trainee = false,
+  /** Every session done (CX22c): a trainee's hero then says "Program complete". */
+  complete = false,
 ) {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   const finished = programView();
   finished.program!.phase = 'Finished';
   finished.program!.currentWeekNumber = null;
+  if (complete) {
+    finished.program!.completedCount = finished.program!.sessionCount;
+    finished.program!.missedCount = 0;
+    finished.program!.weeks = finished.program!.weeks.map((week) => ({
+      ...week,
+      sessions: week.sessions.map((session) => ({ ...session, state: 'Completed' as const })),
+    }));
+  }
   await mockSession(page, {
     memberships: [trainee ? house : membership],
     user: { ...maya, preferredThemeMode: dark ? 'dark' : 'light' },
@@ -198,10 +213,19 @@ async function openTraining(
       'GET /api/client-profile/me': (route: Route) =>
         json(route, 200, finishedProfile({ selfDirected: trainee })),
       'GET /api/training/me/programs/block-1/summary': (route: Route) => json(route, 200, summary),
+      // A trainee's finished program reads its end (CX22c); none of its numbers are part of the card.
+      'GET /api/training/me/programs/block-1/end': (route: Route) =>
+        json(route, 200, {
+          isAllowed: true,
+          accessReason: 'Granted',
+          end: houseProgramEndView({ id: 'block-1', name: 'Strength Foundations' }),
+        }),
     },
   });
   await page.goto('/training/program');
-  await expect(page.locator('.hero-eyebrow')).toHaveText('Program finished');
+  await expect(page.locator('.hero-eyebrow')).toHaveText(
+    trainee && complete ? 'Program complete' : 'Program finished',
+  );
   await waitForFonts(page);
 }
 
@@ -470,4 +494,120 @@ test('a finished program’s card that cannot be read says why, and opens nothin
   );
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await axe(page);
+});
+
+// The trainee fix plan's CX22c: a house program's completing finish and Training say its end, and its card still opens.
+test.describe('a house program completed (CX22c)', () => {
+  const theEnd = () =>
+    houseProgramEndView({
+      id: 'block-1',
+      name: 'Strength Foundations',
+      today: '2026-10-05',
+      firstWorkoutOn: '2026-08-10',
+      lastWorkoutOn: '2026-10-05',
+      lines: [
+        endLine({
+          exerciseId: 'bench',
+          exerciseName: 'Barbell bench press',
+          first: { on: '2026-08-10', repetitions: 6, load: 55 },
+          last: { on: '2026-10-05', repetitions: 6, load: 62.5 },
+        }),
+      ],
+      again: { listingId: 'listing-foundations', name: 'Strength Foundations' },
+      next: { listingId: 'listing-foundations-2', name: 'Strength Foundations 2' },
+    });
+  const endParts = (page: Page) =>
+    page.locator('.finish-summary').evaluate((summary) =>
+      Array.from(
+        summary.querySelectorAll<HTMLElement>('.eyebrow, h2, app-program-end p, app-program-end a'),
+      )
+        .filter(
+          (part) => part.getBoundingClientRect().right > document.documentElement.clientWidth + 1,
+        )
+        .map((part) => part.textContent?.trim()),
+    );
+
+  for (const [width, height, look] of [
+    [390, 844, 'standard'],
+    [360, 780, '200%'],
+  ] as const) {
+    test(`at ${width}px, ${look} text, the completing finish says PROGRAM COMPLETE, the lift's line and both ways on, and the program's card still opens`, async ({
+      page,
+    }) => {
+      await finishWorkout(page, width, height, { trainee: true, end: theEnd() });
+      if (look === '200%')
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+      const summary = page.getByRole('region', { name: 'Workout summary' });
+      await expect(summary.locator('[data-finish-program]')).toHaveText('PROGRAM COMPLETE');
+      await expect(summary.getByRole('heading', { level: 2 })).toHaveText(/Workout done/);
+      const end = summary.locator('app-program-end [data-program-end="program"]');
+      await expect(end.locator('[data-end-line]')).toHaveText(
+        'Barbell bench press: 55 kg × 6 on day 1, 62.5 kg × 6 today',
+      );
+      const again = end.getByRole('link', { name: 'Run Strength Foundations again, heavier' });
+      await expect(again).toHaveText('Run it again, heavier');
+      await expect(again).toHaveAttribute('href', '/training/house-programs/listing-foundations');
+      await expect(end.getByRole('link', { name: 'Next: Strength Foundations 2' })).toHaveAttribute(
+        'href',
+        '/training/house-programs/listing-foundations-2',
+      );
+      // No coach's sentence: that is the starter's.
+      await expect(summary.locator('[data-end-coach]')).toHaveCount(0);
+      await expect(page.locator('app-share-teaser .kicker')).toHaveText('Program complete');
+      expect(await endParts(page)).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await page.waitForTimeout(1400);
+      await axe(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx22c-finish-${width}-${look}.png`),
+        fullPage: true,
+      });
+
+      // The program's card opens as built (M9).
+      await page.getByRole('button', { name: 'Share your progress' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Share your progress' });
+      await expect(sheet.locator('.preview img')).toHaveAttribute(
+        'alt',
+        'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 records. Maya · trains with TB Gym',
+      );
+    });
+  }
+
+  test('by keyboard the finish reaches Run it again, then Next, each with a visible ring', async ({
+    page,
+  }) => {
+    await finishWorkout(page, 390, 844, { trainee: true, end: theEnd() });
+    const end = page.locator('app-program-end');
+    const again = end.getByRole('link', { name: 'Run Strength Foundations again, heavier' });
+    for (let step = 0; step < 8; step += 1) {
+      await page.keyboard.press('Tab');
+      if (await again.evaluate((link) => link === document.activeElement)) break;
+    }
+    await expect(again).toBeFocused();
+    expect(await again.evaluate((link) => getComputedStyle(link).outlineStyle)).not.toBe('none');
+    await page.screenshot({ path: test.info().outputPath('cx22c-finish-keyboard-390.png') });
+    await page.keyboard.press('Tab');
+    await expect(end.getByRole('link', { name: 'Next: Strength Foundations 2' })).toBeFocused();
+  });
+
+  test('Training says "Program complete" and its card still opens', async ({ page }) => {
+    await openTraining(
+      page,
+      390,
+      { isAllowed: true, accessReason: 'Granted', program: programSummary() },
+      false,
+      true,
+      true,
+    );
+    await expect(page.locator('[data-program-numbers] [data-end-row]')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Share your program' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Share your program' });
+    expect(await pictureSize(page)).toEqual({ width: 1080, height: 1920 });
+    await expect(sheet.locator('.preview img')).toHaveAttribute(
+      'alt',
+      'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 records. Maya · trains with TB Gym',
+    );
+    await axe(page);
+  });
 });

@@ -21,6 +21,7 @@ import {
   BENCH_ID,
   HOUSE_TODAY,
   houseProgram,
+  lastRunView,
   powerbuilding,
   programMax,
   secondBlock,
@@ -875,5 +876,109 @@ describe('HouseProgramStartSheet (the trainee fix plan’s CX20b1)', () => {
     await settle();
     expect(events.closed).toEqual([null]);
     expect(api.recordMax).not.toHaveBeenCalled();
+  });
+
+  describe('a program run before (CX22c, TRN-051)', () => {
+    const SAME =
+      'These are the maxes you ran it with last time, so every weight will be the same. To run it heavier, raise a max here first.';
+    /** Powerbuilding 6 run to its end before: the squat at 140 kg and the bench at 100 kg, both as that run used them. */
+    const ranTwice = () =>
+      powerbuilding({
+        canStart: true,
+        refusal: null,
+        lastStartDay: '2027-01-08',
+        lastRun: lastRunView(),
+        maxes: [
+          programMax({ value: 140, from: 'LastProgram', on: '2026-10-23', lastRunValue: 140 }),
+          programMax({
+            exerciseId: BENCH_ID,
+            exerciseName: 'Bench press',
+            value: 100,
+            from: 'LastProgram',
+            on: '2026-10-23',
+            lastRunValue: 100,
+          }),
+        ],
+      });
+    const said = (host: HTMLElement) => textOf(host.querySelector('[data-last-run-words]'));
+    /** The line under a lift's box, its help. */
+    const lineOf = (host: HTMLElement, exerciseId: string) =>
+      textOf(host.querySelector(`[data-max="${exerciseId}"] .tb-field__support`));
+
+    it('says every weight will be the same, under the paragraph and before the boxes, with no "Last time" under a box', async () => {
+      const { host } = await render({ program: ranTwice() });
+
+      const sentence = host.querySelector('[data-last-run-words]')!;
+      expect(textOf(sentence)).toBe(SAME);
+      expect(sentence.previousElementSibling?.hasAttribute('data-training-max-words')).toBe(true);
+      expect(sentence.nextElementSibling?.matches('fieldset.maxes')).toBe(true);
+      expect(lineOf(host, SQUAT_ID)).not.toContain('Last time');
+      expect(lineOf(host, BENCH_ID)).not.toContain('Last time');
+      // Nothing is filled in or raised: the boxes hold the maxes as they are.
+      expect(field(host, 'Back squat').value).toBe('140');
+      expect(field(host, 'Bench press').value).toBe('100');
+    });
+
+    it('follows the boxes as they are typed: one raised, one lowered, both, then back to the same', async () => {
+      const { host, settle } = await render({ program: ranTwice() });
+
+      fill(host, 'Back squat', '142.5');
+      await settle();
+      expect(said(host)).toBe('Heavier than last time on Back squat.');
+      expect(lineOf(host, SQUAT_ID)).toContain('Last time 140 kg.');
+      expect(lineOf(host, BENCH_ID)).not.toContain('Last time');
+
+      fill(host, 'Bench press', '97.5');
+      await settle();
+      expect(said(host)).toBe(
+        'Heavier than last time on Back squat. Lighter than last time on Bench press.',
+      );
+      expect(lineOf(host, BENCH_ID)).toContain('Last time 100 kg.');
+
+      fill(host, 'Back squat', '140');
+      await settle();
+      expect(said(host)).toBe('Lighter than last time on Bench press.');
+      expect(lineOf(host, SQUAT_ID)).not.toContain('Last time');
+
+      fill(host, 'Bench press', '100');
+      await settle();
+      expect(said(host)).toBe(SAME);
+    });
+
+    it('says the calculator’s max against last time once it fills the box', async () => {
+      const view = await render({ program: ranTwice() });
+      const { host, settle } = view;
+
+      host.querySelector<HTMLButtonElement>(`[data-work-out="${SQUAT_ID}"]`)!.click();
+      await settle();
+      fill(host, 'Weight', '100');
+      fill(host, 'Reps', '5');
+      await settle();
+      await new Promise((resolve) => setTimeout(resolve, FROM_SET_PAUSE_MS + 30));
+      await settle();
+      press(host, 'Use 105 kg');
+      await settle();
+
+      expect(field(host, 'Back squat').value).toBe('105');
+      expect(said(host)).toBe('Lighter than last time on Back squat.');
+      expect(lineOf(host, SQUAT_ID)).toBe('Worked out today from 100 kg × 5. Last time 140 kg.');
+    });
+
+    it('says nothing of last time for a program not run before', async () => {
+      const { host, settle } = await render({ program: base() });
+      expect(host.querySelector('[data-last-run-words]')).toBeNull();
+      fill(host, 'Back squat', '150');
+      await settle();
+      expect(host.querySelector('[data-last-run-words]')).toBeNull();
+      expect(textOf(host.querySelector(`[data-max="${SQUAT_ID}"]`))).not.toContain('Last time');
+    });
+
+    it('says where each max came from first, then last time: "From your last program." stands alone while it holds', async () => {
+      const { host, settle } = await render({ program: ranTwice() });
+      expect(lineOf(host, SQUAT_ID)).toBe('From your last program.');
+      fill(host, 'Back squat', '145');
+      await settle();
+      expect(lineOf(host, SQUAT_ID)).toBe('From your last program. Last time 140 kg.');
+    });
   });
 });

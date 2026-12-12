@@ -117,6 +117,9 @@ export function endHeadline(end: ProgramEnd): ProgramEndLine | null {
   return end.lines.find((line) => line.headline) ?? null;
 }
 
+/** A set, "day 1" and a day each stay on one line when a line wraps at 200% text. */
+const whole = (words: string) => words.replace(/ /g, '\u00a0');
+
 /**
  * A line's numbers (CX22b item 1, the lead's call L285): "8 kg × 10 on day 1, 14 kg × 10 today", each set as the starting
  * line writes one, in the unit lifted, "12 reps" with no weight. "on day 1" only when the first mark is on the run's first
@@ -130,12 +133,38 @@ export function endLineWords(
   today: string,
   locale: string,
 ): string {
-  // A set, "day 1" and a day each stay on one line when the line wraps at 200% text.
-  const whole = (words: string) => words.replace(/ /g, '\u00a0');
+  return lineWords(line, end, today, locale, true);
+}
+
+/**
+ * A row of Training's finished program (the trainee fix plan's CX22c item 1, the lead's call L291): CX22b's line with
+ * its last day named, "8 kg × 10 on day 1, 14 kg × 10 on Sat 19 Dec", and "· best 16 kg × 10" after it when the server
+ * sends a best, which it does only when the best stands above both (L279). A last lighter than the first is written as
+ * it is: said, never marked (ADR 0043).
+ */
+export function endRowWords(
+  line: ProgramEndLine,
+  end: Pick<ProgramEnd, 'firstWorkoutOn'>,
+  today: string,
+  locale: string,
+): string {
+  const words = lineWords(line, end, today, locale, false);
+  if (line.best === null) return words;
+  const best = whole(bestSet(line.best.repetitions, line.best.load, line.unit, locale));
+  return $localize`:A lift's first and last numbers at a program's end, then its best:${words}:line: · best\u00a0${best}:best:`;
+}
+
+function lineWords(
+  line: ProgramEndLine,
+  end: Pick<ProgramEnd, 'firstWorkoutOn'>,
+  today: string,
+  locale: string,
+  sayToday: boolean,
+): string {
   const first = whole(bestSet(line.first.repetitions, line.first.load, line.unit, locale));
   const last = whole(bestSet(line.last.repetitions, line.last.load, line.unit, locale));
   const dayOne = end.firstWorkoutOn !== null && line.first.on === end.firstWorkoutOn;
-  const lastToday = line.last.on === today;
+  const lastToday = sayToday && line.last.on === today;
   const firstDay = whole(houseDay(line.first.on, locale, today));
   const lastDay = whole(houseDay(line.last.on, locale, today));
   if (dayOne && lastToday) {
@@ -192,4 +221,18 @@ export function endCoachSentence(weeksTaken: number | null, locale: string): str
   }
   const weeks = weeksWord(weeksTaken, locale);
   return $localize`:{Coach}'s sentence at the starter's end:${weeks}:weeks: weeks ago these moves were new. Now they’re yours.`;
+}
+
+/**
+ * The way back into a program run before (the trainee fix plan's CX22c, the lead's call L289): "Run it again, heavier",
+ * on Training, on the finish that completes a program, on its card and on its page's foot. "Heavier" is the trainee's
+ * own act: TB Gym raises nothing (TRN-051), and the start sheet says whether the weights will be heavier.
+ */
+export function runAgainWords(): string {
+  return $localize`Run it again, heavier`;
+}
+
+/** Its accessible name, with the program named: "Run {program} again, heavier". */
+export function runAgainName(program: string): string {
+  return $localize`Run ${program}:program: again, heavier`;
 }

@@ -41,4 +41,38 @@
       >
     }
   </div>
+} @else if (program()) {
+  <!-- A house program, completed (CX22c): the marked lift's line, "today" for a set of this finish and a named day
+       otherwise, then the ways on as text links to the programs' pages. No {Coach}'s sentence: that is the starter's. -->
+  <div class="program-end" data-program-end="program">
+    @if (headline(); as line) {
+      <p class="end-line" data-end-line i18n>
+        <bdi dir="auto">{{ line.lift }}</bdi
+        >: {{ line.words }}
+      </p>
+    }
+    @if (again() || next()) {
+      <div class="end-ways">
+        @if (again(); as program) {
+          <a
+            class="end-link"
+            data-end-again
+            [routerLink]="['/training/house-programs', program.listingId]"
+            [attr.aria-label]="againName()"
+            >{{ againWords }}</a
+          >
+        }
+        @if (next(); as program) {
+          <a
+            class="end-link"
+            data-end-next-program
+            [routerLink]="['/training/house-programs', program.listingId]"
+            ><span i18n
+              >Next: <bdi dir="auto">{{ program.name }}</bdi></span
+            ></a
+          >
+        }
+      </div>
+    }
+  </div>
 }

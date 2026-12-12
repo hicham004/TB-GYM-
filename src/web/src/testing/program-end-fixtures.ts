@@ -52,3 +52,55 @@ export function starterEndView(overrides: Partial<ProgramEndView> = {}): Program
     ...overrides,
   };
 }
+
+/**
+ * A house program's end (CX22a's `ProgramEndView` of kind Program), for the trainee fix plan's CX22c: Strength Base 1,
+ * four weeks of two sessions, all eight done from Thu 3 Sep to Sat 26 Sep 2026. The back squat ended stronger, with a
+ * best above both marks (its last week lighter on purpose, L279), and is the one the finish says; the bench press ended
+ * lighter, said as it is; the row ended stronger with no best. Strength Base 1 can be run again and Strength Base 2
+ * comes next.
+ */
+export function houseProgramEndView(overrides: Partial<ProgramEndView> = {}): ProgramEndView {
+  return {
+    kind: 'Program',
+    id: 'program-1',
+    name: 'Strength Base 1',
+    today: '2026-09-26',
+    weekCount: 4,
+    sessionCount: 8,
+    doneCount: 8,
+    firstWorkoutOn: '2026-09-03',
+    lastWorkoutOn: '2026-09-26',
+    weeksTaken: 4,
+    lines: [
+      endLine({
+        exerciseId: 'back-squat',
+        exerciseName: 'Back Squat',
+        first: { on: '2026-09-03', repetitions: 5, load: 70 },
+        last: { on: '2026-09-26', repetitions: 5, load: 72.5 },
+        best: { on: '2026-09-19', repetitions: 5, load: 80 },
+      }),
+      endLine({
+        exerciseId: 'bench-press',
+        exerciseName: 'Bench Press',
+        first: { on: '2026-09-03', repetitions: 5, load: 50 },
+        last: { on: '2026-09-26', repetitions: 5, load: 47.5 },
+        best: { on: '2026-09-19', repetitions: 5, load: 55 },
+        stronger: false,
+        headline: false,
+      }),
+      endLine({
+        exerciseId: 'barbell-row',
+        exerciseName: 'Barbell Row',
+        first: { on: '2026-09-05', repetitions: 8, load: 50 },
+        last: { on: '2026-09-24', repetitions: 8, load: 55 },
+        headline: false,
+      }),
+    ],
+    again: { listingId: 'listing-strength-base-1', name: 'Strength Base 1' },
+    next: { listingId: 'listing-strength-base-2', name: 'Strength Base 2' },
+    progressRuleKey: 'ProgramProgress',
+    progressRuleVersion: 1,
+    ...overrides,
+  };
+}

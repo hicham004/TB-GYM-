@@ -4,7 +4,10 @@ import {
   endCoachSentence,
   endHeadline,
   endLineWords,
+  endRowWords,
   mapProgramEnd,
+  runAgainName,
+  runAgainWords,
   type ProgramEnd,
 } from './program-end.models';
 
@@ -189,5 +192,82 @@ describe('a program’s end in words (CX22b)', () => {
       '13 weeks ago these moves were new. Now they’re yours.',
     );
     expect(endCoachSentence(null, 'en-US')).toBeNull();
+  });
+});
+
+/** The trainee fix plan's CX22c: a finished house program's rows on Training, and the way back into it. */
+describe('a program’s rows and the way back into it (CX22c)', () => {
+  /** The row with its no-break spaces read as spaces; the one test below pins where they stand. */
+  const plain = (words: string) => words.replace(/\u00a0/g, ' ');
+  const programEnd = (lines: Parameters<typeof endLine>[0][]) =>
+    mapProgramEnd(
+      starterEndView({
+        kind: 'Program',
+        name: 'Strength Base 1',
+        lines: lines.map((line) => endLine(line)),
+      }),
+    )!;
+
+  it('names the last day, even today’s, and keeps "on day 1" where it is true', () => {
+    const end = programEnd([{}]);
+    expect(plain(endRowWords(end.lines[0], end, TODAY, 'en-GB'))).toBe(
+      '8 kg × 10 on day 1, 14 kg × 10 on Sun 20 Sep',
+    );
+    const later = programEnd([{ first: { on: '2026-09-06', repetitions: 10, load: 8 } }]);
+    expect(plain(endRowWords(later.lines[0], later, TODAY, 'en-GB'))).toBe(
+      '8 kg × 10 on Sun 6 Sep, 14 kg × 10 on Sun 20 Sep',
+    );
+  });
+
+  it('adds the best when the server sends one, and writes a lighter last as it is', () => {
+    const best = programEnd([
+      {
+        exerciseName: 'Back Squat',
+        first: { on: '2026-09-03', repetitions: 5, load: 70 },
+        last: { on: '2026-09-17', repetitions: 5, load: 65 },
+        best: { on: '2026-09-14', repetitions: 5, load: 80 },
+        stronger: false,
+      },
+    ]);
+    expect(plain(endRowWords(best.lines[0], best, TODAY, 'en-GB'))).toBe(
+      '70 kg × 5 on day 1, 65 kg × 5 on Thu 17 Sep · best 80 kg × 5',
+    );
+  });
+
+  it('keeps each set, a day and the best whole when a narrow row wraps', () => {
+    const best = programEnd([{ best: { on: '2026-09-10', repetitions: 10, load: 16 } }]);
+    expect(endRowWords(best.lines[0], best, TODAY, 'en-GB')).toBe(
+      `${nb('8 kg × 10')} on ${nb('day 1')}, ${nb('14 kg × 10')} on ${nb('Sun 20 Sep')} · ${nb('best 16 kg × 10')}`,
+    );
+  });
+
+  it('writes each set in the unit lifted, and reps alone with no weight', () => {
+    const pounds = programEnd([
+      {
+        unit: 'Pound',
+        first: { on: '2026-09-03', repetitions: 5, load: 135 },
+        last: { on: '2026-09-17', repetitions: 5, load: 155.5 },
+      },
+    ]);
+    expect(plain(endRowWords(pounds.lines[0], pounds, TODAY, 'en-GB'))).toBe(
+      '135 lb × 5 on day 1, 155.5 lb × 5 on Thu 17 Sep',
+    );
+    const reps = programEnd([
+      {
+        exerciseName: 'Push-up',
+        unit: null,
+        first: { on: '2026-09-03', repetitions: 8, load: null },
+        last: { on: '2026-09-17', repetitions: 12, load: null },
+        best: { on: '2026-09-10', repetitions: 14, load: null },
+      },
+    ]);
+    expect(plain(endRowWords(reps.lines[0], reps, TODAY, 'en-GB'))).toBe(
+      '8 reps on day 1, 12 reps on Thu 17 Sep · best 14 reps',
+    );
+  });
+
+  it('words the way back, and names it with the program', () => {
+    expect(runAgainWords()).toBe('Run it again, heavier');
+    expect(runAgainName('Strength Base 1')).toBe('Run Strength Base 1 again, heavier');
   });
 });

@@ -25,6 +25,7 @@ import {
   programMax,
   proPass,
   proPlusOffer,
+  ranBeforeProgram,
   RUNNING_WORKOUT_ID,
   runningBlock,
   secondBlock,
@@ -2671,5 +2672,127 @@ test.describe('Stop and the day to start by (CX20b4)', () => {
       .locator('[data-start-days]')
       .evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: test.info().outputPath('cx20b4-free-days-360-200-dark.png') });
+  });
+});
+
+// The trainee fix plan's CX22c: a program run to its end before says so on its card, and its sheet compares the maxes.
+test.describe('a program run before (CX22c)', () => {
+  const SAME =
+    'These are the maxes you ran it with last time, so every weight will be the same. To run it heavier, raise a max here first.';
+  /** Under Pro, Strength Base 1 ran to its end on Fri 23 Oct with the Back squat at 100 kg, still the max on record. */
+  const ranRead = (): HouseProgramsView =>
+    housePrograms({
+      pass: proPass(),
+      programs: [
+        ranBeforeProgram(),
+        secondBlock({
+          maxes: [programMax({ value: 100, from: 'Typed', on: '2026-11-12' })],
+          refusal: 'house_program_block_not_open',
+        }),
+      ],
+    });
+  const runSheet = (page: Page) => page.getByRole('dialog', { name: 'Run Strength Base 1 again' });
+  async function tabTo(page: Page, target: ReturnType<Page['locator']>, most = 60): Promise<void> {
+    for (let press = 0; press < most; press++) {
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused();
+  }
+
+  test('at 390px the card says “Run it again, heavier”, the sheet says the weights will be the same, and a max raised through the calculator says heavier', async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, 390, 844, { programs: ranRead });
+
+    const run = card(page, BASE_1_LISTING).getByRole('button', {
+      name: 'Run Strength Base 1 again, heavier',
+    });
+    await expect(run).toHaveText('Run it again, heavier');
+    // The block not yet run keeps its own words.
+    await expect(card(page, BASE_2_LISTING).getByText('Run it again, heavier')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await card(page, BASE_1_LISTING).screenshot({
+      path: test.info().outputPath('cx22c-shelf-card-390.png'),
+    });
+
+    await run.click();
+    const sheet = runSheet(page);
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-last-run-words]')).toHaveText(SAME);
+    const box = sheet.getByLabel('Back squat', { exact: true });
+    await expect(box).toHaveValue('100');
+    // The same max says no "Last time" of its own.
+    await expect(sheet.locator(`[data-max="${SQUAT_ID}"]`)).not.toContainText('Last time');
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx22c-sheet-same-390.png') });
+
+    await sheet.getByRole('button', { name: 'Work it out from a recent set, Back squat' }).click();
+    const panel = sheet.getByRole('group', { name: 'Work it out from a recent set, Back squat' });
+    await panel.getByLabel('Weight').fill('100');
+    await panel.getByLabel('Reps').fill('5');
+    await panel.getByRole('button', { name: 'Use 105 kg' }).click();
+    await expect(box).toHaveValue('105');
+    await expect(sheet.locator('[data-last-run-words]')).toHaveText(
+      'Heavier than last time on Back squat.',
+    );
+    await expect(sheet.locator(`[data-max="${SQUAT_ID}"]`)).toContainText(
+      'Worked out today from 100 kg × 5. Last time 100 kg.',
+    );
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx22c-sheet-heavier-390.png') });
+
+    await sheet.getByRole('button', { name: 'Start today' }).click();
+    await expect(page).toHaveURL(/\/training\/program$/);
+    // A second run is the ordinary Start (L278): the max went once, through "Use".
+    expect(scene.starts).toHaveLength(1);
+    expect(scene.maxes).toEqual([]);
+  });
+
+  test('at 360px with 200% text in dark, the card and the sheet’s sentence wrap inside the screen', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openPrograms(page, 360, 780, { programs: ranRead });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+    const run = card(page, BASE_1_LISTING).getByRole('button', {
+      name: 'Run Strength Base 1 again, heavier',
+    });
+    await expectNoHorizontalOverflow(page);
+    await card(page, BASE_1_LISTING).screenshot({
+      path: test.info().outputPath('cx22c-shelf-card-360-200-dark.png'),
+    });
+    await run.click();
+    const sheet = runSheet(page);
+    await expect(sheet.locator('[data-last-run-words]')).toHaveText(SAME);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx22c-sheet-360-200-dark.png') });
+  });
+
+  test('at 390px by keyboard the card opens the sheet, and a lower max says lighter with last time’s number', async ({
+    page,
+  }) => {
+    await openPrograms(page, 390, 844, { programs: ranRead });
+
+    const run = card(page, BASE_1_LISTING).getByRole('button', {
+      name: 'Run Strength Base 1 again, heavier',
+    });
+    await tabTo(page, run);
+    await page.keyboard.press('Enter');
+    const sheet = runSheet(page);
+    await expect(sheet).toBeVisible();
+    const box = sheet.getByLabel('Back squat', { exact: true });
+    await tabTo(page, box, 10);
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('95');
+    await expect(sheet.locator('[data-last-run-words]')).toHaveText(
+      'Lighter than last time on Back squat.',
+    );
+    await expect(sheet.locator(`[data-max="${SQUAT_ID}"]`)).toContainText('Last time 100 kg.');
+    await page.screenshot({ path: test.info().outputPath('cx22c-sheet-keyboard-390.png') });
   });
 });

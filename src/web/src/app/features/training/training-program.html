@@ -55,7 +55,12 @@
               >
             }
             @default {
-              <ng-container i18n>Program finished</ng-container>
+              @if (programComplete()) {
+                <!-- A trainee who did every session (CX22c, L290); one with sessions missed keeps "Program finished". -->
+                <ng-container i18n>Program complete</ng-container>
+              } @else {
+                <ng-container i18n>Program finished</ng-container>
+              }
             }
           }
         </p>
@@ -91,6 +96,22 @@
             </li>
           }
         </ol>
+        @let ended = finishedEnd();
+        @if (ended && ended.rows.length > 0) {
+          <!-- A trainee's finished program, its end read once the hero is drawn (CX22c): every line the server sends,
+               in its order, said and never marked (ADR 0043). -->
+          <div class="hero-end" data-program-numbers>
+            <h3 class="hero-end-heading" i18n>Your first numbers against your last</h3>
+            <ul class="hero-rows">
+              @for (row of ended.rows; track row.key) {
+                <li data-end-row i18n>
+                  <bdi dir="auto">{{ row.lift }}</bdi
+                  >: {{ row.words }}
+                </li>
+              }
+            </ul>
+          </div>
+        }
 
         @let next = action();
         @if (planClosed()) {
@@ -214,6 +235,30 @@
           @if (shareProblem(); as message) {
             <p class="hero-problem" role="alert">{{ message }}</p>
           }
+        }
+        @if (ended?.again; as again) {
+          <!-- Outlined beside Share, which stays the hero's one filled action (L292): the program's page, whose Start
+               says whether the weights will be heavier (TRN-051: TB Gym raises nothing). -->
+          <a
+            appButton
+            variant="outlined"
+            size="touch"
+            class="hero-action hero-again"
+            [routerLink]="['/training/house-programs', again.listingId]"
+            [attr.aria-label]="ended?.againName"
+            data-run-again
+            >{{ runAgainWords }}</a
+          >
+        }
+        @if (ended?.next; as after) {
+          <a
+            class="hero-next"
+            [routerLink]="['/training/house-programs', after.listingId]"
+            data-next-program
+            ><span i18n
+              >Next: <bdi dir="auto">{{ after.name }}</bdi></span
+            ></a
+          >
         }
       </section>
 

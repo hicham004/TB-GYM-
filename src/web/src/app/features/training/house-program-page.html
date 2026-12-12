@@ -208,6 +208,10 @@
           <!-- The foot (CX20b8): last on the page by keyboard, at most one filled control; it holds above the dock
                while the window is at least 40 root ems high (L238). -->
           <div class="foot" [class.held]="footHeld()" [attr.data-foot]="at.kind" data-program-foot>
+            @if (ranBefore(); as line) {
+              <!-- A program run before, above what the foot offers (CX22c, L294). -->
+              <p data-ran-before>{{ line }}</p>
+            }
             @switch (at.kind) {
               @case ('free') {
                 @if (at.pay.kind === 'soon') {
@@ -284,10 +288,14 @@
                     class="grow"
                     [loading]="starting()"
                     (click)="start()"
+                    [attr.aria-label]="runAgainName()"
                     data-start-program
-                    i18n
                   >
-                    Start this program
+                    @if (runAgainName()) {
+                      {{ runAgainWords }}
+                    } @else {
+                      <ng-container i18n>Start this program</ng-container>
+                    }
                   </button>
                 </div>
               }

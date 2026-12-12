@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -37,6 +37,10 @@ import {
 import { ShareCardMaker } from '../share-cards/share-card-maker';
 import { UiToast } from '../../ui/toast';
 import { OwnWorkoutApi } from './own-workout-api';
+import { houseProgramEndView } from '../../../testing/program-end-fixtures';
+import type { ProgramEndView } from '../../core/api/generated';
+import { ProgramEndApi } from './program-end-api';
+import { mapProgramEnd } from './program-end.models';
 import { TrainingProgram } from './training-program';
 
 /** Upcoming training as the server reads it: a trainee's open program counts while its plan grants. */
@@ -70,6 +74,8 @@ async function render(
    * own space when `house` says so (a coach's space otherwise).
    */
   gate: { healthCheck?: ReturnType<typeof fakeHealthCheck> | 'real'; house?: boolean } = {},
+  /** Any other provider: a finished program's end read (CX22c). */
+  providers: Provider[] = [],
 ) {
   const selectedTenantId = signal<string | null>('tenant-1');
   const health = gate.healthCheck ?? fakeHealthCheck();
@@ -109,6 +115,7 @@ async function render(
       { provide: CsrfService, useValue: { refresh: vi.fn().mockResolvedValue(undefined) } },
       { provide: AuthStore, useValue: { user: signal({ id: 'account-1' }) } },
       ...(health === 'real' ? [] : [health.provider]),
+      ...providers,
     ],
   }).compileComponents();
   // A notice's link arrives in the address (`?week=2`), read when the page is created.
@@ -2932,6 +2939,178 @@ describe('TrainingProgram', () => {
       expect(host.querySelector('[data-profile-failed]')).not.toBeNull();
       expect(textOf(query(host, 'h2#history-heading'))).toBe('Finished workouts');
       expect(host.querySelector('[data-starting-line]')).toBeNull();
+    });
+  });
+
+  /** The trainee fix plan's CX22c: a trainee's finished program says its end, read once the hero is drawn. */
+  describe('a finished program’s end, for a trainee (CX22c)', () => {
+    /** Strength Foundations, finished: every session done unless the test says otherwise. */
+    const finishedView = (missed = false) => {
+      const view = programView();
+      const program = view.program!;
+      program.phase = 'Finished';
+      program.currentWeekNumber = null;
+      program.completedCount = missed ? 5 : 6;
+      program.missedCount = missed ? 1 : 0;
+      program.weeks = program.weeks.map((week) => ({
+        ...week,
+        sessions: week.sessions.map((session, index) => ({
+          ...session,
+          state: missed && index === 1 && week.weekNumber === 2 ? 'Missed' : 'Completed',
+        })),
+      }));
+      return view;
+    };
+    const theEnd = (overrides: Partial<ProgramEndView> = {}) =>
+      mapProgramEnd(
+        houseProgramEndView({
+          id: 'block-1',
+          name: 'Strength Foundations',
+          again: { listingId: 'listing-foundations', name: 'Strength Foundations' },
+          next: { listingId: 'listing-foundations-2', name: 'Strength Foundations 2' },
+          ...overrides,
+        }),
+      );
+    const endApi = (answer: () => ReturnType<ProgramEndApi['programEnd']>) => {
+      const programEnd = vi.fn(answer);
+      return { programEnd, provider: { provide: ProgramEndApi, useValue: { programEnd } } };
+    };
+    const traineeProfile = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
+    const view = (
+      program: ReturnType<typeof finishedView>,
+      api: ReturnType<typeof endApi>,
+      getSelfProfile = traineeProfile(),
+    ) =>
+      render(
+        { getMyTrainingProgram: vi.fn(() => of(program)), getSelfProfile },
+        undefined,
+        undefined,
+        undefined,
+        { house: true },
+        [api.provider],
+      );
+
+    it('says "Program complete", every line under its heading, then Share, "Run it again, heavier" and the next block', async () => {
+      const api = endApi(() => of(theEnd()));
+      const { host, textOf, spoken } = await view(finishedView(), api);
+
+      expect(api.programEnd).toHaveBeenCalledExactlyOnceWith('block-1');
+      expect(textOf(host.querySelector('.hero-eyebrow'))).toBe('Program complete');
+      const numbers = host.querySelector('.hero [data-program-numbers]')!;
+      expect(textOf(numbers.querySelector('h3'))).toBe('Your first numbers against your last');
+      // Every line, in the read's order, with no fold: a best only where the server sends one, a lighter last as it is.
+      expect(
+        Array.from(numbers.querySelectorAll('li[data-end-row]')).map((row) =>
+          textOf(row).replace(/\u00a0/g, ' '),
+        ),
+      ).toEqual([
+        'Back Squat: 70 kg × 5 on day 1, 72.5 kg × 5 on Sat 26 Sep · best 80 kg × 5',
+        'Bench Press: 50 kg × 5 on day 1, 47.5 kg × 5 on Sat 26 Sep · best 55 kg × 5',
+        'Barbell Row: 50 kg × 8 on Sat 5 Sep, 55 kg × 8 on Thu 24 Sep',
+      ]);
+      expect(numbers.querySelector('li bdi')!.getAttribute('dir')).toBe('auto');
+      // Said, never marked (ADR 0043).
+      expect(textOf(numbers)).not.toMatch(/↑|↓|↗|↘|\+|−|%/);
+
+      const hero = host.querySelector<HTMLElement>('section.hero')!;
+      const share = Array.from(hero.querySelectorAll('button')).find((button) =>
+        textOf(button).includes('Share your program'),
+      )!;
+      expect(share.classList).toContain('tb-button--accent');
+      const again = hero.querySelector<HTMLAnchorElement>('a[data-run-again]')!;
+      expect(textOf(again)).toBe('Run it again, heavier');
+      expect(again.getAttribute('aria-label')).toBe('Run Strength Foundations again, heavier');
+      expect(again.getAttribute('href')).toBe('/training/house-programs/listing-foundations');
+      expect(again.classList).toContain('tb-button--outlined');
+      const next = hero.querySelector<HTMLAnchorElement>('a[data-next-program]')!;
+      expect(spoken(next)).toBe('Next: Strength Foundations 2');
+      expect(next.getAttribute('href')).toBe('/training/house-programs/listing-foundations-2');
+      // Share stays the hero's one filled action; the ways on follow it.
+      const order = Array.from(hero.querySelectorAll('[data-program-numbers], button, a'));
+      expect(order.indexOf(numbers)).toBeLessThan(order.indexOf(share));
+      expect(order.indexOf(share)).toBeLessThan(order.indexOf(again));
+      expect(order.indexOf(again)).toBeLessThan(order.indexOf(next));
+    });
+
+    it('keeps "Program finished" with sessions missed, and still says the lines', async () => {
+      const api = endApi(() => of(theEnd()));
+      const { host, textOf } = await view(finishedView(true), api);
+
+      expect(textOf(host.querySelector('.hero-eyebrow'))).toBe('Program finished');
+      expect(host.querySelectorAll('[data-end-row]')).toHaveLength(3);
+      expect(host.querySelector('[data-run-again]')).not.toBeNull();
+    });
+
+    it('draws no heading with no line, and offers each way only when the read gives it', async () => {
+      const api = endApi(() => of(theEnd({ lines: [], next: null })));
+      const { host } = await view(finishedView(), api);
+
+      expect(host.querySelector('[data-program-numbers]')).toBeNull();
+      expect(host.querySelector('[data-run-again]')).not.toBeNull();
+      expect(host.querySelector('[data-next-program]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const nextOnly = endApi(() => of(theEnd({ again: null })));
+      const second = await view(finishedView(), nextOnly);
+      expect(second.host.querySelector('[data-run-again]')).toBeNull();
+      expect(second.host.querySelector('[data-next-program]')).not.toBeNull();
+    });
+
+    it('stands as built while the read is out and when it fails: no skeleton, no error', async () => {
+      const pending = new Subject<ReturnType<typeof theEnd>>();
+      const api = endApi(() => pending);
+      const { host, settle } = await view(finishedView(), api);
+
+      expect(api.programEnd).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('[data-program-numbers]')).toBeNull();
+      expect(host.querySelector('[data-run-again]')).toBeNull();
+      expect(host.querySelector('.hero app-skeleton, .hero [role="alert"]')).toBeNull();
+      pending.error(new HttpErrorResponse({ status: 0 }));
+      await settle();
+      expect(host.querySelector('[data-program-numbers]')).toBeNull();
+      expect(host.querySelector('[data-run-again]')).toBeNull();
+      expect(host.querySelector('.hero [role="alert"]')).toBeNull();
+      // Share is there as built.
+      expect(host.querySelector('section.hero button.hero-action')).not.toBeNull();
+      TestBed.resetTestingModule();
+
+      // Training closed since (the read's isAllowed false), and a 404, say nothing either.
+      const closed = endApi(() => of(null));
+      const second = await view(finishedView(), closed);
+      expect(second.host.querySelector('[data-program-numbers]')).toBeNull();
+      TestBed.resetTestingModule();
+      const missing = endApi(() => throwError(() => new HttpErrorResponse({ status: 404 })));
+      const third = await view(finishedView(), missing);
+      expect(third.host.querySelector('[data-run-again]')).toBeNull();
+    });
+
+    it('reads nothing for Max, a coach’s client or a program still running, whose hero is as built', async () => {
+      const max = endApi(() => of(theEnd()));
+      const maxView = await view(
+        finishedView(),
+        max,
+        vi.fn(() => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true }))),
+      );
+      expect(max.programEnd).not.toHaveBeenCalled();
+      expect(maxView.textOf(maxView.host.querySelector('.hero-eyebrow'))).toBe('Program finished');
+      expect(maxView.host.querySelector('[data-run-again]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const coached = endApi(() => of(theEnd()));
+      const coachedView = await view(
+        finishedView(),
+        coached,
+        vi.fn(() => of(finishedProfile())),
+      );
+      expect(coached.programEnd).not.toHaveBeenCalled();
+      expect(coachedView.textOf(coachedView.host.querySelector('.hero-eyebrow'))).toBe(
+        'Program finished',
+      );
+      TestBed.resetTestingModule();
+
+      const running = endApi(() => of(theEnd()));
+      await view(programView(), running);
+      expect(running.programEnd).not.toHaveBeenCalled();
     });
   });
 });

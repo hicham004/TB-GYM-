@@ -15,6 +15,7 @@ import {
   proPass,
   proPlusAsk,
   proPlusOffer,
+  ranBeforeProgram,
   runningBlock,
   SQUAT_DEMO_ID,
   SQUAT_ID,
@@ -787,6 +788,41 @@ const FEET: readonly {
       await expect(foot.locator('a, button')).toHaveCount(0);
     },
   },
+  {
+    // Run to its end before (CX22c, L289, L294): the day it ended above the foot's one action.
+    name: 'pro-ran-before',
+    options: {
+      person: 'Pro',
+      page: pageFor('Pro', { program: ranBeforeProgram({ weeks: 4 }) }),
+    },
+    check: async (foot) => {
+      await expect(foot.locator('[data-ran-before]')).toHaveText('You finished it on Fri 23 Oct.');
+      const start = foot.getByRole('button', { name: 'Run Strength Base 1 again, heavier' });
+      await expect(start).toHaveText('Run it again, heavier');
+      await expect(start).toHaveClass(/tb-button--filled/);
+    },
+  },
+  {
+    name: 'free-ran-before',
+    options: {
+      page: pageFor('Free', {
+        program: ranBeforeProgram({
+          weeks: 4,
+          startDays: 8,
+          canStart: false,
+          refusal: 'house_program_needs_pass',
+          lastStartDay: null,
+        }),
+      }),
+    },
+    check: async (foot) => {
+      await expect(foot.locator(':scope > :first-child')).toHaveText(
+        'You finished it on Fri 23 Oct.',
+      );
+      await expect(foot.locator('[data-start-program]')).toHaveCount(0);
+      await expect(foot.locator('[data-get-pro-start]')).toBeVisible();
+    },
+  },
 ];
 
 for (const foot of FEET) {
@@ -1006,4 +1042,32 @@ test.describe('the page’s other states', () => {
     await expectNoAxeViolations(page);
     await page.screenshot({ path: test.info().outputPath('cx20b7-page-gone-390.png') });
   });
+});
+
+test('under Pro at 390px by keyboard, “Run it again, heavier” opens “Run Strength Base 1 again” with last time’s maxes (CX22c)', async ({
+  page,
+}) => {
+  const scene = await openPage(page, 390, 844, {
+    person: 'Pro',
+    page: pageFor('Pro', { program: ranBeforeProgram({ weeks: 4 }) }),
+  });
+  const start = page.locator('[data-start-program]');
+  await page.locator('[data-questions] summary').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(start).toBeFocused();
+  await page.screenshot({ path: test.info().outputPath('cx22c-page-foot-keyboard-390.png') });
+  await page.keyboard.press('Enter');
+
+  const sheet = page.getByRole('dialog', { name: 'Run Strength Base 1 again' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('[data-last-run-words]')).toHaveText(
+    'These are the maxes you ran it with last time, so every weight will be the same. To run it heavier, raise a max here first.',
+  );
+  await expect(sheet.getByLabel('Back squat', { exact: true })).toHaveValue('100');
+  await expectNoAxeViolations(page);
+  await page.screenshot({ path: test.info().outputPath('cx22c-page-sheet-390.png') });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(start).toBeFocused();
+  expect(scene.starts).toEqual([]);
 });

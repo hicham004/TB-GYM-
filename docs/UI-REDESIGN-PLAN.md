@@ -2889,7 +2889,13 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   "See week 1, {program}"), 44 px tall, opens the program's page. Since CX20b8 a paid card on Free gains after it the
   text link "Try {session} free" (named "Try {session} free, {program}") to the page before its first session, and a
   card a program's page links to ("Start it on Programs", the address's `#program-{listingId}`) is brought into view
-  under the dock once. `ui/icon.ts` keeps its glyphs for the
+  under the dock once. Since CX22c a program run to its end before (the read's `lastRun`; a stopped run is none) reads
+  "Run it again, heavier" in Start's place on its card and its page's foot, heard "Run {program} again, heavier", and its
+  start sheet is titled "Run {program} again": under "Your best lifts" one sentence follows the boxes as they are typed,
+  "These are the maxes you ran it with last time, so every weight will be the same. To run it heavier, raise a max here
+  first." while each equals the max that run used, else "Heavier than last time on {lifts}." and "Lighter than last
+  time on {lifts}.", and a box that differs adds "Last time {140 kg}." to its line. TB Gym fills in and raises nothing
+  (TRN-051). `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -2916,7 +2922,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   its controls stacking, last by keyboard, with at most one filled control (TRN-046 says which by state); a control
   reached by keyboard above the held foot is brought clear of it. "Start this program" opens the start sheet on the
   page (the route asks before leaving a sheet with numbers typed); a Start refused after the sheet is said in the foot,
-  which takes focus. On Max no foot. Its states: the kit's skeleton; "This program couldn't be loaded." with "Try again"; Training closed, the
+  which takes focus. Since CX22c a program run before says "You finished it on {day}." above what its foot offers,
+  on Free too, but not while it runs or keeps its days. On Max no foot. Its states: the kit's skeleton; "This program couldn't be loaded." with "Try again"; Training closed, the
   heading "Training is closed for now" over the reason alone; a listing not offered, "TB Gym doesn't offer this program
   now." with an outlined "Programs"; a reader the programs are not open to, the shelf's "Programs aren't open here"
   with "Back to Training". The last two leave out the way back at the top.
@@ -3365,6 +3372,11 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   right under the one line; {Coach}'s card is read as the end arrives (waited for at most 1.5 s, the sentence
   unlabelled if it fails). No next session follows, and no program card is offered (M9). A coach's client's finish
   and every other finish are as before.
+  Since CX22c, the finish that completes a house program (the summary holding `programEnd` of kind Program) reads
+  "PROGRAM COMPLETE" over "Workout *done.*", and `app-program-end`'s program face stands under the one line: the marked
+  lift's "{lift}: {first} on day 1, {last} today" (a named day where "today" would not be true), then the text links
+  "Run it again, heavier" (heard "Run {program} again, heavier") and "Next: {program}" to those programs' pages. No
+  {Coach}'s sentence; the records and the program's card stay as built (M9).
 - **A save that hangs** (the trainee fix plan's CX05a): every request the player waits on gives up after 8 seconds. A ✓
   out for a second says "Saving…" on its set's own line in the muted colour (other writes on the page's line, held
   still, or the picker's own line while it is open); at the limit "TB Gym didn’t answer in time, so this set may not
@@ -3485,6 +3497,13 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
 - Trainee fix plan CX21b2 (2026-12-12, TRN-036): a past workout's page of one's own says what the finish says under
   and in "Save as a routine"'s place (M2): the count on Free before the limit, the sentence with Pro's price line at
   it; after a save the count or the limit follows.
+- Trainee fix plan CX22c (2026-12-12, TRN-050, TRN-051): a trainee's finished program (Free and Pro) reads "Program
+  complete" when every session was done (the program's own read; with one missed "Program finished" as before, L290).
+  Once the hero is drawn it reads the end (`GET /api/training/me/programs/{programId}/end`) and adds under the weeks
+  "Your first numbers against your last" with every line in the read's order, "{lift}: {first} on day 1, {last} on
+  {day} · best {set}" (the best only when sent; said, never marked), then after "Share your program", still the one
+  filled action, the outlined "Run it again, heavier" to the program's page and the text link "Next: {program}" (L292).
+  While the read is out or if it fails the hero stands as built. Max and a coach's client read nothing new.
 
 **M4. Nutrition day**
 - A **day strip** instead of a date input.
@@ -3797,7 +3816,8 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
 
 **M9. Share cards (R6)**
 - The starter has no card (trainee fix plan CX22b, the coachless plan's default 9): its last finish offers a record's
-  card as any finish does, and no program card. A starter card is a new card and waits for the owner's yes.
+  card as any finish does, and no program card. A starter card is a new card and waits for the owner's yes. A house
+  program's completing finish and its Training hero (CX22c) keep the program's card as built.
 - A branded image of a PR, a finished program or a before/after. **Created only by the client,
   with explicit consent every time, and never automatic.** It markets the coach on Instagram, and
   it is how top Lebanese coaches get clients.
@@ -4105,7 +4125,13 @@ exercise" and "Keep it"; then "Exercise removed." and "Done". These words live o
 Starter} *finished.*"; "{lift}: {first} on day 1, {last} today", each set as the app writes sets ("{8 kg × 10}",
 "{12 reps}") and "on {Thu 3 Dec}" where "day 1" or "today" would not be true; {Coach}'s "{Three} weeks ago these moves
 were new. Now they're yours." ("Two" to "Twelve" in words, figures beyond; "These moves were new this week. Now
-they're yours."), labelled "— {Coach}, to everyone who finishes it"; "See {program}".
+they're yours."), labelled "— {Coach}, to everyone who finishes it"; "See {program}". A house program's end (CX22c): "Program
+complete" on Training and "PROGRAM COMPLETE" on its completing finish; "Your first numbers against your last" over rows
+"{lift}: {first} on day 1, {last} on {day}" with "· best {set}" when the read sends one; "Run it again, heavier" (heard
+"Run {program} again, heavier") and "Next: {program}". A program run before: "Run it again, heavier" on its card and its
+page's foot; "You finished it on {day}." above the foot; the sheet's title "Run {program} again"; "These are the maxes
+you ran it with last time, so every weight will be the same. To run it heavier, raise a max here first.", "Heavier than
+last time on {lifts}.", "Lighter than last time on {lifts}." and "Last time {value}." under a box that differs.
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

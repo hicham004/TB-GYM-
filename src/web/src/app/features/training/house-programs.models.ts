@@ -41,6 +41,22 @@ export interface HouseProgramMax {
   readonly value: number | null;
   readonly from: HouseProgramMaxSource | null;
   readonly on: string | null;
+  /**
+   * The max the program's last run used for this lift (CX22a's `lastRunValue`, TRN-051), in the program's unit; null
+   * with no last run, for a lift that run did not read, or from an older server.
+   */
+  readonly lastRunValue: number | null;
+}
+
+/**
+ * The trainee's newest run of a program that reached its end (CX22a's `lastRun`, TRN-051, the lead's call L280): a start
+ * finished in TRN-030's sense with a workout done. A stopped or cancelled start, and one nothing was done in, is none.
+ */
+export interface HouseProgramLastRun {
+  readonly programId: string;
+  readonly startDate: string;
+  /** The house day of its last finished workout. */
+  readonly lastWorkoutOn: string;
 }
 
 export interface HouseSampleExercise {
@@ -105,6 +121,8 @@ export interface HouseProgram {
    * than that option (SUB-022, CX20a1); null with none on sale, for the starter, or from an older server.
    */
   readonly startDays: number | null;
+  /** The trainee's run of it that reached its end, the newest (CX22a); null with none or from an older server. */
+  readonly lastRun: HouseProgramLastRun | null;
 }
 
 export interface HouseProgramPass {
@@ -179,6 +197,7 @@ function toMax(view: HouseProgramMaxView): HouseProgramMax {
     value: nullableNumber(view.value),
     from: view.value === null ? null : view.from,
     on: view.value === null ? null : view.on,
+    lastRunValue: nullableNumber(view.lastRunValue ?? null),
   };
 }
 
@@ -235,6 +254,13 @@ export function toHouseProgram(view: HouseProgramView): HouseProgram {
     followsOwnDays: days.followsOwnDays ?? false,
     daysNeeded: nullableNumber(days.daysNeeded ?? null),
     startDays: nullableNumber(days.startDays ?? null),
+    lastRun: view.lastRun
+      ? {
+          programId: view.lastRun.programId,
+          startDate: view.lastRun.startDate,
+          lastWorkoutOn: view.lastRun.lastWorkoutOn,
+        }
+      : null,
   };
 }
 
@@ -724,6 +750,67 @@ export function refusalWords(
  */
 export function startOffered(program: HouseProgram): boolean {
   return program.canStart || program.refusal === 'house_program_needs_maxes';
+}
+
+// ---------- a program run before (CX22c) ----------
+
+/**
+ * The start sheet's title (CX20b1): "Start {program}", or "Run {program} again" for a program with a run that reached
+ * its end (the trainee fix plan's CX22c, CX22a's `lastRun`).
+ */
+export function startSheetTitle(program: Pick<HouseProgram, 'name' | 'lastRun'>): string {
+  return program.lastRun !== null
+    ? $localize`Run ${program.name}:program: again`
+    : $localize`Start ${program.name}:program:`;
+}
+
+/** One box of the start sheet set against the max the program's last run used. */
+export interface LastRunLift {
+  readonly name: string;
+  /** The number in the box now; null while it is empty. */
+  readonly value: number | null;
+  /** The max the last run used (CX22a's `lastRunValue`); null for a lift it did not read. */
+  readonly lastRunValue: number | null;
+}
+
+/**
+ * What a second run's weights will be (the trainee fix plan's CX22c item 5, the lead's call L293), from each box as it is
+ * typed against the max the last run used, in the program's order. TB Gym raises nothing (TRN-051): every number is the
+ * trainee's own. Every box as last time: "These are the maxes you ran it with last time, so every weight will be the
+ * same. To run it heavier, raise a max here first."; some higher: "Heavier than last time on {lifts}."; any lower:
+ * "Lighter than last time on {lifts}.", after the heavier one when there are both. Said only of the boxes it can be true
+ * of: a box left empty, or a lift the last run did not read, is in no list, and the first sentence needs every box to
+ * hold last time's number. Null with nothing to compare, and for a program worked out from no max.
+ */
+export function lastRunSentence(lifts: readonly LastRunLift[]): string | null {
+  const compared = lifts.filter(
+    (lift): lift is LastRunLift & { value: number; lastRunValue: number } =>
+      lift.value !== null && lift.lastRunValue !== null,
+  );
+  if (compared.length === 0) return null;
+  const heavier = compared.filter((lift) => lift.value > lift.lastRunValue);
+  const lighter = compared.filter((lift) => lift.value < lift.lastRunValue);
+  if (heavier.length === 0 && lighter.length === 0) {
+    return compared.length === lifts.length
+      ? $localize`These are the maxes you ran it with last time, so every weight will be the same. To run it heavier, raise a max here first.`
+      : null;
+  }
+  const sentences: string[] = [];
+  if (heavier.length > 0) {
+    const names = liftList(heavier.map((lift) => lift.name));
+    sentences.push($localize`Heavier than last time on ${names}:lifts:.`);
+  }
+  if (lighter.length > 0) {
+    const names = liftList(lighter.map((lift) => lift.name));
+    sentences.push($localize`Lighter than last time on ${names}:lifts:.`);
+  }
+  return sentences.join(' ');
+}
+
+/** "Last time 140 kg.", after a box's own line when its number differs from the last run's (CX22c item 5). */
+export function lastTimeWords(value: number, unit: TrainingLoadUnit, locale: string): string {
+  const max = maxValue(value, unit, locale);
+  return $localize`Last time ${max}:max:.`;
 }
 
 /** Whether the read says Training is closed: the server then refuses every program with the same code. */

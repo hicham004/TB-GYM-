@@ -567,3 +567,20 @@ export function pageFoot(facts: FootFacts, locale: string): PageFoot | null {
         });
   return sentence === null ? null : { kind: 'refused', sentence };
 }
+
+/**
+ * "You finished it on {day}." over the foot of a program run before (the trainee fix plan's CX22c, the lead's call L294),
+ * the day of the last run's last finished workout (CX22a's `lastRun`), on Free too; null with no run that reached its
+ * end, and while this program runs or still holds its days, whose own words say it.
+ */
+export function ranBeforeLine(
+  page: Pick<HouseProgramPage, 'today' | 'running' | 'finished' | 'program'>,
+  locale: string,
+): string | null {
+  const run = page.program.lastRun;
+  if (run === null) return null;
+  if (page.running !== null && page.running.listingId === page.program.listingId) return null;
+  if (page.finished?.programId === run.programId) return null;
+  const day = programDay(run.lastWorkoutOn, page.today, locale);
+  return $localize`You finished it on ${day}:day:.`;
+}

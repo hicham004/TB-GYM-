@@ -432,11 +432,17 @@
           [variant]="hero ? 'accent' : 'filled'"
           [loading]="starting() === card.program.listingId"
           (click)="start(card.program)"
+          [attr.aria-label]="card.runAgainName"
           data-start-program
         >
-          <span i18n
-            >Start <bdi dir="auto">{{ card.program.name }}</bdi></span
-          >
+          @if (card.runAgainName) {
+            <!-- Run to its end before (CX22c, L289): heard "Run {program} again, heavier". -->
+            <span>{{ runAgainWords }}</span>
+          } @else {
+            <span i18n
+              >Start <bdi dir="auto">{{ card.program.name }}</bdi></span
+            >
+          }
         </button>
       } @else if (card.refusal; as refusal) {
         <p class="refusal" dir="auto" data-refusal>{{ refusal }}</p>

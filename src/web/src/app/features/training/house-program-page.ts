@@ -43,6 +43,7 @@ import {
   pageQuestions,
   pageWeekBar,
   planBlock,
+  ranBeforeLine,
   toHouseProgramPage,
   weekSetsLine,
   type HouseProgramPage as PageRead,
@@ -54,9 +55,11 @@ import { HouseProgramsApi } from './house-programs-api';
 import {
   equipmentLine,
   factsLine,
+  startSheetTitle,
   type HouseProgram,
   type RefusalContext,
 } from './house-programs.models';
+import { runAgainName, runAgainWords } from './program-end.models';
 import { HouseSessionMoves } from './house-session-moves';
 import { ownTrainingClosedWords } from './own-workout.models';
 
@@ -218,6 +221,17 @@ export class HouseProgramPage extends GuardedSheets {
     const { plans, max } = this.standing();
     return pageFoot({ page, plans, max, programs: this.shelf() ?? [page.program] }, this.locale);
   });
+  /** "You finished it on {day}." over the foot of a program run before (CX22c, L294); on Max no foot holds it. */
+  protected readonly ranBefore = computed(() => {
+    const page = this.page();
+    return page ? ranBeforeLine(page, this.locale) : null;
+  });
+  /** Start on a program run before reads "Run it again, heavier", heard with the program named (CX22c, L289). */
+  protected readonly runAgainWords = runAgainWords();
+  protected readonly runAgainName = computed(() => {
+    const program = this.program();
+    return program?.lastRun ? runAgainName(program.name) : null;
+  });
   protected readonly getProName = computed(() => {
     const program = this.program();
     return program ? $localize`Get ${this.proName}:tier: to start ${program.name}:program:` : '';
@@ -337,10 +351,7 @@ export class HouseProgramPage extends GuardedSheets {
       this.startSheetFor.set({ program, today: page.today });
       this.rereadOnClose = false;
       this.sheetBusy.set(false);
-      const sheet = this.show<boolean>(
-        this.startSheet(),
-        $localize`Start ${program.name}:program:`,
-      );
+      const sheet = this.show<boolean>(this.startSheet(), startSheetTitle(program));
       go = (await firstValueFrom(sheet.closed)) === true;
     } finally {
       this.sheetBusy.set(false);

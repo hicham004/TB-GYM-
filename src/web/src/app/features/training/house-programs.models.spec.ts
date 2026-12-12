@@ -13,6 +13,7 @@ import {
   homeStarter,
   HOUSE_TODAY,
   houseProgram,
+  LAST_RUN_ID,
   housePlansView,
   housePrograms,
   POWER_LISTING,
@@ -20,6 +21,7 @@ import {
   programMax,
   proPlusAsk,
   proPlusOffer,
+  ranBeforeProgram,
   runningBlock,
   secondBlock,
   SQUAT_ID,
@@ -41,6 +43,8 @@ import {
   freeStartDaysLine,
   homeAskShown,
   lastStartLine,
+  lastRunSentence,
+  lastTimeWords,
   laterBlock,
   leftOpenCancelledWords,
   leftOpenPausedWords,
@@ -66,6 +70,7 @@ import {
   starterStartDay,
   startOffered,
   startRefusal,
+  startSheetTitle,
   stopQuestion,
   suitsShown,
   toHouseProgram,
@@ -127,6 +132,7 @@ describe('toHousePrograms', () => {
       value: 140,
       from: 'Typed',
       on: '2026-11-12',
+      lastRunValue: null,
     });
   });
 
@@ -1354,5 +1360,88 @@ describe('a card’s try (the trainee fix plan’s CX20b8, Q7 (a))', () => {
     });
     expect(cardTry(toHouseProgram(starterProgram()))).toBeNull();
     expect(cardTry({ ...paid, sampleWeek: [] })).toBeNull();
+  });
+});
+
+describe('a program run before (the trainee fix plan’s CX22c, TRN-051)', () => {
+  it('maps the last run and each max’s last-run number, and reads them missing as none', () => {
+    const ran = toHouseProgram(
+      ranBeforeProgram({
+        maxes: [
+          programMax({ value: '102.5', from: 'Typed', on: '2026-11-12', lastRunValue: '100' }),
+          programMax({ exerciseId: BENCH_ID, exerciseName: 'Bench press', lastRunValue: null }),
+        ],
+      }),
+    );
+    expect(ran.lastRun).toEqual({
+      programId: LAST_RUN_ID,
+      startDate: '2026-10-12',
+      lastWorkoutOn: '2026-10-23',
+    });
+    expect(ran.maxes.map((max) => max.lastRunValue)).toEqual([100, null]);
+
+    // An older server sends neither; a program never run to its end reads null.
+    const never = toHouseProgram(houseProgram());
+    expect(never.lastRun).toBeNull();
+    expect(never.maxes[0].lastRunValue).toBeNull();
+    expect(toHouseProgram(houseProgram({ lastRun: null })).lastRun).toBeNull();
+  });
+
+  it('titles the start sheet "Run {program} again" for a program run before, and "Start {program}" otherwise', () => {
+    expect(startSheetTitle(toHouseProgram(ranBeforeProgram()))).toBe('Run Strength Base 1 again');
+    expect(startSheetTitle(toHouseProgram(houseProgram()))).toBe('Start Strength Base 1');
+  });
+
+  it('says every weight will be the same while each box holds the max the last run used', () => {
+    expect(
+      lastRunSentence([
+        { name: 'Back Squat', value: 100, lastRunValue: 100 },
+        { name: 'Bench Press', value: 72.5, lastRunValue: 72.5 },
+      ]),
+    ).toBe(
+      'These are the maxes you ran it with last time, so every weight will be the same. To run it heavier, raise a max here first.',
+    );
+  });
+
+  it('names the lifts raised, the lifts lowered, and both, heavier first', () => {
+    const lifts = (squat: number, bench: number, deadlift: number) => [
+      { name: 'Back Squat', value: squat, lastRunValue: 100 },
+      { name: 'Bench Press', value: bench, lastRunValue: 70 },
+      { name: 'Deadlift', value: deadlift, lastRunValue: 140 },
+    ];
+    expect(lastRunSentence(lifts(102.5, 70, 140))).toBe('Heavier than last time on Back Squat.');
+    expect(lastRunSentence(lifts(102.5, 72.5, 145))).toBe(
+      'Heavier than last time on Back Squat, Bench Press and Deadlift.',
+    );
+    expect(lastRunSentence(lifts(100, 67.5, 140))).toBe('Lighter than last time on Bench Press.');
+    expect(lastRunSentence(lifts(102.5, 67.5, 137.5))).toBe(
+      'Heavier than last time on Back Squat. Lighter than last time on Bench Press and Deadlift.',
+    );
+  });
+
+  it('says only what is true of the boxes: an empty box or a lift the run did not read is in no list', () => {
+    // The squat raised, the bench box emptied: the squat alone is said.
+    expect(
+      lastRunSentence([
+        { name: 'Back Squat', value: 105, lastRunValue: 100 },
+        { name: 'Bench Press', value: null, lastRunValue: 70 },
+      ]),
+    ).toBe('Heavier than last time on Back Squat.');
+    // Every compared box the same, but one lift the last run never read: "every weight" would not be true.
+    expect(
+      lastRunSentence([
+        { name: 'Back Squat', value: 100, lastRunValue: 100 },
+        { name: 'Bench Press', value: 70, lastRunValue: null },
+      ]),
+    ).toBeNull();
+    // Nothing to compare: no max read, or none typed.
+    expect(lastRunSentence([{ name: 'Back Squat', value: 100, lastRunValue: null }])).toBeNull();
+    expect(lastRunSentence([{ name: 'Back Squat', value: null, lastRunValue: 100 }])).toBeNull();
+    expect(lastRunSentence([])).toBeNull();
+  });
+
+  it('writes last time’s max in the program’s unit', () => {
+    expect(lastTimeWords(100, 'Kilogram', LOCALE)).toBe('Last time 100 kg.');
+    expect(lastTimeWords(225.5, 'Pound', LOCALE)).toBe('Last time 225.5 lb.');
   });
 });

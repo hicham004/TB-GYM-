@@ -28,12 +28,14 @@ import {
   houseProgramPageView,
   housePlansView,
   housePrograms,
+  LAST_RUN_ID,
   pageWeekOne,
   powerbuilding,
   programMax,
   proPass,
   proPlusAsk,
   proPlusOffer,
+  ranBeforeProgram,
   runningBlock,
   startedView,
   starterProgram,
@@ -1095,5 +1097,87 @@ describe('HouseProgramPage, its price and its foot (CX20b8)', () => {
     window.dispatchEvent(new Event('resize'));
     await settle();
     expect(foot(host)!.classList).not.toContain('held');
+  });
+
+  describe('a program run before (the trainee fix plan’s CX22c, L289, L294)', () => {
+    const ranView = (overrides: Partial<HouseProgramPageView> = {}) =>
+      houseProgramPageView({ pass: proPass(), program: ranBeforeProgram(), ...overrides });
+
+    it('under Pro says "You finished it on {day}." above "Run it again, heavier", which opens "Run {program} again"', async () => {
+      const { host, settle } = await render({ page: () => of(ranView()) });
+
+      const at = foot(host)!;
+      const line = at.querySelector('[data-ran-before]')!;
+      expect(textOf(line)).toBe('You finished it on Fri 23 Oct.');
+      const start = at.querySelector<HTMLButtonElement>('[data-start-program]')!;
+      expect(textOf(start)).toBe('Run it again, heavier');
+      expect(start.getAttribute('aria-label')).toBe('Run Strength Base 1 again, heavier');
+      expect(line.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(filled(host)).toEqual([start]);
+
+      press(at, 'Run it again, heavier');
+      await settle();
+      await settle();
+      const sheet = dialog()!;
+      expect(textOf(sheet.querySelector('.tb-modal__title'))).toBe('Run Strength Base 1 again');
+      expect(textOf(sheet.querySelector('[data-last-run-words]'))).toBe(
+        'These are the maxes you ran it with last time, so every weight will be the same. To run it heavier, raise a max here first.',
+      );
+    });
+
+    it('on Free says the line above the foot’s own words, with no Start', async () => {
+      const { host } = await render({
+        page: pageOf({
+          program: ranBeforeProgram({ canStart: false, refusal: 'house_program_needs_pass' }),
+        }),
+      });
+
+      const at = foot(host)!;
+      expect(at.firstElementChild?.matches('[data-ran-before]')).toBe(true);
+      expect(textOf(at.querySelector('[data-ran-before]'))).toBe('You finished it on Fri 23 Oct.');
+      expect(at.querySelector('[data-start-program]')).toBeNull();
+      expect(at.querySelector('[data-get-pro-start]')).not.toBeNull();
+    });
+
+    it('says no line while it runs, while it holds its days, with no run that reached its end, or for a stopped one', async () => {
+      const running = await render({
+        page: () => of(ranView({ running: runningBlock({ listingId: BASE_1_LISTING }) })),
+      });
+      expect(running.host.querySelector('[data-ran-before]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const holding = await render({
+        page: () =>
+          of(
+            ranView({
+              finished: {
+                programId: LAST_RUN_ID,
+                name: 'Strength Base 1',
+                endDateExclusive: '2026-11-28',
+              },
+              program: ranBeforeProgram({
+                canStart: false,
+                refusal: 'mesocycle_overlap',
+                opensOn: '2026-11-28',
+              }),
+            }),
+          ),
+      });
+      expect(holding.host.querySelector('[data-ran-before]')).toBeNull();
+      expect(holding.host.querySelector('[data-start-program]')).toBeNull();
+      expect(textOf(foot(holding.host)!.querySelector('[data-foot-refusal]'))).toContain(
+        'You finished “Strength Base 1”, and it keeps its days until Fri 27 Nov.',
+      );
+      TestBed.resetTestingModule();
+
+      // A program stopped, or never run to its end, has no `lastRun` (L280): "Start this program", like any other.
+      const stopped = await render({
+        page: () => of(ranView({ program: ranBeforeProgram({ lastRun: null }) })),
+      });
+      expect(stopped.host.querySelector('[data-ran-before]')).toBeNull();
+      const start = foot(stopped.host)!.querySelector('[data-start-program]')!;
+      expect(textOf(start)).toBe('Start this program');
+      expect(start.hasAttribute('aria-label')).toBe(false);
+    });
   });
 });

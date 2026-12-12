@@ -73,7 +73,10 @@
   @if (finishSummary(); as summary) {
     <section class="finish-summary" aria-label="Workout summary" i18n-aria-label>
       <!-- A workout of one's own was no session set out for it, and its name is only "Workout" (T5a). -->
-      @if (!finishedOwn()) {
+      @if (finishedProgramEnd()) {
+        <!-- The finish that completes a house program in TB Gym's own space (CX22c). -->
+        <p class="eyebrow" data-finish-program i18n>PROGRAM COMPLETE</p>
+      } @else if (!finishedOwn()) {
         <p class="eyebrow" i18n>SESSION COMPLETE</p>
       }
       <!-- Finish workout goes with the player, so the heading takes focus once the summary is drawn (B26). A coach's
@@ -130,6 +133,10 @@
           [coach]="endCoach()"
           [today]="day()?.localDate ?? null"
         />
+      } @else if (finishedProgramEnd(); as end) {
+        <!-- A house program's end under the one line (CX22c): the marked lift's first numbers against this finish's,
+             then "Run it again, heavier" and "Next: {program}". The program's card stays offered below, as built. -->
+        <app-program-end class="finish-end" [end]="end" [today]="day()?.localDate ?? null" />
       }
       @if (summaryRecords().length) {
         <h3 i18n>New records</h3>

@@ -24,6 +24,23 @@
   justify-self: stretch;
 }
 
+// A house program's ways on (CX22c): text links in the finish's own ink, underlined, each a 44 px target, stacked so a
+// long name wraps whole.
+.end-ways {
+  display: grid;
+  justify-items: start;
+}
+
+.end-link {
+  align-items: center;
+  color: inherit;
+  display: inline-flex;
+  font-weight: 600;
+  min-block-size: 44px;
+  overflow-wrap: anywhere;
+  text-underline-offset: 3px;
+}
+
 // On Today's hero the label and the outline take the card's brand ink, as its other lines and outlines do.
 :host-context(.today-card--hero) .coach-line figcaption {
   color: var(--tb-on-brand);

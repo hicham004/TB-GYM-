@@ -12,6 +12,7 @@ import type {
   ClientTrainingUpcomingView,
   ClientWorkoutView,
   MediaAccessView,
+  WorkoutFinishSummaryView,
 } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -20,6 +21,10 @@ import { fakeFasting } from '../../../testing/fasting';
 import { fakeHealthCheck } from '../../../testing/health-check';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { fakeMotion, type FakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
+import { endLine, houseProgramEndView } from '../../../testing/program-end-fixtures';
+import { personalRecord, programSummary } from '../../../testing/share-card-fixtures';
+import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
+import { ShareCardMaker } from '../share-cards/share-card-maker';
 import { DemoClips } from './demo-clips';
 import { TodayTraining } from './today-training';
 
@@ -443,6 +448,8 @@ async function renderDayB(
     finishOnly?: boolean;
     workout?: ClientWorkoutView;
     membership?: TenantMembership;
+    /** What Finish answers (CX22c): the workout completed with this summary. */
+    finishSummary?: Partial<WorkoutFinishSummaryView>;
   } = {},
 ) {
   const workout = options.workout ?? dayB();
@@ -481,8 +488,27 @@ async function renderDayB(
                 : [],
             }),
           getSelfProfile: () => of(finishedProfile({ selfDirected: membership.isHouse === true })),
+          completeMyWorkout: vi.fn(() =>
+            of({
+              id: workout.workoutExecutionId,
+              status: 'Completed',
+              version: 5,
+              startedAtUtc: '2026-12-11T07:00:00Z',
+              completedAtUtc: '2026-12-11T07:40:00Z',
+              finishSummary: {
+                durationSeconds: 2400,
+                completedSetCount: 1,
+                totalSetCount: 2,
+                volume: [],
+                personalRecords: [],
+                startingLines: [],
+                ...options.finishSummary,
+              },
+            }),
+          ),
         },
       },
+      { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
       {
         provide: TenantStore,
@@ -661,5 +687,104 @@ describe('TodayTraining, a workout left open when its plan stopped (the trainee 
 
     expect(host.querySelector('[data-max-share]')).toBeNull();
     expect(targets(host)).toEqual(['Target: 5 reps · RPE 8 · about 2 reps left · rest 2:00']);
+  });
+});
+
+describe('TodayTraining, the finish that completes a program (the trainee fix plan’s CX22c)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** Strength Base 1's end as Day B's finish carries it, on the player's day (Fri 11 Dec 2026). */
+  const end = () =>
+    houseProgramEndView({
+      today: '2026-12-11',
+      firstWorkoutOn: '2026-11-16',
+      lastWorkoutOn: '2026-12-11',
+      lines: [
+        endLine({
+          exerciseId: 'exercise-bench',
+          exerciseName: 'Bench press',
+          first: { on: '2026-11-16', repetitions: 5, load: 90 },
+          last: { on: '2026-12-11', repetitions: 5, load: 97.5 },
+        }),
+      ],
+    });
+
+  async function finishIt(fixture: Awaited<ReturnType<typeof renderDayB>>['fixture']) {
+    const host = fixture.nativeElement as HTMLElement;
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(document.querySelector<HTMLElement>('[role="dialog"]')!, 'Confirm finish');
+    await settle(fixture);
+    await settle(fixture);
+    return query<HTMLElement>(host, '.finish-summary');
+  }
+
+  it('says "PROGRAM COMPLETE", the marked lift’s line and the ways on under the one line, and still offers the program’s card', async () => {
+    const { fixture, host } = await renderDayB({
+      finishSummary: {
+        finishedProgram: programSummary({ name: 'Strength Base 1' }),
+        personalRecords: [personalRecord()],
+        programEnd: end(),
+      },
+    });
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    expect(textOf(query(summary, '.eyebrow'))).toBe('PROGRAM COMPLETE');
+    expect(query(summary, '.eyebrow').hasAttribute('data-finish-program')).toBe(true);
+    expect(textOf(summary)).not.toContain('SESSION COMPLETE');
+    // The heading, the records and the way back stay as built, and the heading still takes focus.
+    const heading = query<HTMLElement>(summary, 'h2');
+    expect(textOf(heading)).toBe('Workout done.');
+    expect(document.activeElement).toBe(heading);
+    const part = query<HTMLElement>(summary, 'app-program-end');
+    expect(part.previousElementSibling?.matches('.finish-line')).toBe(true);
+    expect(part.querySelector('[data-program-end="program"]')).not.toBeNull();
+    expect(textOf(query(part, '[data-end-line]')).replace(/\u00a0/g, ' ')).toBe(
+      'Bench press: 90 kg × 5 on day 1, 97.5 kg × 5 today',
+    );
+    const again = query<HTMLAnchorElement>(part, 'a[data-end-again]');
+    expect(textOf(again)).toBe('Run it again, heavier');
+    expect(again.getAttribute('aria-label')).toBe('Run Strength Base 1 again, heavier');
+    expect(again.getAttribute('href')).toBe('/training/house-programs/listing-strength-base-1');
+    const next = query<HTMLAnchorElement>(part, 'a[data-end-next-program]');
+    expect(textOf(next)).toBe('Next: Strength Base 2');
+    expect(next.getAttribute('href')).toBe('/training/house-programs/listing-strength-base-2');
+    expect(part.querySelector('[data-end-coach]')).toBeNull();
+    expect(textOf(query(summary, 'h3'))).toBe('New records');
+    // The program's card leads the teaser, as built (M9).
+    expect(textOf(query(summary, 'app-share-teaser .kicker'))).toBe('Program complete');
+    expect(query(summary, '.finish-home').getAttribute('href')).toBe('/');
+  });
+
+  it('keeps "SESSION COMPLETE" and draws no end on a finish that completes nothing', async () => {
+    const { fixture, host } = await renderDayB({ finishSummary: { programEnd: null } });
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    expect(textOf(query(summary, '.eyebrow'))).toBe('SESSION COMPLETE');
+    expect(summary.querySelector('[data-finish-program]')).toBeNull();
+    expect(summary.querySelector('app-program-end')).toBeNull();
+  });
+
+  it('changes nothing in a coach’s space, whatever the summary holds', async () => {
+    const { fixture, host } = await renderDayB({
+      membership: { ...HOUSE, tenantId: 'atlas', isHouse: false },
+      finishSummary: { finishedProgram: programSummary(), programEnd: end() },
+    });
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    expect(textOf(query(summary, '.eyebrow'))).toBe('SESSION COMPLETE');
+    expect(summary.querySelector('[data-finish-program]')).toBeNull();
+    expect(summary.querySelector('app-program-end')).toBeNull();
+    // The program's card is offered as before.
+    expect(textOf(query(summary, 'app-share-teaser .kicker'))).toBe('Program complete');
   });
 });

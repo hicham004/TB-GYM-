@@ -6,3 +6,63 @@
   flex-wrap: wrap;
   gap: var(--space-8) var(--space-12);
 }
+
+// A trainee's finished program (CX22c): the first numbers against the last, then the ways on. Said, never marked:
+// no arrow, colour or sign on a row (ADR 0043). Each row wraps whole at 200% text; a set never breaks inside.
+.hero-end {
+  display: grid;
+  gap: var(--space-8);
+}
+.hero-end-heading {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 0;
+}
+.hero-rows {
+  display: grid;
+  gap: var(--space-4);
+}
+.hero-rows li {
+  color: var(--tb-on-brand-soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+.hero-rows bdi {
+  color: var(--tb-on-brand);
+  font-weight: 600;
+}
+// "Run it again, heavier", outlined in the hero's ink beside Share (L292).
+.hero-again.tb-button--outlined {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--tb-on-brand) 55%, transparent);
+  color: var(--tb-on-brand);
+}
+.hero-again.tb-button--outlined:active:not(:disabled, [aria-disabled='true']) {
+  background-color: color-mix(in srgb, var(--tb-on-brand) 22%, transparent);
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .hero-again.tb-button--outlined:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(in srgb, var(--tb-on-brand) 14%, transparent);
+  }
+}
+.hero-again.tb-button--outlined:focus-visible {
+  outline-color: var(--tb-on-brand);
+}
+// "Next: {program}", a text link in the hero's ink, a 44 px target.
+.hero-next {
+  align-items: center;
+  color: var(--tb-on-brand);
+  display: inline-flex;
+  font-weight: 600;
+  justify-self: start;
+  min-block-size: 44px;
+  overflow-wrap: anywhere;
+  text-underline-offset: 3px;
+}
+.hero-next:focus-visible {
+  border-radius: var(--radius-4);
+  outline: var(--focus-ring-width) solid var(--tb-on-brand);
+  outline-offset: var(--focus-separation-gap);
+}

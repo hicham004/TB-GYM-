@@ -20,6 +20,8 @@ import { Control, Field } from '../../ui/field';
 import { SHEET_STYLES } from '../../ui/sheet-parts';
 import { HouseProgramsApi } from './house-programs-api';
 import {
+  lastRunSentence,
+  lastTimeWords,
   maxHelp,
   maxProblem,
   maxRefusal,
@@ -49,6 +51,11 @@ let nextLiftsId = 0;
  * Under each box, "Work it out from a recent set" (CX20b2, decision D18) opens `MaxFromSet` in place, one at a time: the
  * server works the set's estimate and training max out, and "Use" records both under a key kept here for that lift
  * and set, so the box then holds the training max as saved, with "Worked out today from 100 kg × 5." under it.
+ *
+ * For a program run to its end before (CX22c), a sentence over the boxes says whether its weights will be heavier, the
+ * same or lighter than last time, and a box whose number differs from the last run's says "Last time 140 kg.". It
+ * follows the boxes as they are typed. TB Gym fills in nothing and raises nothing (TRN-051): the boxes and the
+ * calculator are the trainee's way to a heavier max.
  */
 @Component({
   selector: 'app-house-program-maxes',
@@ -58,6 +65,10 @@ let nextLiftsId = 0;
     <section class="lifts" [attr.aria-labelledby]="titleId" data-lifts>
       <h3 class="lifts-title" [id]="titleId" i18n>Your best lifts</h3>
       <p class="muted" data-training-max-words>{{ words() }}</p>
+      @if (lastRunWords(); as said) {
+        <!-- A program run before (CX22c, L293): what its weights will be against last time, as the boxes are typed. -->
+        <p data-last-run-words>{{ said }}</p>
+      }
       <fieldset class="maxes">
         <legend class="tb-visually-hidden" i18n>
           Maxes for <bdi dir="auto">{{ program().name }}</bdi>
@@ -261,6 +272,18 @@ export class HouseProgramMaxes extends SheetForm {
       };
     }),
   );
+  /** What a second run's weights will be against the last run's maxes (CX22c, L293); null for a program not run before. */
+  protected readonly lastRunWords = computed(() =>
+    this.program().lastRun === null
+      ? null
+      : lastRunSentence(
+          this.rows().map((row) => ({
+            name: row.max.exerciseName,
+            value: row.value,
+            lastRunValue: row.max.lastRunValue,
+          })),
+        ),
+  );
   /** How many lifts stop "Start today": an empty box, or a number typed the server would refuse. */
   readonly problems = computed(() => this.rows().filter((row) => row.problem !== null).length);
   /** How many lifts have no number. */
@@ -423,12 +446,20 @@ export class HouseProgramMaxes extends SheetForm {
     return key;
   }
 
-  /** Where the box's number came from: worked out today while it still holds that number, else the record's line. */
+  /**
+   * Where the box's number came from: worked out today while it still holds that number, else the record's line; then,
+   * for a program run before, "Last time 140 kg." while the box holds another number than that run used (CX22c).
+   */
   private helpOf(max: HouseProgramMax, value: number | null): string {
     const worked = this.worked()[max.exerciseId];
-    if (worked && value === worked.value) {
-      return workedOutLine(worked, this.program().loadUnit, this.locale);
+    const line =
+      worked && value === worked.value
+        ? workedOutLine(worked, this.program().loadUnit, this.locale)
+        : maxHelp(max, this.today(), this.locale);
+    const last = max.lastRunValue;
+    if (this.program().lastRun === null || last === null || value === null || value === last) {
+      return line;
     }
-    return maxHelp(max, this.today(), this.locale);
+    return `${line} ${lastTimeWords(last, this.program().loadUnit, this.locale)}`;
   }
 }
