@@ -1,6 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 import {
   ACCOUNTS,
+  api,
   expect,
   LIVE_URL,
   requireLive,
@@ -12,6 +13,7 @@ import {
   asPlatformAdmin,
   biggerText,
   checkPage,
+  houseTenantId,
   houseView,
   LAPTOP,
   PHONE,
@@ -37,9 +39,20 @@ import {
  * 8. Atlas's Maya, a coach's client, at 390 × 844 and at 200% text: no Programs or Food place, her coach's name and
  *    words, My plan, and TB Gym's programs closed to her (CX16b1, CX02b2, CX03b2, CX17b1).
  *
+ * Phase C's staff side (the trainee fix plan's CX46b1, item 6; CX20b9), on CX46a's demo:
+ * 9. The Owner on Programs: Strength Base 1's offer sheet with its note, and "What trainees read about it" typed with a
+ *    line break and saved, read by Fadi on Free under "From Joelle" on the program's page, then put back as it was.
+ * 10. The days to start: no warning on the demo as built; a four-week Pro option put on sale through the API (the lead's
+ *    call L303) brings T16b's warning to Strength Base 1's row and sheet and once to Pro's card in Plans you sell, and
+ *    Fadi reads the one day it leaves on the card and the page; the option is taken off sale in a `finally`.
+ * 11. The builder's publish preview for Strength Base 1, offered to trainees, closed with nothing published and its draft
+ *    discarded.
+ * 12. A trainee's page as staff for a program stopped (Carla) and a workout left open under a cancelled plan (Tony): the
+ *    Owner's business side, and the Coach's Training at 1440 × 900 and 390 × 844.
+ *
  * Every part signs in afresh in its own context, so a part can fail alone. The counts that other journeys move (new
  * trainees this week, the tiers' totals) are read as patterns; the rows checked exactly are T24a's own trainees that
- * no journey changes (Fadi, Mira, Sami, Joe).
+ * no journey changes (Fadi, Mira, Sami, Joe). Parts 9 to 11 put back what they change; part 12 reads only.
  */
 requireLive();
 
@@ -95,8 +108,125 @@ const SETTINGS: readonly (readonly [string, string])[] = [
   ['CoachCardLineTwo', 'Coaches the people on Max one to one.'],
 ];
 
+/** Phase C's staff side (CX20b9): the offer sheet's words, the days to start, the publish preview. */
+const PROGRAM = 'Strength Base 1';
+const ABOUT = 'What trainees read about it (optional)';
+const ABOUT_TEXT = 'Two days a week, about an hour a session.\nBring a notebook for your numbers.';
+const COPY_NOTE = 'A trainee’s copy shows every week, even weeks not shared with clients.';
+const OFFERED_LINE =
+  'TB Gym offers this program to trainees. Publishing changes what the next trainee who starts it copies.';
+/** T16b's warning for the 4-week option the spec puts on sale (L303), Strength Base 1 being the block listed first. */
+const START_WARNING = `With Pro, 4 weeks, a trainee can start ${PROGRAM} only on the day the plan is booked. Sell a plan at least a week longer than the block.`;
+const FREE_START_DAYS = 'With Pro for 4 weeks you have 1 day to start it.';
+/** CX46a's trainees read on the staff's side: a program stopped, and a workout left open under a cancelled plan. */
+const CARLA = 'Carla Tohme';
+const TONY = 'Tony Frem';
+const WEEK_COUNT = /^\s*Trains on their own · (No workouts|1 workout|\d+ workouts) this week\s*$/;
+
 /** A name or number inside a pattern, as typed. */
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+interface StaffListing {
+  readonly listingId: string;
+  readonly templateId: string;
+  readonly templateName: string;
+  readonly version: number;
+  readonly about: string | null;
+}
+
+/** The house's listings as the staff's Programs reads them. */
+async function staffListings(page: Page, tenantId: string): Promise<StaffListing[]> {
+  const listings = await api<StaffListing[]>(page, 'GET', '/api/training/house-programs', {
+    tenantId,
+  });
+  expect(listings.status, JSON.stringify(listings.body)).toBe(200);
+  return listings.body;
+}
+
+/** A row of the staff's "Programs trainees can start" by its program's name. */
+const houseRow = (page: Page, name: string) =>
+  page
+    .locator('app-house-listings .row')
+    .filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) });
+
+/** The staff's Programs, once its trainees' section is drawn. */
+async function staffPrograms(page: Page): Promise<void> {
+  await page.goto('/training/programs');
+  await expect(page.getByRole('heading', { name: 'Programs trainees can start' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(houseRow(page, PROGRAM)).toBeVisible();
+}
+
+/** Plans you sell, once its cards and TB Gym's programs are read (the line waits for both). */
+async function plansYouSell(page: Page): Promise<void> {
+  const listings = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/training/house-programs',
+  );
+  await page.goto('/products');
+  await expect(page.getByRole('heading', { name: 'Plans you sell', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await listings;
+  await expect(proCard(page)).toBeVisible();
+}
+
+const proCard = (page: Page) =>
+  page
+    .locator('.plans > .cards > .card')
+    .filter({ has: page.getByRole('heading', { level: 2, name: 'Pro', exact: true }) });
+
+interface PlanOffer {
+  readonly id: string;
+  readonly label: string;
+  readonly durationCount: number;
+  readonly durationUnit: string;
+  readonly isActive: boolean;
+  readonly version: number;
+  readonly features: readonly { feature: string; allowsConcurrentCoverage: boolean }[];
+}
+
+interface Plan {
+  readonly id: string;
+  readonly houseTier: string | null;
+  readonly isActive: boolean;
+  readonly offers: readonly PlanOffer[];
+}
+
+/**
+ * A four-week Pro option put on sale through the API (the lead's call L303), at the demo's sample USD 10 with the
+ * five-week option's features; answers its id and version, for the `finally` that takes it off sale.
+ */
+async function fourWeekPro(owner: Page, tenantId: string): Promise<PlanOffer> {
+  const catalog = await api<{ products: Plan[] }>(owner, 'GET', '/api/commercial/products', {
+    tenantId,
+  });
+  expect(catalog.status, JSON.stringify(catalog.body)).toBe(200);
+  const pro = catalog.body.products.find((plan) => plan.houseTier === 'ProPlus' && plan.isActive);
+  const five = pro?.offers.find((offer) => offer.isActive && offer.durationCount === 5);
+  expect(five, 'Pro’s five weeks on sale (T24a)').toBeDefined();
+  const added = await api<Plan>(owner, 'POST', `/api/commercial/products/${pro!.id}/offers`, {
+    tenantId,
+    body: {
+      label: '4 weeks',
+      durationCount: 4,
+      durationUnit: 'Week',
+      priceAmount: 10,
+      priceCurrency: 'USD',
+      features: five!.features.map((item) => ({
+        feature: item.feature,
+        allowsConcurrentCoverage: item.allowsConcurrentCoverage,
+      })),
+    },
+  });
+  expect(added.status, JSON.stringify(added.body)).toBe(200);
+  const four = added.body.offers.find(
+    (offer) => offer.isActive && offer.durationCount === 4 && offer.durationUnit === 'Week',
+  );
+  expect(four, 'the four-week option on sale').toBeDefined();
+  return four!;
+}
+
 /** The browser's own line for a status the API answered is not a page error. */
 const realErrors = (lines: string[]) =>
   lines.filter((line) => !/Failed to load resource/.test(line));
@@ -115,7 +245,7 @@ const needRow = (page: Page, heading: string) =>
  */
 async function signedIn<T>(
   browser: Browser,
-  size: typeof LAPTOP | typeof STAFF_PHONE,
+  size: typeof LAPTOP | typeof STAFF_PHONE | typeof PHONE,
   email: string,
   work: (page: Page) => Promise<T>,
 ): Promise<T> {
@@ -696,4 +826,289 @@ test('Atlas’s Maya at 390 × 844, a coach’s client, reads what she read befo
     await expect(maya.locator('section.hero a.coach')).toContainText('Lea Khoury');
     await checkPage(maya, 'j6-37-maya-me-200');
   });
+});
+
+test('the Owner on Programs at 1440 × 900: Strength Base 1’s offer sheet with its note, “What trainees read about it” typed with a line break and saved, read by Fadi on Free under “From Joelle”, then put back as it was (CX20b9, CX20b7)', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  await signedIn(browser, LAPTOP, ACCOUNTS.houseOwner, async (owner) => {
+    await staffToday(owner, 'Nadim');
+    const tenantId = await houseTenantId(owner);
+    const listing = (await staffListings(owner, tenantId)).find(
+      (item) => item.templateName === PROGRAM,
+    );
+    expect(listing, `${PROGRAM} listed`).toBeDefined();
+    const before = listing!.about;
+
+    await staffPrograms(owner);
+    await houseRow(owner, PROGRAM)
+      .getByRole('button', { name: `Edit for trainees, ${PROGRAM}` })
+      .click();
+    const sheet = owner.getByRole('dialog', { name: 'Edit for trainees' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('.copy-note')).toHaveText(COPY_NOTE);
+    const about = sheet.getByLabel(ABOUT);
+    await expect(about).toHaveValue(before ?? '');
+    // Typed by keys, the line break with Enter, as the Owner types it.
+    await about.fill('');
+    const [first, second] = ABOUT_TEXT.split('\n');
+    await about.pressSequentially(first!);
+    await about.press('Enter');
+    await about.pressSequentially(second!);
+    await checkPage(owner, 'j6-38-owner-offer-sheet-about');
+    const [saved] = await Promise.all([
+      owner.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          response.url().endsWith(`/templates/${listing!.templateId}/house-listing`),
+      ),
+      sheet.getByRole('button', { name: 'Save', exact: true }).click(),
+    ]);
+    expect(saved.status()).toBe(200);
+    const sent = saved.request().postDataJSON() as Record<string, unknown>;
+    expect(sent['about']).toBe(ABOUT_TEXT);
+    await expect(sheet).toBeHidden();
+
+    try {
+      // Fadi, on Free, reads the words on the program's page with the line break kept.
+      await signedIn(browser, PHONE, ACCOUNTS.houseStartsToday, async (fadi) => {
+        await fadi.goto(`/training/house-programs/${listing!.listingId}`);
+        const words = fadi.locator('[data-from-coach]');
+        await expect(words.getByRole('heading', { level: 2 })).toHaveText('From Joelle', {
+          timeout: 30_000,
+        });
+        expect(
+          await words
+            .locator('.words-text')
+            .evaluate((element) => (element as HTMLElement).innerText),
+        ).toBe(ABOUT_TEXT);
+        // From the page's top, with the frames further down: scrolled to the words, a question's fold would stand
+        // under the held foot (CX20b9).
+        await fadi.evaluate(() => window.scrollTo(0, 0));
+        await checkPage(fadi, 'j6-39-fadi-reads-about');
+      });
+    } finally {
+      // As it was: the sheet's own request again, with the words read before and the version saved.
+      const now = (await staffListings(owner, tenantId)).find(
+        (item) => item.listingId === listing!.listingId,
+      );
+      const back = await api(
+        owner,
+        'PUT',
+        `/api/training/templates/${listing!.templateId}/house-listing`,
+        { tenantId, body: { ...sent, about: before, version: now!.version } },
+      );
+      expect(back.status, JSON.stringify(back.body)).toBe(200);
+    }
+    const after = (await staffListings(owner, tenantId)).find(
+      (item) => item.listingId === listing!.listingId,
+    );
+    expect(after!.about).toBe(before);
+  });
+});
+
+test('the days to start: no warning on the demo as built; a four-week Pro option on sale brings T16b’s warning to Strength Base 1’s row and sheet, once to Pro’s card in Plans you sell, and the one day to Fadi’s card and page; off sale again, the lines go (CX20b9, CX20b8, D2, L303)', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  await signedIn(browser, LAPTOP, ACCOUNTS.houseOwner, async (owner) => {
+    await staffToday(owner, 'Nadim');
+    const tenantId = await houseTenantId(owner);
+    const listing = (await staffListings(owner, tenantId)).find(
+      (item) => item.templateName === PROGRAM,
+    );
+
+    // As built: Pro's five weeks leave a week to start every four-week block (D2), so nothing warns.
+    await staffPrograms(owner);
+    await expect(owner.locator('app-house-listings [data-start-warning]')).toHaveCount(0);
+    await houseRow(owner, PROGRAM)
+      .getByRole('button', { name: `Edit for trainees, ${PROGRAM}` })
+      .click();
+    const sheet = owner.getByRole('dialog', { name: 'Edit for trainees' });
+    await expect(sheet.locator('.copy-note')).toBeVisible();
+    await expect(sheet.locator('[data-start-warning]')).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toBeHidden();
+    await plansYouSell(owner);
+    await expect(owner.locator('[data-start-warning]')).toHaveCount(0);
+
+    const four = await fourWeekPro(owner, tenantId);
+    try {
+      await staffPrograms(owner);
+      await expect(houseRow(owner, PROGRAM).locator('[data-start-warning]')).toHaveText(
+        START_WARNING,
+      );
+      test.info().annotations.push({
+        type: 'rows warning with the four-week option',
+        description: (
+          await owner.locator('app-house-listings [data-start-warning]').allTextContents()
+        )
+          .map((line) => line.trim())
+          .join(' | '),
+      });
+      await checkPage(owner, 'j6-40-owner-programs-warning');
+      await houseRow(owner, PROGRAM)
+        .getByRole('button', { name: `Edit for trainees, ${PROGRAM}` })
+        .click();
+      await expect(sheet.locator('[data-start-warning]')).toHaveText(START_WARNING);
+      await checkPage(owner, 'j6-41-owner-sheet-warning');
+      await sheet.getByRole('button', { name: 'Close' }).click();
+
+      // Plans you sell: once, on Pro's card, for the block listed first.
+      await plansYouSell(owner);
+      await expect(proCard(owner).locator('[data-start-warning]')).toHaveText(START_WARNING);
+      await expect(owner.locator('[data-start-warning]')).toHaveCount(1);
+      await checkPage(owner, 'j6-42-owner-plans-warning');
+
+      // On a phone too (390 × 844), the warning on Pro's card.
+      await signedIn(browser, STAFF_PHONE, ACCOUNTS.houseOwner, async (phone) => {
+        await staffToday(phone, 'Nadim');
+        await plansYouSell(phone);
+        await expect(proCard(phone).locator('[data-start-warning]')).toHaveText(START_WARNING);
+        await proCard(phone).locator('[data-start-warning]').scrollIntoViewIfNeeded();
+        await checkPage(phone, 'j6-43-owner-plans-warning-390');
+      });
+
+      // Fadi, on Free: the card and the program's page say the one day the shortest Pro leaves.
+      await signedIn(browser, PHONE, ACCOUNTS.houseStartsToday, async (fadi) => {
+        await fadi.goto('/training/house-programs');
+        const card = fadi
+          .locator('app-house-programs li.program')
+          .filter({ has: fadi.getByRole('heading', { level: 2, name: PROGRAM, exact: true }) });
+        await expect(card.locator('[data-start-days]')).toHaveText(FREE_START_DAYS, {
+          timeout: 30_000,
+        });
+        await card.scrollIntoViewIfNeeded();
+        await checkPage(fadi, 'j6-44-fadi-card-one-day');
+        await fadi.goto(`/training/house-programs/${listing!.listingId}`);
+        const days = fadi.locator('[data-plan-block="free"] [data-plan-days]');
+        await expect(days).toHaveText(FREE_START_DAYS, { timeout: 30_000 });
+        await fadi.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await checkPage(fadi, 'j6-45-fadi-page-one-day');
+      });
+    } finally {
+      const off = await api(owner, 'PUT', `/api/commercial/offers/${four.id}/availability`, {
+        tenantId,
+        body: { isActive: false, version: four.version },
+      });
+      expect(off.status, JSON.stringify(off.body)).toBe(200);
+    }
+
+    // Off sale: the lines go.
+    await staffPrograms(owner);
+    await expect(owner.locator('app-house-listings [data-start-warning]')).toHaveCount(0);
+    await plansYouSell(owner);
+    await expect(owner.locator('[data-start-warning]')).toHaveCount(0);
+  });
+});
+
+test('the builder’s publish preview for Strength Base 1, offered to trainees: its line, closed with nothing published and the draft discarded (CX20b9)', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  await signedIn(browser, LAPTOP, ACCOUNTS.houseOwner, async (owner) => {
+    await staffToday(owner, 'Nadim');
+    const tenantId = await houseTenantId(owner);
+    const listing = (await staffListings(owner, tenantId)).find(
+      (item) => item.templateName === PROGRAM,
+    );
+    const drafts: { id: string; version: number }[] = [];
+    owner.on('response', async (response) => {
+      if (!/\/api\/training\/program-drafts(\/[^/]+)?$/.test(new URL(response.url()).pathname))
+        return;
+      if (!['POST', 'PUT'].includes(response.request().method()) || !response.ok()) return;
+      drafts.push((await response.json()) as { id: string; version: number });
+    });
+    const published: string[] = [];
+    owner.on('request', (request) => {
+      if (request.method() === 'POST' && /\/publish$/.test(new URL(request.url()).pathname)) {
+        published.push(request.url());
+      }
+    });
+
+    await owner.goto(`/training/programs/${listing!.templateId}`);
+    await expect(owner.locator('.session-card').first()).toBeVisible({ timeout: 30_000 });
+    const name = owner.getByRole('textbox', { name: 'Program name' });
+    await expect(name).toHaveValue(PROGRAM);
+    try {
+      // Publish opens once something changed: the name, put back after.
+      await name.fill(`${PROGRAM} (reviewed)`);
+      await owner.getByRole('button', { name: 'Publish', exact: true }).click();
+      const preview = owner.getByRole('dialog', { name: 'Preview before publishing' });
+      await expect(preview.locator('[data-offered]')).toHaveText(OFFERED_LINE, {
+        timeout: 15_000,
+      });
+      await checkPage(owner, 'j6-46-owner-publish-preview');
+      await preview.getByRole('button', { name: 'Back to editing' }).click();
+      await expect(preview).toBeHidden();
+      await name.fill(PROGRAM);
+      await expect.poll(() => drafts.length, { timeout: 15_000 }).toBeGreaterThan(0);
+    } finally {
+      // The draft the name made is discarded, so the program reads as before.
+      await owner.waitForTimeout(2_500);
+      const last = drafts.at(-1);
+      if (last) {
+        const discarded = await api(
+          owner,
+          'POST',
+          `/api/training/program-drafts/${last.id}/discard`,
+          { tenantId, body: { version: last.version } },
+        );
+        expect(discarded.status, JSON.stringify(discarded.body)).toBeLessThan(300);
+      }
+    }
+    expect(published, 'nothing published').toEqual([]);
+  });
+});
+
+test('a trainee’s page as staff: Carla’s stopped program and Tony’s workout left open under a cancelled plan, the Owner’s business side and the Coach’s Training at 1440 × 900 and 390 × 844 (CX46a, TRN-041, TRN-040)', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  // The Owner: each plan and this week's count, nothing of the training (CLI-013).
+  await signedIn(browser, LAPTOP, ACCOUNTS.houseOwner, async (owner) => {
+    await staffToday(owner, 'Nadim');
+    await owner.getByRole('link', { name: 'Find a client' }).click();
+    await openClient(owner, CARLA);
+    const header = owner.locator('.identity-card');
+    await expect(header.locator('.plan-row .plan-line')).toHaveText([
+      /^\s*Pro · 5 weeks · until .+$/,
+      WEEK_COUNT,
+    ]);
+    await checkPage(owner, 'j6-47-owner-carla');
+    await owner
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Clients' })
+      .click();
+    await openClient(owner, TONY);
+    await expect(header.locator('.plan-row .plan-line')).toHaveText([
+      'Free · no end date',
+      WEEK_COUNT,
+    ]);
+    await checkPage(owner, 'j6-48-owner-tony');
+  });
+
+  // The Coach: Carla's stopped program closed, its sessions after the stop cancelled; Tony's Day B in progress.
+  for (const size of [LAPTOP, STAFF_PHONE] as const) {
+    const at = size === LAPTOP ? '1440' : '390';
+    await signedIn(browser, size, ACCOUNTS.houseCoach, async (coach) => {
+      await staffToday(coach, 'Joelle');
+      await coach.getByRole('link', { name: 'Find a client' }).click();
+      const carla = await openClient(coach, CARLA);
+      await coach.goto(`${carla}/training`);
+      const main = coach.locator('main');
+      await expect(main).toContainText(PROGRAM, { timeout: 30_000 });
+      await expect(main).toContainText('Cancelled');
+      await expect(main).toContainText('This program is over, so its maxes stay as they were.');
+      await checkPage(coach, `j6-49-coach-carla-training-${at}`);
+
+      await coach.goto('/clients');
+      const tony = await openClient(coach, TONY);
+      await coach.goto(`${tony}/training`);
+      await expect(main).toContainText(PROGRAM, { timeout: 30_000 });
+      await expect(main).toContainText('In progress');
+      await checkPage(coach, `j6-50-coach-tony-training-${at}`);
+    });
+  }
 });

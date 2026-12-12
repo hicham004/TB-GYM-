@@ -444,18 +444,7 @@ export async function newProTrainee(
       { tenantId: trainee.tenantId },
     );
     expect(own.status, JSON.stringify(own.body)).toBe(200);
-    const whish = await asPlatformAdmin(browser, async (admin) => {
-      const before =
-        (await houseView(admin)).settings.find((item) => item.setting === 'WhishNumber')?.value ??
-        null;
-      if (before === null) await houseSetting(admin, 'WhishNumber', HOUSE_WHISH);
-      return before;
-    });
-    try {
-      await bookPro(browser, trainee, own.body);
-    } finally {
-      await asPlatformAdmin(browser, (admin) => houseSetting(admin, 'WhishNumber', whish));
-    }
+    await proThroughApi(browser, trainee, own.body);
     return {
       ...trainee,
       clientProfileId: own.body.id,
@@ -466,6 +455,156 @@ export async function newProTrainee(
     await trainee.context.close();
     throw error;
   }
+}
+
+/**
+ * Pro for a trainee already signed up, through the API alone (the lead's call L300): the house's Whish number filled by
+ * the platform admin while it is empty, the ask for Pro's 5 weeks with the trainee's word that the money was sent, and
+ * the house's Owner booking it with the exact USD 10. The Whish number goes back to what it was in a `finally`. CX46b1b's
+ * journey 4 books Pro again with it once the Owner has cancelled the first.
+ */
+export async function proThroughApi(
+  browser: Browser,
+  trainee: NewTrainee,
+  person: { id: string; firstName: string; lastName: string },
+): Promise<void> {
+  const whish = await asPlatformAdmin(browser, async (admin) => {
+    const before =
+      (await houseView(admin)).settings.find((item) => item.setting === 'WhishNumber')?.value ??
+      null;
+    if (before === null) await houseSetting(admin, 'WhishNumber', HOUSE_WHISH);
+    return before;
+  });
+  try {
+    await bookPro(browser, trainee, person);
+  } finally {
+    await asPlatformAdmin(browser, (admin) => houseSetting(admin, 'WhishNumber', whish));
+  }
+}
+
+interface ShelfProgram {
+  readonly listingId: string;
+  readonly templateVersionId: string;
+  readonly name: string;
+  readonly loadUnit: 'Kilogram' | 'Pound';
+  readonly maxes: readonly { exerciseId: string; exerciseName: string }[];
+}
+
+/**
+ * A program of the house's started through the API, as the start sheet sends it (CX20b1, CX20a4): each max typed,
+ * under a key of its own, in the program's unit, then Start under a key. A trainee who kept no days (newProTrainee)
+ * gets the program's own days from the house's today. Answers the started program's id.
+ */
+export async function startProgramThroughApi(
+  page: Page,
+  tenantId: string,
+  name: string,
+  maxes: Readonly<Record<string, number>>,
+): Promise<string> {
+  const shelf = await api<{ programs: ShelfProgram[] }>(
+    page,
+    'GET',
+    '/api/training/me/house-programs',
+    { tenantId },
+  );
+  expect(shelf.status, JSON.stringify(shelf.body)).toBe(200);
+  const program = shelf.body.programs.find((item) => item.name === name);
+  expect(program, `${name} on the shelf`).toBeDefined();
+  for (const max of program!.maxes) {
+    const value = maxes[max.exerciseName];
+    expect(value, `a max for ${max.exerciseName}`).toBeDefined();
+    const kept = await api(page, 'POST', '/api/strength/me/maxes', {
+      tenantId,
+      body: {
+        exerciseId: max.exerciseId,
+        value,
+        unit: program!.loadUnit,
+        idempotencyKey: randomUUID(),
+      },
+    });
+    expect([200, 201], JSON.stringify(kept.body)).toContain(kept.status);
+  }
+  const started = await api<{ programId: string }>(
+    page,
+    'POST',
+    `/api/training/me/house-programs/${program!.listingId}/start`,
+    {
+      tenantId,
+      body: { templateVersionId: program!.templateVersionId, idempotencyKey: randomUUID() },
+    },
+  );
+  expect(started.status, JSON.stringify(started.body)).toBe(200);
+  return started.body.programId;
+}
+
+interface DaySession {
+  readonly sessionId: string;
+  readonly name: string;
+  readonly workoutExecutionId: string | null;
+  readonly executionVersion: number | null;
+  readonly exercises: readonly {
+    readonly sets: readonly {
+      readonly performanceId: string | null;
+      readonly prescribedRepetitionsMinimum: number | null;
+      readonly prescribedLoad: number | string | null;
+      readonly prescribedLoadUnit: 'Kilogram' | 'Pound' | null;
+    }[];
+  }[];
+}
+
+/**
+ * Today's session of a program finished through the API, as the player sends it: started, its first set logged at the
+ * weight and reps it prescribes, and finished. Answers the session's name.
+ */
+export async function finishTodaysSessionThroughApi(page: Page, tenantId: string): Promise<string> {
+  const read = async () => {
+    const day = await api<{ workouts: DaySession[] }>(page, 'GET', '/api/training/me/today', {
+      tenantId,
+    });
+    expect(day.status, JSON.stringify(day.body)).toBe(200);
+    expect(day.body.workouts.length, 'a session due today').toBeGreaterThan(0);
+    return day.body.workouts[0]!;
+  };
+  const due = await read();
+  const started = await api<{ id: string; version: number }>(
+    page,
+    'POST',
+    `/api/training/me/sessions/${due.sessionId}/start`,
+    { tenantId, body: {} },
+  );
+  expect(started.status, JSON.stringify(started.body)).toBe(200);
+  const running = await read();
+  const set = running.exercises[0]!.sets[0]!;
+  const logged = await api<{ executionVersion: number }>(
+    page,
+    'PUT',
+    `/api/training/me/workouts/${started.body.id}/sets/${set.performanceId}`,
+    {
+      tenantId,
+      body: {
+        repetitions: set.prescribedRepetitionsMinimum ?? 5,
+        load: set.prescribedLoad ?? 40,
+        loadUnit: set.prescribedLoadUnit ?? 'Kilogram',
+        rpe: null,
+        rir: null,
+        isCompleted: true,
+        clientNote: null,
+        version: running.executionVersion ?? started.body.version,
+      },
+    },
+  );
+  expect(logged.status, JSON.stringify(logged.body)).toBe(200);
+  const finished = await api(
+    page,
+    'POST',
+    `/api/training/me/workouts/${started.body.id}/complete`,
+    {
+      tenantId,
+      body: { version: logged.body.executionVersion },
+    },
+  );
+  expect(finished.status, JSON.stringify(finished.body)).toBe(200);
+  return due.name;
 }
 
 interface HouseOffer {

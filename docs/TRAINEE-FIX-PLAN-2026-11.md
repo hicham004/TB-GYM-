@@ -9339,7 +9339,7 @@ The architecture tests stay as they are: the rule lives in Training and reads Tr
 
 **Tests.** The four new live specs and `journey-staff` on two fresh demos, and once more on the second, which proves what each put back. `journey-programs-and-paying` and `journey-plan-cancelled` run whole once on the same demo. `format:check` and `lint` for the new files. The Vitest, mocked Playwright and backend tests of any fix.
 
-**Split.** Its chat split it so (2026-12-12), as "If the chat runs short" above allows. CX46b1a builds items 1 to 3: `newProTrainee` in `journey-support.ts`, journey 1 as `e2e/live/journey-program-page-and-try.e2e.ts` and journey 2 as `e2e/live/journey-start-sheet.e2e.ts`, each run on two fresh demos and once more on the second, with item 7's taps and defects for them. CX46b1b builds items 4 to 6 (journeys 3 and 4 as live specs of their own on `newProTrainee`, and the staff's side added to `journey-staff`), item 7 for them, and the run of `journey-programs-and-paying` and `journey-plan-cancelled` on the same demo. Both are rows of section 0.
+**Split.** Its chat split it so (2026-12-12), as "If the chat runs short" above allows. CX46b1a builds items 1 to 3: `newProTrainee` in `journey-support.ts`, journey 1 as `e2e/live/journey-program-page-and-try.e2e.ts` and journey 2 as `e2e/live/journey-start-sheet.e2e.ts`, each run on two fresh demos and once more on the second, with item 7's taps and defects for them. CX46b1b builds items 4 to 6 (journeys 3 and 4 as live specs of their own on `newProTrainee`, and the staff's side added to `journey-staff`), item 7 for them, and the run of `journey-programs-and-paying` and `journey-plan-cancelled` on the same demo. Both are rows of section 0. CX46b1b's journeys are `e2e/live/journey-stop-and-own-beside.e2e.ts` and `e2e/live/journey-left-open.e2e.ts`, on three helpers it adds to `journey-support.ts` (`proThroughApi`, Pro again for a trainee who has it no more; `startProgramThroughApi`; `finishTodaysSessionThroughApi`).
 
 ### CX46b2 · The walk, phase C walked live: the offers, the limits and a program's end
 
@@ -12335,6 +12335,24 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   `SameLiftsHeavier`), or drops "each week". Recommendation: follow the server's answer, in a small web row before the
   gate, so one rule says it everywhere. To see it: `artifacts/trainee-plan/CX46b1a/stills/final/j1-03-reveal-paid-pick.png`
   beside `j1-05-page-head-3.png` there.
+- **CX46b1b · The house's staff read a trainee's stopped program and a plan-closed one as a coach's program (seen,
+  outside the row).** On a trainee's page, Training, the house's Coach reads Carla's Strength Base 1, stopped through
+  Stop (TRN-041, "Stopped by the trainee."), as "Cancelled", every later session "Cancelled", with no word that Carla
+  stopped it; and Tony's, whose Pro the Owner cancelled with a workout left open (TRN-040), as "Week 2 of 4" with Day B
+  "In progress", the later sessions "Upcoming" and "Update maxes for the coming weeks", though Tony is on Free and can
+  only finish that workout. The row changes no coach's screen. Built: nothing. The other way: the program's card says
+  "Carla stopped it on {day}.", and a program whose plan closed says so and that only the open workout can be finished,
+  its later sessions not read as coming. Recommendation: those two lines on the staff's program card in a small row
+  before the gate, or with T16c, which changes the same card for a coach's client. To see it:
+  `artifacts/trainee-plan/CX46b1b/stills/explore/joelle-Carla-training.png` and `joelle-Tony-training.png` there.
+- **CX46b1b · The player's clock counts minutes alone, so a workout left open for days reads "2242:20" (seen, outside
+  the row).** The header's time counts from the start while a workout runs (UIQ-1, `clockLabel` in
+  `features/training/today-training.ts`), in minutes and seconds with no hours. A workout a trainee can only finish
+  (TRN-040) is opened days later: Tony's Day B, started two days before, reads "2242:20" over "Started for Thu 10
+  Dec". The row changes no screen. Built: nothing. The other way: past an hour the clock reads hours ("37:22:20"), or
+  a workout started on an earlier day shows no running clock, its "Started for {day}" line saying enough.
+  Recommendation: no running clock for a workout started on an earlier day, in the walk's sweep (CX46c). To see it:
+  `artifacts/trainee-plan/CX46b1b/stills/final/j4-17-tony-player.png`.
 
 ## 4. Where each finding went
 
