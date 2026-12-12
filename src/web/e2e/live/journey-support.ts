@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -410,6 +411,126 @@ export async function newTrainee(
     await expect(page.locator('#today-training-heading')).toBeVisible({ timeout: 30_000 });
   }
   return { context, page, email, password: TRAINEE_PASSWORD, tenantId };
+}
+
+/** T24a's sample Whish number (DemoWorkspaceCast.HouseWhishNumber): asks open while it is filled. */
+export const HOUSE_WHISH = '+961 70 000 000';
+
+export interface NewProTrainee extends NewTrainee {
+  /** Their client profile in the house, which the staff's routes name. */
+  readonly clientProfileId: string;
+  readonly firstName: string;
+  readonly lastName: string;
+}
+
+/**
+ * A brand-new trainee on Pro, through the API alone (the trainee fix plan's CX46b1, the lead's call L300: T24b1's
+ * journey 4 walks these screens): `newTrainee` with the first run ended as "Just log my workouts" ends it, the house's
+ * Whish number filled by the platform admin, the trainee's ask for Pro's 5 weeks and their word that the money was
+ * sent, and the house's Owner booking it with the exact USD 10. The Whish number goes back to what it was (T24a leaves
+ * it empty, so asks read closed) in a `finally`, whatever happened. They come back signed in on a phone, on Today,
+ * with Pro from today and no program started.
+ */
+export async function newProTrainee(
+  browser: Browser,
+  options: { firstName?: string } = {},
+): Promise<NewProTrainee> {
+  const trainee = await newTrainee(browser, { firstName: options.firstName });
+  try {
+    const own = await api<{ id: string; firstName: string; lastName: string }>(
+      trainee.page,
+      'GET',
+      '/api/client-profile/me',
+      { tenantId: trainee.tenantId },
+    );
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    const whish = await asPlatformAdmin(browser, async (admin) => {
+      const before =
+        (await houseView(admin)).settings.find((item) => item.setting === 'WhishNumber')?.value ??
+        null;
+      if (before === null) await houseSetting(admin, 'WhishNumber', HOUSE_WHISH);
+      return before;
+    });
+    try {
+      await bookPro(browser, trainee, own.body);
+    } finally {
+      await asPlatformAdmin(browser, (admin) => houseSetting(admin, 'WhishNumber', whish));
+    }
+    return {
+      ...trainee,
+      clientProfileId: own.body.id,
+      firstName: own.body.firstName,
+      lastName: own.body.lastName,
+    };
+  } catch (error) {
+    await trainee.context.close();
+    throw error;
+  }
+}
+
+interface HouseOffer {
+  readonly offerId: string;
+  readonly tier: string;
+  readonly priceAmount: number;
+  readonly priceCurrency: string;
+  readonly durationCount: number;
+  readonly durationUnit: string;
+}
+
+/** The ask, the money said sent and the Owner's booking, each answered as the screens' own requests are. */
+async function bookPro(
+  browser: Browser,
+  trainee: NewTrainee,
+  person: { id: string; firstName: string; lastName: string },
+): Promise<void> {
+  const { page, tenantId } = trainee;
+  const plans = await api<{ asksOpen: boolean; plans: HouseOffer[] }>(
+    page,
+    'GET',
+    '/api/house-plans/me',
+    { tenantId },
+  );
+  expect(plans.status, JSON.stringify(plans.body)).toBe(200);
+  expect(plans.body.asksOpen, 'asks open once the Whish number is filled').toBe(true);
+  // Pro's 5 weeks at USD 10 (T24a's Plans you sell): another option a spec puts on sale is never the one asked for.
+  const offer = plans.body.plans.find(
+    (plan) => plan.tier === 'ProPlus' && plan.durationCount === 5 && plan.durationUnit === 'Week',
+  );
+  expect(offer, JSON.stringify(plans.body.plans)).toBeDefined();
+  expect([offer!.priceAmount, offer!.priceCurrency]).toEqual([10, 'USD']);
+  const asked = await api<{ id: string }>(page, 'POST', '/api/house-plans/me/asks', {
+    tenantId,
+    body: { offerId: offer!.offerId },
+  });
+  expect([200, 201], JSON.stringify(asked.body)).toContain(asked.status);
+  const sent = await api(page, 'POST', `/api/house-plans/me/asks/${asked.body.id}/money-sent`, {
+    tenantId,
+    body: { whishName: `${person.firstName} ${person.lastName}`, whishNumber: '+961 71 345678' },
+  });
+  expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+
+  const context = await newContext(browser, LAPTOP);
+  try {
+    const owner = await context.newPage();
+    await signIn(owner, ACCOUNTS.houseOwner);
+    const booked = await api(
+      owner,
+      'POST',
+      `/api/commercial/clients/${person.id}/house-plan-asks/${asked.body.id}/book`,
+      {
+        tenantId: await houseTenantId(owner),
+        body: {
+          amount: offer!.priceAmount,
+          currencyCode: offer!.priceCurrency,
+          reference: null,
+          idempotencyKey: randomUUID(),
+        },
+      },
+    );
+    expect(booked.status, JSON.stringify(booked.body)).toBe(200);
+  } finally {
+    await context.close();
+  }
 }
 
 /** The door's API as the form and the emailed link send it, on a page of the app. */
