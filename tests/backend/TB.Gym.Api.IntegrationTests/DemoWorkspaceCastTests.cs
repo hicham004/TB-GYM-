@@ -126,6 +126,10 @@ public sealed class DemoWorkspaceCastTests
         }
 
         Assert.AreEqual(house.Length, house.Select(staff => staff.Email).Distinct().Count());
+        // No two of the house's trainees share a first name either (CX46a's nine beside T24a's fourteen), so a screen or a
+        // summary line that names one by first name names one person.
+        var traineeFirstNames = DemoWorkspaceCast.Atlas.HouseTrainees.Select(trainee => trainee.FirstName).ToList();
+        Assert.AreEqual(traineeFirstNames.Count, traineeFirstNames.Distinct(StringComparer.OrdinalIgnoreCase).Count(), string.Join(", ", traineeFirstNames));
         var houseFirstNames = house.Select(staff => staff.FirstName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var trainee in DemoWorkspaceCast.Atlas.HouseTrainees.Concat(DemoWorkspaceCast.Sample.HouseTrainees))
         {

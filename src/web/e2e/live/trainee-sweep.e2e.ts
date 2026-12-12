@@ -24,9 +24,10 @@ import { ACCOUNTS, api, expect, LIVE_URL, requireLive, signIn, test, uniqueEmail
  *
  * Who shows what, on the day the demo is built (T24a's summary): Fadi's Day A due (Free, a training day), Hiba's week
  * done today (Free), Rima's rest day (Free, and Free's other screens), Sami's Day B due in Strength Base 1 (Pro),
- * Mira on Max with a meal plan and no program yet, and Wael for Free's player. Each person's plate is checked, so a
- * demo built on another day says so. A Pro rest day and a Max training or rest day are not in the demo on its own day,
- * so they are not swept here (section 3 of the trainee fix plan lists them, T24c1).
+ * Mira on Max with a meal plan and, since CX46a, Strength Base 1 from Joelle with week 2's Day A due (a Max training
+ * day), and Wael for Free's player. Each person's plate is checked, so a demo built on another day says so. Since CX46a
+ * the demo also holds a Pro rest day (Ghadi) and phase C's other people; CX46c sweeps them. A Max rest day is not in
+ * the demo on its own day, so it is not swept here (section 3 of the trainee fix plan lists it, T24c1).
  *
  * The player and its finish are a workout of one's own: the one workout every tier can start and finish without
  * spoiling a state another screen shows (a program's session cannot be undone). Its finish is state on the player
@@ -475,12 +476,13 @@ const PEOPLE: readonly Person[] = [
     look: 'start',
     plan: 'Pro',
   },
-  // Max: coached by Joelle, a meal plan and no program yet; no Programs place, My profile for Your answers, and a
-  // program's page reached by its address (CX20b7).
+  // Max: coached by Joelle, a meal plan and Strength Base 1 from Joelle, week 2's Day A due (CX46a); no Programs place,
+  // My profile for Your answers, and a program's page reached by its address (CX20b7).
   {
     key: 'max-mira',
     email: ACCOUNTS.houseMax,
     tier: 'max',
+    look: 'start',
     screens: [
       TODAY,
       TRAINING,

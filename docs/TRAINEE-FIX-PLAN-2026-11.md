@@ -12183,7 +12183,9 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   each person's plate (and Sami's Membership) checked, so a demo built another day says so instead of passing on other
   states. The other way: the demo adds a Pro trainee whose days skip the build day, and Joelle gives Mira a short
   program with a training day and a rest day, and the sweep adds the three. Recommendation: the other way, in the next
-  row that changes the demo.
+  row that changes the demo. Since CX46a the demo holds a Pro rest day (Ghadi, Strength Base 1's week 2) and a Max
+  training day (Mira, Strength Base 1 from Joelle, week 2's Day A due on the build day); a Max rest day it still does
+  not, and CX46c sweeps the two it holds.
 - **T24c1 · The program builder's drag test fails in the mocked suite.** `e2e/program-builder.e2e.ts`'s "the builder
   takes drags, keeps them as the coach's draft, and publishes it" fails in chromium and far-zone: after the drag, Lower
   A reads Back squat, Romanian deadlift, Goblet squat where the test expects Goblet squat before Romanian deadlift. This
@@ -12304,6 +12306,23 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   way: TB Gym proposes a raised max a lift for the trainee to accept, which needs a named rule and the trainer
   partner's numbers; or the button reads "Run it again" until a max stands above the last run's. Recommendation: keep
   it, and ask the trainer partner what a second run should add before any proposal is built.
+- **CX46a · Today's bar letters a program's sessions by their order in the house week (seen, outside the row).** The
+  bar letters the house week's sessions A, B by their order and heads them with one program week (CX14a's standing,
+  `WeekStanding.Program`). When a program started on another weekday than Monday, the house week can hold the end of
+  one program week and the start of the next, and the bar then disagrees with the card under it: Mira's reads "Week 2
+  of Strength Base 1 · 1 of 2 done", Tuesday "Day A, done" and Saturday "Day B, planned", while the card says "Week 2
+  of 4 · Today Day A" (Tuesday was week 1's Day B); Ghadi's names week 1's Day B and week 2's Day A as Day A and Day B
+  of week 1; Sami's does the same on some build days. The row changes no screen. Built: nothing. The other way: a
+  program's pairs take their sessions' own names, and the line names the program week of today's or the next
+  session. Recommendation: that fix, on the server with Today's pins, in a row of its own before the gate. To see it:
+  `artifacts/trainee-plan/CX46a/stills/mira-today-390-light.png`.
+- **CX46a · a program's end reads its lighter last week as the last numbers.** Strength Base 1's week 4 is lighter
+  (65% of the max against week 1's 70%), so Marwan's "Your first numbers against your last" reads "Back Squat: 70 kg ×
+  5 on day 1, 65 kg × 5 on Mon 23 Nov · best 80 kg × 5": the last number under the first, the gain only in "best".
+  Built (CX22a, CX22c): the read's lines as written; the demo follows the program as Joelle wrote it. The other way:
+  the line sets day 1 against the best set, or against the heaviest week's, or the read passes over a lighter week,
+  which needs a program to mark one. Recommendation: ask the trainer partner which pair a trainee should read before
+  the gate. To see it: `artifacts/trainee-plan/CX46a/stills/marwan-training-390-light.png`.
 
 ## 4. Where each finding went
 

@@ -31,10 +31,11 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// Beside either cast it builds TB Gym's own coaching space, marked as the house (notes plan N9a2), and since the
 /// trainee fix plan's T24a fills it as its people would: a made-up platform admin fills its settings, its staff its
 /// library, programs, foods and plans, and trainees on every plan sign up through the public door and end the first
-/// run, each with a place opening on Today. Every figure is a sample or a named source's. A database that already has
-/// a house keeps it as it is. <c>--house closed</c>, for a copy that leaves this computer (scripts/test-copy-demo.ps1),
-/// then closes the house's sign-up, empties its sample WhatsApp number and revokes the platform admin's grant, so the
-/// shared demo password opens no global role there.
+/// run, each with a place opening on Today; since CX46a they include phase C's states (a program's end, a program
+/// stopped, a workout left open under a cancelled plan, the offers, Free's limits). Every figure is a sample or a
+/// named source's. A database that already has a house keeps it as it is. <c>--house closed</c>, for a copy that
+/// leaves this computer (scripts/test-copy-demo.ps1), then closes the house's sign-up, empties its sample WhatsApp
+/// number and revokes the platform admin's grant, so the shared demo password opens no global role there.
 /// </para>
 /// </remarks>
 public static class DemoWorkspaceCommand

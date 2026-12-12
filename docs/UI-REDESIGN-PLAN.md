@@ -4224,9 +4224,14 @@ only while an ask needs them); Joelle builds its library, Full Body Starter (sta
 and six dishes per 100 g from Hoteit et al. 2021's Table 2, each crediting the paper; Nadim sells Pro (5 weeks,
 USD 10) and Max (5 weeks, USD 60). Trainees sign up through the public door; each with a place is past the first
 run, so opens on Today: joined today, the starter's session today, its week done today (the full ring), a rest
-day after a session (the dinner face), workouts of one's own with routines, Pro in Strength Base 1 with a target,
-Max with a meal plan, an open ask with the money said sent, one waiting on a full week, and earlier weeks' joiners
-for the first weeks' table. The command's summary prints their sign-ins (`first.last@mail.example`, the same
+day after a session (the dinner face), workouts of one's own with routines and both of Free's limits full, Pro in
+Strength Base 1 with a target, Max with a meal plan and Strength Base 1 from Joelle (week 2's Day A today), an open
+ask with the money said sent, one waiting on a full week, and earlier weeks' joiners for the first weeks' table.
+Since the trainee fix plan's CX46a it also holds phase C's states, one person each: a program finished two weeks
+ago with a second Pro booked and nothing started (Marwan), a program's last session today (Roula), a program
+stopped yesterday (Carla), a Pro rest day (Ghadi), Pro cancelled yesterday with a workout left open (Tony), a lift
+stuck for three workouts (Jana), a Day A tried yesterday (Zeina), the starter's last session today (Rawad) and the
+starter finished last week (Yara). The command's summary prints their sign-ins (`first.last@mail.example`, the same
 password) and what each shows; a build on a Monday cannot show the full ring or the dinner face and says so. Every
 figure is a sample or the paper's, none the owner's. `--house closed` (what `test-copy-demo.ps1` passes) then closes
 the house's sign-up, empties its WhatsApp number and revokes the admin's grant, for a copy that leaves the laptop.

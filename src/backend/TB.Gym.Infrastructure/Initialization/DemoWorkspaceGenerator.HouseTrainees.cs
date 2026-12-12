@@ -66,6 +66,15 @@ internal sealed partial class DemoWorkspaceGenerator
                 case DemoHouseStory.AskSent: PlanAskSent(state); break;
                 case DemoHouseStory.Waiting: PlanWaiting(state); break;
                 case DemoHouseStory.Cohort: PlanCohort(state, index); break;
+                case DemoHouseStory.ProgramDone: PlanProgramDone(state); break;
+                case DemoHouseStory.ProgramLastDay: PlanProgramLastDay(state); break;
+                case DemoHouseStory.ProgramStopped: PlanProgramStopped(state); break;
+                case DemoHouseStory.ProRestDay: PlanProRestDay(state); break;
+                case DemoHouseStory.LeftOpen: PlanLeftOpen(state); break;
+                case DemoHouseStory.Stalled: PlanStalled(state); break;
+                case DemoHouseStory.TriedDayA: PlanTriedDayA(state); break;
+                case DemoHouseStory.StarterLastDay: PlanStarterLastDay(state); break;
+                case DemoHouseStory.StarterFinished: PlanStarterFinished(state); break;
             }
         }
 
@@ -162,7 +171,8 @@ internal sealed partial class DemoWorkspaceGenerator
     /// <summary>
     /// No program: "Just log my workouts", an exercise of their own, then workouts of their own every two or three days
     /// over three weeks. The first three are saved as routines, and the rest start from them, a little heavier each round,
-    /// which makes records (T12a).
+    /// which makes records (T12a). Since the trainee fix plan's CX46a six more exercises of their own, one every three
+    /// days, so they hold both of Free's limits, three routines of three and seven exercises of seven (D9, D4).
     /// </summary>
     private void PlanLogsAlone(DemoHouseTraineeState state)
     {
@@ -170,6 +180,11 @@ internal sealed partial class DemoWorkspaceGenerator
         PlanSignUp(state, calendar.At(joined, 12, 0), calendar.At(joined, 12, 5));
         timeline.At(calendar.At(joined, 12, 15), $"{state.Name}: the first run", () => EndFirstRunAsync(state, null, followStarter: false));
         timeline.At(calendar.At(joined, 20, 0), $"{state.Name}: an exercise of their own", () => AddOwnExerciseAsync(state));
+        foreach (var (name, index) in HouseMoreOwnExercises.Select((name, index) => (name, index)))
+        {
+            timeline.At(calendar.At(joined + 2 + (3 * index), 21, 0), $"{state.Name}: {name}, their own", () => AddOwnExerciseAsync(state, name));
+        }
+
         var number = 0;
         for (var day = joined + 1; day <= -1; day += number % 2 == 0 ? 3 : 2)
         {
@@ -199,18 +214,28 @@ internal sealed partial class DemoWorkspaceGenerator
             followStarter: false));
         PlanWeighIns(state, HouseProWeighIns);
 
-        timeline.At(calendar.At(booked, 8, 30), "the house's Whish number for an ask",
-            () => SetHouseSettingAsync(HouseSetting.WhishNumber, HouseWhishNumber));
-        timeline.At(calendar.At(booked, 9, 0), $"{state.Name}: asks for {HouseTierNames.Pro}", () => AskForHousePlanAsync(state, HouseTier.ProPlus));
-        timeline.At(calendar.At(booked, 9, 40), $"{state.Name}: says the money is sent", () => SayMoneySentAsync(state));
-        timeline.At(calendar.At(booked, 11, 0), $"{HouseCoach.FirstName} books {state.Name}'s {HouseTierNames.Pro}", () => BookHousePlanAsync(state, HouseTier.ProPlus));
-        timeline.At(calendar.At(booked, 11, 5), "the house's Whish number emptied", () => SetHouseSettingAsync(HouseSetting.WhishNumber, null));
+        PlanProBooking(state, booked);
         timeline.At(calendar.At(booked, 12, 0), $"{state.Name}: types the maxes", () => TypeMaxesAsync(state));
         timeline.At(calendar.At(booked, 12, 10), $"{state.Name}: starts Strength Base 1", () => StartStrengthBaseAsync(state));
         timeline.At(calendar.At(booked, 18, 0), $"{state.Name}: Strength Base 1 week 1 Day A", () => TrainProAsync(state, "Day A"));
         timeline.At(calendar.At(booked + 1, 20, 0), $"{state.Name}: works the target out", () => WorkOutTargetAsync(state));
         timeline.At(calendar.At(booked + 3, 18, 0), $"{state.Name}: Strength Base 1 week 1 Day B", () => TrainProAsync(state, "Day B"));
         timeline.At(calendar.At(booked + 7, 18, 0), $"{state.Name}: Strength Base 1 week 2 Day A", () => TrainProAsync(state, "Day A"));
+    }
+
+    /// <summary>
+    /// Pro booked from an ask on a day of its own, as every Pro here is: the Whish number filled for the ask alone, the ask,
+    /// the money said sent, the house's coach booking it with its exact receipt, and the Whish number emptied again, so
+    /// asks read closed and prices "paying opens soon" once it is done.
+    /// </summary>
+    private void PlanProBooking(DemoHouseTraineeState state, int booked)
+    {
+        timeline.At(calendar.At(booked, 8, 30), "the house's Whish number for an ask",
+            () => SetHouseSettingAsync(HouseSetting.WhishNumber, HouseWhishNumber));
+        timeline.At(calendar.At(booked, 9, 0), $"{state.Name}: asks for {HouseTierNames.Pro}", () => AskForHousePlanAsync(state, HouseTier.ProPlus));
+        timeline.At(calendar.At(booked, 9, 40), $"{state.Name}: says the money is sent", () => SayMoneySentAsync(state));
+        timeline.At(calendar.At(booked, 11, 0), $"{HouseCoach.FirstName} books {state.Name}'s {HouseTierNames.Pro}", () => BookHousePlanAsync(state, HouseTier.ProPlus));
+        timeline.At(calendar.At(booked, 11, 5), "the house's Whish number emptied", () => SetHouseSettingAsync(HouseSetting.WhishNumber, null));
     }
 
     /// <summary>
@@ -242,6 +267,14 @@ internal sealed partial class DemoWorkspaceGenerator
         // A meal plan holds its days from the day it is given, so the house's coach gives it three days ago, as Atlas's
         // coaches do, and it covers today.
         timeline.At(calendar.At(-3, 9, 0), $"{HouseCoach.FirstName} gives {state.Name} a meal plan", () => AssignHouseMealPlanAsync(state));
+
+        // Since the trainee fix plan's CX46a the house's coach also gives Strength Base 1 a week ago, as any coach assigns a
+        // program: the program's own days from the day the coach starts it (Assign program never reads a client's chosen
+        // days, TRN-044), its four weeks to the Max plan's last day. Day A that day and Day B three days on are done, so
+        // week 2's Day A falls today on every weekday (the lead's call L296).
+        timeline.At(calendar.At(-7, 8, 0), $"{HouseCoach.FirstName} gives {state.Name} Strength Base 1", () => AssignHouseProgramAsync(state));
+        timeline.At(calendar.At(-7, 18, 30), $"{state.Name}: Strength Base 1 week 1 Day A", () => TrainProAsync(state, "Day A"));
+        timeline.At(calendar.At(-4, 18, 30), $"{state.Name}: Strength Base 1 week 1 Day B", () => TrainProAsync(state, "Day B"));
     }
 
     /// <summary>
@@ -449,15 +482,22 @@ internal sealed partial class DemoWorkspaceGenerator
     }
 
     /// <summary>A coach's workout of the starter (CX11a2): the week's session started as the player starts it, every set logged.</summary>
-    private async Task TrainStarterAsync(DemoHouseTraineeState state, int week, string sessionName, decimal factor)
+    private Task TrainStarterAsync(DemoHouseTraineeState state, int week, string sessionName, decimal factor) =>
+        TrainHouseSessionAsync(state, "starter", week, sessionName, factor);
+
+    /// <summary>
+    /// A coach's workout from a session of a house program (CX11a2): the starter's session of a follower, or a try of a
+    /// program's Day A (CX46a), started as the player starts it, every set logged by feel and finished.
+    /// </summary>
+    private async Task TrainHouseSessionAsync(DemoHouseTraineeState state, string programKey, int week, string sessionName, decimal factor)
     {
-        var starter = housePrograms["starter"];
-        var sessionId = starter.SessionId(week, sessionName);
+        var program = housePrograms[programKey];
+        var sessionId = program.SessionId(week, sessionName);
         var started = await As<ITrainingApplicationService, TrainingCommandResult>(
             TraineeActor(state),
             (service, token) => service.StartOwnWorkoutAsync(new StartOwnWorkoutRequest(FromHouseSessionId: sessionId), token));
         var workout = Require(started.OwnWorkout, started.Status == TrainingCommandStatus.Success, $"{state.Name}: start {sessionName}", started);
-        var lifts = starter.Program.Sessions.Single(session => session.Name == sessionName).Lifts
+        var lifts = program.Program.Sessions.Single(session => session.Name == sessionName).Lifts
             .ToDictionary(lift => houseExerciseIds[lift.ExerciseKey]);
         await LogAndFinishAsync(state, workout, $"{state.Name}: {sessionName}", exerciseId =>
         {
@@ -472,6 +512,15 @@ internal sealed partial class DemoWorkspaceGenerator
             TraineeActor(state),
             (service, token) => service.AddAsync(new AddOwnExerciseRequest(HouseOwnExercise.Name, HouseOwnExercise.Classification), token));
         state.OwnExerciseId = Require(result.Exercise, result.Status == OwnExerciseStatus.Success, $"{state.Name}: an exercise of their own", result).ExerciseId;
+    }
+
+    /// <summary>Another exercise of their own, a strength one by its name alone, as the library sheet adds one (CX46a).</summary>
+    private async Task AddOwnExerciseAsync(DemoHouseTraineeState state, string name)
+    {
+        var result = await As<IOwnExerciseService, OwnExerciseResult>(
+            TraineeActor(state),
+            (service, token) => service.AddAsync(new AddOwnExerciseRequest(name, ExerciseClassification.Strength), token));
+        Require(result.Exercise, result.Status == OwnExerciseStatus.Success, $"{state.Name}: {name}, their own", result);
     }
 
     /// <summary>
@@ -695,8 +744,11 @@ internal sealed partial class DemoWorkspaceGenerator
             result).ProgramId;
     }
 
-    /// <summary>A Strength Base session on its day, as Atlas's clients train: the main lifts at their weights, the rest by feel.</summary>
-    private async Task TrainProAsync(DemoHouseTraineeState state, string sessionName)
+    /// <summary>
+    /// A Strength Base session on its day, the one the clock's day holds, as Atlas's clients train: the main lifts at their
+    /// weights, the rest by feel, the library's beginner weights times <paramref name="feelFactor"/>.
+    /// </summary>
+    private async Task TrainProAsync(DemoHouseTraineeState state, string sessionName, decimal feelFactor = 1.6m)
     {
         var actor = TraineeActor(state);
         var label = $"{state.Name}: {sessionName}";
@@ -714,7 +766,7 @@ internal sealed partial class DemoWorkspaceGenerator
         foreach (var exercise in workout.Exercises)
         {
             var lift = lifts[exercise.ActualExerciseId];
-            var feel = HouseLoad(houseExercisesById[exercise.ActualExerciseId], 1.6m);
+            var feel = HouseLoad(houseExercisesById[exercise.ActualExerciseId], feelFactor);
             var sets = exercise.Sets.OrderBy(set => set.Position).ToList();
             for (var index = 0; index < sets.Count; index++)
             {

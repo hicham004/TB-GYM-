@@ -9,12 +9,12 @@ using TB.Gym.SharedKernel;
 namespace TB.Gym.Infrastructure.Initialization;
 
 /// <summary>
-/// What TB Gym's coaching space, the house, holds in the development demo (the trainee fix plan's T24a): a made-up
-/// platform admin who fills its settings, the library, programs, foods and plans its staff make, and trainees on every
-/// plan, so the trainee screens, their passes and the owner's look have real people to show. Every figure here is a
-/// sample typed as data that the House page and the house's staff can change on screen, never a constant the app reads
-/// and none of them the owner's: the owner's own house stays empty until they fill it. The foods' numbers are the
-/// paper's they credit, never made up here.
+/// What TB Gym's coaching space, the house, holds in the development demo (the trainee fix plan's T24a, phase C's
+/// states since CX46a): a made-up platform admin who fills its settings, the library, programs, foods and plans its
+/// staff make, and trainees on every plan, so the trainee screens, their passes and the owner's look have real people
+/// to show. Every figure here is a sample typed as data that the House page and the house's staff can change on
+/// screen, never a constant the app reads and none of them the owner's: the owner's own house stays empty until they
+/// fill it. The foods' numbers are the paper's they credit, never made up here.
 /// </summary>
 internal static partial class DemoWorkspaceCast
 {
@@ -191,6 +191,45 @@ internal static partial class DemoWorkspaceCast
     ];
 
     /// <summary>
+    /// The working maxes the house's coach types when giving the Max trainee Strength Base 1 (the trainee fix plan's
+    /// CX46a), in kilograms: a coach's numbers for a client, as Atlas's coaches type theirs.
+    /// </summary>
+    public static readonly IReadOnlyList<(string ExerciseKey, decimal Kilograms)> HouseMaxWorkingMaxes =
+    [
+        ("back-squat", 60m), ("bench-press", 35m), ("deadlift", 80m), ("overhead-press", 25m),
+    ];
+
+    /// <summary>
+    /// The six exercises the trainee who logs alone adds beside <see cref="HouseOwnExercise"/> (CX46a), so they hold
+    /// Free's seven: names the house's library does not use, each with no figure of its own.
+    /// </summary>
+    public static readonly IReadOnlyList<string> HouseMoreOwnExercises =
+    [
+        "Incline Dumbbell Press", "Lat Pulldown", "Leg Press", "Face Pull", "Hammer Curl", "Calf Raise",
+    ];
+
+    /// <summary>Why the house's owner cancels the Pro of the trainee who left a workout open (CX46a): a sample reason.</summary>
+    public const string HouseCancelReason = "Asked to stop for now";
+
+    /// <summary>
+    /// The trainee whose bench press stalls (CX46a): five workouts of their own, the day back, then the bench press, the
+    /// barbell row and the overhead press in kilograms, three sets of six each. The bench press takes the coachless
+    /// plan's figures, a record at 65 kg × 6 in the second workout and the same set in the three after it (`LiftStall`
+    /// 1.0); the other two go up a step every workout.
+    /// </summary>
+    public static readonly IReadOnlyList<(int Day, decimal Bench, decimal Row, decimal Press)> HouseStallWorkouts =
+    [
+        (-16, 62.5m, 45m, 30m),
+        (-13, 65m, 47.5m, 32.5m),
+        (-9, 65m, 50m, 35m),
+        (-5, 65m, 52.5m, 37.5m),
+        (-2, 65m, 55m, 40m),
+    ];
+
+    /// <summary>The starter's weights by its week for the two who reach its end (CX46a): the library's beginner weights times these.</summary>
+    public static readonly IReadOnlyList<decimal> HouseStarterWeekFactors = [1.0m, 1.1m, 1.25m, 1.4m];
+
+    /// <summary>
     /// The house's three programs, written by its coach. Full Body Starter is the Start here program a new trainee may
     /// follow on Free (CX11a1): two full-body days a week, weights picked by feel, no pull-ups on Day A. Strength Base is
     /// a run of two four-week blocks on Pro, by percentages of the trainee's maxes.
@@ -260,9 +299,9 @@ internal static partial class DemoWorkspaceCast
         new("fadi", "Fadi", "Mrad", 31, DemoHouseStory.StartsToday, "Free: follows Full Body Starter, Day A today, nothing logged"),
         new("hiba", "Hiba", "Jaber", 24, DemoHouseStory.WeekDone, "Free: Full Body Starter's week 1 done today, the full ring"),
         new("rima", "Rima", "Aboud", 29, DemoHouseStory.RestDay, "Free: Full Body Starter's week 2, a rest day after a session, Food's log"),
-        new("wael", "Wael", "Saab", 34, DemoHouseStory.LogsAlone, "Free: no program, workouts of their own, three routines, records", 3, 2),
+        new("wael", "Wael", "Saab", 34, DemoHouseStory.LogsAlone, "Free: no program, workouts of their own, records, and both of Free's limits: three routines and seven exercises of their own", 3, 2),
         new("sami", "Sami", "Chidiac", 33, DemoHouseStory.Pro, "Pro: Strength Base 1's week 2, weigh-ins and a target", 3, 0),
-        new("mira", "Mira", "Sleiman", 30, DemoHouseStory.Max, "Max: coached by Joelle, a meal plan", 3, 1),
+        new("mira", "Mira", "Sleiman", 30, DemoHouseStory.Max, "Max: coached by Joelle, a meal plan, and Strength Base 1 from Joelle with week 2's Day A today", 3, 1),
         new("joe", "Joe", "Bitar", 26, DemoHouseStory.AskSent, "Free: asked for Pro and said the money is sent, in Needs you", 1, 3),
         new("tala", "Tala", "Azzi", 23, DemoHouseStory.Waiting, "confirmed on a full week, waiting for a place (no profile yet)"),
         new("ali", "Ali", "Hamieh", 38, DemoHouseStory.Cohort, "Free: joined three weeks ago, two sessions", 3, 3, 2),
@@ -270,6 +309,17 @@ internal static partial class DemoWorkspaceCast
         new("kamal", "Kamal", "Daou", 41, DemoHouseStory.Cohort, "Free: joined three weeks ago, two sessions", 3, 5, 2),
         new("dima", "Dima", "Ghosn", 25, DemoHouseStory.Cohort, "Free: joined two weeks ago, two sessions", 2, 1, 2),
         new("bassel", "Bassel", "Hajj", 36, DemoHouseStory.Cohort, "Free: joined two weeks ago, one session", 2, 3, 1),
+        // Phase C's states (the trainee fix plan's CX46a). Each joins in an earlier house week, early enough for every
+        // step of the story whatever the build's weekday: the first booking is 40, 24, 5, 6 and 12 days back.
+        new("marwan", "Marwan", "Harb", 35, DemoHouseStory.ProgramDone, "Pro: Strength Base 1 finished two weeks ago, a second Pro booked and nothing started", 6, 0),
+        new("roula", "Roula", "Khoury", 32, DemoHouseStory.ProgramLastDay, "Pro: Strength Base 1's last session today", 4, 1),
+        new("carla", "Carla", "Tohme", 29, DemoHouseStory.ProgramStopped, "Pro: stopped Strength Base 1 yesterday, can start it again", 3, 2),
+        new("ghadi", "Ghadi", "Nassar", 37, DemoHouseStory.ProRestDay, "Pro: Strength Base 1's week 2, a rest day today", 1, 0),
+        new("tony", "Tony", "Frem", 40, DemoHouseStory.LeftOpen, "Free: Pro cancelled yesterday, a Strength Base 1 workout left open", 2, 0),
+        new("jana", "Jana", "Saliba", 27, DemoHouseStory.Stalled, "Free: workouts of their own, the bench press stuck for three workouts", 4, 2),
+        new("zeina", "Zeina", "Eid", 31, DemoHouseStory.TriedDayA, "Free: tried Strength Base 1's Day A yesterday", 2, 4),
+        new("rawad", "Rawad", "Assaf", 26, DemoHouseStory.StarterLastDay, "Free: Full Body Starter's last session today", 3, 0),
+        new("yara", "Yara", "Maalouf", 24, DemoHouseStory.StarterFinished, "Free: finished Full Body Starter last week", 4, 0),
     ];
 
     private static DemoExercise HouseExercise(
@@ -339,6 +389,39 @@ internal enum DemoHouseStory
 
     /// <summary>One of the earlier weeks' joiners, with a workout or two (CX23a's first weeks).</summary>
     Cohort,
+
+    /// <summary>
+    /// Pro, Strength Base 1 run to its end two weeks ago under a plan that has since ended, and a second Pro booked two
+    /// days ago with nothing started: the program's end, "Run it again, heavier" and the next block (CX46a).
+    /// </summary>
+    ProgramDone,
+
+    /// <summary>Pro, Strength Base 1's seven sessions done and its last one placed today, not started (CX46a).</summary>
+    ProgramLastDay,
+
+    /// <summary>Pro, Strength Base 1 stopped yesterday after two sessions, so it can start again (CX46a).</summary>
+    ProgramStopped,
+
+    /// <summary>Pro, Strength Base 1's week 1 done and its week 2 from tomorrow: a Pro trainee's rest day (CX46a).</summary>
+    ProRestDay,
+
+    /// <summary>
+    /// Pro cancelled yesterday by the house's owner, while Strength Base 1's week 2 Day B was left open with a set
+    /// logged: back on Free, a workout that can only be finished (CX46a).
+    /// </summary>
+    LeftOpen,
+
+    /// <summary>Free, workouts of their own, the bench press the same set for three workouts: the offer of a stall (CX46a).</summary>
+    Stalled,
+
+    /// <summary>Free, Strength Base 1's Day A tried yesterday and finished, so the try is used (CX46a).</summary>
+    TriedDayA,
+
+    /// <summary>Free, Full Body Starter's seven sessions done and its last one placed today (CX46a).</summary>
+    StarterLastDay,
+
+    /// <summary>Free, every session of Full Body Starter done, the last one last week (CX46a).</summary>
+    StarterFinished,
 }
 
 /// <param name="JoinWeeksAgo">The house week they join in, counted back from this one (cohort and older stories).</param>

@@ -13,6 +13,7 @@ using TB.Gym.Infrastructure.Initialization;
 using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.CheckIns;
 using TB.Gym.Modules.Clients;
+using TB.Gym.Modules.ExerciseLibrary;
 using TB.Gym.Modules.Identity;
 using TB.Gym.Modules.Invitations;
 using TB.Gym.Modules.Messaging;
@@ -40,6 +41,9 @@ public sealed class DemoWorkspaceTests
     private static readonly string[] CastForTheTest = ["maya", "jad", "sara", "elie", "karl", "rita", "lynn"];
 
     private static readonly string[] OmarsClients = ["Elie", "Jad", "Karl"];
+
+    /// <summary>The two lifts of Jana's that go up a step every workout (CX46a), so the newest workout set a record on each.</summary>
+    private static readonly string[] JanasMovingLifts = ["Barbell Row", "Overhead Press"];
 
     private string? adminConnection;
     private string? databaseName;
@@ -315,6 +319,9 @@ public sealed class DemoWorkspaceTests
         Guid joelleId;
         int joinedThisWeek;
         Dictionary<DemoHouseStory, Guid> house = [];
+        Dictionary<DemoHouseStory, Guid> profileOf = [];
+        Dictionary<DemoHouseStory, Guid> blockOf = [];
+        Guid marwanSecondPlanId;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GymDbContext>();
@@ -371,8 +378,9 @@ public sealed class DemoWorkspaceTests
             joinedThisWeek = int.Parse(perWeek[1]!, CultureInfo.InvariantCulture);
             Assert.IsTrue(joinedThisWeek is > 0 and < 10, $"Lowered to {joinedThisWeek}.");
             Assert.Contains($"this week full at {joinedThisWeek}:", printed);
+            // Nine asks since CX46a: Sami's, Mira's, Joe's, Marwan's two, Roula's, Carla's, Ghadi's and Tony's.
             CollectionAssert.AreEqual(
-                new[] { DemoWorkspaceCast.HouseWhishNumber, null, DemoWorkspaceCast.HouseWhishNumber, null, DemoWorkspaceCast.HouseWhishNumber, null },
+                Enumerable.Range(0, 9).SelectMany(_ => new[] { DemoWorkspaceCast.HouseWhishNumber, null }).ToArray(),
                 changes.Where(item => item.Setting == HouseSetting.WhishNumber).Select(item => item.Value).ToArray());
             CollectionAssert.AreEqual(
                 new[] { DemoWorkspaceCast.HouseMaxPlaces, null },
@@ -392,15 +400,39 @@ public sealed class DemoWorkspaceTests
                 (house[DemoHouseStory.Waiting], true, (Guid?)null),
                 (waiting.UserId, waiting.EmailConfirmedAtUtc is not null, waiting.ClientProfileId));
 
+            profileOf = profiles
+                .Where(profile => house.ContainsValue(profile.UserId!.Value))
+                .ToDictionary(profile => house.Single(item => item.Value == profile.UserId).Key, profile => profile.Id);
+            var stories = houseTrainees.Where(trainee => trainee.Story != DemoHouseStory.Cohort).ToList();
+            foreach (var trainee in stories.Where(trainee => trainee.Story != DemoHouseStory.Waiting))
+            {
+                Assert.IsTrue(profileOf.ContainsKey(trainee.Story), $"{trainee.FirstName} has a place.");
+            }
+
             // Plans: Free for everyone with a place, Pro and Max booked from an ask with the exact price in its currency.
+            // Since CX46a six of them run today; Marwan's first Pro ended six days ago and Tony's was cancelled
+            // yesterday with its reason, its receipt kept.
             var enrollments = await db.ClientEnrollments.IgnoreQueryFilters().Where(item => item.TenantId == houseId).ToListAsync();
             Assert.AreEqual(houseTrainees.Count - 1, enrollments.Count(item => item.HouseTier == HouseTier.Free));
             var paid = enrollments.Where(item => item.HouseTier is HouseTier.ProPlus or HouseTier.Max).ToList();
-            Assert.HasCount(2, paid);
-            Assert.IsTrue(paid.All(item =>
-                item.Status == EnrollmentStatus.Active && item.StartDate <= today && today < item.EndDateExclusive));
+            Assert.HasCount(8, paid);
+            CollectionAssert.AreEquivalent(
+                new[] { DemoHouseStory.Pro, DemoHouseStory.Max, DemoHouseStory.ProgramDone, DemoHouseStory.ProgramLastDay, DemoHouseStory.ProgramStopped, DemoHouseStory.ProRestDay },
+                paid.Where(item => item.Status == EnrollmentStatus.Active && item.StartDate <= today && today < item.EndDateExclusive)
+                    .Select(item => profileOf.Single(pair => pair.Value == item.ClientProfileId).Key)
+                    .ToArray());
+            var marwanPlans = paid.Where(item => item.ClientProfileId == profileOf[DemoHouseStory.ProgramDone]).OrderBy(item => item.StartDate).ToList();
+            Assert.AreEqual(
+                (2, today.AddDays(-40), today.AddDays(-5), today.AddDays(-2), today.AddDays(33)),
+                (marwanPlans.Count, marwanPlans[0].StartDate, marwanPlans[0].EndDateExclusive, marwanPlans[1].StartDate, marwanPlans[1].EndDateExclusive));
+            Assert.AreNotEqual(EnrollmentStatus.Cancelled, marwanPlans[0].Status, "Marwan's first Pro ended by its date.");
+            marwanSecondPlanId = marwanPlans[1].Id;
+            var tonyPlan = paid.Single(item => item.ClientProfileId == profileOf[DemoHouseStory.LeftOpen]);
+            Assert.AreEqual(
+                (EnrollmentStatus.Cancelled, DemoWorkspaceCast.HouseCancelReason, today.AddDays(-12)),
+                (tonyPlan.Status, tonyPlan.StatusReason, tonyPlan.StartDate));
             var receipts = await db.PaymentRecords.IgnoreQueryFilters().Where(item => item.TenantId == houseId).ToListAsync();
-            Assert.HasCount(2, receipts);
+            Assert.HasCount(8, receipts);
             foreach (var receipt in receipts)
             {
                 var plan = paid.Single(item => item.Id == receipt.EnrollmentId);
@@ -411,9 +443,69 @@ public sealed class DemoWorkspaceTests
 
             Assert.AreEqual(
                 (10m, 60m, DemoWorkspaceCast.Currency),
-                (paid.Single(item => item.HouseTier == HouseTier.ProPlus).PriceAmount,
+                (paid.Where(item => item.HouseTier == HouseTier.ProPlus).Select(item => item.PriceAmount).Distinct().Single(),
                     paid.Single(item => item.HouseTier == HouseTier.Max).PriceAmount,
                     paid.Select(item => item.PriceCurrency).Distinct().Single()));
+
+            // CX20a6 (TRN-044): each Pro story chose the start day's weekday and the one three days on, so every session of
+            // its block falls on them, Day A on the first and Day B on the second, in every week; Sami's the same.
+            var chose = new[]
+            {
+                (DemoHouseStory.Pro, -10), (DemoHouseStory.ProgramDone, -40), (DemoHouseStory.ProgramLastDay, -24),
+                (DemoHouseStory.ProgramStopped, -5), (DemoHouseStory.ProRestDay, -6), (DemoHouseStory.LeftOpen, -12),
+            };
+            foreach (var (story, booked) in chose)
+            {
+                var profileId = profileOf[story];
+                var started = today.AddDays(booked);
+                Assert.AreEqual(
+                    TraineeAnswersRule.ToBits([started.DayOfWeek, started.AddDays(3).DayOfWeek]),
+                    profiles.Single(item => item.Id == profileId).TrainingDays,
+                    $"{story} chose the start day's weekday and the one three days on.");
+                var block = await db.TrainingMesocycles.IgnoreQueryFilters().SingleAsync(item => item.ClientProfileId == profileId);
+                blockOf[story] = block.Id;
+                var placed = await (
+                    from week in db.MesocycleWeeks.IgnoreQueryFilters()
+                    join session in db.TrainingSessions.IgnoreQueryFilters() on week.Id equals session.MesocycleWeekId
+                    where week.MesocycleId == block.Id
+                    orderby week.WeekNumber, session.Position
+                    select session.ScheduledDate).ToListAsync();
+                Assert.AreEqual(started, block.StartDate, $"{story}'s block starts on its booking day.");
+                CollectionAssert.AreEqual(
+                    Enumerable.Range(0, 4).SelectMany(week => new[] { started.AddDays(7 * week), started.AddDays((7 * week) + 3) }).ToArray(),
+                    placed.ToArray(),
+                    $"{story}'s sessions fall on the weekdays chosen.");
+            }
+
+            // Carla's block was stopped by Carla (TRN-041), and the completed workouts each story names were done.
+            var carla = blockOf[DemoHouseStory.ProgramStopped];
+            Assert.AreEqual(MesocycleStatus.Cancelled, (await db.TrainingMesocycles.IgnoreQueryFilters().SingleAsync(item => item.Id == carla)).Status);
+            Assert.IsTrue(await db.MesocycleLifecycleEvents.IgnoreQueryFilters()
+                .AnyAsync(item => item.MesocycleId == carla && item.ToStatus == MesocycleStatus.Cancelled && item.Reason == "Stopped by the trainee."));
+            var finished = await db.WorkoutExecutions.IgnoreQueryFilters()
+                .Where(item => item.TenantId == houseId && item.Status == WorkoutExecutionStatus.Completed)
+                .GroupBy(item => item.ClientProfileId)
+                .ToDictionaryAsync(group => group.Key, group => group.Count());
+            Assert.AreEqual(
+                (8, 7, 2, 2, 3, 5, 1, 7, 8, 2),
+                (finished[profileOf[DemoHouseStory.ProgramDone]], finished[profileOf[DemoHouseStory.ProgramLastDay]],
+                    finished[profileOf[DemoHouseStory.ProgramStopped]], finished[profileOf[DemoHouseStory.ProRestDay]],
+                    finished[profileOf[DemoHouseStory.LeftOpen]], finished[profileOf[DemoHouseStory.Stalled]],
+                    finished[profileOf[DemoHouseStory.TriedDayA]], finished[profileOf[DemoHouseStory.StarterLastDay]],
+                    finished[profileOf[DemoHouseStory.StarterFinished]], finished[profileOf[DemoHouseStory.Max]]));
+
+            // Mira's program is the one Joelle assigned a week ago, on the program's own days: Day A then and Day B four
+            // days ago, both done, and week 2's Day A today.
+            var mira = await db.TrainingMesocycles.IgnoreQueryFilters().SingleAsync(item => item.ClientProfileId == profileOf[DemoHouseStory.Max]);
+            blockOf[DemoHouseStory.Max] = mira.Id;
+            var miraSessions = await (
+                from week in db.MesocycleWeeks.IgnoreQueryFilters()
+                join session in db.TrainingSessions.IgnoreQueryFilters() on week.Id equals session.MesocycleWeekId
+                where week.MesocycleId == mira.Id
+                orderby week.WeekNumber, session.Position
+                select session.ScheduledDate).Take(3).ToListAsync();
+            Assert.AreEqual(today.AddDays(-7), mira.StartDate);
+            CollectionAssert.AreEqual(new[] { today.AddDays(-7), today.AddDays(-4), today }, miraSessions.ToArray());
             Assert.AreEqual(
                 DemoWorkspaceCast.HouseProWeighIns.Count + DemoWorkspaceCast.HouseMaxWeighIns.Count,
                 await db.BodyweightObservations.IgnoreQueryFilters().CountAsync(item => item.TenantId == houseId));
@@ -450,9 +542,19 @@ public sealed class DemoWorkspaceTests
             }
         }
 
+        DemoActor As(DemoHouseStory story) => new(house[story], houseId);
+
         async Task<ClientTrainingDayResult> TodayOf(DemoHouseStory story) =>
             await requests.AsAsync<ITrainingApplicationService, ClientTrainingDayResult>(
-                new DemoActor(house[story], houseId), service => service.GetTodayAsync(CancellationToken.None));
+                As(story), service => service.GetTodayAsync(CancellationToken.None));
+
+        async Task<HouseProgramsView?> ShelfOf(DemoHouseStory story) =>
+            await requests.AsAsync<ITrainingApplicationService, HouseProgramsView?>(
+                As(story), service => service.GetHouseProgramsAsync(CancellationToken.None));
+
+        async Task<TraineeOfferView?> OfferOf(DemoHouseStory story) =>
+            (await requests.AsAsync<ITrainingApplicationService, TraineeOffersView?>(
+                As(story), service => service.GetMyOffersAsync(CancellationToken.None)))!.Offer;
 
         // Joined today: the starter followed, its first session tomorrow. Joined yesterday: Day A due today, nothing logged.
         var lara = (await TodayOf(DemoHouseStory.JoinedToday)).Starter!;
@@ -483,28 +585,11 @@ public sealed class DemoWorkspaceTests
         var sami = await TodayOf(DemoHouseStory.Pro);
         Assert.AreEqual("Day B", sami.Workouts.Single().Name);
 
-        // CX20a6 (TRN-044): Start followed the days Sami answered, the start day's weekday and three days on, so Day A falls
-        // on the start day's weekday and Day B three days on in each of the four weeks, and the shelf says they are hers.
-        var samiShelf = (await requests.AsAsync<ITrainingApplicationService, HouseProgramsView?>(
-            new DemoActor(house[DemoHouseStory.Pro], houseId), service => service.GetHouseProgramsAsync(CancellationToken.None)))!;
+        // CX20a6 (TRN-044): Start followed the days Sami answered (their sessions' dates are checked with the other Pro
+        // stories' above), and the shelf says they are hers.
+        var samiShelf = (await ShelfOf(DemoHouseStory.Pro))!;
         var strengthBase = samiShelf.Programs.Single(item => item.Name == "Strength Base 1");
-        Assert.AreEqual((true, 2), (strengthBase.FollowsOwnDays, strengthBase.DaysNeeded));
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<GymDbContext>();
-            var programId = samiShelf.Running!.ProgramId;
-            var started = await db.TrainingMesocycles.IgnoreQueryFilters()
-                .Where(item => item.Id == programId).Select(item => item.StartDate).SingleAsync();
-            var placed = await (
-                from week in db.MesocycleWeeks.IgnoreQueryFilters()
-                join session in db.TrainingSessions.IgnoreQueryFilters() on week.Id equals session.MesocycleWeekId
-                where week.MesocycleId == programId
-                orderby week.WeekNumber, session.Position
-                select session.ScheduledDate).ToListAsync();
-            CollectionAssert.AreEqual(
-                Enumerable.Range(0, 4).SelectMany(week => new[] { started.AddDays(7 * week), started.AddDays((7 * week) + 3) }).ToArray(),
-                placed.ToArray());
-        }
+        Assert.AreEqual((true, 2, blockOf[DemoHouseStory.Pro]), (strengthBase.FollowsOwnDays, strengthBase.DaysNeeded, samiShelf.Running!.ProgramId));
         var samiNumbers = await requests.AsAsync<INutritionApplicationService, OwnTargetResult>(
             new DemoActor(house[DemoHouseStory.Pro], houseId), service => service.GetOwnTargetAsync(CancellationToken.None));
         Assert.AreEqual((true, false), (samiNumbers.Numbers!.Target is not null, samiNumbers.Numbers.WeeklyCheckDue));
@@ -522,6 +607,139 @@ public sealed class DemoWorkspaceTests
         Assert.AreEqual(
             (false, HouseTier.ProPlus, 1),
             (joePlans!.AsksOpen, joePlans.Plans.Select(plan => plan.Tier).Distinct().Single(), joePlans.Asks.Count));
+
+        // Phase C's people (CX46a), each read through the services as the person, on every weekday the demo is built.
+        // Marwan: Strength Base 1 run to its end, nothing holding days, the end's lines with the way to run it again and
+        // the next block; on the shelf it can start again from the maxes the run used, Strength Base 2 too; Pro is on.
+        var marwanShelf = (await ShelfOf(DemoHouseStory.ProgramDone))!;
+        var marwanBase = marwanShelf.Programs.Single(item => item.Name == "Strength Base 1");
+        var marwanNext = marwanShelf.Programs.Single(item => item.Name == "Strength Base 2");
+        Assert.AreEqual(
+            ((HouseProgramRunningView?)null, (HouseProgramFinishedView?)null, true, true, blockOf[DemoHouseStory.ProgramDone]),
+            (marwanShelf.Running, marwanShelf.Finished, marwanBase.CanStart, marwanNext.CanStart, marwanBase.LastRun?.ProgramId));
+        Assert.IsTrue(
+            marwanBase.Maxes.Count == 4 && marwanBase.Maxes.All(max => max.Value is not null && max.LastRunValue == max.Value),
+            "The last run used today's maxes.");
+        var marwanEnd = (await requests.AsAsync<ITrainingApplicationService, ProgramEndResult?>(
+            As(DemoHouseStory.ProgramDone),
+            service => service.GetMyProgramEndAsync(blockOf[DemoHouseStory.ProgramDone], CancellationToken.None)))!.End!;
+        Assert.AreEqual(
+            (ProgramEndKind.Program, 8, 8, today.AddDays(-40), today.AddDays(-16), marwanBase.ListingId, marwanNext.ListingId),
+            (marwanEnd.Kind, marwanEnd.SessionCount, marwanEnd.DoneCount, marwanEnd.FirstWorkoutOn, marwanEnd.LastWorkoutOn,
+                marwanEnd.Again?.ListingId, marwanEnd.Next?.ListingId));
+        Assert.IsTrue(marwanEnd.Lines.Count >= 4 && marwanEnd.Lines.Count(line => line.Headline) == 1, "Its lifts' first numbers against their last.");
+        var marwanOffer = (await OfferOf(DemoHouseStory.ProgramDone))!;
+        Assert.AreEqual(
+            (TraineeOfferKind.ProOn, marwanSecondPlanId, today.AddDays(32)),
+            (marwanOffer.Kind, marwanOffer.SubjectId, marwanOffer.ProOn?.LastDay));
+
+        // Roula: today's workout is week 4's Day B, the program's last, not started.
+        var roula = (await TodayOf(DemoHouseStory.ProgramLastDay)).Workouts.Single();
+        Assert.AreEqual(
+            ("Day B", blockOf[DemoHouseStory.ProgramLastDay], (WorkoutExecutionStatus?)null),
+            (roula.Name, roula.MesocycleId, roula.Status));
+
+        // Carla: no program after Stop; Strength Base 1 can start again from week 1 on the days Carla chose, two and five days on,
+        // until the day after tomorrow; Pro is on.
+        var carlaShelf = (await ShelfOf(DemoHouseStory.ProgramStopped))!;
+        var carlaBase = carlaShelf.Programs.Single(item => item.Name == "Strength Base 1");
+        Assert.AreEqual(
+            ((HouseProgramRunningView?)null, true, true, 2, (DateOnly?)today.AddDays(2)),
+            (carlaShelf.Running, carlaBase.CanStart, carlaBase.FollowsOwnDays, carlaBase.DaysNeeded, carlaBase.LastStartDay));
+        CollectionAssert.AreEqual(new[] { today.AddDays(2), today.AddDays(5) }, carlaBase.FirstWeekDays.ToArray());
+        Assert.AreEqual(TraineeOfferKind.ProOn, (await OfferOf(DemoHouseStory.ProgramStopped))?.Kind);
+
+        // Ghadi: a Pro trainee's rest day, week 2's Day A tomorrow.
+        Assert.IsEmpty((await TodayOf(DemoHouseStory.ProRestDay)).Workouts);
+        var ghadiNext = (await requests.AsAsync<ITrainingApplicationService, ClientTrainingUpcomingView>(
+            As(DemoHouseStory.ProRestDay), service => service.GetUpcomingAsync(0, CancellationToken.None))).NextSession;
+        Assert.AreEqual(("Day A", today.AddDays(1)), (ghadiNext?.Name, ghadiNext?.Date));
+
+        // Tony: on Free, the workout left open two days ago can only be finished, and the block's plan was cancelled.
+        var tonyOpen = (await requests.AsAsync<ITrainingApplicationService, ClientTrainingUpcomingView>(
+            As(DemoHouseStory.LeftOpen), service => service.GetUpcomingAsync(0, CancellationToken.None))).UnfinishedWorkouts.Single();
+        Assert.AreEqual(
+            (true, today.AddDays(-2), "Day B", WorkoutExecutionStatus.InProgress),
+            (tonyOpen.FinishOnly, tonyOpen.Date, tonyOpen.Workout.Name, tonyOpen.Workout.Status));
+        var tonyRunning = (await ShelfOf(DemoHouseStory.LeftOpen))!.Running!;
+        Assert.AreEqual(
+            (blockOf[DemoHouseStory.LeftOpen], true, true, (Guid?)tonyOpen.Workout.SessionId),
+            (tonyRunning.ProgramId, tonyRunning.PlanEnded, tonyRunning.PlanCancelled, tonyRunning.OpenWorkoutSessionId));
+        var tonyProgram = await requests.AsAsync<ITrainingApplicationService, ClientTrainingProgramView>(
+            As(DemoHouseStory.LeftOpen), service => service.GetMyProgramAsync(CancellationToken.None));
+        Assert.IsTrue(tonyProgram.Program?.PlanClosed, "The program's plan no longer grants.");
+        var tonyTier = await requests.AsAsync<IClientProfileApplicationService, ClientSelfProfile?>(
+            As(DemoHouseStory.LeftOpen), service => service.GetSelfAsync(CancellationToken.None));
+        Assert.AreEqual(TraineeTier.Free, tonyTier?.HouseTier);
+
+        // Jana: the bench press stalled at 65 kg × 6 (`LiftStall` 1.0), while the newest workout set a record on each of
+        // Jana's other two lifts.
+        var stall = (await OfferOf(DemoHouseStory.Stalled))!;
+        Assert.AreEqual(
+            (TraineeOfferKind.Stall, "Bench Press", 6, 65m, TrainingLoadUnit.Kilogram, LiftStall.Key, LiftStall.Version),
+            (stall.Kind, stall.Stall?.ExerciseName, stall.Stall?.Repetitions, stall.Stall?.Load, stall.Stall?.Unit, stall.Stall?.Rule, stall.Stall?.RuleVersion));
+        var janaNewest = (await requests.AsAsync<ITrainingApplicationService, ClientWorkoutHistoryPage>(
+            As(DemoHouseStory.Stalled), service => service.GetMyWorkoutHistoryAsync(0, CancellationToken.None))).Items[0];
+        CollectionAssert.AreEquivalent(
+            JanasMovingLifts,
+            janaNewest.PersonalRecords.Select(record => record.ExerciseName).Distinct().ToArray());
+
+        // Zeina: the try is used. A second one answers 409 try_day_used, and the program's page says when it was tried.
+        var zeinaListing = (await ShelfOf(DemoHouseStory.TriedDayA))!.Programs.Single(item => item.Name == "Strength Base 1").ListingId;
+        var zeinaPage = (await requests.AsAsync<ITrainingApplicationService, HouseProgramPageView?>(
+            As(DemoHouseStory.TriedDayA), service => service.GetMyHouseProgramAsync(zeinaListing, CancellationToken.None)))!;
+        Assert.AreEqual(
+            ((DateOnly?)today.AddDays(-1), WorkoutExecutionStatus.Completed),
+            (zeinaPage.TryDay?.TriedOn, zeinaPage.TryDay?.Workout?.Status));
+        var secondTry = await requests.AsAsync<ITrainingApplicationService, TrainingCommandResult>(
+            As(DemoHouseStory.TriedDayA),
+            service => service.StartOwnWorkoutAsync(new StartOwnWorkoutRequest(FromHouseSessionId: zeinaPage.TryDay!.SessionId), CancellationToken.None));
+        Assert.AreEqual((TrainingCommandStatus.Conflict, CoachWorkoutRule.TryUsedCode), (secondTry.Status, secondTry.Code));
+
+        // Rawad: the starter's last session due today, seven of eight done, and the offer of the program after it.
+        var rawad = (await TodayOf(DemoHouseStory.StarterLastDay)).Starter!;
+        Assert.AreEqual(
+            ("Day B", today, 4, 7, 4),
+            (rawad.Due?.Name, rawad.Due?.Day, rawad.Due?.WeekNumber, rawad.DoneCount, rawad.ProgramWeek));
+        var rawadOffer = (await OfferOf(DemoHouseStory.StarterLastDay))!;
+        Assert.AreEqual(
+            (TraineeOfferKind.AfterStarter, false, marwanBase.ListingId),
+            (rawadOffer.Kind, rawadOffer.AfterStarter?.StarterFinished, rawadOffer.AfterStarter?.ListingId));
+
+        // Yara: the starter finished last week, so Today holds none; its end read in four house weeks; the offer after it.
+        Assert.IsNull((await TodayOf(DemoHouseStory.StarterFinished)).Starter);
+        var yaraStarter = (await requests.AsAsync<ITrainingApplicationService, StarterView?>(
+            As(DemoHouseStory.StarterFinished), service => service.GetMyStarterAsync(CancellationToken.None)))!;
+        Assert.AreEqual((true, 8, 8), (yaraStarter.IsFinished, yaraStarter.DoneCount, yaraStarter.SessionCount));
+        var yaraEnd = (await requests.AsAsync<ITrainingApplicationService, ProgramEndResult?>(
+            As(DemoHouseStory.StarterFinished),
+            service => service.GetMyStarterEndAsync(yaraStarter.Follow!.FollowId, CancellationToken.None)))!.End!;
+        Assert.AreEqual((ProgramEndKind.Starter, 8, (int?)4), (yaraEnd.Kind, yaraEnd.DoneCount, yaraEnd.WeeksTaken));
+        var yaraOffer = (await OfferOf(DemoHouseStory.StarterFinished))!;
+        Assert.AreEqual((TraineeOfferKind.AfterStarter, true), (yaraOffer.Kind, yaraOffer.AfterStarter?.StarterFinished));
+
+        // Mira on Max: today's workout is week 2's Day A of the program Joelle assigned (its days checked above).
+        var miraToday = (await TodayOf(DemoHouseStory.Max)).Workouts.Single();
+        Assert.AreEqual(("Day A", blockOf[DemoHouseStory.Max]), (miraToday.Name, miraToday.MesocycleId));
+
+        // Wael at both of Free's limits: three routines of three with saving refused, seven exercises of their own of seven
+        // with adding refused.
+        var waelRoutines = (await requests.AsAsync<ITrainingApplicationService, TrainingCommandResult>(
+            As(DemoHouseStory.LogsAlone), service => service.GetMyRoutinesAsync(CancellationToken.None))).Routines!;
+        Assert.AreEqual((3, 3, true, false), (waelRoutines.Routines.Count, waelRoutines.Limit, waelRoutines.IsFreeLimit, waelRoutines.CanSave));
+        var waelLatest = (await requests.AsAsync<ITrainingApplicationService, ClientWorkoutHistoryPage>(
+            As(DemoHouseStory.LogsAlone), service => service.GetMyWorkoutHistoryAsync(0, CancellationToken.None))).Items[0];
+        var saveAgain = await requests.AsAsync<ITrainingApplicationService, TrainingCommandResult>(
+            As(DemoHouseStory.LogsAlone),
+            service => service.SaveMyRoutineAsync(new SaveWorkoutRoutineRequest("One more", waelLatest.WorkoutExecutionId), CancellationToken.None));
+        Assert.AreNotEqual(TrainingCommandStatus.Success, saveAgain.Status);
+        var waelOwn = (await requests.AsAsync<IOwnExerciseService, OwnExerciseResult>(
+            As(DemoHouseStory.LogsAlone), service => service.ListAsync(CancellationToken.None))).List!;
+        Assert.AreEqual((7, 7, false), (waelOwn.Used, waelOwn.Limit, waelOwn.CanAdd));
+        var addAgain = await requests.AsAsync<IOwnExerciseService, OwnExerciseResult>(
+            As(DemoHouseStory.LogsAlone),
+            service => service.AddAsync(new AddOwnExerciseRequest("Cable Crunch", ExerciseClassification.Strength), CancellationToken.None));
+        Assert.AreNotEqual(OwnExerciseStatus.Success, addAgain.Status);
 
         using var again = new StringWriter();
         Assert.AreEqual(2, await DemoWorkspaceCommand.RunAsync(

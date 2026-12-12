@@ -42,6 +42,16 @@ export const ACCOUNTS = {
   houseMax: 'mira.sleiman@mail.example',
   houseAskSent: 'joe.bitar@mail.example',
   houseWaiting: 'tala.azzi@mail.example',
+  // Phase C's states (trainee plan CX46a).
+  houseProgramDone: 'marwan.harb@mail.example',
+  houseProgramLastDay: 'roula.khoury@mail.example',
+  houseProgramStopped: 'carla.tohme@mail.example',
+  houseProRestDay: 'ghadi.nassar@mail.example',
+  houseLeftOpen: 'tony.frem@mail.example',
+  houseStalled: 'jana.saliba@mail.example',
+  houseTriedDayA: 'zeina.eid@mail.example',
+  houseStarterLastDay: 'rawad.assaf@mail.example',
+  houseStarterFinished: 'yara.maalouf@mail.example',
 } as const;
 
 export const test = base;
