@@ -607,6 +607,198 @@ export async function finishTodaysSessionThroughApi(page: Page, tenantId: string
   return due.name;
 }
 
+/** The id of an exercise of TB Gym's library by its name, as the picker finds it (the exercise pool). */
+export async function houseExerciseId(page: Page, tenantId: string, name: string): Promise<string> {
+  const pool = await api<{ items: { id: string; name: string }[] }>(
+    page,
+    'GET',
+    `/api/exercise-pool?query=${encodeURIComponent(name)}&take=20`,
+    { tenantId },
+  );
+  expect(pool.status, JSON.stringify(pool.body)).toBe(200);
+  const found = pool.body.items.find((item) => item.name === name);
+  expect(found, `${name} in the exercise pool`).toBeDefined();
+  return found!.id;
+}
+
+interface OwnWorkoutRead {
+  readonly workoutExecutionId: string;
+  readonly version: number | string;
+  readonly exercises: readonly {
+    readonly performanceId: string;
+    readonly sets: readonly { readonly performanceId: string }[];
+  }[];
+}
+
+/**
+ * A workout of one's own finished through the API, as the player sends it (N9b2): started empty, each exercise added
+ * from the pool and its first set added and logged in kg, and finished. The trainee fix plan's CX46b2a makes a stall
+ * and the routines' limit with it. Answers the workout's id.
+ */
+export async function ownWorkoutThroughApi(
+  page: Page,
+  tenantId: string,
+  sets: readonly {
+    readonly exerciseId: string;
+    readonly load: number;
+    readonly repetitions: number;
+  }[],
+): Promise<string> {
+  const ok = <T>(result: { status: number; body: T }, what: string): T => {
+    expect(result.status, `${what}: ${JSON.stringify(result.body)}`).toBeLessThan(300);
+    return result.body;
+  };
+  let workout = ok(
+    await api<OwnWorkoutRead>(page, 'POST', '/api/training/me/workouts', { tenantId, body: {} }),
+    'a workout of one’s own started',
+  );
+  const id = workout.workoutExecutionId;
+  let version = Number(workout.version);
+  for (const set of sets) {
+    workout = ok(
+      await api<OwnWorkoutRead>(page, 'POST', `/api/training/me/workouts/${id}/exercises`, {
+        tenantId,
+        body: { exerciseId: set.exerciseId, version },
+      }),
+      'an exercise added',
+    );
+    // An exercise comes with no set through the API: its first set is added as the picker adds it.
+    const exercise = workout.exercises[workout.exercises.length - 1]!;
+    workout = ok(
+      await api<OwnWorkoutRead>(
+        page,
+        'POST',
+        `/api/training/me/workouts/${id}/exercises/${exercise.performanceId}/sets`,
+        { tenantId, body: { version: Number(workout.version) } },
+      ),
+      'a set added',
+    );
+    const first = workout.exercises[workout.exercises.length - 1]!.sets[0]!;
+    const logged = ok(
+      await api<{ executionVersion: number | string }>(
+        page,
+        'PUT',
+        `/api/training/me/workouts/${id}/sets/${first.performanceId}`,
+        {
+          tenantId,
+          body: {
+            repetitions: set.repetitions,
+            load: set.load,
+            loadUnit: 'Kilogram',
+            rpe: null,
+            rir: null,
+            isCompleted: true,
+            clientNote: null,
+            version: Number(workout.version),
+          },
+        },
+      ),
+      'a set logged',
+    );
+    version = Number(logged.executionVersion);
+  }
+  ok(
+    await api(page, 'POST', `/api/training/me/workouts/${id}/complete`, {
+      tenantId,
+      body: { version },
+    }),
+    'the workout finished',
+  );
+  return id;
+}
+
+/** What the player says once a set is saved: plain, or a record's words. */
+const SET_SAVED = /Set saved\.|New PR: |Heaviest weight yet: |Most reps yet: /;
+
+/** The player's picker, "Add an exercise". */
+export const exercisePicker = (page: Page) => page.getByRole('dialog', { name: 'Add an exercise' });
+
+/** The finish's summary, once a workout is finished in the player. */
+export const workoutSummary = (page: Page) => page.getByRole('region', { name: 'Workout summary' });
+
+/** Today's "Start a workout" (N9b3): the player opens on the new workout of one's own. Answers its id. */
+export async function startOwnWorkoutOnScreen(page: Page): Promise<string> {
+  await page.goto('/');
+  const card = page.locator('section.today-card');
+  await expect(card.getByRole('heading', { name: 'Your workout' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await card.getByRole('button', { name: 'Start a workout', exact: true }).click();
+  await page.waitForURL(
+    (url) => url.pathname === '/training/today' && url.searchParams.has('sessionId'),
+  );
+  await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+  return new URL(page.url()).searchParams.get('sessionId')!;
+}
+
+/**
+ * One of TB Gym's exercises added from the picker with its first set, kg chosen when the account never chose a unit,
+ * the set logged at the weight and reps given, and the rest skipped.
+ */
+export async function addExerciseAndLog(
+  page: Page,
+  name: string,
+  weight: string,
+  reps: string,
+): Promise<void> {
+  const picker = exercisePicker(page);
+  await page.getByRole('button', { name: 'Add an exercise' }).click();
+  await picker.getByRole('button', { name: `Add ${name}`, exact: true }).click();
+  await expect(picker.getByRole('button', { name: `Add ${name} again`, exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await picker.getByRole('button', { name: 'Done' }).click();
+  await expect(picker).toHaveCount(0);
+  const set = page.locator('section.workout-exercise .set-card').first();
+  await expect(set).toBeVisible();
+  const plates = page.getByRole('group', { name: 'Your gym’s plates: kg or lb' });
+  if ((await plates.count()) > 0) await plates.getByRole('radio', { name: 'kg' }).click();
+  await set.getByRole('spinbutton', { name: 'Actual weight', exact: true }).fill(weight);
+  await set.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill(reps);
+  await set.getByRole('button', { name: 'Log set' }).click();
+  await expect(page.locator('.save-status')).toHaveText(SET_SAVED);
+  await page
+    .getByRole('timer')
+    .getByRole('button', { name: 'Skip' })
+    .click({ timeout: 5_000 })
+    .catch(() => undefined);
+}
+
+/** Finished from the player as it stands: the question confirmed and the summary drawn. */
+export async function finishOnScreen(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Finish workout?' })
+    .getByRole('button', { name: 'Confirm finish' })
+    .click();
+  await expect(workoutSummary(page)).toBeVisible({ timeout: 30_000 });
+}
+
+/**
+ * A workout of one's own put back, so a demo person is as built (CX46b2a): a finished one taken out of the record (T9b,
+ * ADR 0042's remove), one still open discarded (T9a). A workout already gone is left so.
+ */
+export async function putBackOwnWorkout(
+  page: Page,
+  tenantId: string,
+  workoutExecutionId: string,
+): Promise<void> {
+  const path = `/api/training/me/workouts/${workoutExecutionId}`;
+  const read = await api<{
+    own?: { version: number; completedAtUtc: string | null } | null;
+  }>(page, 'GET', path, { tenantId });
+  if (read.status === 404 || !read.body.own) return;
+  const finished = read.body.own.completedAtUtc !== null;
+  const changed = await api(page, 'POST', `${path}/${finished ? 'remove' : 'discard'}`, {
+    tenantId,
+    body: { version: read.body.own.version },
+  });
+  expect(
+    [200, 204],
+    `the workout ${finished ? 'removed' : 'discarded'}: ${JSON.stringify(changed.body)}`,
+  ).toContain(changed.status);
+}
+
 interface HouseOffer {
   readonly offerId: string;
   readonly tier: string;
