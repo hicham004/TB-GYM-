@@ -143,7 +143,9 @@ web container after changing any of the three. Write the privacy note yourself; 
 - **The house's library** (LIB-007): put the sheet (`exercises.csv`, the form `HouseLibraryCommand` and `ExerciseSheet`
   describe: a first line naming name, type, equipment, movement, muscles, instructions, and clip, link or both) in one
   folder on the server with its clips, each converted to MP4 or WebM; a line names a clip, a YouTube or Vimeo link
-  as staff paste one, or both (trainee fix plan CX10a). Check it with
+  as staff paste one, both or neither (trainee fix plan CX10a; neither loads the exercise with no demo, the owner,
+  12 December 2026). The trainer partner's library is one such sheet of links (1,307 exercises), kept out of the
+  repository. Check it with
   `tb run --rm -v /root/library:/library:ro api house-library <the house's slug> /library/exercises.csv --dry-run`
   and load it with the same line without `--dry-run`. The dry run says what the house stores, its allowance and
   what the run would upload: fill the House page's media storage first if it would not fit. The same sheet run again

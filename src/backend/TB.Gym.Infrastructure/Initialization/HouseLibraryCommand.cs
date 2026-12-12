@@ -32,8 +32,9 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// Each line goes through the services the coach's screens use, as the house's Coach (the one who joined first, else
 /// the Owner, as a trainee's record names them, ADR 0041), so every rule of the library, the upload's checks, the scan
 /// and the house's storage allowance apply. An exercise is matched by its name in the house: a new one is made with its
-/// clip, then its link; one already there takes the sheet's type, equipment, movement, muscles and instructions (an
-/// empty instructions cell leaves them as they are) and keeps its tags, swaps and other demos. A clip whose bytes one
+/// clip, then its link, or with no demo when its line names neither (the owner, 12 December 2026); one already there
+/// takes the sheet's type, equipment, movement, muscles and instructions (an empty instructions cell leaves them as they
+/// are) and keeps its tags, swaps and other demos. A clip whose bytes one
 /// of its demos already has is left as it is; else the clip this loader uploaded before under the same file name (its
 /// title ends "(library clip)", which no screen gives an upload by itself) is replaced in its place and deleted as the
 /// library deletes one; else the clip goes first, the demo the pool plays, and a demo the house's staff uploaded is

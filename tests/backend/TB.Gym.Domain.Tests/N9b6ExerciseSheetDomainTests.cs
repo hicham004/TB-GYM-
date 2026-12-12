@@ -15,8 +15,8 @@ public sealed class N9b6ExerciseSheetDomainTests
 
     private static readonly string[] CX10aNeitherSaid =
     [
-        "2 Hollow hold | It names no clip or link.",
-        "3 Plank | It names no muscle: the first one named is the main muscle. It names no clip or link.",
+        "2 Hollow hold | ",
+        "3 Plank | It names no muscle: the first one named is the main muscle.",
         "4 Side plank | ",
     ];
 
@@ -174,7 +174,7 @@ public sealed class N9b6ExerciseSheetDomainTests
                     "The equipment \"Rope\" is not one of: None, Barbell, Dumbbell, Kettlebell, Machine, Cable, Band, Bodyweight, Specialty bar, Other. " +
                     "The movement \"Climb\" is not one of: Squat, Hinge, Horizontal push, Vertical push, Horizontal pull, Vertical pull, Carry, Rotation, Locomotion, Isolation, Mobility, Other. " +
                     "The muscle \"Lats\" is not one of: Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quadriceps, Hamstrings, Glutes, Calves, Abdominals, Adductors, Abductors, Full body, Other.",
-                "5 Hollow hold | It names no muscle: the first one named is the main muscle. It names no clip.",
+                "5 Hollow hold | It names no muscle: the first one named is the main muscle.",
                 "6 Short line | It has 3 cells where the first line names 7.",
                 "7 Too long | It has 8 cells where the first line names 7.",
                 "8 Trailing | ",
@@ -247,9 +247,10 @@ public sealed class N9b6ExerciseSheetDomainTests
     }
 
     [TestMethod]
-    public void CX10aALineWithNeitherAClipNorALinkIsRefusedInItsSheetsWords()
+    public void CX10aALineWithNeitherAClipNorALinkReadsAsAnExerciseWithNoDemo()
     {
-        // With a link column, the line says both are missing; a sheet of clips keeps its own words.
+        // The owner's answer of 12 December 2026 to CX10a's waiting line: such a line loads now and gets its demo later,
+        // so only its words can refuse it.
         var withLinks = Read(
             $"{Header},link\n" +
             "Hollow hold,Strength,None,Isolation,Abdominals,,,\n" +
@@ -258,13 +259,20 @@ public sealed class N9b6ExerciseSheetDomainTests
         CollectionAssert.AreEqual(
             CX10aNeitherSaid,
             withLinks.Entries.Select(entry => $"{entry.Line} {entry.Name} | {entry.Refusal}").ToArray());
+        Assert.AreEqual(((string?)null, (string?)null), (withLinks.Entries[0].Exercise!.Clip, withLinks.Entries[0].Exercise!.Link));
         Assert.AreEqual("not a link", withLinks.Entries[2].Exercise!.Link, "The sheet keeps the text; the loader reads the address.");
 
-        var linksAlone = Read("name,type,equipment,movement,muscles,instructions,link\nHollow hold,Strength,None,Isolation,Abdominals,,\n");
-        Assert.AreEqual("It names no clip or link.", linksAlone.Entries.Single().Refusal);
-
-        var clipsAlone = Read($"{Header}\nHollow hold,Strength,None,Isolation,Abdominals,,\n");
-        Assert.AreEqual("It names no clip.", clipsAlone.Entries.Single().Refusal);
+        // The same under a sheet of links alone, and under a sheet of clips alone.
+        foreach (var text in new[]
+                 {
+                     "name,type,equipment,movement,muscles,instructions,link\nHollow hold,Strength,None,Isolation,Abdominals,,\n",
+                     $"{Header}\nHollow hold,Strength,None,Isolation,Abdominals,,\n",
+                 })
+        {
+            var entry = Read(text).Entries.Single();
+            Assert.IsNull(entry.Refusal, text);
+            Assert.AreEqual(((string?)null, (string?)null), (entry.Exercise!.Clip, entry.Exercise.Link), text);
+        }
     }
 
     [TestMethod]

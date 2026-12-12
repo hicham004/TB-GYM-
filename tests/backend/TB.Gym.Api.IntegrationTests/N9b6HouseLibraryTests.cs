@@ -81,6 +81,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     private static readonly string[] CX10aBothLoaded =
     [
         "Cable row | Strength | Cable | HorizontalPull | Back Primary | no instructions | in use | row.mp4 Ready, YouTube Cx10aRow001 Ready",
+        "Hollow hold | Strength | Bodyweight | Isolation | Abdominals Primary | no instructions | in use | ",
         "Lunge | Strength | Dumbbell | Squat | Quadriceps Primary | no instructions | in use | lunge.mp4 Ready, YouTube Cx10aLng001 Ready, YouTube Cx10aLunge1 Ready",
         "Plank | Strength | Bodyweight | Isolation | Abdominals Primary | no instructions | in use | plank-ours.mp4 Ready, YouTube Cx10aPlk001 Ready",
     ];
@@ -807,12 +808,12 @@ public sealed partial class Phase3TrainingWorkflowTests
                 "Line 3, Plank: updated (link added).",
                 "Line 4, Lunge: updated (clip added first, link added).",
                 "Line 5, Dip: refused. The link https://example.com/watch?v=Cx10aDip001 is not a YouTube or Vimeo video's address.",
-                "Line 6, Hollow hold: refused. It names no clip or link.",
+                "Line 6, Hollow hold: added.",
                 "Lines: 5",
-                "Added: 1",
+                "Added: 2",
                 "Updated: 2",
                 "Unchanged: 0",
-                "Refused: 2",
+                "Refused: 1",
                 "Clips uploaded: 2, 128 bytes",
                 "Links added: 3"),
             run.Said);
@@ -826,7 +827,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         CollectionAssert.AreEqual(
             run.Said.Split(Environment.NewLine).Where(line => line.Contains(": refused. ", StringComparison.Ordinal)).ToArray(),
             dry.Said.Split(Environment.NewLine).Where(line => line.Contains(": refused. ", StringComparison.Ordinal)).ToArray());
-        StringAssert.Contains(dry.Said, "Unchanged: 3");
+        StringAssert.Contains(dry.Said, "Unchanged: 4");
         StringAssert.Contains(dry.Said, "Links to add: 0");
         Assert.AreEqual(3, await N9b5UploadsAsync(house.TenantId));
         Assert.HasCount(asked + 3, fake.Asked);

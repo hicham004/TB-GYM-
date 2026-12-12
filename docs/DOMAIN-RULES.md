@@ -4424,7 +4424,9 @@ being left out of the sheet, so the same sheet again changes nothing. A refused 
 with its reason and the rest load; a full allowance or unavailable storage stops the run at that line. The dry run
 checks the same and writes nothing, and says how much the house stores, its allowance and what the run would upload.
 Amended by the trainee fix plan's CX10a: the first line names the six word columns and `clip`, `link` or both, and a
-line names a clip, a link or both (one with neither is refused, so every move a trainee can pick has a demo). A link is
+line names a clip, a link, both or neither. Since the owner's answer of 12 December 2026 a line with neither is no
+longer refused: it makes an exercise with no demo (or leaves the demos of one already there), which a later run of the
+sheet adds, so the trainer partner's whole library loads before every move has a demo. A link is
 a YouTube or Vimeo address as staff paste one, read on the server by the web's own rule (`ExternalVideoLink`, as
 `parseVideoLink`) before anything is uploaded, and added as staff add one (MED-015), titled "<name> (library link)": a
 video the exercise already shows is left and no provider is asked; else the link the loader added before under that

@@ -11,8 +11,10 @@ namespace TB.Gym.Modules.ExerciseLibrary;
 /// A CSV file in UTF-8 (a byte-order mark is allowed). Its first line names the columns, in any order and any case:
 /// <c>name</c>, <c>type</c>, <c>equipment</c>, <c>movement</c>, <c>muscles</c>, <c>instructions</c>, and <c>clip</c>,
 /// <c>link</c> or both (the trainee fix plan's CX10a); a column with an empty heading is ignored. Every other line is one
-/// exercise, which names a clip, a link or both. Cells are separated by commas; a cell holding a comma, a quote or a line
-/// break is put in double quotes, with a quote inside written twice.
+/// exercise, which names a clip, a link, both or neither: one with neither loads with no demo, which a later run of the
+/// sheet adds (the owner, 12 December 2026, so the trainer partner's whole library loads before its demos are found).
+/// Cells are separated by commas; a cell holding a comma, a quote or a line break is put in double quotes, with a quote
+/// inside written twice.
 /// <list type="bullet">
 /// <item><c>name</c>: the exercise's name, up to 160 characters. It matches the house's exercise of the same name, in
 /// any case; two lines may not name the same exercise.</item>
@@ -185,13 +187,9 @@ public static class ExerciseSheet
         var equipment = Word<ExerciseEquipment>(Cell(EquipmentColumn), EquipmentColumn, ExerciseSheetWords.TryEquipment, ExerciseSheetWords.EquipmentList, problems);
         var movement = Word<MovementPattern>(Cell(MovementColumn), MovementColumn, ExerciseSheetWords.TryMovement, ExerciseSheetWords.MovementList, problems);
         var muscles = Muscles(Cell(MusclesColumn), problems);
+        // A line that names neither is read too: its exercise loads with no demo, and a later run adds one.
         var clip = columns.ContainsKey(ClipColumn) ? NullIfEmpty(Cell(ClipColumn)) : null;
         var link = columns.ContainsKey(LinkColumn) ? NullIfEmpty(Cell(LinkColumn)) : null;
-        if (clip is null && link is null)
-        {
-            // A sheet of clips keeps its own words (CX10a); every move a trainee can pick has a demo.
-            problems.Add(columns.ContainsKey(LinkColumn) ? "It names no clip or link." : "It names no clip.");
-        }
 
         if (problems.Count > 0)
         {
