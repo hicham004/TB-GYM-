@@ -12363,6 +12363,16 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   shorter placeholder ("Search"), or one that wraps. Recommendation: "Search" in the picker, in the sweep (CX46c),
   which reads every open sheet at 200% text. To see it:
   `artifacts/trainee-plan/CX46b2a/stills/final/j6-12-picker-limit-200-3.png`.
+- **CX46b2b · The share card's kicker breaks inside its words at 200% text (seen, outside the row).** At 360 × 800
+  with 200% text, the completing finish's share card reads "PROG / RAM / COMPL / ETE" over four lines: the kicker
+  shares its line with the 2.5rem mark and may break anywhere (`overflow-wrap: anywhere`,
+  `features/share-cards/share-teaser.ts:180-187`), and "PROGRAM" no longer fits beside the mark. Every letter is
+  there and the shared picture is drawn apart (`share-card-paint.ts`); a record's "Heaviest weight" would likely break
+  the same way, not seen. CX22c keeps the share teaser as built, and the row changes no screen. Built: nothing. The
+  other way: the card's top row wraps (`flex-wrap: wrap` on `.top`), so a kicker too wide for its line takes the
+  line alone, the mark under it, and breaks between words only; at 100% nothing moves. Recommendation: that wrap, in
+  the sweep (CX46c), with `share-cards.e2e.ts` at 200% text. To see it:
+  `artifacts/trainee-plan/CX46b2b/stills/final/j7-16-roula-finish-200.png`.
 
 ## 4. Where each finding went
 
