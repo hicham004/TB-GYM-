@@ -12191,14 +12191,17 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   program with a training day and a rest day, and the sweep adds the three. Recommendation: the other way, in the next
   row that changes the demo. Since CX46a the demo holds a Pro rest day (Ghadi, Strength Base 1's week 2) and a Max
   training day (Mira, Strength Base 1 from Joelle, week 2's Day A due on the build day); a Max rest day it still does
-  not, and CX46c sweeps the two it holds.
+  not. Since CX46c the sweep reads the two it holds, each pinned: Ghadi's "Rest day" with "At the gym today anyway?"
+  and Mira's plate at START, with phase C's other eight people beside them.
 - **T24c1 · The program builder's drag test fails in the mocked suite.** `e2e/program-builder.e2e.ts`'s "the builder
   takes drags, keeps them as the coach's draft, and publishes it" fails in chromium and far-zone: after the drag, Lower
   A reads Back squat, Romanian deadlift, Goblet squat where the test expects Goblet squat before Romanian deadlift. This
   row changed nothing it reads (the mocked suite's other failures were fixed in their own commit). The builder is every
   coach's screen, outside a trainee row, so nothing was changed. Built: nothing. The other way: find whether the drag
   or the test's pointer path is wrong and fix that one. Recommendation: the other way, as a small fix row of its own
-  before the next row that touches the builder.
+  before the next row that touches the builder. CX46c's whole run on 12 Dec (3,693 passed, 3 failed) found it failing
+  the same way in chromium and far-zone, and again when rerun alone, so CX20b9's change to the file did not settle it;
+  the run's third failure, far-zone's charcoal dark theme test, passed when rerun alone.
 - **T24c1 · The profile's steps break their names inside a word at 200% text.** Seen in the sweep's still
   `artifacts/trainee-plan/T24c/stills/final/max-mira/my-profile/360-200-light.png`: at 360 × 800 with 200% text the
   five even columns of `intake-steps` (`.name`, `overflow-wrap: anywhere`) leave each step's name too little room, so
