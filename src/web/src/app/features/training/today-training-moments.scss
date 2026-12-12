@@ -54,6 +54,10 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+// The starter's end under the one line (CX22b): its own part, set off from the records below it.
+.finish-end {
+  margin-block: 0 1.5rem;
+}
 // What comes next (CX14d): a late session's line, then "Next: Saturday · Day B" with its day and session in bold.
 .finish-came-back,
 .finish-next {

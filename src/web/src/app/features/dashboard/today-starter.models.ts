@@ -115,7 +115,8 @@ export type CoachLineKind = 'starting' | 'sore' | 'week-one';
 /**
  * {Coach}'s line for the starter's day (CX14b item 4): while no session was ever finished, "Twice a week is enough to
  * start."; on the rest day after the first session ever, the soreness line; on the day week 1 is done, "Week 2 is the
- * same moves, a little heavier."; never for anything but the starter's kinds.
+ * same moves, a little heavier."; never for anything but the starter's kinds, and never once the starter is finished,
+ * when the end's own sentence speaks (CX22b), so a one-week starter never reads of a week 2.
  */
 export function coachLineOf(card: TrainingCard | null, today: string): CoachLineKind | null {
   if (card === null) return null;
@@ -123,6 +124,7 @@ export function coachLineOf(card: TrainingCard | null, today: string): CoachLine
     return null;
   }
   const starter: StarterDay = card.starter;
+  if (starter.finished) return null;
   if (card.kind === 'starter-done' && card.weekDone && starter.programWeek === 1) return 'week-one';
   if (starter.firstDoneOn === null) return 'starting';
   if (card.kind === 'starter-rest' && dayAfter(starter.firstDoneOn) === today) return 'sore';

@@ -12,6 +12,7 @@ import {
   Injector,
   LOCALE_ID,
   signal,
+  untracked,
   viewChild,
   type WritableSignal,
 } from '@angular/core';
@@ -58,6 +59,9 @@ import { FastingOffer } from '../fasting/fasting-offer';
 import { FirstRunVisit, HANDED_OVER } from '../first-run/first-run-visit';
 import { InstallCard } from '../install/install-card';
 import { OwnWorkoutApi } from '../training/own-workout-api';
+import { ProgramEndPart } from '../training/program-end';
+import { ProgramEndApi } from '../training/program-end-api';
+import type { ProgramEnd } from '../training/program-end.models';
 import type { StarterApi } from '../training/starter-api';
 import { ownRefusal, shownWorkoutName, startRefusalWords } from '../training/own-workout.models';
 import {
@@ -138,6 +142,7 @@ export const TODAY_ROUTINES = 3;
     FastingOffer,
     Icon,
     InstallCard,
+    ProgramEndPart,
     UiMenu,
     RouterLink,
     StatusLabel,
@@ -184,6 +189,8 @@ export class ClientToday {
   private readonly preload = inject(PLAYER_PRELOAD);
   /** TB Gym's coach's card (CX19c), whose first name labels {Coach}'s lines on the starter's card (CX14b, L87). */
   private readonly houseCoach = inject(HouseCoachStore);
+  /** The starter's end, read on the day it was finished (CX22b). */
+  private readonly endApi = inject(ProgramEndApi);
   /** Whether Today still hands a due trainee to the first run in this visit (CX13c). */
   private readonly firstRunVisit = inject(FirstRunVisit);
   /** "I'm fasting" (CX38a), kept on this phone: the day's lines and the ask below the card. */
@@ -445,11 +452,32 @@ export class ClientToday {
   /** {Coach}'s first name from CX19c's card settings; null while they are empty or could not be read. */
   protected readonly coachFirstName = computed(() => this.houseCoach.card()?.firstName ?? null);
   /**
+   * TB Gym's starter finished today (the trainee fix plan's CX22b, the lead's call L287): the card says it as the finish
+   * did, since the finish is gone after a reload. The starter as the day holds it; null on any other day or card.
+   */
+  protected readonly finishedStarter = computed(() => {
+    const card = this.card();
+    return card?.kind === 'starter-done' && card.starter.finished ? card.starter : null;
+  });
+  /** The finished starter's end as its read answered (CX22a's facts); null until read, and when it failed. */
+  protected readonly starterEnd = signal<ProgramEnd | null>(null);
+  /** The follow and day whose end was asked for, so a read again of the day asks once. */
+  private starterEndFor: string | null = null;
+  /** The end's read answered or failed: the day's card waits for it, so its words arrive with the card. */
+  private readonly starterEndSettled = signal(false);
+  private readonly starterEndReady = computed(
+    () => this.finishedStarter() === null || this.starterEndSettled(),
+  );
+  /** The day says something of {Coach}'s: one of the starter's three lines, or their sentence at its end (CX22b). */
+  private readonly coachAsked = computed(
+    () => this.coachLine() !== null || this.finishedStarter() !== null,
+  );
+  /**
    * {Coach}'s card has answered for a day that shows one of their lines, so the line and its label arrive together;
    * a day without a line never waits for it.
    */
   private readonly coachLineReady = computed(() => {
-    if (this.coachLine() === null) return true;
+    if (!this.coachAsked()) return true;
     const status = this.houseCoach.status();
     return status === 'named' || status === 'none' || status === 'failed';
   });
@@ -568,6 +596,8 @@ export class ClientToday {
       (!this.houseTrainee() || this.routinesSettled()) &&
       // {Coach}'s card on a day that shows one of their lines (CX14b), so its label never lands under the card.
       this.coachLineReady() &&
+      // The starter's end on the day it was finished (CX22b), so its words never push the card's foot down.
+      this.starterEndReady() &&
       // A trainee's bar (CX14b item 3), loaded as the week answered, so the week and the card still arrive together.
       (this.standing() === null || this.barDrawn()) &&
       (this.week() !== null || this.weekFailed()),
@@ -724,7 +754,17 @@ export class ClientToday {
     // {Coach}'s card is read once a day shows one of their lines (CX14b): the shared store keeps it per space and
     // session, and a failure leaves the line unlabelled.
     effect(() => {
-      if (this.coachLine() !== null) this.houseCoach.read().catch(() => undefined);
+      if (this.coachAsked()) this.houseCoach.read().catch(() => undefined);
+    });
+    // The starter's end is read once for the follow finished today (CX22b); a failure leaves the heading alone.
+    effect(() => {
+      const starter = this.finishedStarter();
+      const date = this.localDate();
+      if (starter === null || date === null) return;
+      const key = `${starter.followId}|${date}`;
+      if (key === this.starterEndFor) return;
+      this.starterEndFor = key;
+      untracked(() => void this.loadStarterEnd(starter.followId));
     });
     // The first draw (W9): the greeting rises at once, the week and the card once they are drawn,
     // the tiles once they are, each step once per visit and never on a re-read.
@@ -850,6 +890,21 @@ export class ClientToday {
   /** A routine's button reads its name; its accessible name says what it does, the name within it. */
   protected routineLabel(routine: RoutineCard): string {
     return $localize`Start ${routine.name}:name:`;
+  }
+
+  /** The end of the follow finished today (CX22b): its facts, or none when the read failed or Training is closed. */
+  private async loadStarterEnd(followId: string): Promise<void> {
+    return this.scope.run('starter-end', async (owner) => {
+      this.starterEndSettled.set(false);
+      try {
+        const end = await owner.wait(firstValueFrom(this.endApi.starterEnd(followId)));
+        this.starterEnd.set(end?.kind === 'Starter' ? end : null);
+      } catch {
+        if (owner.current) this.starterEnd.set(null);
+      } finally {
+        if (owner.current) this.starterEndSettled.set(true);
+      }
+    });
   }
 
   /** A house trainee's routines; a 404 says the house keeps them switched off, and any failure shows none. */
@@ -1343,6 +1398,9 @@ export class ClientToday {
 
   /** The bar is drawn afresh in another space, and nothing sent or refused there carries over. */
   private resetStarterChanges(): void {
+    this.starterEnd.set(null);
+    this.starterEndSettled.set(false);
+    this.starterEndFor = null;
     this.barDrawn.set(false);
     this.weekBusy.set(false);
     this.weekProblem.set(null);

@@ -34,6 +34,7 @@ import {
 } from '../src/testing/offer-fixtures';
 import { housePlansView, proPlusOffer } from '../src/testing/house-program-fixtures';
 import { keptOnThisPhone } from './health-check';
+import { starterEndView } from '../src/testing/program-end-fixtures';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -2575,6 +2576,194 @@ test('a rest day of a trainee’s program says a session of this week still here
   await page.screenshot({
     path: test.info().outputPath('cx14b-today-program-still-here-390.png'),
     fullPage: true,
+  });
+});
+
+// ---------- the trainee fix plan's CX22b: the day TB Gym's starter is finished (the lead's call L287) ----------
+
+test.describe('the day the starter is finished (CX22b)', () => {
+  const END_PATH = `/api/training/me/starter/${STARTER_FOLLOW}/end`;
+  /**
+   * The starter's last session, Day B of week 3, done today: the week and the starter with it, and the day read's week
+   * done today, as the server says it.
+   */
+  const finishedDay = () => ({
+    ...starterDay({
+      programWeek: 3,
+      doneToday: starterSession({ weekNumber: 3, letter: 'B', name: 'Day B' }),
+      weekDoneToday: true,
+      weekDoneCount: 2,
+      doneCount: 6,
+      firstDoneOn: '2026-09-03',
+      finished: true,
+    }),
+    week: { trainedToday: 1, trainedBeforeToday: true, weekDoneOn: TODAY },
+  });
+  /** The day before in the last week: Day A of week 3 done, Day B still to come. */
+  const dayBefore = () =>
+    starterDay({
+      programWeek: 3,
+      doneToday: starterSession({ weekNumber: 3 }),
+      weekDoneCount: 1,
+      doneCount: 5,
+      firstDoneOn: '2026-09-03',
+      next: starterSession({ weekNumber: 3, letter: 'B', name: 'Day B', day: '2026-09-22' }),
+    });
+  const lastWeek = (done: number) =>
+    starterStanding({
+      week: 3,
+      target: 2,
+      done,
+      doneOn: TODAY,
+      pairs: [
+        { letter: 'A', day: done === 2 ? '2026-09-17' : TODAY, done: true, moved: false },
+        { letter: 'B', day: done === 2 ? TODAY : '2026-09-22', done: done === 2, moved: false },
+      ],
+    });
+  /** Today on the day, with the end's read answered as given; returns its reads. */
+  async function openFinished(
+    page: Page,
+    width: number,
+    height: number,
+    end: (route: Route) => Promise<void> | void = (route) =>
+      json(route, 200, { isAllowed: true, accessReason: 'Granted', end: starterEndView() }),
+    coach: (route: Route) => Promise<void> | void = (route) => json(route, 200, RAMI_CARD),
+  ): Promise<string[]> {
+    const endReads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === END_PATH) endReads.push(request.url());
+    });
+    await openTraineeToday(page, width, height, {
+      day: finishedDay,
+      standing: () => lastWeek(2),
+      heading: 'Full Body Starter finished.',
+      extra: { [`GET ${END_PATH}`]: end, 'GET /api/house/coach': coach },
+    });
+    return endReads;
+  }
+  const part = (page: Page) => page.locator('section.today-card app-program-end');
+
+  test('at 390px the card says the starter is finished, a lift’s day 1 against today, {Coach}’s sentence and the program after it; axe clean, and the keyboard reaches “See Strength Base 1”', async ({
+    page,
+  }) => {
+    const endReads = await openFinished(page, 390, 844);
+
+    const card = page.locator('section.today-card');
+    await expect(card).toHaveClass(/today-card--hero/);
+    const heading = page.locator('#today-training-heading');
+    await expect(heading.locator('em')).toHaveText('finished.');
+    await expect(heading.locator('bdi')).toHaveAttribute('dir', 'auto');
+    await expect(part(page).locator('[data-end-line]')).toHaveText(
+      'Goblet squat: 8 kg × 10 on day 1, 14 kg × 10 today',
+    );
+    await expect(part(page).locator('[data-end-coach] blockquote')).toHaveText(
+      'Three weeks ago these moves were new. Now they’re yours.',
+    );
+    await expect(part(page).locator('[data-end-coach] figcaption')).toHaveText(
+      '— Rami, to everyone who finishes it',
+    );
+    const next = part(page).getByRole('link', { name: 'See Strength Base 1', exact: true });
+    await expect(next).toHaveAttribute('href', '/training/house-programs/listing-strength-base-1');
+    await expect(next).toHaveClass(/tb-button--outlined/);
+    // None of {Coach}'s three lines, and not the week's words: the end speaks for the day.
+    await expect(card.locator('[data-coach-line]')).toHaveCount(0);
+    await expect(card).not.toContainText(/Week 3 done|That’s the whole week/);
+    // Nothing counted, no streak, no percentage (R11).
+    await expect(card).not.toContainText(/streak|%|missed/i);
+    // The plate keeps the week's face on the day the week is done (CX14c) and the bar its line, as built.
+    await expect(page.locator('app-client-tabs app-today-plate a.plate')).toHaveAttribute(
+      'data-look',
+      'week',
+    );
+    await expect(page.locator('section.today-week--bar [data-week-line]')).toHaveText(
+      'Week 3 of Full Body Starter · 2 of 2 done',
+    );
+    expect(endReads).toHaveLength(1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx22b-today-finished-390.png'),
+      fullPage: true,
+    });
+    // By keyboard, from the top of the page to the program after it.
+    for (let step = 0; step < 30; step += 1) {
+      await page.keyboard.press('Tab');
+      if (await next.evaluate((link) => link === document.activeElement)) break;
+    }
+    await expect(next).toBeFocused();
+    await page.screenshot({
+      path: test.info().outputPath('cx22b-today-finished-keyboard-390.png'),
+      fullPage: true,
+    });
+  });
+
+  for (const look of ['dark', 'light'] as const) {
+    test(`at 360px with 200% text, ${look}, the line wraps whole inside the card and axe stays clean`, async ({
+      page,
+    }) => {
+      if (look === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+      await openFinished(page, 360, 780);
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+      const card = page.locator('section.today-card');
+      await expect(part(page).locator('[data-end-line]')).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      const box = (await card.boundingBox())!;
+      for (const inner of await card.locator('h2, p, figure, a').all()) {
+        const edge = await inner.boundingBox();
+        if (edge === null) continue;
+        expect(edge.x + edge.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      }
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx22b-today-finished-360-200-${look}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('with {Coach}’s card empty the sentence stands unlabelled', async ({ page }) => {
+    await openFinished(page, 390, 844, undefined, (route) => route.fulfill({ status: 204 }));
+
+    await expect(part(page).locator('[data-end-coach] blockquote')).toHaveText(
+      'Three weeks ago these moves were new. Now they’re yours.',
+    );
+    await expect(part(page).locator('[data-end-coach] figcaption')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test.describe('the end’s read failing', () => {
+    test.use({ allowedConsoleErrors: { patterns: [/status of 503 .*\/end$/] } });
+
+    test('leaves the heading standing alone', async ({ page }) => {
+      const endReads = await openFinished(page, 390, 844, (route) =>
+        route.fulfill({ status: 503, body: '' }),
+      );
+
+      expect(endReads).toHaveLength(1);
+      await expect(part(page)).toHaveCount(0);
+      await expect(page.locator('section.today-card [data-coach-line]')).toHaveCount(0);
+      await expectNoAxeViolations(page);
+    });
+  });
+
+  test('the day before, a session done in the last week reads as built and asks for no end', async ({
+    page,
+  }) => {
+    const endReads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === END_PATH) endReads.push(request.url());
+    });
+    await openTraineeToday(page, 390, 844, {
+      day: dayBefore,
+      standing: () => lastWeek(1),
+      heading: 'Day A done.',
+      extra: { 'GET /api/house/coach': (route: Route) => json(route, 200, RAMI_CARD) },
+    });
+
+    await expect(page.locator('section.today-card')).toContainText('Next: Tuesday · Day B');
+    await expect(page.locator('app-program-end')).toHaveCount(0);
+    expect(endReads).toEqual([]);
   });
 });
 

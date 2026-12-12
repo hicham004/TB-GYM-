@@ -116,6 +116,10 @@ import {
   playFinishMoment,
 } from './finish-moment';
 import { FinishDays } from './finish-days';
+import { HouseCoachStore } from '../../core/house/house-coach.store';
+import { DRAWN_TOGETHER_PATIENCE_MS } from '../../ui/drawn-together';
+import { ProgramEndPart } from './program-end';
+import { mapProgramEnd, type ProgramEnd } from './program-end.models';
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
 import { RestClock } from './rest-clock';
@@ -267,6 +271,7 @@ const NOT_READ: DayRead = { read: false, failed: false };
     FinishQuestion,
     FinishRoutine,
     PoolPicker,
+    ProgramEndPart,
     FormsModule,
     DatePipe,
     DecimalPipe,
@@ -559,6 +564,14 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly cameBack = computed(
     () => this.plainWords() && this.finishSummary()?.cameBack === true,
   );
+  /**
+   * The starter's end at the finish of its last session (TRN-050, the trainee fix plan's CX22b), in TB Gym's own space:
+   * "{program} finished." in the day's place, and the end's part under the one line. A house program's end is CX22c's;
+   * a coach's client's finish carries none.
+   */
+  protected readonly finishedStarter = computed(() => this.starterEndOf(this.finishSummary()));
+  /** {Coach}'s first name for the end's sentence, read with the finish that ends the starter; null unlabels it. */
+  protected readonly endCoach = signal<string | null>(null);
   /** How the summary writes its time and its volume, so the count ends on the page's own strings (W4). */
   private readonly finishFormats: FinishFormats = {
     time: (seconds) => this.clockLabel(seconds),
@@ -3167,6 +3180,12 @@ export class TodayTraining implements HoldsUnsavedWork {
           if (!this.ownsContext(generation)) {
             return;
           }
+          // The starter's end says {Coach}'s sentence: their card is read as the end arrives, as Today reads it, so the
+          // label lands with the summary (CX22b); a read that fails or outlasts the page's patience leaves it unlabelled.
+          const coach = this.starterEndOf(response.finishSummary)
+            ? await owner.wait(this.endCoachName())
+            : null;
+          if (!this.ownsContext(generation)) return;
           this.day.update((day) =>
             day
               ? {
@@ -3194,6 +3213,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           this.finishedWorkout.set(
             isOwnWorkout(shown) ? { ...shown, name: name ?? shown.name } : null,
           );
+          this.endCoach.set(coach);
           this.finishSummary.set(response.finishSummary ?? null);
           this.rests.stop();
           this.releaseScreen();
@@ -3246,6 +3266,37 @@ export class TodayTraining implements HoldsUnsavedWork {
       return true;
     }
     return false;
+  }
+
+  /** The starter's end a finish carries (CX22b), in TB Gym's own space alone; null for any other finish. */
+  private starterEndOf(summary: WorkoutFinishSummaryView | null | undefined): ProgramEnd | null {
+    if (!this.plainWords()) return null;
+    const end = mapProgramEnd(summary?.programEnd);
+    return end?.kind === 'Starter' ? end : null;
+  }
+
+  /**
+   * {Coach}'s first name from the coach card (CX19c), for the starter's end (CX22b): the store shared with Today, asked
+   * for only here, so a coach's client's player never builds it. Null when the card names nobody, when the read fails,
+   * and when it outlasts the page's patience, as Today's card stops waiting for a part still out.
+   */
+  private async endCoachName(): Promise<string | null> {
+    const read = this.injector
+      .get(HouseCoachStore)
+      .read()
+      .then(
+        (card) => card?.firstName ?? null,
+        () => null,
+      );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const patience = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), DRAWN_TOGETHER_PATIENCE_MS);
+    });
+    try {
+      return await Promise.race([read, patience]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -3727,6 +3778,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.notesOpen.set(new Set());
     this.forgetSlowSaves();
     this.finishSummary.set(null);
+    this.endCoach.set(null);
     this.finishedWorkoutName.set('');
     this.finishedOwn.set(false);
     this.finishedWorkout.set(null);
@@ -3933,6 +3985,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.setErrors.set({});
     this.editingSetIds.set(new Set());
     this.finishSummary.set(null);
+    this.endCoach.set(null);
     this.finishedWorkoutName.set('');
     this.finishedOwn.set(false);
     this.finishedWorkout.set(null);

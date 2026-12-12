@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { finishedProfile } from '../src/testing/intake-fixtures';
+import { endLine, starterEndView } from '../src/testing/program-end-fixtures';
 import { mostRepsRecord, personalRecord, programSummary } from '../src/testing/share-card-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import {
@@ -108,7 +109,13 @@ async function finishWorkout(
   page: Page,
   width: number,
   height: number,
-  options: { records?: unknown[]; trainee?: boolean; program?: boolean } = {},
+  options: {
+    records?: unknown[];
+    trainee?: boolean;
+    program?: boolean;
+    /** The program's end the finish carries (CX22a's `programEnd`); none unless a test says so. */
+    end?: unknown;
+  } = {},
 ) {
   await page.setViewportSize({ width, height });
   await mockSession(page, {
@@ -155,6 +162,7 @@ async function finishWorkout(
             personalRecords: options.records ?? [personalRecord()],
             startingLines: [],
             finishedProgram: options.program === false ? null : programSummary(),
+            ...(options.end ? { programEnd: options.end } : {}),
           },
         }),
     },
@@ -162,7 +170,9 @@ async function finishWorkout(
   await page.goto('/training/today');
   await page.getByRole('button', { name: 'Finish workout' }).click();
   await page.getByRole('button', { name: 'Confirm finish' }).click();
-  await expect(page.getByRole('heading', { name: /Workout done/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: options.end ? /finished\./ : /Workout done/ }),
+  ).toBeVisible();
   await waitForFonts(page);
 }
 
@@ -317,6 +327,52 @@ test('a trainee on Free shares a PR without its number, and the heaviest weight 
   );
   await axe(page);
   await page.screenshot({ path: 'test-results/t12b-share-free-390.png' });
+});
+
+test('the starter’s last finish offers no program card, and a record’s card still opens (CX22b, M9)', async ({
+  page,
+}) => {
+  await finishWorkout(page, 390, 844, {
+    trainee: true,
+    program: false,
+    records: [personalRecord({ estimatedMax: null })],
+    end: starterEndView({
+      today: '2026-10-05',
+      firstWorkoutOn: '2026-09-17',
+      lastWorkoutOn: '2026-10-05',
+      lines: [
+        endLine({
+          first: { on: '2026-09-17', repetitions: 10, load: 8 },
+          last: { on: '2026-10-05', repetitions: 10, load: 14 },
+        }),
+      ],
+    }),
+  });
+
+  const summary = page.getByRole('region', { name: 'Workout summary' });
+  await expect(summary.getByRole('heading', { level: 2 })).toHaveText(
+    'Full Body Starter finished.',
+  );
+  await expect(summary.locator('app-program-end [data-end-line]')).toHaveText(
+    'Goblet squat: 8 kg × 10 on day 1, 14 kg × 10 today',
+  );
+  // The starter has no card of its own (M9): the teaser offers the record alone.
+  const teaser = page.locator('app-share-teaser');
+  await expect(teaser.locator('.kicker')).toHaveText('New PR');
+  await expect(teaser).not.toContainText('Program complete');
+  await expect(page.getByRole('button', { name: /Share your (progress|program)/ })).toHaveCount(0);
+  await page.waitForTimeout(1400);
+  await axe(page);
+
+  await page.getByRole('button', { name: 'Share your record' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share your record' });
+  await expect(sheet.locator('.preview img')).toHaveAttribute(
+    'alt',
+    'New PR. Barbell bench press, 62.5 kg × 6. Maya · trains with TB Gym',
+  );
+  await expect(sheet.getByRole('radio')).toHaveCount(0);
+  await axe(page);
+  await page.screenshot({ path: test.info().outputPath('cx22b-share-starter-end-390.png') });
 });
 
 test('a wide screen saves the record’s picture under its own name', async ({ page }) => {

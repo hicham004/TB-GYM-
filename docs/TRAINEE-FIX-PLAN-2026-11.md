@@ -10098,8 +10098,7 @@ Phase B's specs leave these out (registered on 4 December 2026):
 - **CX14b · "Start a workout of your own" under a running program's hero (the coachless review's L21):** CX20's.
   Built by CX20b6 (2026-12-11, TRN-045): on Training's foot and Today's program card.
 - **CX14d · a memory line in Today's ask slot:** the coachless plan names it with no words.
-- **CX14d · the calendar line and the install moment after the first finish (CX29), and the starter's last finish,
-  "Full Body Starter finished." (CX22).**
+- **CX14d · the calendar line and the install moment after the first finish (CX29).**
 - **CX42b** · renaming a finished workout from the logbook, and sharing a record from the logbook or a past workout's
   page (the coachless review's L33 parts); for CX37 or a later row.
 - **CX42c** · a lift's line over time, and "and N more" past the twelve exercises the records list names (the

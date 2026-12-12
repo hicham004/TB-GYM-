@@ -595,7 +595,24 @@
               }
             }
             @case ('starter-done') {
-              @if (current.weekDone) {
+              @if (current.starter.finished) {
+                <!-- The starter finished today (CX22b, L287): said as its last finish said it, since the finish is gone
+                     after a reload, with the end's part once its read answered; none of {Coach}'s three lines. The space
+                     sits inside the em. -->
+                <h2
+                  id="today-training-heading"
+                  #trainingHeading
+                  tabindex="-1"
+                  data-starter-finished
+                  i18n
+                >
+                  <bdi dir="auto">{{ current.starter.programName }}</bdi
+                  ><em class="starter-win"> finished.</em>
+                </h2>
+                @if (starterEnd(); as end) {
+                  <app-program-end [end]="end" [coach]="coachFirstName()" [today]="localDate()" />
+                }
+              } @else if (current.weekDone) {
                 <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
                   Week {{ current.starter.programWeek }} <em class="starter-win">done.</em>
                 </h2>

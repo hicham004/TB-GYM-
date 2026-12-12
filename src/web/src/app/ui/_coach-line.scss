@@ -1,0 +1,31 @@
+// {Coach}'s line (the trainee fix plan's CX14b, L87), drawn alike on Today's starter card and at the starter's end
+// (CX22b): serif italic at the body's size, the label under it in the body face, muted. Today's stylesheet and the end's
+// part both use this partial, so the line looks one way in both places. Mode tokens only.
+
+.coach-line {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.coach-line blockquote,
+.coach-line .coach-quote {
+  margin: 0;
+}
+
+// Its class keeps it out of Today's plain-paragraph rule (secondary and compact), so it reads in the card's own ink:
+// the text colour, and on the hero `--tb-on-brand`.
+.coach-line .coach-quote {
+  font-family: var(--tb-font-serif);
+  font-size: 1rem;
+  font-style: italic;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.coach-line figcaption {
+  color: var(--color-text-secondary);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  overflow-wrap: anywhere;
+}

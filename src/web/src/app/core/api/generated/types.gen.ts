@@ -3114,6 +3114,12 @@ export type HouseProgramFinishedView = {
   endDateExclusive: string;
 };
 
+export type HouseProgramLastRunView = {
+  programId: string;
+  startDate: string;
+  lastWorkoutOn: string;
+};
+
 export type HouseProgramLaterWeeksAnswer = 'SameLifts' | 'SameLiftsHeavier' | 'Changes';
 
 export type HouseProgramLevel = 'NewToTheGym' | 'UsedABarbell';
@@ -3160,6 +3166,7 @@ export type HouseProgramMaxView = {
   value: null | number | string;
   from: null | HouseProgramMaxSource;
   on: null | string;
+  lastRunValue?: null | number | string;
 };
 
 export type HouseProgramPageSessionView = {
@@ -3282,6 +3289,7 @@ export type HouseProgramView = {
   firstWeekDays: Array<string>;
   followsOwnDays: boolean;
   daysNeeded: number | string;
+  lastRun?: null | HouseProgramLastRunView;
 };
 
 export type HouseSessionExerciseView = {
@@ -4676,6 +4684,54 @@ export type ProgramEditWeekRequest = {
   label: null | string;
   isPublished: boolean;
   sessions: Array<ProgramEditSessionRequest>;
+};
+
+export type ProgramEndKind = 'Program' | 'Starter';
+
+export type ProgramEndLinkView = {
+  listingId: string;
+  name: string;
+};
+
+export type ProgramEndResult = {
+  isAllowed: boolean;
+  accessReason: string;
+  end: null | ProgramEndView;
+};
+
+export type ProgramEndView = {
+  kind: ProgramEndKind;
+  id: string;
+  name: string;
+  today: string;
+  weekCount: number | string;
+  sessionCount: number | string;
+  doneCount: number | string;
+  firstWorkoutOn: null | string;
+  lastWorkoutOn: null | string;
+  weeksTaken: null | number | string;
+  lines: Array<ProgramProgressLineView>;
+  again: null | ProgramEndLinkView;
+  next: null | ProgramEndLinkView;
+  progressRuleKey: string;
+  progressRuleVersion: number | string;
+};
+
+export type ProgramProgressLineView = {
+  exerciseId: string;
+  exerciseName: string;
+  unit: null | TrainingLoadUnit;
+  first: ProgramProgressMarkView;
+  last: ProgramProgressMarkView;
+  best: null | ProgramProgressMarkView;
+  stronger: boolean;
+  headline: boolean;
+};
+
+export type ProgramProgressMarkView = {
+  on: string;
+  repetitions: number | string;
+  load: null | number | string;
 };
 
 export type ProgramTemplatePage = {
@@ -6258,6 +6314,7 @@ export type WorkoutFinishSummaryView = {
   starterLetter?: null | string;
   next?: null | WorkoutFinishNextView;
   cameBack?: null | boolean;
+  programEnd?: null | ProgramEndView;
 };
 
 export type WorkoutNoteAuthorRole = 'Coach' | 'Client';
@@ -12150,6 +12207,56 @@ export type GetMyProgramSummaryResponses = {
 
 export type GetMyProgramSummaryResponse =
   GetMyProgramSummaryResponses[keyof GetMyProgramSummaryResponses];
+
+export type GetMyProgramEndData = {
+  body?: never;
+  path: {
+    programId: string;
+  };
+  query?: never;
+  url: '/api/training/me/programs/{programId}/end';
+};
+
+export type GetMyProgramEndErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetMyProgramEndResponses = {
+  /**
+   * OK
+   */
+  200: ProgramEndResult;
+};
+
+export type GetMyProgramEndResponse = GetMyProgramEndResponses[keyof GetMyProgramEndResponses];
+
+export type GetMyStarterEndData = {
+  body?: never;
+  path: {
+    followId: string;
+  };
+  query?: never;
+  url: '/api/training/me/starter/{followId}/end';
+};
+
+export type GetMyStarterEndErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetMyStarterEndResponses = {
+  /**
+   * OK
+   */
+  200: ProgramEndResult;
+};
+
+export type GetMyStarterEndResponse = GetMyStarterEndResponses[keyof GetMyStarterEndResponses];
 
 export type StartMyWorkoutData = {
   body?: never;

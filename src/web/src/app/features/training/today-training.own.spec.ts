@@ -65,7 +65,10 @@ import {
   routinesView,
   routineView,
 } from '../../../testing/own-workout-fixtures';
+import { endLine, starterEndView } from '../../../testing/program-end-fixtures';
+import { personalRecord } from '../../../testing/share-card-fixtures';
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
+import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { ShareCardMaker } from '../share-cards/share-card-maker';
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans } from '../account/house-plans.models';
@@ -5356,5 +5359,180 @@ describe('TodayTraining, the finish says what comes next (the trainee fix plan�
       document.body.replaceChildren();
       TestBed.resetTestingModule();
     }
+  });
+});
+
+describe('TodayTraining, the starter’s last finish (the trainee fix plan’s CX22b)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** The starter's end as the last session's finish carries it, on the player's day (Fri 13 Nov 2026). */
+  const end = () =>
+    starterEndView({
+      today: '2026-11-13',
+      firstWorkoutOn: '2026-10-29',
+      lastWorkoutOn: '2026-11-13',
+      weeksTaken: 3,
+      lines: [
+        endLine({
+          first: { on: '2026-10-29', repetitions: 10, load: 8 },
+          last: { on: '2026-11-13', repetitions: 10, load: 14 },
+        }),
+      ],
+    });
+
+  /** The coach card's store, shared with Today: Joelle, unless the test says the read fails. */
+  function coachCard(answer: 'Joelle' | 'fails' = 'Joelle') {
+    const fake = {
+      read: vi.fn(() =>
+        answer === 'fails'
+          ? Promise.reject(new HttpErrorResponse({ status: 500 }))
+          : Promise.resolve({ firstName: answer, lineOne: null, lineTwo: null }),
+      ),
+    };
+    return { fake, provider: { provide: HouseCoachStore, useValue: fake } };
+  }
+
+  /** A coach's workout of the starter finished: its letter, what comes next and the end, as the server answers. */
+  function finishing(summary: Record<string, unknown>, providers: Provider[] = []) {
+    return render({
+      today: { ...ownDay(coachWorkoutView()), starter: {} as never },
+      api: {
+        getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, answers: noDays }))),
+        completeMyWorkout: vi.fn(() =>
+          of({
+            ...finished(),
+            id: COACH_WORKOUT_ID,
+            version: 4,
+            finishSummary: {
+              ...finished().finishSummary!,
+              durationSeconds: 2050,
+              completedSetCount: 8,
+              ...summary,
+            },
+          }),
+        ),
+      },
+      providers,
+    });
+  }
+
+  async function finishIt(fixture: Awaited<ReturnType<typeof render>>['fixture']) {
+    const host = fixture.nativeElement as HTMLElement;
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+    await settle(fixture);
+    return query<HTMLElement>(host, '.finish-summary');
+  }
+
+  it('says the starter is finished, with a lift’s first numbers against today’s, {Coach}’s sentence and the program after it, and no program card', async () => {
+    const coach = coachCard();
+    const { fixture, host } = await finishing(
+      {
+        starterLetter: 'B',
+        next: null,
+        cameBack: false,
+        personalRecords: [personalRecord()],
+        programEnd: end(),
+      },
+      [coach.provider],
+    );
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    const heading = query<HTMLElement>(summary, 'h2');
+    expect(textOf(heading)).toBe('Full Body Starter finished.');
+    expect(textOf(query(heading, 'em'))).toBe('finished.');
+    expect(query(heading, 'bdi').getAttribute('dir')).toBe('auto');
+    expect(document.activeElement).toBe(heading);
+    expect(summary.querySelector('[data-finish-day]')).toBeNull();
+    // The part comes right under the one line, and the records and the way back stay as built.
+    const part = query<HTMLElement>(summary, 'app-program-end');
+    expect(part.previousElementSibling?.matches('.finish-line')).toBe(true);
+    expect(textOf(query(part, '[data-end-line]'))).toBe(
+      'Goblet squat: 8 kg × 10 on day 1, 14 kg × 10 today',
+    );
+    expect(textOf(query(part, '[data-end-coach] blockquote'))).toBe(
+      'Three weeks ago these moves were new. Now they’re yours.',
+    );
+    expect(textOf(query(part, '[data-end-coach] figcaption'))).toBe(
+      '— Joelle, to everyone who finishes it',
+    );
+    expect(query(part, 'a[data-end-next]').getAttribute('href')).toBe(
+      '/training/house-programs/listing-strength-base-1',
+    );
+    expect(coach.fake.read).toHaveBeenCalledTimes(1);
+    // The server gives no next session after the last: no "Next:" line.
+    expect(summary.querySelector('[data-finish-next]')).toBeNull();
+    expect(textOf(query(summary, 'h3'))).toBe('New records');
+    // A record's card still shows, as on any finish; nothing offers a program's card for the starter (M9).
+    const teaser = query<HTMLElement>(summary, 'app-share-teaser');
+    expect(textOf(teaser)).not.toMatch(/Program complete|Share your program/);
+    expect(button(teaser, 'Share your record').disabled).toBe(false);
+    expect(query(summary, '.finish-home').getAttribute('href')).toBe('/');
+  });
+
+  it('leaves {Coach}’s sentence unlabelled when their card could not be read', async () => {
+    const coach = coachCard('fails');
+    const { fixture, host } = await finishing(
+      { starterLetter: 'B', next: null, programEnd: end() },
+      [coach.provider],
+    );
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    expect(textOf(query(summary, 'h2'))).toBe('Full Body Starter finished.');
+    expect(textOf(query(summary, '[data-end-coach] blockquote'))).toBe(
+      'Three weeks ago these moves were new. Now they’re yours.',
+    );
+    expect(summary.querySelector('[data-end-coach] figcaption')).toBeNull();
+  });
+
+  it('keeps “Day A done.” and what comes next on the finish before the last, and reads no coach card', async () => {
+    const coach = coachCard();
+    const { fixture, host } = await finishing(
+      {
+        starterLetter: 'A',
+        next: { date: '2026-11-14', name: 'Full Body Starter', letter: 'B' },
+        programEnd: null,
+      },
+      [coach.provider],
+    );
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    expect(textOf(query(summary, 'h2'))).toBe('Day A done.');
+    expect(textOf(query(summary, '[data-finish-next]'))).toBe('Next: Saturday · Day B');
+    expect(summary.querySelector('app-program-end')).toBeNull();
+    expect(coach.fake.read).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing in a coach’s space, whatever the summary holds', async () => {
+    const coach = coachCard();
+    const { fixture, host } = await finishing({ starterLetter: 'B', programEnd: end() }, [
+      coach.provider,
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId: signal<string | null>('atlas'),
+          selectedMembership: signal<TenantMembership | undefined>({ ...HOUSE, isHouse: false }),
+        },
+      },
+    ]);
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    expect(textOf(query(summary, 'h2'))).toBe('Workout done.');
+    expect(summary.querySelector('app-program-end')).toBeNull();
+    expect(coach.fake.read).not.toHaveBeenCalled();
   });
 });

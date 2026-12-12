@@ -23,6 +23,8 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { WorkspaceBrandStore } from '../../core/theme/workspace-brand.store';
 import { OwnWorkoutApi } from '../training/own-workout-api';
+import { ProgramEndApi } from '../training/program-end-api';
+import { mapProgramEnd, type ProgramEnd } from '../training/program-end.models';
 import { StarterApi } from '../training/starter-api';
 import type { UpcomingTraining } from '../training/training-read.models';
 import type { RenewalStatus } from './renewal.models';
@@ -59,6 +61,7 @@ import {
   stallOfferView,
 } from '../../../testing/client-day-fixtures';
 import { housePlansView } from '../../../testing/house-program-fixtures';
+import { starterEndView } from '../../../testing/program-end-fixtures';
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans } from '../account/house-plans.models';
 import type { HousePlansView } from '../../core/api/generated';
@@ -4475,6 +4478,130 @@ describe('ClientToday: TB Gym’s starter on Today, and a program’s session st
     const plain = await render({ day: day(), upcoming: upcoming() });
     expect(plain.read()).toContain('Nothing left to do today.');
     expect(plain.read()).toContain('View training');
+  });
+});
+
+describe('ClientToday: TB Gym’s starter finished today (the trainee fix plan’s CX22b, the lead’s call L287)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const RAMI: HouseCoachCardView = { firstName: 'Rami', lineOne: null, lineTwo: null };
+  const card = (host: HTMLElement) => host.querySelector<HTMLElement>('section.today-card')!;
+  const heading = (host: HTMLElement) => card(host).querySelector<HTMLElement>('h2')!;
+  /** The starter's last session, Day B of week 3, finished today (Sun 20 Sep): the week and the starter are done. */
+  const finishedToday = () =>
+    starterDayRead({
+      programWeek: 3,
+      doneToday: starterSession({ weekNumber: 3, letter: 'B', name: 'Day B' }),
+      weekDoneToday: true,
+      weekDoneCount: 2,
+      doneCount: 6,
+      sessionCount: 6,
+      firstDoneOn: '2026-09-03',
+      finished: true,
+      next: null,
+    });
+  /** The end's read faked: the starter's end, unless the test gives another answer. */
+  const endApi = (answer: () => ReturnType<ProgramEndApi['starterEnd']>) => ({
+    starterEnd: vi.fn(answer),
+  });
+  const starterOf = (
+    read: ClientTrainingDayResult,
+    api: ReturnType<typeof endApi>,
+    houseCoach: HouseCoachCardView | null | 'fail' = RAMI,
+  ) =>
+    render({
+      ...trainee({ getMyTrainingWeek: vi.fn(() => of(trainingWeek())) }),
+      houseCoach,
+      day: read,
+      upcoming: starterUpcoming(),
+      providers: [{ provide: ProgramEndApi, useValue: api }],
+    });
+  const theEnd = (): ProgramEnd => mapProgramEnd(starterEndView())!;
+
+  it('says the starter is finished, with a lift’s first numbers against today’s, {Coach}’s sentence and the program after it', async () => {
+    const api = endApi(() => of(theEnd()));
+    const { host, coachRead } = await starterOf(finishedToday(), api);
+
+    expect(card(host).classList).toContain('today-card--hero');
+    expect(textOf(heading(host))).toBe('Full Body Starter finished.');
+    expect(textOf(heading(host).querySelector('em'))).toBe('finished.');
+    expect(heading(host).querySelector('bdi')!.getAttribute('dir')).toBe('auto');
+    expect(api.starterEnd).toHaveBeenCalledOnce();
+    expect(api.starterEnd).toHaveBeenCalledWith('follow-1');
+    const part = card(host).querySelector<HTMLElement>('app-program-end')!;
+    expect(textOf(part.querySelector('[data-end-line]'))).toBe(
+      'Goblet squat: 8 kg × 10 on day 1, 14 kg × 10 today',
+    );
+    expect(textOf(part.querySelector('[data-end-coach] blockquote'))).toBe(
+      'Three weeks ago these moves were new. Now they’re yours.',
+    );
+    expect(textOf(part.querySelector('[data-end-coach] figcaption'))).toBe(
+      '— Rami, to everyone who finishes it',
+    );
+    expect(part.querySelector('a[data-end-next]')!.getAttribute('href')).toBe(
+      '/training/house-programs/listing-strength-base-1',
+    );
+    expect(coachRead).toHaveBeenCalledTimes(1);
+    // None of {Coach}'s three lines, and not the week's words: the end speaks for the day.
+    expect(host.querySelector('[data-coach-line]')).toBeNull();
+    expect(textOf(card(host))).not.toMatch(/Week 3 done|That’s the whole week|Week 2 is/);
+    // The plate keeps the day's tick, as on any day a starter session was done.
+    expect(TestBed.inject(ClientDayStore).day()).toMatchObject({ kind: 'starter-done' });
+  });
+
+  it('holds the card until the end’s read answers, so its words arrive with it', async () => {
+    const answer = new Subject<ProgramEnd | null>();
+    const api = endApi(() => answer);
+    const { fixture, host } = await starterOf(finishedToday(), api);
+
+    expect(host.querySelector('#today-training-heading')).toBeNull();
+
+    answer.next(theEnd());
+    answer.complete();
+    await settle(fixture);
+
+    expect(textOf(heading(host))).toBe('Full Body Starter finished.');
+    expect(card(host).querySelector('app-program-end [data-end-line]')).not.toBeNull();
+  });
+
+  it('keeps the heading alone when the read fails, and the sentence unlabelled when {Coach}’s card does', async () => {
+    const failed = await starterOf(
+      finishedToday(),
+      endApi(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+    );
+    expect(textOf(heading(failed.host))).toBe('Full Body Starter finished.');
+    expect(card(failed.host).querySelector('app-program-end')).toBeNull();
+    expect(failed.host.querySelector('[data-coach-line]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const unlabelled = await starterOf(
+      finishedToday(),
+      endApi(() => of(theEnd())),
+      'fail',
+    );
+    expect(
+      textOf(unlabelled.host.querySelector('app-program-end [data-end-coach] blockquote')),
+    ).toBe('Three weeks ago these moves were new. Now they’re yours.');
+    expect(unlabelled.host.querySelector('app-program-end figcaption')).toBeNull();
+  });
+
+  it('reads no end on a week done that does not finish the starter, which keeps its words', async () => {
+    const api = endApi(() => of(theEnd()));
+    const { host } = await starterOf(
+      starterDayRead({
+        doneToday: starterSession({ sessionId: 'starter-b', letter: 'B', name: 'Day B' }),
+        weekDoneToday: true,
+        weekDoneCount: 2,
+        doneCount: 2,
+        firstDoneOn: '2026-09-17',
+        next: starterSession({ weekNumber: 2, day: '2026-09-21' }),
+      }),
+      api,
+    );
+
+    expect(textOf(heading(host))).toBe('Week 1 done.');
+    expect(api.starterEnd).not.toHaveBeenCalled();
+    expect(host.querySelector('app-program-end')).toBeNull();
   });
 });
 

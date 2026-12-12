@@ -46,6 +46,7 @@ import { answerHealthCheck, healthSheet, houseWorkspace } from './health-check';
 import { expect, json, mockSession, SIGNED_IN_USER, test, waitForFonts } from './support';
 import { docsPicture } from './docs-pictures';
 import { trainingWeek } from './client-day-fixtures';
+import { endLine, starterEndView } from '../src/testing/program-end-fixtures';
 
 const membership = {
   tenantId: '00000000-0000-4000-8000-000000000003',
@@ -1905,8 +1906,11 @@ function ownServer(
     own?: readonly PoolExerciseView[];
     /** The lines the finish says the workout started (CX04); none unless a test says so. */
     startingLines?: readonly WorkoutStartingLineView[];
-    /** What the finish says comes next (CX14a's letter, next and came back); nothing unless a test says so. */
-    finish?: Pick<WorkoutFinishSummaryView, 'starterLetter' | 'next' | 'cameBack'>;
+    /**
+     * What the finish says comes next (CX14a's letter, next and came back) and the program it ends (CX22a); nothing
+     * unless a test says so.
+     */
+    finish?: Pick<WorkoutFinishSummaryView, 'starterLetter' | 'next' | 'cameBack' | 'programEnd'>;
   } = {},
 ) {
   const pool = options.pool ?? POOL;
@@ -3796,6 +3800,146 @@ test.describe('The finish says what comes next (the trainee fix plan’s CX14d)'
       });
     });
   }
+});
+
+// The trainee fix plan's CX22b: the finish of the starter's last session says the starter is finished, a lift's day 1
+// against today, {Coach}'s sentence to everyone who finishes it and the program after it; no card of its own (M9).
+test.describe('The starter’s last finish (the trainee fix plan’s CX22b)', () => {
+  /** Day B of week 3, the starter's last session, started from its page with both sets logged (CX11b2). */
+  const lastSession = (): OwnWorkoutView => ({
+    ...ownWorkout(
+      [ownExercise(POOL[0], 1, [ownSet('goblet', 1, true), ownSet('goblet', 2, true)])],
+      3,
+    ),
+    name: 'Day B',
+    source: coachSourceView(),
+  });
+  /** The end the finish carries on Wed 30 Sep, the page's day: three house weeks from Thu 17 Sep. */
+  const theEnd = () =>
+    starterEndView({
+      today: '2026-09-30',
+      firstWorkoutOn: '2026-09-17',
+      lastWorkoutOn: '2026-09-30',
+      lines: [
+        endLine({
+          exerciseId: 'goblet',
+          first: { on: '2026-09-17', repetitions: 10, load: 8 },
+          last: { on: '2026-09-30', repetitions: 10, load: 12 },
+        }),
+      ],
+    });
+  const summary = (page: Page) => page.getByRole('region', { name: 'Workout summary' });
+  const endParts =
+    '.finish-summary h2, .finish-summary .finish-line, app-program-end p, app-program-end figure, app-program-end figcaption, app-program-end a, .finish-home';
+  /** The player on Wed 30 Sep with the last session logged, its finish ending the starter; returns the card's reads. */
+  async function openLast(
+    page: Page,
+    width: number,
+    height: number,
+    coach: (route: Route) => Promise<void> | void = (route) =>
+      json(route, 200, { firstName: 'Joelle', lineOne: null, lineTwo: null }),
+  ): Promise<string[]> {
+    const coachReads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/house/coach') coachReads.push(request.url());
+    });
+    await page.setViewportSize({ width, height });
+    const server = ownServer(lastSession(), {
+      finish: { starterLetter: 'B', next: null, cameBack: false, programEnd: theEnd() },
+    });
+    await traineeSession(page, { ...server.handlers, 'GET /api/house/coach': coach });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto(`/training/today?sessionId=${OWN}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+    return coachReads;
+  }
+  async function finish(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    await page.getByRole('button', { name: 'Confirm finish' }).click();
+    await expect(summary(page).getByRole('heading', { level: 2 })).toBeFocused();
+  }
+
+  for (const [width, height, look] of [
+    [390, 844, 'light'],
+    [390, 844, 'dark'],
+    [360, 780, '200%'],
+  ] as const) {
+    test(`at ${width}px, ${look}, the last finish reads “Full Body Starter finished.”, the lift’s day 1 against today, Joelle’s sentence and “See Strength Base 1”, axe clean`, async ({
+      page,
+    }) => {
+      if (look === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+      const coachReads = await openLast(page, width, height);
+      if (look === '200%')
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+      await finish(page);
+
+      const done = summary(page);
+      const heading = done.getByRole('heading', { level: 2 });
+      await expect(heading).toHaveText('Full Body Starter finished.');
+      await expect(heading.locator('em')).toHaveText('finished.');
+      await expect(heading.locator('bdi')).toHaveAttribute('dir', 'auto');
+      const end = done.locator('app-program-end');
+      await expect(end.locator('[data-end-line]')).toHaveText(
+        'Goblet squat: 8 kg × 10 on day 1, 12 kg × 10 today',
+      );
+      await expect(end.locator('[data-end-coach] blockquote')).toHaveText(
+        'Three weeks ago these moves were new. Now they’re yours.',
+      );
+      await expect(end.locator('[data-end-coach] figcaption')).toHaveText(
+        '— Joelle, to everyone who finishes it',
+      );
+      const next = end.getByRole('link', { name: 'See Strength Base 1', exact: true });
+      await expect(next).toHaveAttribute(
+        'href',
+        '/training/house-programs/listing-strength-base-1',
+      );
+      // The end sits right under the one line, and says nothing of what comes next itself.
+      const line = (await done.locator('.finish-line').boundingBox())!;
+      const part = (await end.boundingBox())!;
+      expect(part.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+      await expect(done.locator('[data-finish-next]')).toHaveCount(0);
+      // No card of its own (M9), and nothing counted up.
+      await expect(page.locator('app-share-teaser')).toHaveCount(0);
+      await expect(done).not.toContainText(/streak|%|Program complete/);
+      expect(coachReads).toHaveLength(1);
+      await waitForFonts(page);
+      expect.soft(await pastTheEdge(page, endParts)).toEqual([]);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx22b-last-finish-${width}-${look}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('by keyboard, from the focused heading to “See Strength Base 1”', async ({ page }) => {
+    await openLast(page, 390, 844);
+    await finish(page);
+
+    const next = summary(page).getByRole('link', { name: 'See Strength Base 1', exact: true });
+    for (let step = 0; step < 6; step += 1) {
+      await page.keyboard.press('Tab');
+      if (await next.evaluate((link) => link === document.activeElement)) break;
+    }
+    await expect(next).toBeFocused();
+    await page.screenshot({
+      path: test.info().outputPath('cx22b-last-finish-keyboard-390.png'),
+      fullPage: true,
+    });
+  });
+
+  test('with {Coach}’s card empty, the sentence stands unlabelled', async ({ page }) => {
+    await openLast(page, 390, 844, (route) => route.fulfill({ status: 204 }));
+    await finish(page);
+
+    const coach = summary(page).locator('app-program-end [data-end-coach]');
+    await expect(coach.locator('blockquote')).toHaveText(
+      'Three weeks ago these moves were new. Now they’re yours.',
+    );
+    await expect(coach.locator('figcaption')).toHaveCount(0);
+    await accessible(page);
+  });
 });
 
 test.describe('A rest after each set of one’s own (the trainee fix plan’s CX12)', () => {

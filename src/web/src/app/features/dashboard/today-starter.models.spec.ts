@@ -133,6 +133,38 @@ describe('the starter’s words on Today (CX14b)', () => {
     expect(at({ ...weekOne, starter: { ...weekOne.starter!, programWeek: 2 } })).toBeNull();
   });
 
+  it('shows none of {Coach}’s three lines once the starter is finished, a one-week starter’s last day included (CX22b)', () => {
+    const at = (read: ReturnType<typeof starterDayRead>) =>
+      coachLineOf(trainingCard(read, starterUpcoming(), false), TODAY);
+    // A starter of one week, both sessions done today: week 1 is done, and so is the starter, so no "Week 2 is…".
+    const finishedInWeekOne = starterDayRead({
+      doneToday: starterSession({ letter: 'B', name: 'Day B' }),
+      weekDoneToday: true,
+      weekDoneCount: 2,
+      doneCount: 2,
+      sessionCount: 2,
+      weekCount: 1,
+      firstDoneOn: TODAY,
+      finished: true,
+    });
+    expect(
+      at({ ...finishedInWeekOne, starter: { ...finishedInWeekOne.starter!, finished: false } }),
+    ).toBe('week-one');
+    expect(at(finishedInWeekOne)).toBeNull();
+    // A longer starter's last session, the first ever not today: nothing either.
+    expect(
+      at(
+        starterDayRead({
+          doneToday: starterSession({ weekNumber: 4, letter: 'B', name: 'Day B' }),
+          programWeek: 4,
+          weekDoneToday: true,
+          firstDoneOn: '2026-08-24',
+          finished: true,
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it('never shows {Coach}’s line on a program’s card or a start card', () => {
     expect(coachLineOf(trainingCard(day(), upcoming(), false), TODAY)).toBeNull();
     expect(coachLineOf(null, TODAY)).toBeNull();

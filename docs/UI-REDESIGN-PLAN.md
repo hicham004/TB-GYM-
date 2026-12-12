@@ -3270,6 +3270,14 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
 - Trainee fix plan CX21b2 (2026-12-12, TRN-036): Next up ends with its routine's best set when the routines read sends
   one: "**Next up** · Pull day · last done Mon 7 Dec · best Deadlift 125 kg × 3", the lift in its own direction, the
   set as the app writes sets and kept whole when the line wraps (L273). No request is added; no best, as before.
+- Trainee fix plan CX22b (2026-12-12): on the day the starter's last session is finished, Today's card reads
+  "{Full Body Starter} *finished.*" over the end CX22a reads (`GET /api/training/me/starter/{followId}/end`; the card
+  waits for it, and the heading stands alone if it fails): one lift's first numbers against today's ("{Goblet squat}:
+  {8 kg × 10} on day 1, {14 kg × 10} today", a named day where "day 1" or "today" would not be true, L285), {Coach}'s
+  "{Three} weeks ago these moves were new. Now they're yours." (L286) labelled "— {Joelle}, to everyone who finishes
+  it" (unlabelled while the coach card names nobody or cannot be read), and the outlined "See {Strength Base 1}" to the
+  program's page (L288). None of {Coach}'s three lines that day; the plate, the bar and its line as built. The part is
+  `app-program-end` (`features/training/program-end.*`); {Coach}'s line rules are shared in `ui/_coach-line.scss`.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3352,6 +3360,11 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   heard "Get Pro, to keep 50 routines", to Membership only while asks are open; L270, L272), read once as the limit is
   drawn and held at two lines meanwhile, so Back to Today never moves. Under a paid plan nothing before the limit and
   its own sentence at it. Neither after "Saved as a routine.".
+  Since CX22b, the finish of the starter's last session (TB Gym's own space, the summary holding `programEnd` of kind
+  Starter) is headed "{Full Body Starter} *finished.*", which takes focus, and Today's part for that day (M1) stands
+  right under the one line; {Coach}'s card is read as the end arrives (waited for at most 1.5 s, the sentence
+  unlabelled if it fails). No next session follows, and no program card is offered (M9). A coach's client's finish
+  and every other finish are as before.
 - **A save that hangs** (the trainee fix plan's CX05a): every request the player waits on gives up after 8 seconds. A ✓
   out for a second says "Saving…" on its set's own line in the muted colour (other writes on the page's line, held
   still, or the picker's own line while it is open); at the limit "TB Gym didn’t answer in time, so this set may not
@@ -3783,6 +3796,8 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   on; email; quiet hours, whose times appear once switched on) with Save and the leave warning.
 
 **M9. Share cards (R6)**
+- The starter has no card (trainee fix plan CX22b, the coachless plan's default 9): its last finish offers a record's
+  card as any finish does, and no program card. A starter card is a new card and waits for the owner's yes.
 - A branded image of a PR, a finished program or a before/after. **Created only by the client,
   with explicit consent every time, and never automatic.** It markets the coach on Instagram, and
   it is how top Lebanese coaches get clients.
@@ -4085,6 +4100,12 @@ exercises of your own. Remove one to add another.": "Manage your exercises", whi
 {7} used" and, on each row, "Remove" (heard "Remove {name}"); its question, in the row's place, is the library page's:
 "Remove {name}?", "Workouts you did with it stay in your history.", "Routines that have it start without it.", "Remove
 exercise" and "Keep it"; then "Exercise removed." and "Done". These words live once, in `own-exercises.models.ts`.
+
+**A program's end** (trainee fix plan CX22b, 12 Dec 2026). The starter's last finish and Today that day: "{Full Body
+Starter} *finished.*"; "{lift}: {first} on day 1, {last} today", each set as the app writes sets ("{8 kg × 10}",
+"{12 reps}") and "on {Thu 3 Dec}" where "day 1" or "today" would not be true; {Coach}'s "{Three} weeks ago these moves
+were new. Now they're yours." ("Two" to "Twelve" in words, figures beyond; "These moves were new this week. Now
+they're yours."), labelled "— {Coach}, to everyone who finishes it"; "See {program}".
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

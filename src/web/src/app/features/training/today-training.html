@@ -77,8 +77,14 @@
         <p class="eyebrow" i18n>SESSION COMPLETE</p>
       }
       <!-- Finish workout goes with the player, so the heading takes focus once the summary is drawn (B26). A coach's
-           workout in TB Gym's own space says its day (CX14d). -->
-      @if (finishedLetter(); as letter) {
+           workout in TB Gym's own space says its day (CX14d), and the starter's last says the starter is finished
+           (CX22b); the space sits inside the em, since one alone between two elements is dropped. -->
+      @if (finishedStarter(); as end) {
+        <h2 tabindex="-1" data-finish-end i18n>
+          <bdi dir="auto">{{ end.name }}</bdi
+          ><em> finished.</em>
+        </h2>
+      } @else if (finishedLetter(); as letter) {
         <h2 tabindex="-1" data-finish-day i18n>Day {{ letter }} <em>done.</em></h2>
       } @else {
         <h2 tabindex="-1" i18n>Workout <em>done.</em></h2>
@@ -113,6 +119,17 @@
             </div>
           }
         </div>
+      }
+      @if (finishedStarter(); as end) {
+        <!-- The starter's end under the one line (CX22b): a lift's first numbers against today's, {Coach}'s sentence
+             and the program after it. Imported plainly, not deferred: the part is shared with Today in its own chunk.
+             No program card is offered for it: a starter card waits for the owner's yes (M9). -->
+        <app-program-end
+          class="finish-end"
+          [end]="end"
+          [coach]="endCoach()"
+          [today]="day()?.localDate ?? null"
+        />
       }
       @if (summaryRecords().length) {
         <h3 i18n>New records</h3>

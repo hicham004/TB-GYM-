@@ -1,0 +1,44 @@
+<!-- TB Gym's starter, finished (CX22b): one lift's first numbers against today's, {Coach}'s sentence and the program after
+     it. Each part only when the server gives it; nothing is worked out here. -->
+@if (starter()) {
+  <div class="program-end" data-program-end>
+    @if (headline(); as line) {
+      <p class="end-line" data-end-line i18n>
+        <bdi dir="auto">{{ line.lift }}</bdi
+        >: {{ line.words }}
+      </p>
+    }
+    @if (sentence(); as words) {
+      <!-- Said to everyone who finishes it, so labelled lightly with the coach card's first name, and unlabelled while
+           its settings are empty or could not be read (L87). -->
+      <figure class="coach-line" data-end-coach>
+        <blockquote>
+          <p class="coach-quote">{{ words }}</p>
+        </blockquote>
+        @if (coach(); as name) {
+          <figcaption>
+            <ng-container i18n
+              >— <bdi dir="auto">{{ name }}</bdi
+              >, to everyone who finishes it</ng-container
+            >
+          </figcaption>
+        }
+      </figure>
+    }
+    @if (next(); as program) {
+      <!-- The program after the starter, on its own page, where Try Day A and the price are (L288). One span, since
+           the button sets its children apart with a gap. -->
+      <a
+        appButton
+        size="touch"
+        variant="outlined"
+        class="end-next"
+        data-end-next
+        [routerLink]="['/training/house-programs', program.listingId]"
+        ><span i18n
+          >See <bdi dir="auto">{{ program.name }}</bdi></span
+        ></a
+      >
+    }
+  </div>
+}

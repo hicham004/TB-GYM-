@@ -1,0 +1,56 @@
+// A program's end, said (the trainee fix plan's CX22b): the line, {Coach}'s sentence and "See {program}", stacked. Drawn
+// on the player's finish (always the night colour) and on Today's hero card, whose brand ink it takes there. Nothing
+// counts up and nothing is marked. Mode tokens only.
+@use '../../ui/coach-line';
+
+:host {
+  display: block;
+}
+
+.program-end {
+  display: grid;
+  gap: var(--space-16);
+  justify-items: start;
+}
+
+// The lift's first numbers against today's: a set never breaks inside, so the line wraps between its parts.
+.end-line {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.coach-line {
+  justify-self: stretch;
+}
+
+// On Today's hero the label and the outline take the card's brand ink, as its other lines and outlines do.
+:host-context(.today-card--hero) .coach-line figcaption {
+  color: var(--tb-on-brand);
+  opacity: 0.85;
+}
+
+:host-context(.today-card--hero) .end-next.tb-button--outlined {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--tb-on-brand) 55%, transparent);
+  color: var(--tb-on-brand);
+  position: relative;
+  z-index: 1;
+}
+
+:host-context(.today-card--hero)
+  .end-next.tb-button--outlined:active:not(:disabled, [aria-disabled='true']) {
+  background-color: color-mix(in srgb, var(--tb-on-brand) 22%, transparent);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  :host-context(.today-card--hero)
+    .end-next.tb-button--outlined:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(in srgb, var(--tb-on-brand) 14%, transparent);
+  }
+}
+
+:host-context(.today-card--hero) .end-next.tb-button--outlined:focus-visible {
+  outline-color: var(--tb-on-brand);
+}
