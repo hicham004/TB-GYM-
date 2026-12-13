@@ -4301,7 +4301,7 @@ describe('TodayTraining, exercises of one’s own in the picker (the trainee fix
     press(added, 'Add exercise');
     await settle(fixture);
 
-    expect(add).toHaveBeenCalledExactlyOnceWith('Sled push', 'Conditioning');
+    expect(add).toHaveBeenCalledExactlyOnceWith('Sled push', 'Conditioning', 'Reps');
     expect(addExercise).toHaveBeenCalledExactlyOnceWith('own-1', 'own-sled-push', 5);
     expect(refresh).toHaveBeenCalled();
     // The picker stays open over the player, the new exercise in it, added.
