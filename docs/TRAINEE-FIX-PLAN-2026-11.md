@@ -14160,7 +14160,9 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   of week 1; Sami's does the same on some build days. The row changes no screen. Built: nothing. The other way: a
   program's pairs take their sessions' own names, and the line names the program week of today's or the next
   session. Recommendation: that fix, on the server with Today's pins, in a row of its own before the gate. To see it:
-  `artifacts/trainee-plan/CX46a/stills/mira-today-390-light.png`.
+  `artifacts/trainee-plan/CX46a/stills/mira-today-390-light.png`. CX47a (13 December 2026) built that fix on the server:
+  each pair is lettered by its place in its own program week and the line names the program week of today's or the next
+  session (TRN-052, the lead's calls L313 to L315), with Today's pins unchanged; CX47b reads the bar live.
 - **CX46a · a program's end reads its lighter last week as the last numbers.** Strength Base 1's week 4 is lighter
   (65% of the max against week 1's 70%), so Marwan's "Your first numbers against your last" reads "Back Squat: 70 kg ×
   5 on day 1, 65 kg × 5 on Mon 23 Nov · best 80 kg × 5": the last number under the first, the gain only in "best".
@@ -14176,7 +14178,9 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   way: the reveal's line follows the server's later-weeks answer for the pick ("a little heavier each week" only for
   `SameLiftsHeavier`), or drops "each week". Recommendation: follow the server's answer, in a small web row before the
   gate, so one rule says it everywhere. To see it: `artifacts/trainee-plan/CX46b1a/stills/final/j1-03-reveal-paid-pick.png`
-  beside `j1-05-page-head-3.png` there.
+  beside `j1-05-page-head-3.png` there. CX47a (13 December 2026) built the server's half: the shelf's items, and so the
+  first run's programs, carry the page's own `laterWeeks` (TRN-043, the lead's call L316); CX47b draws the reveal's line by
+  it.
 - **CX46b1b · The house's staff read a trainee's stopped program and a plan-closed one as a coach's program (seen,
   outside the row).** On a trainee's page, Training, the house's Coach reads Carla's Strength Base 1, stopped through
   Stop (TRN-041, "Stopped by the trainee."), as "Cancelled", every later session "Cancelled", with no word that Carla
@@ -14187,6 +14191,11 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   its later sessions not read as coming. Recommendation: those two lines on the staff's program card in a small row
   before the gate, or with T16c, which changes the same card for a coach's client. To see it:
   `artifacts/trainee-plan/CX46b1b/stills/explore/joelle-Carla-training.png` and `joelle-Tony-training.png` there.
+  CX47a (13 December 2026) built the server's half, the house's case only: each block of the staff's read carries
+  `stoppedOn` and `planClosed`, and a plan-closed block's sessions never started from today on read no state (TRN-053,
+  the lead's calls L317 to L319). A paused plan resumed clears `planClosed`; another plan booked beside a cancelled one
+  does not, since the block's own plan decides, as the trainee's own read already holds (TRN-034, CX20a2). CX47b draws
+  the card.
 - **CX46b1b · The player's clock counts minutes alone, so a workout left open for days reads "2242:20" (seen, outside
   the row).** The header's time counts from the start while a workout runs (UIQ-1, `clockLabel` in
   `features/training/today-training.ts`), in minutes and seconds with no hours. A workout a trainee can only finish

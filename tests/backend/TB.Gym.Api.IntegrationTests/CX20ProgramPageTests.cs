@@ -28,6 +28,12 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private const string CX20PWords = "Use controlled technique.";
 
+    private static readonly decimal[] CX47aOneWeek = [60m];
+
+    private static readonly decimal[] CX47aLighterLast = [60m, 62.5m, 65m, 55m];
+
+    private static readonly decimal[] CX47aRising = [60m, 62.5m, 65m, 67.5m];
+
     // ---------- 1. the shelf's own item and week 1 in full ----------
 
     [TestMethod]
@@ -178,6 +184,35 @@ public sealed partial class Phase3TrainingWorkflowTests
         // A program of one week has no later weeks.
         var onePage = await CX20PPageAsync(talia.Client, onceListing.ListingId);
         Assert.AreEqual(((HouseProgramLaterWeeksAnswer?)null, 1), (onePage.LaterWeeks, onePage.WeekOne.Count));
+    }
+
+    /// <summary>
+    /// CX47a (TRN-043, the lead's call L316): the shelf's item carries the page's own word on the later weeks, so the shelf,
+    /// the page's <c>program</c> and the page's <c>laterWeeks</c> agree for every answer.
+    /// </summary>
+    [TestMethod]
+    public async Task CX47aTheShelfsItemThePagesProgramAndThePagesLaterWeeksAgreeForEveryAnswer()
+    {
+        N9b1FStartAtMidday();
+        using var space = await N9c1OpenAsync("cx47a-later");
+        var owner = space.House.Owner;
+        var row = await CreateExerciseAsync(owner, CX20PRow, [], []);
+        using var talia = await N9a1TraineeAsync(space.House.TenantId, "cx47a-later-talia@example.test", "Talia", "Wexford", address: "10.20.9.47");
+        var cases = new (string Name, object Program, HouseProgramLaterWeeksAnswer? Expected)[]
+        {
+            ("one week", CX47aLoadsProgram("CX47a One Week", row.Id, CX47aOneWeek), null),
+            ("lighter in week 4", CX47aLoadsProgram("CX47a Lighter Last", row.Id, CX47aLighterLast), HouseProgramLaterWeeksAnswer.SameLifts),
+            ("rising", CX47aLoadsProgram("CX47a Rising", row.Id, CX47aRising), HouseProgramLaterWeeksAnswer.SameLiftsHeavier),
+            ("a changed week", N9c3SProgram("CX47a Changing", row.Id, [[0, 2], [0]], N9c3SDirectSet(1)), HouseProgramLaterWeeksAnswer.Changes),
+        };
+        foreach (var (name, body, expected) in cases)
+        {
+            var listing = await N9c3SOfferAsync(owner, (await PublishProgramAsync(owner, body)).TemplateId);
+            var item = (await N9c3SHouseProgramsAsync(talia.Client)).Programs.Single(program => program.ListingId == listing.ListingId);
+            var page = await CX20PPageAsync(talia.Client, listing.ListingId);
+            Assert.AreEqual((expected, expected, expected), (item.LaterWeeks, page.Program!.LaterWeeks, page.LaterWeeks), name);
+            await CX20PAssertAsTheShelfAsync(talia.Client, listing.ListingId, name);
+        }
     }
 
     // ---------- 3. Free, a running program and a finished one ----------
@@ -432,6 +467,28 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.AreEqual(shelf.GetProperty(field).GetRawText(), page.GetProperty(field).GetRawText(), $"{what}: {field}");
         }
     }
+
+    /// <summary>A program of one lift, each week one session of one set of 5 at that week's typed weight, in order.</summary>
+    private static object CX47aLoadsProgram(string name, Guid exerciseId, decimal[] loads) => new
+    {
+        name,
+        description = (string?)null,
+        weeks = loads.Select((load, index) => new
+        {
+            label = $"Week {index + 1}",
+            isPublished = true,
+            sessions = new[]
+            {
+                new
+                {
+                    name = "Day A",
+                    dayOffset = 0,
+                    coachNotes = (string?)null,
+                    exercises = new[] { CX11a2Lift(exerciseId, 1, null, CX11a2Set(1, 5, 5, load)) },
+                },
+            },
+        }).ToArray(),
+    };
 
     /// <summary>Finishes a workout of one's own of one set of 5 at the weight given.</summary>
     private static async Task CX20PFinishedOwnAsync(HttpClient trainee, Guid exerciseId, decimal load)

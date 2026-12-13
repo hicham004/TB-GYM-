@@ -154,14 +154,19 @@ internal sealed partial class TrainingApplicationService
     /// The coach's counterpart of the client's program read (R3.4a, TRN-022): the same session states,
     /// for every block, and every week including those the coach has not shared. Like every coach read
     /// of a client's training it follows the plan (TRN-023): open before a booked plan begins, while a
-    /// lapsed, paused or blocked client answers with the reason and no blocks.
+    /// lapsed, paused or blocked client answers with the reason and no blocks. In the house alone each
+    /// block also says the day its trainee stopped it and whether its plan is closed (TRN-053).
     /// </summary>
     public async Task<CoachClientProgramView?> GetClientProgramAsync(
         Guid clientProfileId,
         CancellationToken cancellationToken)
     {
-        if (!await dbContext.ClientProfiles.AsNoTracking()
-                .AnyAsync(item => item.Id == clientProfileId, cancellationToken))
+        // The profile's account, so a stop is read only from the trainee's own (TRN-053, the lead's call L317).
+        var profile = await dbContext.ClientProfiles.AsNoTracking()
+            .Where(item => item.Id == clientProfileId)
+            .Select(item => new { item.UserId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (profile is null)
         {
             return null;
         }
@@ -228,10 +233,12 @@ internal sealed partial class TrainingApplicationService
             .ToLookup(item => item.MesocycleId, item => item.View);
         var weeksByBlock = weeks.ToLookup(item => item.MesocycleId);
         var sessionsByWeek = sessions.ToLookup(item => item.MesocycleWeekId);
+        var (stoppedOn, planClosed) = await HouseStaffFactsAsync(blocks, lifecycle, profile.UserId, cancellationToken);
 
         var views = blocks.Select(block =>
         {
             var status = block.GetEffectiveStatus(clock.UtcNow);
+            var closedByPlan = status == MesocycleStatus.Active && planClosed.Contains(block.Id);
             var weekViews = weeksByBlock[block.Id].Select(week =>
             {
                 var availability = TrainingCalendarPolicy.GetWeekAvailability(block.StartDate, week.WeekNumber,
@@ -246,8 +253,10 @@ internal sealed partial class TrainingApplicationService
                         session.Id,
                         session.Name,
                         session.ScheduledDate,
+                        // Under a closed plan a session never started has no state from today on (L318).
                         ClientSessionStatePolicy.EvaluateForCoach(session.ScheduledDate, today, workout?.Status,
-                            week.IsPublished, status == MesocycleStatus.Cancelled),
+                            week.IsPublished,
+                            status == MesocycleStatus.Cancelled || (closedByPlan && session.ScheduledDate >= today)),
                         workout?.Id,
                         session.ExerciseCount,
                         session.SetCount,
@@ -278,12 +287,52 @@ internal sealed partial class TrainingApplicationService
                 all.Count(item => item.State == ClientSessionState.Missed),
                 weekViews,
                 lifecycle[block.Id].ToArray(),
-                shownEarly.Contains(block.Id));
+                shownEarly.Contains(block.Id),
+                stoppedOn.TryGetValue(block.Id, out var stopped) ? stopped : null,
+                closedByPlan);
         }).ToArray();
         return new(true, access.Reason.ToString(), today, views,
             ClientSessionStatePolicy.Key, ClientSessionStatePolicy.Version,
             await ReadFinishedProgramsVisibilityAsync(clientProfileId, cancellationToken),
             await ReadLiftStandingsAsync(clientProfileId, cancellationToken));
+    }
+
+    /// <summary>
+    /// The staff's two facts on a trainee's blocks, in the house alone (TRN-053): the house day each was stopped by its
+    /// trainee, from its first <c>Cancelled</c> event with Stop's reason written by the trainee's own account (TRN-041, the
+    /// lead's call L317), so a staff cancel typed with the same words and a Start closing a stranded block are never read
+    /// as one; and the running blocks whose plan no longer grants Training today (TRN-034, TRN-040). Read each time from
+    /// what the read already holds and one question the house already asks; nothing outside the house, at no cost.
+    /// </summary>
+    private async Task<(IReadOnlyDictionary<Guid, DateOnly> StoppedOn, IReadOnlySet<Guid> PlanClosed)> HouseStaffFactsAsync(
+        List<TrainingMesocycle> blocks,
+        ILookup<Guid, MesocycleLifecycleEventView> lifecycle,
+        Guid? traineeUserId,
+        CancellationToken cancellationToken)
+    {
+        var calendar = await CalendarAsync(cancellationToken);
+        if (!calendar.IsHouse || blocks.Count == 0)
+        {
+            return (new Dictionary<Guid, DateOnly>(), new HashSet<Guid>());
+        }
+
+        var stoppedOn = new Dictionary<Guid, DateOnly>();
+        if (traineeUserId is { } userId)
+        {
+            foreach (var block in blocks)
+            {
+                if (lifecycle[block.Id].FirstOrDefault(item => item.EventType == MesocycleLifecycleEventType.Cancelled &&
+                        item.Reason == TraineeStopReason && item.ActorUserId == userId) is { } stop)
+                {
+                    stoppedOn[block.Id] = await HouseDayAsync(stop.OccurredAtUtc, cancellationToken);
+                }
+            }
+        }
+
+        var running = blocks.Where(item => item.GetEffectiveStatus(clock.UtcNow) == MesocycleStatus.Active)
+            .Select(item => item.Id)
+            .ToArray();
+        return (stoppedOn, await HouseProgramsClosedAsync(running, cancellationToken));
     }
 
     public async Task<ClientWorkoutHistoryPage> GetMyWorkoutHistoryAsync(

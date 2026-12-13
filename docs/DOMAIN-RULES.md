@@ -1600,7 +1600,8 @@ is a coach's read of what the client's own Training page shows (TRN-020), for th
 coach wrote, shared or not (a coach sees what the client cannot, TRN-006), and the state of every
 session by the same rule. A session never started in a week the coach has not shared, or in a
 cancelled block, has no state: the client could not train it, so it is neither missed nor still to
-come. A workout always decides first. Counts cover every session of the block. `CurrentWeekNumber`
+come; since CX47a so has one planned from today on in a house block whose plan is closed (TRN-053),
+while an earlier one and a started one keep theirs. A workout always decides first. Counts cover every session of the block. `CurrentWeekNumber`
 is set only while the block is running: one past its last day with a missed session stays active,
 with none, until the coach closes it (TRN-013). Like every coach read of a client's training it
 follows the plan (TRN-023): a lapsed, paused or blocked client, a plan without training and a former
@@ -2221,7 +2222,8 @@ page, so a session can be done early; a session still here is said by its day, n
 Since CX14b2 Today's week bar draws the week read's standing (TRN-020): a plate pair for each pair, filled once done,
 the collars shut on the day the week's standing was reached, no plates on a paused week, a logger's done then the
 rest of their days a week; its line names the program's week and what is done of what is planned, never a miss or a
-score. From the house week holding the start day until the starter is finished, the bar's options pause this week or
+score. Since CX47a a program's week is that of today's or the next session, and each pair is lettered by its place in
+its own program week (TRN-052). From the house week holding the start day until the starter is finished, the bar's options pause this week or
 carry it on, and a session still here moves to `moveTo` ("Move it to {Monday}"); each is sent through CX11a3's routes
 with the follow's version read, after a fresh antiforgery token, and Today reads the day and the week again after it.
 Since CX20a6 the spread (the placement whose smallest gap is largest) is shared with `HouseProgramDays` 1.0 (TRN-044);
@@ -2264,7 +2266,8 @@ version, or when the save loses a race. Otherwise the block is cancelled (TRN-01
 whose reason is "Stopped by the trainee." (a Start closing a stranded block keeps its own), and its days are free at once,
 under a cancelled plan with no workout open too. Nothing else changes: its finished workouts stay in history, its typed
 maxes stay, the plan ends on its day, no money row and no notice is written (NOT-035), the staff read it as any cancelled
-program with its reason, and the same program starts again the same day from week 1. A block stopped, or cancelled by the
+program with its reason and the day the trainee stopped it (TRN-053), and the same program starts again the same day
+from week 1. A block stopped, or cancelled by the
 staff, while its plan ran never opens its run's next block, even once that plan is cancelled later: the block's cancel
 time is compared with the plan's, and a block cancelled at or after its plan's cancel counts as ended on that day, as
 before. A trainee starts at most three programs a house day (`HouseProgramRules.MaximumStartsPerDay`), since each start
@@ -2303,7 +2306,8 @@ weight when each is typed in one unit, else none), `SameLifts` otherwise; and `t
 else Day A (week 1's first session) with the house day the caller's earliest try of the program was started, whatever
 became of it (by the program, not its version, once a profile, L54), and the try's workout while it is in progress or
 finished, as the session's read sends it. The read writes nothing, logs only ids, and costs the same tagged queries
-whatever the week holds or how many weeks.
+whatever the week holds or how many weeks. Since CX47a (the lead's call L316) the shelf's item, and so the page's
+`program`, carries the same `laterWeeks`, read from the version the shelf already loads.
 
 **TRN-044** A started program on the trainee's days (`HouseProgramDays` 1.0, the trainee fix plan's CX20a6; the
 coachless plan's 3.5 and 4.3 step 6; the lead's calls L174 to L177 and L179). A pure, named and versioned rule in
@@ -2443,6 +2447,26 @@ any Start picks them (STR-009, STR-014), while the earlier run's block, workouts
 Gym raises no weight, max or guide by itself. So that a screen can say what heavier means, the trainee's shelf says each
 entry's last run (`lastRun`) and the max that run used for each lift (`lastRunValue`, TRN-034); a stopped or cancelled
 start, and one nothing was done in, is no run.
+
+**TRN-052** Today's bar names a program's sessions by their place in their own program week (the trainee fix plan's
+CX47a; the lead's calls L313 to L315). Each pair's letter is `StarterWeek.Letter` of its session's place among its program
+week's sessions (the first is A, as a house program names it "Day A"), whatever house week it falls in, counted from the
+week's unique positions so a week with a session removed still reads A, B. The line's week is the program week of the
+named program's session planned today, else of its first session after today in this house week not yet done, else the
+week holding today (TRN-007); only the named program's sessions decide it, so a second block's sessions keep their own
+letters. The target stays this house week's sessions. The day read and the week read give the same standing from one
+command. The starter's pairs (StarterWeek 2.0) and a logger's standing do not change.
+
+**TRN-053** The staff's read says when a trainee stopped a program and when a program's plan is closed (the trainee fix
+plan's CX47a; the lead's calls L317 to L319). On `GET /api/training/clients/{clientProfileId}/program` each block carries
+`stoppedOn`, the house day of its first `Cancelled` event with the trainee's reason written by the trainee's own account
+(TRN-041), else null, so a staff cancel typed with the same words and a Start closing a stranded block are no stop; and
+`planClosed`, true for a running block of the house whose plan no longer grants Training today (TRN-034, TRN-040; a Max
+plan too; past its last day too). A plan-closed block's sessions never started and planned from today on have no state,
+as a cancelled block's (TRN-022); earlier ones and started ones keep theirs, its `currentWeekNumber` stays by dates and
+its counts follow the states. Both are read each time and stored nowhere: a paused plan resumed clears `planClosed`,
+while another plan booked beside a cancelled one does not, since the block's own plan decides (TRN-034). A coach's client
+reads neither.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 
@@ -4081,7 +4105,8 @@ never-started withdrawn sessions are excluded. Cancellation therefore yields `1 
 Since the trainee fix plan's CX14a2 (the coachless plan's R11) the week read's `standing`, for a trainee of the house
 alone, counts Today's week against the person's own target: the starter's placed sessions, a program's planned ones they
 can see, or their days a week (none with "Not sure yet"), with `doneOn` the day it was reached; a program done before
-its last day keeps its week, done, to that day, unless the starter is Today's again (L85). It is never a score, a
+its last day keeps its week, done, to that day, unless the starter is Today's again (L85). A program's pairs are
+lettered by their place in their own program week and its week is that of today's or the next session (TRN-052). It is never a score, a
 percentage or a streak, and it never counts a miss.
 
 **MED-011** Production object bytes live in one private Cloudflare R2 bucket in the EU

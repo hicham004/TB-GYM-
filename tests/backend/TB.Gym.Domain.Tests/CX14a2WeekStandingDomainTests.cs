@@ -131,8 +131,9 @@ public sealed class CX14a2WeekStandingDomainTests
     [TestMethod]
     public void CX14a2AProgramsStandingLettersTheWeeksSessionsAndIsDoneOnTheLastOnesDay()
     {
-        var open = WeekStanding.Program("Strength Base", 2, 6, MondayDec7,
-            [new(MondayDec7, MondayDec7), new(WednesdayDec9, null), new(FridayDec11, null)]);
+        // Three sessions of one program week (CX47a's arguments: today, and each session's week, place and program).
+        var open = WeekStanding.Program("Strength Base", 2, 6, MondayDec7, MondayDec7,
+            [new(MondayDec7, MondayDec7, 2, 0, true), new(WednesdayDec9, null, 2, 1, true), new(FridayDec11, null, 2, 2, true)]);
         Assert.AreEqual(
             (WeekStandingKind.Program, (int?)3, 1, (DateOnly?)null, "Strength Base", (int?)2, (int?)6, (string?)null),
             (open.Kind, open.Target, open.Done, open.DoneOn, open.ProgramName, open.Week, open.Weeks, open.Rule));
@@ -146,15 +147,15 @@ public sealed class CX14a2WeekStandingDomainTests
             open.Pairs.ToArray());
 
         // Wednesday's done late on Thursday, Friday's done early last week: done on Thursday, the early one with no day.
-        var done = WeekStanding.Program("Strength Base", 2, 6, MondayDec7,
-            [new(MondayDec7, MondayDec7), new(WednesdayDec9, ThursdayDec10), new(FridayDec11, SundayDec6)]);
+        var done = WeekStanding.Program("Strength Base", 2, 6, FridayDec11, MondayDec7,
+            [new(MondayDec7, MondayDec7, 2, 0, true), new(WednesdayDec9, ThursdayDec10, 2, 1, true), new(FridayDec11, SundayDec6, 2, 2, true)]);
         Assert.AreEqual((3, (DateOnly?)ThursdayDec10), (done.Done, done.DoneOn));
         CollectionAssert.AreEqual(
             new DateOnly?[] { MondayDec7, ThursdayDec10, null },
             done.Pairs.Select(item => item.Day).ToArray());
 
         // Nothing planned this week: nothing to reach.
-        var empty = WeekStanding.Program("Strength Base", 3, 6, MondayDec14, []);
+        var empty = WeekStanding.Program("Strength Base", 3, 6, MondayDec14, MondayDec14, []);
         Assert.AreEqual(((int?)0, 0, (DateOnly?)null, 0), (empty.Target, empty.Done, empty.DoneOn, empty.Pairs.Count));
     }
 

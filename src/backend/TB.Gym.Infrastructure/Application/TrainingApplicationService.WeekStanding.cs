@@ -88,13 +88,18 @@ internal sealed partial class TrainingApplicationService
         if ((trainee.Program ?? trainee.FinishedProgram) is { } program)
         {
             var sessions = programSessions ?? await WeekProgramSessionsAsync(client.Id, access, today, weekOf, cancellationToken);
-            // Weeks are seven days from the block's start (TRN-007), as Today's coverage counts them.
+            // Weeks are seven days from the block's start (TRN-007), as Today's coverage counts them; the line names the
+            // program week of today's or the next session (TRN-052), and each pair its place in its own program week.
             return WeekStanding.Program(
                 program.Name,
                 (today.DayNumber - program.StartDate.DayNumber) / 7 + 1,
                 (program.EndDateExclusive.DayNumber - program.StartDate.DayNumber) / 7,
+                today,
                 weekOf,
-                [.. sessions.Select(item => new WeekStandingSession(item.ScheduledDate, item.DoneOn))]);
+                [
+                    .. sessions.Select(item => new WeekStandingSession(
+                        item.ScheduledDate, item.DoneOn, item.WeekNumber, item.Place, item.BlockId == program.Id)),
+                ]);
         }
 
         return WeekStanding.Logger(client.DaysPerWeek, trainedDays);
@@ -103,7 +108,9 @@ internal sealed partial class TrainingApplicationService
     /// <summary>
     /// This house week's program sessions the client can see, in order, each with the day its workout was done: the week
     /// read's own rows (a house program whose plan no longer grants has nothing to do, TRN-034; a week not shown yet is
-    /// private), shared with the day read's standing.
+    /// private), shared with the day read's standing. Each carries its block, its program week and its place among that
+    /// week's sessions (TRN-052), counted in the same command from the week's unique positions, so a week with a session
+    /// removed still reads A, B.
     /// </summary>
     private async Task<IReadOnlyList<WeekProgramSession>> WeekProgramSessionsAsync(
         Guid clientProfileId,
@@ -125,7 +132,10 @@ internal sealed partial class TrainingApplicationService
                   session.ScheduledDate >= weekOf && session.ScheduledDate < end && week.IsPublished
             orderby session.ScheduledDate, session.Position
             select new { session.Id, session.ScheduledDate, BlockId = block.Id, block.StartDate,
-                block.EndDateExclusive, week.WeekNumber, block.TimeZoneId, block.RevealAllWeeks })
+                block.EndDateExclusive, week.WeekNumber, block.TimeZoneId, block.RevealAllWeeks,
+                Place = dbContext.TrainingSessions.Count(other =>
+                    other.TenantId == session.TenantId && other.MesocycleWeekId == session.MesocycleWeekId &&
+                    other.Position < session.Position) })
             .Take(50).TagWith(WeekSessionsTag).ToListAsync(cancellationToken);
         var closedBlocks = await HouseProgramsClosedAsync(rows.Select(row => row.BlockId).ToArray(), cancellationToken);
         rows = rows.Where(row => !closedBlocks.Contains(row.BlockId)).ToList();
@@ -151,7 +161,10 @@ internal sealed partial class TrainingApplicationService
             .. visible.Select(row => new WeekProgramSession(
                 row.Id,
                 row.ScheduledDate,
-                doneOn.TryGetValue(row.Id, out var day) ? day : null)),
+                doneOn.TryGetValue(row.Id, out var day) ? day : null,
+                row.BlockId,
+                row.WeekNumber,
+                row.Place)),
         ];
     }
 
@@ -362,5 +375,14 @@ internal sealed partial class TrainingApplicationService
     private sealed record TraineeToday(CoveringProgram? Program, StarterToday? Starter, CoveringProgram? FinishedProgram);
 
     /// <param name="DoneOn">The day its workout was done (`WorkoutDay` v1); null until finished.</param>
-    private sealed record WeekProgramSession(Guid Id, DateOnly ScheduledDate, DateOnly? DoneOn);
+    /// <param name="BlockId">Its program block.</param>
+    /// <param name="WeekNumber">Its program week.</param>
+    /// <param name="Place">Its place among that week's sessions, from 0.</param>
+    private sealed record WeekProgramSession(
+        Guid Id,
+        DateOnly ScheduledDate,
+        DateOnly? DoneOn,
+        Guid BlockId,
+        int WeekNumber,
+        int Place);
 }

@@ -28,14 +28,22 @@ public static class WeekStanding
     }
 
     /// <summary>
-    /// A program running today: this house week's sessions the trainee can see, lettered by their order in the week, the
-    /// target their count, done those finished; reached on the day the last of them was done.
+    /// A program running today: this house week's sessions the trainee can see, each lettered by its place in its own
+    /// program week (TRN-052, the lead's call L313), the target their count and done those finished (L315); reached on the
+    /// day the last of them was done. The week named is the program week of the named program's session planned today,
+    /// else of its first session after today not yet done, else <paramref name="weekHoldingToday"/> (L314, TRN-007): a
+    /// house week can hold the end of one program week and the start of the next.
     /// </summary>
-    /// <param name="sessions">The week's sessions in order, each with its planned day and the day its workout was done.</param>
+    /// <param name="weekHoldingToday">The program week holding today by dates (TRN-007).</param>
+    /// <param name="sessions">
+    /// The week's sessions in order (by planned day, then place), each with its planned day, the day its workout was done,
+    /// its program week and place there, and whether it is the named program's.
+    /// </param>
     public static ClientWeekStandingView Program(
         string programName,
-        int week,
+        int weekHoldingToday,
         int weeks,
+        DateOnly today,
         DateOnly weekOf,
         IReadOnlyList<WeekStandingSession> sessions)
     {
@@ -43,6 +51,11 @@ public static class WeekStanding
         var end = weekOf.AddDays(7);
         var done = sessions.Count(item => item.DoneOn is not null);
         DateOnly? doneOn = sessions.Count > 0 && done == sessions.Count ? sessions.Max(item => item.DoneOn) : null;
+        // Only the named program's sessions decide the week; another block's keep their own letters.
+        var named = sessions.Where(item => item.OfProgram).ToArray();
+        var week = named.FirstOrDefault(item => item.PlannedOn == today)?.Week
+            ?? named.FirstOrDefault(item => item.PlannedOn > today && item.PlannedOn < end && item.DoneOn is null)?.Week
+            ?? weekHoldingToday;
         return new ClientWeekStandingView(
             WeekStandingKind.Program,
             sessions.Count,
@@ -53,8 +66,8 @@ public static class WeekStanding
             week,
             weeks,
             [
-                .. sessions.Select((item, index) => new ClientWeekPairView(
-                    StarterWeek.Letter(index),
+                .. sessions.Select(item => new ClientWeekPairView(
+                    StarterWeek.Letter(item.Place),
                     item.DoneOn is { } on && (on < weekOf || on >= end) ? null : item.DoneOn ?? item.PlannedOn,
                     item.DoneOn is not null,
                     false)),
@@ -84,4 +97,7 @@ public static class WeekStanding
 /// <summary>A program's session of this house week, for <see cref="WeekStanding.Program"/>.</summary>
 /// <param name="PlannedOn">Its planned day.</param>
 /// <param name="DoneOn">The day its workout was done (`WorkoutDay` v1); null until finished.</param>
-public sealed record WeekStandingSession(DateOnly PlannedOn, DateOnly? DoneOn);
+/// <param name="Week">Its program week (1 first).</param>
+/// <param name="Place">Its place among that week's sessions, from 0 (a session removed leaves no gap).</param>
+/// <param name="OfProgram">It belongs to the program the standing names.</param>
+public sealed record WeekStandingSession(DateOnly PlannedOn, DateOnly? DoneOn, int Week, int Place, bool OfProgram);

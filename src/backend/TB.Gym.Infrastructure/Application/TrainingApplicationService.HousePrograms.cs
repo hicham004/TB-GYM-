@@ -308,7 +308,8 @@ internal sealed partial class TrainingApplicationService
     /// trainee plan CX20a5), so <c>canStart</c>, <c>refusal</c>, <c>opensOn</c>, <c>lastStartDay</c>, <c>startDays</c>,
     /// <c>maxes</c>, <c>equipment</c>, <c>timesStarted</c> and <c>description</c> cannot differ between them. Since CX22a
     /// <c>lastRun</c> and each max's <c>lastRunValue</c> too (TRN-051): what the last run used, beside the max a Start would
-    /// pick, which does not change.
+    /// pick, which does not change. Since CX47a <c>laterWeeks</c> too (TRN-043, L316), from the version already loaded with
+    /// its sets, so the shelf asks nothing more.
     /// </summary>
     private static HouseProgramView ShelfItem(HouseProgramListing listing, ProgramTemplateVersion version, ShelfFacts shelf)
     {
@@ -347,7 +348,8 @@ internal sealed partial class TrainingApplicationService
             days.FirstWeek,
             days.Follows,
             days.Needed,
-            lastRun?.Run);
+            lastRun?.Run,
+            HouseProgramLaterWeeks.Of(version));
     }
 
     /// <summary>The weekdays a trainee chose (CLI-032), Monday first; none for a count of days alone, "Not sure yet" or no answer.</summary>

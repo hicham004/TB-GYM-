@@ -38,17 +38,19 @@ public static class ClientSessionStatePolicy
 
     /// <summary>
     /// The state a coach's timeline shows (R3.4a, TRN-022): the client's own state wherever the client
-    /// could train the session. One never started in a week the coach has not shared, or in a
-    /// cancelled block, has none, because the client could not train it: it is neither missed nor
-    /// still to come. A workout always decides first, as for the client.
+    /// could train the session. One never started in a week the coach has not shared, or closed to the
+    /// client (a cancelled block, or since CX47a a plan-closed block's session from today on, TRN-053),
+    /// has none, because the client could not train it: it is neither missed nor still to come. A
+    /// workout always decides first, as for the client.
     /// </summary>
+    /// <param name="closed">The client cannot train it: its block is cancelled, or its plan closed it.</param>
     public static ClientSessionState? EvaluateForCoach(
         DateOnly scheduledDate,
         DateOnly today,
         WorkoutExecutionStatus? workout,
         bool weekIsShared,
-        bool blockIsCancelled) =>
-        workout is null && (!weekIsShared || blockIsCancelled)
+        bool closed) =>
+        workout is null && (!weekIsShared || closed)
             ? null
             : Evaluate(scheduledDate, today, workout);
 

@@ -897,6 +897,8 @@ public sealed record HouseProgramLastRunView(
 /// (<c>HouseProgramDays</c> 1.0, TRN-044, trainee plan CX20a6). A start-here program reads the starter's placement
 /// (<c>StarterWeek</c>, TRN-039) from the day a follow would start. <c>LastRun</c> is the caller's newest run of the entry
 /// that reached its end (TRN-051, trainee plan CX22a), null with none; <c>TimesStarted</c> counts every start.
+/// <c>LaterWeeks</c> is the program page's own word on the weeks after the first (<c>HouseProgramLaterWeeks</c> 1.0,
+/// TRN-043, trainee plan CX47a, the lead's call L316), read from the version the shelf already loads: null for one week.
 /// </summary>
 public sealed record HouseProgramView(
     Guid ListingId,
@@ -926,7 +928,8 @@ public sealed record HouseProgramView(
     IReadOnlyList<DateOnly> FirstWeekDays,
     bool FollowsOwnDays,
     int DaysNeeded,
-    HouseProgramLastRunView? LastRun = null);
+    HouseProgramLastRunView? LastRun = null,
+    HouseProgramLaterWeeksAnswer? LaterWeeks = null);
 
 /// <summary>
 /// A kind of equipment a house program needs (TRN-034, trainee plan CX16a). Training references no other module, so
@@ -2198,7 +2201,10 @@ public sealed record CoachClientProgramView(
 /// complete, cancel, add weeks) must send back. <c>Lifecycle</c> is the block's audited history, oldest
 /// first: assigned, renamed, cancelled with the coach's reason, completed (audit LOST-6).
 /// <c>IsShownEarly</c> says the client reads it now, before its first day (TRN-023): the coach chose Now
-/// (<c>RevealAllWeeks</c>) and a paid plan covers its dates.
+/// (<c>RevealAllWeeks</c>) and a paid plan covers its dates. Set in the house alone (TRN-053, trainee plan CX47a):
+/// <c>StoppedOn</c>, the house day the trainee stopped the block themselves (TRN-041), null for any other cancel; and
+/// <c>PlanClosed</c>, a running block whose plan no longer grants Training today (TRN-034, TRN-040), whose sessions never
+/// started from today on then have no state. A coach's client reads neither.
 /// </summary>
 public sealed record CoachProgramBlockView(
     Guid Id,
@@ -2216,7 +2222,9 @@ public sealed record CoachProgramBlockView(
     int MissedCount,
     IReadOnlyList<CoachProgramWeekView> Weeks,
     IReadOnlyList<MesocycleLifecycleEventView> Lifecycle,
-    bool IsShownEarly);
+    bool IsShownEarly,
+    DateOnly? StoppedOn = null,
+    bool PlanClosed = false);
 
 /// <summary>
 /// <c>IsShared</c> is the coach's choice; <c>IsVisible</c> is what the client can open today (shared
@@ -2234,8 +2242,9 @@ public sealed record CoachProgramWeekView(
     IReadOnlyList<CoachProgramSessionView> Sessions);
 
 /// <summary>
-/// <c>State</c> is null for a session never started in a week that is not shared, or in a cancelled
-/// block: the client could not train it, so it is neither missed nor still to come. <c>StartedOn</c> and
+/// <c>State</c> is null for a session never started in a week that is not shared, in a cancelled
+/// block, or from today on in a block whose plan is closed (TRN-053): the client could not train it, so
+/// it is neither missed nor still to come. <c>StartedOn</c> and
 /// <c>IsLate</c> say when its workout was started and whether that was after the session's day, so a
 /// coach sees a session done late (TRN-020 v2).
 /// </summary>
