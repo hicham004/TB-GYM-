@@ -45,6 +45,12 @@ public sealed class Exercise : TenantEntity
     /// </summary>
     public string? TypeName { get; private set; }
 
+    /// <summary>
+    /// How a set of it is logged (TRN-054, the trainee fix plan's CX36a1): reps and a weight, the seconds of a hold, or
+    /// the minutes of cardio. It labels and filters nothing; a coach's library keeps every exercise in reps.
+    /// </summary>
+    public ExerciseLogging Logging { get; private set; } = ExerciseLogging.Reps;
+
     public bool IsArchived { get; private set; }
 
     /// <summary>
@@ -81,14 +87,16 @@ public sealed class Exercise : TenantEntity
         new(tenantId, definition);
 
     /// <summary>
-    /// An exercise of one's own (LIB-008): a name of 2 to 80 characters and one of the library's types, with no
-    /// muscles, words, tags, swaps or demos, its equipment and pattern Other.
+    /// An exercise of one's own (LIB-008): a name of 2 to 80 characters, one of the library's types and a way of logging
+    /// it (reps and a weight when none is given, TRN-054), with no muscles, words, tags, swaps or demos, its equipment and
+    /// pattern Other.
     /// </summary>
     public static Exercise CreateOwn(
         Guid tenantId,
         Guid ownerClientProfileId,
         string name,
-        ExerciseClassification type)
+        ExerciseClassification type,
+        ExerciseLogging? logging = null)
     {
         if (ownerClientProfileId == Guid.Empty)
         {
@@ -96,15 +104,15 @@ public sealed class Exercise : TenantEntity
         }
 
         var exercise = new Exercise(tenantId, ownerClientProfileId);
-        exercise.ChangeOwn(name, OwnExerciseRule.Type(type));
+        exercise.ChangeOwn(name, OwnExerciseRule.Type(type), logging);
         return exercise;
     }
 
     /// <summary>
-    /// Renames an exercise of one's own, or gives it another type; the caller has checked no set is logged on it
-    /// before the type changes. Returns whether anything changed.
+    /// Renames an exercise of one's own, or gives it another type or another way of logging (none keeps its way); the
+    /// caller has checked no set is logged on it before the type or the way changes. Returns whether anything changed.
     /// </summary>
-    public bool ChangeOwn(string name, ExerciseClassification type)
+    public bool ChangeOwn(string name, ExerciseClassification type, ExerciseLogging? logging = null)
     {
         if (!IsOwn)
         {
@@ -118,7 +126,8 @@ public sealed class Exercise : TenantEntity
 
         var kept = OwnExerciseRule.Name(name);
         var wanted = OwnExerciseRule.Type(type);
-        if (string.Equals(Name, kept, StringComparison.Ordinal) && Classification == wanted)
+        var way = logging is null ? Logging : ExerciseLoggingRule.Logging(logging);
+        if (string.Equals(Name, kept, StringComparison.Ordinal) && Classification == wanted && Logging == way)
         {
             return false;
         }
@@ -126,6 +135,7 @@ public sealed class Exercise : TenantEntity
         Name = kept;
         NormalizedName = OwnExerciseRule.NameKey(kept);
         Classification = wanted;
+        Logging = way;
         return true;
     }
 
@@ -190,6 +200,8 @@ public sealed class Exercise : TenantEntity
         }
 
         var typeName = ExerciseTypes.OwnName(definition.Classification, definition.TypeName);
+        // None keeps the way the exercise has: reps and a weight for a new one (TRN-054).
+        var logging = definition.Logging is null ? Logging : ExerciseLoggingRule.Logging(definition.Logging);
 
         var requestedMuscles = definition.Muscles
             .DistinctBy(item => new { item.Muscle, item.Role })
@@ -243,6 +255,7 @@ public sealed class Exercise : TenantEntity
         MovementPattern = definition.MovementPattern;
         Classification = definition.Classification;
         TypeName = typeName;
+        Logging = logging;
 
         muscles.RemoveAll(existing => !requestedMuscles.Any(requested =>
             requested.Muscle == existing.Muscle && requested.Role == existing.Role));
@@ -410,9 +423,45 @@ public sealed record ExerciseDefinition(
     IReadOnlyList<string> Tags,
     IReadOnlyList<ExerciseAlternativeDefinition> Alternatives,
     IReadOnlyList<Guid> MediaAssetIds,
-    string? TypeName = null);
+    string? TypeName = null,
+    ExerciseLogging? Logging = null);
 
 public sealed record ExerciseMuscleDefinition(MuscleGroup Muscle, MuscleRole Role);
+
+/// <summary>
+/// How a set of an exercise is logged (TRN-054, the trainee fix plan's CX36a1): which boxes a set of it holds in a
+/// workout of one's own. It is no type (LIB-005): it labels nothing and filters nothing. The column holds the name.
+/// </summary>
+public enum ExerciseLogging
+{
+    /// <summary>Reps and a weight, as every exercise was logged before CX36a1.</summary>
+    Reps = 1,
+
+    /// <summary>A hold, in seconds.</summary>
+    Seconds = 2,
+
+    /// <summary>Cardio, in minutes.</summary>
+    Minutes = 3,
+}
+
+/// <summary>Who may set a way of logging other than reps (TRN-054, the lead's calls L351 and L355), and its refusals.</summary>
+public static class ExerciseLoggingRule
+{
+    /// <summary>The error's field on the staff's routes.</summary>
+    public const string Field = "logging";
+
+    /// <summary>A coach's library keeps every exercise in reps: only TB Gym's own logs a hold or cardio.</summary>
+    public const string HouseOnlyMessage = "Only TB Gym’s own exercise library logs holds and cardio.";
+
+    public const string Message = "Choose how the exercise is logged: reps, seconds or minutes.";
+
+    /// <summary>Whether a library outside TB Gym's own may take the way: reps alone, or none.</summary>
+    public static bool AnySpaceTakes(ExerciseLogging? logging) => logging is null or ExerciseLogging.Reps;
+
+    /// <exception cref="ArgumentException">The way is none or not one of the three.</exception>
+    public static ExerciseLogging Logging(ExerciseLogging? logging) =>
+        logging is { } value && Enum.IsDefined(value) ? value : throw new ArgumentException(Message, nameof(logging));
+}
 
 public sealed record ExerciseAlternativeDefinition(Guid ExerciseId, string? Note);
 

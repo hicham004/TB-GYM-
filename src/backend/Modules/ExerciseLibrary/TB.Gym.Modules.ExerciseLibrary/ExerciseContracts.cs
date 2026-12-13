@@ -87,6 +87,7 @@ public sealed record ExerciseLibraryFacets(
 
 public sealed record ExerciseTagCount(string Tag, int Count);
 
+/// <param name="Logging">How a set of it is logged (TRN-054); a coach's library keeps every exercise in reps.</param>
 public sealed record ExerciseView(
     Guid Id,
     string Name,
@@ -100,7 +101,8 @@ public sealed record ExerciseView(
     IReadOnlyList<ExerciseAlternativeView> Alternatives,
     IReadOnlyList<Guid> MediaAssetIds,
     uint Version,
-    string? TypeName = null);
+    string? TypeName = null,
+    ExerciseLogging Logging = ExerciseLogging.Reps);
 
 public sealed record ExerciseMuscleView(MuscleGroup Muscle, MuscleRole Role);
 
@@ -108,6 +110,10 @@ public sealed record ExerciseMuscleView(MuscleGroup Muscle, MuscleRole Role);
 public sealed record ExerciseAlternativeView(Guid ExerciseId, string ExerciseName, string? Note, bool IsArchived);
 
 /// <param name="TypeName">Other's own name ("Rehab"), up to 40 characters; only with type Other.</param>
+/// <param name="Logging">
+/// How a set of it is logged (TRN-054); none reads reps and a weight. Seconds and minutes are TB Gym's own library's
+/// alone: any other space answers 400 <c>logging</c>.
+/// </param>
 public sealed record CreateExerciseRequest(
     string Name,
     string? Instructions,
@@ -118,9 +124,14 @@ public sealed record CreateExerciseRequest(
     IReadOnlyList<string> Tags,
     IReadOnlyList<ExerciseAlternativeRequest> Alternatives,
     IReadOnlyList<Guid> MediaAssetIds,
-    string? TypeName = null);
+    string? TypeName = null,
+    ExerciseLogging? Logging = null);
 
 /// <param name="TypeName">Other's own name ("Rehab"), up to 40 characters; only with type Other.</param>
+/// <param name="Logging">
+/// How a set of it is logged (TRN-054); none keeps the way it has. Seconds and minutes are TB Gym's own library's alone:
+/// any other space answers 400 <c>logging</c>.
+/// </param>
 public sealed record UpdateExerciseRequest(
     string Name,
     string? Instructions,
@@ -132,7 +143,8 @@ public sealed record UpdateExerciseRequest(
     IReadOnlyList<ExerciseAlternativeRequest> Alternatives,
     IReadOnlyList<Guid> MediaAssetIds,
     uint Version,
-    string? TypeName = null);
+    string? TypeName = null,
+    ExerciseLogging? Logging = null);
 
 public sealed record ExerciseMuscleRequest(MuscleGroup Muscle, MuscleRole Role);
 

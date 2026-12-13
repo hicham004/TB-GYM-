@@ -10164,6 +10164,21 @@ Extended:
 
 The architecture tests stay as they are: the field lives in the library's module and no other module reads it.
 
+**As built, CX36a1** (13 December 2026), for CX36a2 and CX36b2. Server, with the web client regenerated (`ExerciseLogging`,
+`logging` on the requests and views; no screen reads it yet). `Exercise.Logging` is the fact CX36a2 snapshots, on the
+library's rows and on a trainee's own rows alike; `PoolExerciseView.logging` and `OwnExerciseView.logging` give the
+picker's two lists their way. In the generated client `PoolExerciseView.logging` and `OwnExerciseView.logging` are required and
+`ExerciseView.logging` optional, since that record keeps `TypeName = null` and gives `Logging` the default `Reps`, so no
+coach-screen fixture changes; two web test fixtures (`poolExercise`, `keptOwnExercise`) gained `logging: 'Reps'`. The
+staff routes ask whether the space is the house (`IsHouse`) only when seconds or minutes are sent. A way the route cannot
+read answers 400 before any code; the domain refuses a value outside the three ("Choose how the exercise is logged:
+reps, seconds or minutes."). The own exercise's way is locked by the same read as its type, outside a transaction as the
+type's lock is: a set ticked between that read and the save keeps its workout on the way its exercise was added with
+(CX36a2's snapshot). The sheet's whole-sheet refusals now list the columns as "(other names and logged are optional)".
+The migration `20261213072022_ExerciseLogging` adds the column with a constant default, which rewrites no row, so
+applying it moves no exercise's version (CX35a's trap). The demo's Plank is
+logged in seconds; nothing else in the demo changes.
+
 ### CX36a2 · Holds and cardio, the server: a set's time
 
 **Fixes** the server's second half of the coachless review's L30 (a plank, a treadmill or a bike logged as "Load (kg)" and "Reps") and its B19: "A plank logged as 20 reps becomes "Plank. Most reps · 20"". After CX36a1 an exercise says how it is logged; this row makes a set of a workout of one's own hold seconds or minutes by that way, and gives the review's L29 its server's part: the facts that tell the player when "Plates" belongs. No coach can prescribe a hold or a walk in this group: a program's set refuses a time and a program's exercise always logs reps. A hold's or a walk's set has no record of any kind: STR-025 (new) keeps a time out of PR, Heaviest weight, Most reps, the estimate, a max, a stalled lift, a routine's best and a program's end. "A walk counts" means what TRN-033 already gives every finished workout: the week's standing on Today (`WeekStanding`, the logger's count of days included), Today's plate, Progress's workouts and the history count it; this row pins that with tests. The set routes are the ones every space shares: they gain one optional field and a coach's client never sends it, so coaching spaces do not change. The house's staff see a timed set in a trainee's lift history on the client page (CX36b2 draws it).

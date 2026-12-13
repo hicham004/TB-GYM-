@@ -10,8 +10,8 @@ namespace TB.Gym.Modules.ExerciseLibrary;
 /// <remarks>
 /// A CSV file in UTF-8 (a byte-order mark is allowed). Its first line names the columns, in any order and any case:
 /// <c>name</c>, <c>type</c>, <c>equipment</c>, <c>movement</c>, <c>muscles</c>, <c>instructions</c>, and <c>clip</c>,
-/// <c>link</c> or both (the trainee fix plan's CX10a), and <c>other names</c> if the sheet has them (CX35a); a column with
-/// an empty heading is ignored. Every other line is one
+/// <c>link</c> or both (the trainee fix plan's CX10a), and <c>other names</c> (CX35a) and <c>logged</c> (CX36a1) if the
+/// sheet has them; a column with an empty heading is ignored. Every other line is one
 /// exercise, which names a clip, a link, both or neither: one with neither loads with no demo, which a later run of the
 /// sheet adds (the owner, 12 December 2026, so the trainer partner's whole library loads before its demos are found).
 /// Cells are separated by commas; a cell holding a comma, a quote or a line break is put in double quotes, with a quote
@@ -32,6 +32,9 @@ namespace TB.Gym.Modules.ExerciseLibrary;
 /// <item><c>other names</c>: the names people also call the exercise (LIB-009), separated by semicolons, each trimmed;
 /// empty leaves the house's other names as they are. A line whose names break <see cref="ExerciseOtherNames"/>' limits
 /// is refused on its own.</item>
+/// <item><c>logged</c>: how a set of the exercise is logged (TRN-054): <c>reps</c> (reps and a weight), <c>seconds</c>
+/// (a hold) or <c>minutes</c> (cardio), read as the other words are. Empty, or no column, gives a new exercise reps and
+/// leaves the house's way as it is (the lead's call L352); another word refuses its line alone.</item>
 /// </list>
 /// </remarks>
 public static class ExerciseSheet
@@ -48,22 +51,29 @@ public static class ExerciseSheet
     /// <summary>The optional column of other names (LIB-009, the trainee fix plan's CX35a); a sheet without it loads as before.</summary>
     public const string OtherNamesColumn = "other names";
 
+    /// <summary>
+    /// The optional column of how an exercise is logged (TRN-054, the trainee fix plan's CX36a1); a sheet without it loads
+    /// as before.
+    /// </summary>
+    public const string LoggedColumn = "logged";
+
     /// <summary>The six columns every sheet names, in the order the loader's words name them.</summary>
     public static IReadOnlyList<string> WordColumns { get; } =
         [NameColumn, TypeColumn, EquipmentColumn, MovementColumn, MusclesColumn, InstructionsColumn];
 
     /// <summary>
-    /// Every column a sheet may name: the six, then the clip and the link, one of which at least, then the other names,
-    /// which a sheet may leave out.
+    /// Every column a sheet may name: the six, then the clip and the link, one of which at least, then the other names
+    /// and the way of logging, which a sheet may leave out.
     /// </summary>
-    public static IReadOnlyList<string> Columns { get; } = [.. WordColumns, ClipColumn, LinkColumn, OtherNamesColumn];
+    public static IReadOnlyList<string> Columns { get; } =
+        [.. WordColumns, ClipColumn, LinkColumn, OtherNamesColumn, LoggedColumn];
 
     /// <summary>
-    /// The columns as one sentence's list: "name, type, …, instructions, and clip, link or both (other names is
-    /// optional)".
+    /// The columns as one sentence's list: "name, type, …, instructions, and clip, link or both (other names and logged
+    /// are optional)".
     /// </summary>
     public static string ColumnList =>
-        $"{string.Join(", ", WordColumns)}, and {ClipColumn}, {LinkColumn} or both ({OtherNamesColumn} is optional)";
+        $"{string.Join(", ", WordColumns)}, and {ClipColumn}, {LinkColumn} or both ({OtherNamesColumn} and {LoggedColumn} are optional)";
 
     /// <summary>
     /// Reads a whole sheet: either a refusal of the whole sheet (its first line, or a quote never closed), or one
@@ -207,6 +217,10 @@ public static class ExerciseSheet
         var otherNames = columns.ContainsKey(OtherNamesColumn)
             ? OtherNames(Cell(OtherNamesColumn), name ?? string.Empty, problems)
             : null;
+        // An empty cell, or no column, says nothing: the loader gives a new exercise reps and keeps an existing one's way.
+        var logging = columns.ContainsKey(LoggedColumn) && Cell(LoggedColumn) is { Length: > 0 } logged
+            ? Word<ExerciseLogging>(logged, LoggedColumn, ExerciseSheetWords.TryLogging, ExerciseSheetWords.LoggingList, problems)
+            : (ExerciseLogging?)null;
 
         if (problems.Count > 0)
         {
@@ -225,7 +239,8 @@ public static class ExerciseSheet
                 NullIfEmpty(Cell(InstructionsColumn)),
                 clip,
                 link,
-                otherNames),
+                otherNames,
+                logging),
             null);
     }
 
@@ -421,6 +436,10 @@ public sealed record ExerciseSheetEntry(int Line, string? Name, ExerciseSheetLin
 /// Its other names in order (CX35a), or null where the sheet has no such column or the cell is empty, which leaves the
 /// house's as they are.
 /// </param>
+/// <param name="Logging">
+/// How a set of it is logged (CX36a1), or null where the sheet has no such column or the cell is empty: a new exercise
+/// is then logged in reps, and an existing one keeps its way.
+/// </param>
 public sealed record ExerciseSheetLine(
     string Name,
     ExerciseClassification Type,
@@ -430,12 +449,13 @@ public sealed record ExerciseSheetLine(
     string? Instructions,
     string? Clip,
     string? Link = null,
-    IReadOnlyList<string>? OtherNames = null);
+    IReadOnlyList<string>? OtherNames = null,
+    ExerciseLogging? Logging = null);
 
 /// <summary>
-/// The words a sheet may use for a type, an equipment, a movement and a muscle: each value as the API spells it and
-/// as the coach's screens say it, in any case, with spaces, hyphens and underscores ignored. A number or a list is
-/// never a word (the trap of reading these with <c>Enum.TryParse</c>).
+/// The words a sheet may use for a type, an equipment, a movement, a muscle and a way of logging: each value as the API
+/// spells it and as the coach's screens say it, in any case, with spaces, hyphens and underscores ignored. A number or a
+/// list is never a word (the trap of reading these with <c>Enum.TryParse</c>).
 /// </summary>
 public static class ExerciseSheetWords
 {
@@ -499,6 +519,14 @@ public static class ExerciseSheetWords
         (MuscleGroup.Other, "Other"),
     ];
 
+    /// <summary>A way of logging as the sheet writes it (CX36a1), the API's names in small letters.</summary>
+    private static readonly (ExerciseLogging Value, string Label)[] LoggingWords =
+    [
+        (ExerciseLogging.Reps, "reps"),
+        (ExerciseLogging.Seconds, "seconds"),
+        (ExerciseLogging.Minutes, "minutes"),
+    ];
+
     private static readonly Dictionary<string, ExerciseClassification> TypeTable = Table(Types);
 
     private static readonly Dictionary<string, ExerciseEquipment> EquipmentTable =
@@ -508,6 +536,8 @@ public static class ExerciseSheetWords
 
     private static readonly Dictionary<string, MuscleGroup> MuscleTable = Table(MuscleWords);
 
+    private static readonly Dictionary<string, ExerciseLogging> LoggingTable = Table(LoggingWords);
+
     public static string TypeList { get; } = List(Types);
 
     public static string EquipmentList { get; } = List(EquipmentWords);
@@ -515,6 +545,9 @@ public static class ExerciseSheetWords
     public static string MovementList { get; } = List(Movements);
 
     public static string MuscleList { get; } = List(MuscleWords);
+
+    /// <summary>"reps, seconds, minutes".</summary>
+    public static string LoggingList { get; } = List(LoggingWords);
 
     public static bool TryType(string word, out ExerciseClassification type) => TypeTable.TryGetValue(Key(word), out type);
 
@@ -525,6 +558,9 @@ public static class ExerciseSheetWords
         MovementTable.TryGetValue(Key(word), out movement);
 
     public static bool TryMuscle(string word, out MuscleGroup muscle) => MuscleTable.TryGetValue(Key(word), out muscle);
+
+    public static bool TryLogging(string word, out ExerciseLogging logging) =>
+        LoggingTable.TryGetValue(Key(word), out logging);
 
     private static string Key(string word)
     {

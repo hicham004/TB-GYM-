@@ -39,6 +39,7 @@ export function poolExercise(
     muscles: [{ muscle: 'Quadriceps', role: 'Primary' }],
     instructions: null,
     demos: [],
+    logging: 'Reps',
     ...overrides,
   };
 }
@@ -388,6 +389,7 @@ export function keptOwnExercise(
     type: 'Strength',
     version: 1,
     isLogged: false,
+    logging: 'Reps',
     ...overrides,
   };
 }

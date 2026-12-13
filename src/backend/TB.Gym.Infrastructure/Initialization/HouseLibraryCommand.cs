@@ -36,7 +36,9 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// takes the sheet's type, equipment, movement, muscles and instructions (an empty instructions cell leaves them as they
 /// are) and keeps its tags, swaps and other demos. A sheet with the optional "other names" column gives the exercise its
 /// other names (LIB-009, the trainee fix plan's CX35a) through the library's internal write no route reaches, after the
-/// rest of the line is saved; an empty cell keeps the names it has. A clip whose bytes one
+/// rest of the line is saved; an empty cell keeps the names it has. A sheet with the optional "logged" column says how a
+/// set of the exercise is logged (TRN-054, CX36a1): reps, seconds or minutes, saved with the rest of the line; an empty
+/// cell, or no column, gives a new exercise reps and keeps an existing one's way. A clip whose bytes one
 /// of its demos already has is left as it is; else the clip this loader uploaded before under the same file name (its
 /// title ends "(library clip)", which no screen gives an upload by itself) is replaced in its place and deleted as the
 /// library deletes one; else the clip goes first, the demo the pool plays, and a demo the house's staff uploaded is
@@ -528,7 +530,8 @@ public static class HouseLibraryCommand
                             muscles,
                             [],
                             [],
-                            demos),
+                            demos,
+                            Logging: line.Logging),
                         cancellationToken)
                     : library.UpdateAsync(
                         existing.Id,
@@ -543,7 +546,8 @@ public static class HouseLibraryCommand
                             [.. existing.Alternatives.Select(swap => new ExerciseAlternativeRequest(swap.ExerciseId, swap.Note))],
                             demos,
                             existing.Version,
-                            line.Type == existing.Classification ? existing.TypeName : null),
+                            line.Type == existing.Classification ? existing.TypeName : null,
+                            line.Logging),
                         cancellationToken));
             if (result.Status != ExerciseCommandStatus.Success)
             {
@@ -805,7 +809,8 @@ public static class HouseLibraryCommand
                         line.Muscles,
                         [],
                         [],
-                        []));
+                        [],
+                        Logging: line.Logging));
                 // The names against the name the house keeps, which the sheet's may differ from in case alone.
                 if (line.OtherNames is { } otherNames)
                 {
@@ -848,6 +853,12 @@ public static class HouseLibraryCommand
                 !string.Equals(Lines(instructions), Lines(existing.Instructions ?? string.Empty), StringComparison.Ordinal))
             {
                 changes.Add("instructions");
+            }
+
+            // An empty cell, or a sheet without the column, keeps the way the exercise has (the lead's call L352).
+            if (line.Logging is { } logging && logging != existing.Logging)
+            {
+                changes.Add("logged");
             }
 
             return changes;

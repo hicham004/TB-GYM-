@@ -760,6 +760,7 @@ export type {
   ExerciseHistoryPage,
   ExerciseLibraryFacets,
   ExerciseListStatus,
+  ExerciseLogging,
   ExerciseMuscleRequest,
   ExerciseMuscleView,
   ExercisePatternCount,

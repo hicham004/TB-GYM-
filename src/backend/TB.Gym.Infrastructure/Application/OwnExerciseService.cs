@@ -74,6 +74,20 @@ internal sealed class OwnExerciseService(
             return Invalid("type", exception.PersonMessage());
         }
 
+        // None reads reps and a weight (TRN-054).
+        var logging = ExerciseLogging.Reps;
+        if (request.Logging is not null)
+        {
+            try
+            {
+                logging = ExerciseLoggingRule.Logging(request.Logging);
+            }
+            catch (ArgumentException exception)
+            {
+                return Invalid(ExerciseLoggingRule.Field, exception.PersonMessage());
+            }
+        }
+
         var tenantId = tenantContext.TenantId;
         var clientId = trainee.ClientId;
         try
@@ -93,7 +107,7 @@ internal sealed class OwnExerciseService(
                     return Conflict(OwnExerciseRule.LimitCode, OwnExerciseRule.LimitRefusal(trainee.Limit));
                 }
 
-                var exercise = Exercise.CreateOwn(tenantId, clientId, name, type);
+                var exercise = Exercise.CreateOwn(tenantId, clientId, name, type, logging);
                 dbContext.Exercises.Add(exercise);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
@@ -141,6 +155,19 @@ internal sealed class OwnExerciseService(
             }
         }
 
+        ExerciseLogging? logging = null;
+        if (request.Logging is not null)
+        {
+            try
+            {
+                logging = ExerciseLoggingRule.Logging(request.Logging);
+            }
+            catch (ArgumentException exception)
+            {
+                return Invalid(ExerciseLoggingRule.Field, exception.PersonMessage());
+            }
+        }
+
         var exercise = await Own(trainee.ClientId).SingleOrDefaultAsync(
             item => item.Id == exerciseId && !item.IsArchived,
             cancellationToken);
@@ -151,6 +178,7 @@ internal sealed class OwnExerciseService(
 
         var isLogged = (await LoggedAsync(trainee.ClientId, [exercise.Id], cancellationToken)).Count > 0;
         var wantedType = type ?? exercise.Classification;
+        var wantedLogging = logging ?? exercise.Logging;
         // The type labels every set logged on it, so it stays once one is (LIB-008). A set logged between this read and
         // the save would change only that label, never a figure: no figure reads the type.
         if (wantedType != exercise.Classification && isLogged)
@@ -158,8 +186,15 @@ internal sealed class OwnExerciseService(
             return Conflict(OwnExerciseRule.TypeLockedCode, OwnExerciseRule.TypeLockedMessage);
         }
 
+        // The way of logging locks with the type, asked by the same read (the lead's call L353). A set logged between
+        // this read and the save keeps its own way: a workout keeps the way its exercise was added with (TRN-054).
+        if (wantedLogging != exercise.Logging && isLogged)
+        {
+            return Conflict(OwnExerciseRule.LoggingLockedCode, OwnExerciseRule.LoggingLockedMessage);
+        }
+
         // What already stands writes nothing, whatever version comes.
-        if (!exercise.ChangeOwn(name, wantedType))
+        if (!exercise.ChangeOwn(name, wantedType, wantedLogging))
         {
             return Success(View(exercise, isLogged));
         }
@@ -317,7 +352,7 @@ internal sealed class OwnExerciseService(
             cancellationToken);
 
     private static OwnExerciseView View(Exercise exercise, bool isLogged) =>
-        new(exercise.Id, exercise.Name, exercise.Classification, exercise.Version, isLogged);
+        new(exercise.Id, exercise.Name, exercise.Classification, exercise.Version, isLogged, exercise.Logging);
 
     private static bool IsNameTaken(DbUpdateException exception) =>
         exception.InnerException is PostgresException

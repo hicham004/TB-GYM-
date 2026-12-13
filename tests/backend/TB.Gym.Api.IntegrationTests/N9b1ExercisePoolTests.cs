@@ -37,9 +37,12 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static readonly string[] N9b1POneFields = ["isAllowed", "accessReason", "exercise"];
 
-    /// <summary>All a trainee reads of an exercise, its other names too (CX35a): no tags, swaps, notes, version or archived flag.</summary>
+    /// <summary>
+    /// All a trainee reads of an exercise, its other names (CX35a) and how it is logged (CX36a1) too: no tags, swaps, notes,
+    /// version or archived flag.
+    /// </summary>
     private static readonly string[] N9b1PExerciseFields =
-        ["id", "name", "otherNames", "classification", "typeName", "equipment", "movementPattern", "muscles", "instructions", "demos"];
+        ["id", "name", "otherNames", "classification", "typeName", "equipment", "movementPattern", "muscles", "instructions", "demos", "logging"];
 
     private static readonly string[] N9b1PMuscleFields = ["muscle", "role"];
 
@@ -119,6 +122,8 @@ public sealed partial class Phase3TrainingWorkflowTests
             new[] { library.Hold.Id, library.Squat.Id, library.Raise.Id, library.Carry.Id },
             page.Items.Select(item => item.Id).ToArray());
         CollectionAssert.AreEqual(N9b1PLibraryLines, page.Items.Select(N9b1PLine).ToArray());
+        // The staff sent no way of logging, so each is logged in reps and a weight (CX36a1).
+        Assert.IsTrue(page.Items.All(item => item.Logging == "Reps"), string.Join(", ", page.Items.Select(item => item.Logging)));
 
         // Each one carries what it is and how it is done, and nothing the staff keep for themselves: no field for
         // tags, swaps, notes, a version or the archived flag, and none of their words anywhere in the answer.
@@ -868,7 +873,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         string MovementPattern,
         N9b1PMuscle[] Muscles,
         string? Instructions,
-        N9b1PDemo[] Demos);
+        N9b1PDemo[] Demos,
+        string Logging);
 
     private sealed record N9b1PMuscle(string Muscle, string Role);
 

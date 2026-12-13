@@ -20,6 +20,12 @@ public sealed partial class GymDbContext
             entity.Property(item => item.MovementPattern).HasConversion<string>().HasMaxLength(40);
             entity.Property(item => item.Classification).HasConversion<string>().HasMaxLength(32);
             entity.Property(item => item.TypeName).HasMaxLength(ExerciseTypes.MaximumOwnNameLength);
+            // How a set of it is logged (TRN-054); every exercise written before CX36a1 reads reps.
+            entity.Property(item => item.Logging)
+                .HasConversion<string>()
+                .HasMaxLength(16)
+                .HasDefaultValue(ExerciseLogging.Reps)
+                .HasSentinel(default(ExerciseLogging));
             // Other names (LIB-009) and the search key the house's exercise library reads (LIB-010; the trigram index
             // on it is the migration ExerciseOtherNames' own SQL, as the name's is).
             entity.PrimitiveCollection(item => item.OtherNames).HasDefaultValueSql("'{}'::text[]").IsRequired();
@@ -42,6 +48,9 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_Exercises_OtherNames",
                     $"cardinality(\"OtherNames\") <= {ExerciseOtherNames.MostNames}");
+                table.HasCheckConstraint(
+                    "CK_Exercises_Logging",
+                    "\"Logging\" IN ('Reps', 'Seconds', 'Minutes')");
             });
             // A library name once per workspace among the library's rows alone: a trainee's own exercise may share one.
             entity.HasIndex(item => new { item.TenantId, item.NormalizedName })

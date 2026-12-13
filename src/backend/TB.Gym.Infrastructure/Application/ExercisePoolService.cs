@@ -173,7 +173,8 @@ internal sealed class ExercisePoolService(
                     .ThenBy(link => link.Muscle)
                     .Select(link => new ExerciseMuscleView(link.Muscle, link.Role))],
                 item.Instructions,
-                [.. demos[item.Id].Select(demo => new PoolDemoView(demo.MediaAssetId, KindOf(demo.Source, demo.Kind)))])),
+                [.. demos[item.Id].Select(demo => new PoolDemoView(demo.MediaAssetId, KindOf(demo.Source, demo.Kind)))],
+                item.Logging)),
         ];
     }
 

@@ -202,8 +202,8 @@ public sealed class N9b6ExerciseSheetDomainTests
     public void N9b6TheWholeSheetIsRefusedWhenItsFirstLineCannotBeRead()
     {
         // Since CX10a the first line names the clip, the link or both, so every refusal of it names the columns so; since
-        // CX35a it says the other names are optional.
-        const string Columns = "name, type, equipment, movement, muscles, instructions, and clip, link or both (other names is optional)";
+        // CX35a it says the other names are optional, and since CX36a1 the way of logging too.
+        const string Columns = "name, type, equipment, movement, muscles, instructions, and clip, link or both (other names and logged are optional)";
         foreach (var (text, refusal) in new[]
                  {
                      (string.Empty, $"The sheet is empty. Its first line names the columns: {Columns}."),
@@ -291,7 +291,7 @@ public sealed class N9b6ExerciseSheetDomainTests
     public void CX35AnOtherNamesColumnIsReadWithItsNamesAndASheetWithoutItReadsAsBefore()
     {
         Assert.AreEqual(
-            "name, type, equipment, movement, muscles, instructions, and clip, link or both (other names is optional)",
+            "name, type, equipment, movement, muscles, instructions, and clip, link or both (other names and logged are optional)",
             ExerciseSheet.ColumnList);
         var eleven = string.Join(';', Enumerable.Range(1, 11).Select(number => $"box {number}"));
         var reading = Read(

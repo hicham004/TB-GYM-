@@ -53,6 +53,7 @@ internal static partial class DemoWorkspaceCast
     /// <summary>
     /// The house's library, as <c>setup.mjs</c> made it: ten exercises in use, with no clip or link, so no third party's
     /// video. <see cref="DemoExercise.BaseLoad"/> is a beginner's weight picked by feel, in kilograms (null: body weight).
+    /// Plank is held in seconds (TRN-054, the lead's call L354); the rest are logged in reps.
     /// </summary>
     public static readonly IReadOnlyList<DemoExercise> HouseExercises =
     [
@@ -95,7 +96,7 @@ internal static partial class DemoWorkspaceCast
         HouseExercise("plank", "Plank", ExerciseEquipment.Bodyweight, MovementPattern.Other,
             [(MuscleGroup.Abdominals, MuscleRole.Primary)],
             "Forearms under the shoulders, body in one straight line from head to heels. Brace as if about to be punched and breathe.",
-            null, 2.5m),
+            null, 2.5m, ExerciseLogging.Seconds),
     ];
 
     /// <summary>
@@ -330,8 +331,9 @@ internal static partial class DemoWorkspaceCast
         IReadOnlyList<(MuscleGroup Muscle, MuscleRole Role)> muscles,
         string instructions,
         decimal? load,
-        decimal step) =>
-        new(key, name, equipment, pattern, ExerciseClassification.Strength, muscles, [], instructions, [], load, step);
+        decimal step,
+        ExerciseLogging logging = ExerciseLogging.Reps) =>
+        new(key, name, equipment, pattern, ExerciseClassification.Strength, muscles, [], instructions, [], load, step, logging);
 
     private static DemoHouseProgram StrengthBase(int block, IReadOnlyList<decimal?> percents, string suits, int? shelfOrder) =>
         new(

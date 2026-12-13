@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using TB.Gym.Infrastructure.Persistence;
+using ExerciseLogging = TB.Gym.Modules.ExerciseLibrary.ExerciseLogging;
 using ExerciseView = TB.Gym.Modules.ExerciseLibrary.ExerciseView;
 using MediaAssetStatus = TB.Gym.Modules.Media.MediaAssetStatus;
 using MediaAssetView = TB.Gym.Modules.Media.MediaAssetView;
@@ -125,6 +126,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(changed, HttpStatusCode.OK);
         var strength = await ReadSlicePayloadAsync<ExerciseView>(changed);
         Assert.AreEqual(("Strength", (string?)null), (strength.Classification.ToString(), strength.TypeName));
+        // A coach's screens send no way of logging, so every exercise is logged in reps and a weight (CX36a1).
+        Assert.AreEqual((ExerciseLogging.Reps, ExerciseLogging.Reps), (step.Logging, strength.Logging));
+        StringAssert.Contains(await changed.Content.ReadAsStringAsync(), "\"logging\":\"Reps\"");
 
         // The database keeps the seven types, and an own name on Other alone, whatever writes to it.
         foreach (var (sql, constraint) in new[]

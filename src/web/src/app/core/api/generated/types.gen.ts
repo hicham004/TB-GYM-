@@ -104,6 +104,7 @@ export type AddNutritionCustomFoodRequest = {
 export type AddOwnExerciseRequest = {
   name: null | string;
   type: null | ExerciseClassification;
+  logging?: null | ExerciseLogging;
 };
 
 export type AddOwnWorkoutExerciseRequest = {
@@ -552,6 +553,7 @@ export type ChangeOwnExerciseRequest = {
   name: null | string;
   version: number | string;
   type?: null | ExerciseClassification;
+  logging?: null | ExerciseLogging;
 };
 
 export type ChangePasswordRequest = {
@@ -2171,6 +2173,7 @@ export type CreateExerciseRequest = {
   alternatives: Array<ExerciseAlternativeRequest>;
   mediaAssetIds: Array<string>;
   typeName?: null | string;
+  logging?: null | ExerciseLogging;
 };
 
 export type CreateFoodItemRequest = {
@@ -2581,6 +2584,8 @@ export type ExerciseLibraryFacets = {
 
 export type ExerciseListStatus = 'Active' | 'Archived' | 'Both';
 
+export type ExerciseLogging = 'Reps' | 'Seconds' | 'Minutes';
+
 export type ExerciseMuscleRequest = {
   muscle: MuscleGroup;
   role: MuscleRole;
@@ -2658,6 +2663,7 @@ export type ExerciseView = {
   mediaAssetIds: Array<string>;
   version: number | string;
   typeName?: null | string;
+  logging?: ExerciseLogging;
 };
 
 export type ExertionDisplayPreference = 'Rpe' | 'Rir';
@@ -4161,6 +4167,7 @@ export type OwnExerciseView = {
   type: ExerciseClassification;
   version: number | string;
   isLogged: boolean;
+  logging: ExerciseLogging;
 };
 
 export type OwnFreePlanView = {
@@ -4473,6 +4480,7 @@ export type PoolExerciseView = {
   muscles: Array<ExerciseMuscleView>;
   instructions: null | string;
   demos: Array<PoolDemoView>;
+  logging: ExerciseLogging;
 };
 
 export type PreparationBasis = 'Raw' | 'Cooked' | 'AsSold' | 'Prepared';
@@ -6167,6 +6175,7 @@ export type UpdateExerciseRequest = {
   mediaAssetIds: Array<string>;
   version: number | string;
   typeName?: null | string;
+  logging?: null | ExerciseLogging;
 };
 
 export type UpdateMesocycleVisibilityRequest = {

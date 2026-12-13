@@ -2475,6 +2475,17 @@ sessions are closed and, while a workout of it is open, that only that workout c
 state "Closed" and the maxes panel's note in place of "Update maxes for the coming weeks"; past its last day it reads
 "Ended" as before. The card never guesses either fact from a plan's dates.
 
+**TRN-054** How an exercise is logged (the trainee fix plan's CX36a1; the coachless plan's CX36; the lead's calls L350 to
+L356). An exercise carries `ExerciseLogging`: `Reps` (reps and a weight, as every exercise was logged before), `Seconds`
+(a hold) or `Minutes` (cardio), reps by default; the column holds the name and `CK_Exercises_Logging` keeps the three. It
+is no type (LIB-005): it labels and filters nothing and says only which boxes a set of the exercise holds in a workout of
+one's own. Who sets it: TB Gym's staff through `logging` on the library's create and update (none reads reps on create
+and keeps the way on update), the house library's sheet (LIB-007), and a trainee on an exercise of their own until a set
+is logged on it (LIB-008). Only TB Gym's own library logs a hold or cardio: in any other space seconds or minutes answer
+400 `logging`, "Only TB Gym’s own exercise library logs holds and cardio.", and save nothing, while reps or none works as
+before, so every coach's exercise stays in reps. The library's views (staff, pool, one's own) carry `logging`. A workout
+keeps the way its exercise had when it was added (CX36a2), so a later change never rewrites a set already logged.
+
 ## 5. Strength, 1RM, RPE, RIR, and progression
 
 **STR-001** A max observation belongs to tenant, client, exercise, kind (tested 1RM, estimated
@@ -4432,7 +4443,8 @@ coordination, Warm-up and activation, and Other (General before critique B9, ren
 Other may carry a name of the coach's own, up to 40 characters, which no other type takes and which may not
 be another type's name; it is shown as the exercise's type and listed in the Type filter, and the exercise is
 Other in every other way. A type labels and filters the library; none changes what a program may prescribe.
-The tags in use are a filter of their own, each with how many exercises carry it.
+How an exercise is logged (reps, seconds or minutes) is not a type but a field of its own (TRN-054, CX36a1), so a hold
+typed Strength is still held in seconds. The tags in use are a filter of their own, each with how many exercises carry it.
 
 **LIB-006** The house's exercise pool (notes plan N9b1; MED-002's library grant, built for the house alone). Any
 current client of the house reads the house's exercise library while Training is open to them (`GET
@@ -4484,6 +4496,11 @@ LIB-009's limits refuse their line alone, with LIB-009's sentence. They are give
 through the library's internal `SetOtherNamesAsync` under the exercise's version, as the house's Coach, which no route
 reaches; an empty cell keeps the names an exercise has; a change is said as "other names", so the dry run says it, and
 the same sheet again changes nothing.
+Amended by the trainee fix plan's CX36a1 (the lead's call L352): an optional column, `logged`, says how a set of the
+exercise is logged (TRN-054): `reps`, `seconds` or `minutes`, read as the other words are (any case; spaces, hyphens and
+underscores ignored). A new exercise takes the cell's way, or reps when the cell is empty or the column absent; an
+existing one takes the cell's way when it names one and keeps its own when it is empty, the change said as "logged". Any
+other word refuses its line alone: "The logged "{word}" is not one of: reps, seconds, minutes."
 
 **LIB-008** An exercise of one's own (the trainee fix plan's T11a; decision D4, which changes ADR 0041's "nobody but the
 house's staff adds"; the lead's call L11). A current client of the house, as for a workout of one's own (TRN-033), adds
@@ -4518,6 +4535,12 @@ limit's sentence: a sheet, "Your exercises", removes one through the same `DELET
 ("Remove {name}?", what history keeps and, when a routine names it, that the routine starts without it), and nothing
 else; one removed leaves the picker at once and "Add your own exercise" comes back. One in the running workout stays in
 it with its sets.
+Amended by the trainee fix plan's CX36a1 (TRN-054; the lead's call L353): the add takes an optional `logging` (reps,
+seconds or minutes; none reads reps), the change an optional `logging` after its type (none keeps it), and the list's
+view carries it. The way locks with the type: once a set is logged on the exercise (ticked in any of the trainee's
+workouts, finished or running), another way answers 409 `own_exercise_logging_locked`, "Sets are logged on this exercise,
+so how it’s logged stays as it is.", asked by the same read as the type's lock; a name, a type and a way may change in one
+call, and what already stands writes nothing. Its equipment and movement stay Other whatever its way.
 
 **LIB-009** Other names (the trainee fix plan's CX35a; the coachless plan's CX35 and its default 15). An exercise of TB
 Gym's library may carry the other names people call it ("سكوات", "skwat"), kept in order: at most 10, each 2 to 80

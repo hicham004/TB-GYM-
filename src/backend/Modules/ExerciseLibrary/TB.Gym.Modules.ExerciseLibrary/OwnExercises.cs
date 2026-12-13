@@ -23,14 +23,21 @@ public interface IOwnExerciseService
         CancellationToken cancellationToken);
 }
 
-/// <summary>An exercise of one's own: a name and one of the library's types.</summary>
-public sealed record AddOwnExerciseRequest(string? Name, ExerciseClassification? Type);
+/// <summary>
+/// An exercise of one's own: a name, one of the library's types and how a set of it is logged (TRN-054; none reads reps
+/// and a weight).
+/// </summary>
+public sealed record AddOwnExerciseRequest(string? Name, ExerciseClassification? Type, ExerciseLogging? Logging = null);
 
 /// <summary>
-/// A new name, and a new type while no set is logged on it. What already stands changes nothing whatever version
-/// comes.
+/// A new name, and a new type or a new way of logging it while no set is logged on it (none keeps each). What already
+/// stands changes nothing whatever version comes.
 /// </summary>
-public sealed record ChangeOwnExerciseRequest(string? Name, uint Version, ExerciseClassification? Type = null);
+public sealed record ChangeOwnExerciseRequest(
+    string? Name,
+    uint Version,
+    ExerciseClassification? Type = null,
+    ExerciseLogging? Logging = null);
 
 public sealed record RemoveOwnExerciseRequest(uint Version);
 
@@ -43,13 +50,17 @@ public sealed record RemoveOwnExerciseRequest(uint Version);
 /// <param name="CanAdd">Whether one more may be added now.</param>
 public sealed record OwnExercisesView(IReadOnlyList<OwnExerciseView> Exercises, int Limit, int Used, bool CanAdd);
 
-/// <param name="IsLogged">A set is logged on it, so its type stays and removing it keeps it in history.</param>
+/// <param name="IsLogged">
+/// A set is logged on it, so its type and its way of logging stay and removing it keeps it in history.
+/// </param>
+/// <param name="Logging">How a set of it is logged (TRN-054).</param>
 public sealed record OwnExerciseView(
     Guid ExerciseId,
     string Name,
     ExerciseClassification Type,
     uint Version,
-    bool IsLogged);
+    bool IsLogged,
+    ExerciseLogging Logging);
 
 public sealed record OwnExerciseResult(
     OwnExerciseStatus Status,
@@ -95,6 +106,11 @@ public static class OwnExerciseRule
     public const string TypeLockedCode = "own_exercise_type_locked";
 
     public const string TypeLockedMessage = "Sets are logged on this exercise, so its type stays as it is.";
+
+    public const string LoggingLockedCode = "own_exercise_logging_locked";
+
+    /// <summary>The way of logging locks with the type once a set is logged on it (the lead's call L353).</summary>
+    public const string LoggingLockedMessage = "Sets are logged on this exercise, so how it’s logged stays as it is.";
 
     /// <summary>
     /// The name as it is kept: trimmed, 2 to 80 characters, each counted as the database counts it (a character outside

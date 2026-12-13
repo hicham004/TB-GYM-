@@ -162,7 +162,8 @@ internal sealed partial class DemoWorkspaceGenerator
                         [.. exercise.Muscles.Select(muscle => new ExerciseMuscleRequest(muscle.Muscle, muscle.Role))],
                         exercise.Tags,
                         [],
-                        []),
+                        [],
+                        Logging: exercise.Logging),
                     token));
             var created = Require(result.Exercise, result.Status == ExerciseCommandStatus.Success, $"the house's {exercise.Name}", result);
             houseExerciseIds[exercise.Key] = created.Id;

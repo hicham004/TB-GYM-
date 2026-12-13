@@ -58,6 +58,7 @@ public sealed record ExercisePoolExerciseResult(
 /// </summary>
 /// <param name="OtherNames">The names it is also called by (LIB-009), in their order; empty for none.</param>
 /// <param name="TypeName">Other's own name; null on every other type.</param>
+/// <param name="Logging">How a set of it is logged (TRN-054): reps and a weight, seconds or minutes.</param>
 public sealed record PoolExerciseView(
     Guid Id,
     string Name,
@@ -68,7 +69,8 @@ public sealed record PoolExerciseView(
     MovementPattern MovementPattern,
     IReadOnlyList<ExerciseMuscleView> Muscles,
     string? Instructions,
-    IReadOnlyList<PoolDemoView> Demos);
+    IReadOnlyList<PoolDemoView> Demos,
+    ExerciseLogging Logging);
 
 /// <summary>A demo of a pool exercise, opened with <c>POST /api/media/{assetId}/access</c>.</summary>
 public sealed record PoolDemoView(Guid MediaAssetId, PoolDemoKind Kind);

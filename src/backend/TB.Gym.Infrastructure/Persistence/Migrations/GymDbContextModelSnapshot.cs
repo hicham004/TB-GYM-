@@ -1258,6 +1258,13 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsArchived")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Logging")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Reps");
+
                     b.Property<string>("MovementPattern")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -1323,6 +1330,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.ToTable("Exercises", "exercise_library", t =>
                         {
                             t.HasCheckConstraint("CK_Exercises_Classification", "\"Classification\" IN ('Strength', 'Power', 'Conditioning', 'Mobility', 'Balance', 'WarmUp', 'Other')");
+
+                            t.HasCheckConstraint("CK_Exercises_Logging", "\"Logging\" IN ('Reps', 'Seconds', 'Minutes')");
 
                             t.HasCheckConstraint("CK_Exercises_OtherNames", "cardinality(\"OtherNames\") <= 10");
 

@@ -69,6 +69,21 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.AreEqual(("23514", "CK_Exercises_OwnExercise"), (refused.SqlState, refused.ConstraintName), what);
         }
 
+        // How it is logged (CX36a1) is one of the three ways, on one's own exercise and on the library's alike.
+        foreach (var row in new[] { id, squat })
+        {
+            await N10bAssertRefusedByAsync(
+                "23514",
+                "CK_Exercises_Logging",
+                """UPDATE exercise_library."Exercises" SET "Logging" = 'Hold' WHERE "Id" = @id""",
+                row);
+            await Phase6ExecuteAsync("""UPDATE exercise_library."Exercises" SET "Logging" = 'Minutes' WHERE "Id" = @id""", row);
+        }
+
+        Assert.AreEqual(2L, await A7ScalarAsync(
+            $"""SELECT count(*) FROM exercise_library."Exercises" WHERE "Logging" = 'Minutes' AND "Id" IN ('{own.ExerciseId}', '{library.Squat.Id}')"""));
+        await Phase6ExecuteAsync("""UPDATE exercise_library."Exercises" SET "Logging" = 'Reps' WHERE "Id" = @id""", id);
+
         // One name per trainee among those kept; another trainee keeps the same, and so does the library.
         await N10bAssertRefusedByAsync("23505", "UX_Exercises_OneOwnNamePerClient", T11aDCopy(T11aDSameColumns), id);
         await Phase6ExecuteAsync(

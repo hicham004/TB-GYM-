@@ -190,6 +190,11 @@ internal sealed class ExerciseLibraryApplicationService(
         CreateExerciseRequest request,
         CancellationToken cancellationToken)
     {
+        if (await LoggingRefusalAsync(request.Logging, cancellationToken) is { } refusal)
+        {
+            return refusal;
+        }
+
         try
         {
             await ValidateReferencesAsync(request.Alternatives, request.MediaAssetIds, cancellationToken);
@@ -217,6 +222,11 @@ internal sealed class ExerciseLibraryApplicationService(
         if (exercise is null)
         {
             return NotFound();
+        }
+
+        if (await LoggingRefusalAsync(request.Logging, cancellationToken) is { } refusal)
+        {
+            return refusal;
         }
 
         try
@@ -340,6 +350,27 @@ internal sealed class ExerciseLibraryApplicationService(
         }
     }
 
+    /// <summary>
+    /// The refusal of a hold or cardio outside TB Gym's own library (TRN-054, the lead's calls L351 and L355): a coach's
+    /// library keeps every exercise in reps, so seconds or minutes there answer 400 <c>logging</c> and save nothing. Reps,
+    /// or none, is taken everywhere, so no coach's screen changes; only seconds or minutes cost the question.
+    /// </summary>
+    private async Task<ExerciseCommandResult?> LoggingRefusalAsync(
+        ExerciseLogging? logging,
+        CancellationToken cancellationToken)
+    {
+        if (logging is { } way && !Enum.IsDefined(way))
+        {
+            return Invalid(ExerciseLoggingRule.Field, ExerciseLoggingRule.Message);
+        }
+
+        return ExerciseLoggingRule.AnySpaceTakes(logging) ||
+               await dbContext.Tenants.AsNoTracking()
+                   .AnyAsync(tenant => tenant.Id == tenantContext.TenantId && tenant.IsHouse, cancellationToken)
+            ? null
+            : Invalid(ExerciseLoggingRule.Field, ExerciseLoggingRule.HouseOnlyMessage);
+    }
+
     private static IEnumerable<object> ChildrenOf(Exercise exercise) =>
         exercise.Muscles.Cast<object>()
             .Concat(exercise.Tags)
@@ -400,7 +431,8 @@ internal sealed class ExerciseLibraryApplicationService(
             request.Tags,
             request.Alternatives.Select(item => new ExerciseAlternativeDefinition(item.ExerciseId, item.Note)).ToArray(),
             request.MediaAssetIds,
-            request.TypeName);
+            request.TypeName,
+            request.Logging);
 
     private static ExerciseDefinition ToDefinition(UpdateExerciseRequest request) =>
         new(
@@ -413,7 +445,8 @@ internal sealed class ExerciseLibraryApplicationService(
             request.Tags,
             request.Alternatives.Select(item => new ExerciseAlternativeDefinition(item.ExerciseId, item.Note)).ToArray(),
             request.MediaAssetIds,
-            request.TypeName);
+            request.TypeName,
+            request.Logging);
 
     private async Task<IReadOnlyList<ExerciseView>> ToViewsAsync(
         IReadOnlyList<Exercise> exercises,
@@ -445,7 +478,8 @@ internal sealed class ExerciseLibraryApplicationService(
                 : new ExerciseAlternativeView(link.AlternativeExerciseId, "Unavailable exercise", link.Note, true)).ToArray(),
             item.Media.OrderBy(link => link.DisplayOrder).Select(link => link.MediaAssetId).ToArray(),
             item.Version,
-            item.TypeName)).ToArray();
+            item.TypeName,
+            item.Logging)).ToArray();
     }
 
     private async Task<ExerciseView> GetRequiredViewAsync(Guid id, CancellationToken cancellationToken) =>
