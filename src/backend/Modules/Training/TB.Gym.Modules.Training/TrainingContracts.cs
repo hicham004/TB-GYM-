@@ -1925,6 +1925,10 @@ public sealed record ClientWorkoutView(
 /// How to do the lift actually done, the swapped one after a swap: the program's copy taken when the lift came into it
 /// (TRN-012, the trainee fix plan's T7), so a later library edit never shows; null when it had none.
 /// </param>
+/// <param name="LoggedAs">
+/// How its sets are logged (TRN-055): always reps on a program's workout, which no hold or cardio enters; the player
+/// reads a workout of one's own in this one shape.
+/// </param>
 public sealed record ClientExerciseView(
     Guid PrescriptionId,
     Guid? PerformanceId,
@@ -1940,7 +1944,8 @@ public sealed record ClientExerciseView(
     PreviousExercisePerformanceView? PreviousPerformance,
     IReadOnlyList<ClientSetView> Sets,
     ClientWeightNoteView? WeightNote = null,
-    string? Instructions = null);
+    string? Instructions = null,
+    SetLogging LoggedAs = SetLogging.Reps);
 
 /// <summary>
 /// Why the coach set this lift's weight (notes plan N6c, STR-020): the latest weight a coach applied from where the
@@ -2012,6 +2017,7 @@ public sealed record ExerciseAlternativeOptionView(Guid ExerciseId, string Name)
 /// The share of the max the set's weight was worked out from, and that max (STR-024, trainee plan CX20a6): sent on the
 /// client's own reads in the house alone, for a program the trainee started from the shelf; null on every other set.
 /// </param>
+/// <param name="ActualDurationSeconds">A hold's or a cardio set's time (TRN-055); always null on a program's set.</param>
 public sealed record ClientSetView(
     Guid PrescriptionId,
     Guid? PerformanceId,
@@ -2035,7 +2041,8 @@ public sealed record ClientSetView(
     decimal? ActualRir,
     bool IsCompleted,
     string? ClientNote,
-    ClientSetMaxShareView? MaxShare = null);
+    ClientSetMaxShareView? MaxShare = null,
+    int? ActualDurationSeconds = null);
 
 /// <summary>
 /// Where a set's weight came from (STR-024): <paramref name="Percent"/> of the block's max for the lift as it stood for
@@ -2044,20 +2051,26 @@ public sealed record ClientSetView(
 /// <param name="Unit">The set's unit, which is the max's: a max in another unit sends no share.</param>
 public sealed record ClientSetMaxShareView(decimal Percent, decimal Max, TrainingLoadUnit Unit);
 
+/// <param name="DurationSeconds">
+/// The best set's time on a hold or cardio (TRN-029, TRN-055): its longest, then the heavier, then the first; else null.
+/// </param>
 public sealed record PreviousExercisePerformanceView(
     DateOnly Date,
     decimal? BestLoad,
     TrainingLoadUnit? Unit,
     int? Repetitions,
     decimal? Rpe,
-    IReadOnlyList<PreviousSetPerformanceView>? Sets = null);
+    IReadOnlyList<PreviousSetPerformanceView>? Sets = null,
+    int? DurationSeconds = null);
 
+/// <param name="DurationSeconds">The set's time on a hold or cardio (TRN-055); else null.</param>
 public sealed record PreviousSetPerformanceView(
     int Position,
     int? Repetitions,
     decimal? Load,
     TrainingLoadUnit? LoadUnit,
-    decimal? Rpe);
+    decimal? Rpe,
+    int? DurationSeconds = null);
 
 /// <summary>A set that set a record in its workout, of one kind (`StrengthRecords` v2, TRN-019).</summary>
 /// <param name="Load">The load lifted; null on a Most reps record, a set with no weight.</param>
@@ -2478,6 +2491,7 @@ public sealed record WorkoutExecutionView(
 /// <param name="IsPersonalRecord">The saved set set a record of any kind, as the finish summary will say (TRN-019).</param>
 /// <param name="RecordKind">Which record: PR, Heaviest weight or Most reps; null when none.</param>
 /// <param name="EstimatedMax">A PR's strength, to the same readers as the finish summary's; else null.</param>
+/// <param name="ActualDurationSeconds">A hold's or a cardio set's time in whole seconds (TRN-055); else null.</param>
 public sealed record WorkoutSetSaveView(
     Guid WorkoutExecutionId,
     uint ExecutionVersion,
@@ -2493,8 +2507,14 @@ public sealed record WorkoutSetSaveView(
     string PersonalRecordRuleKey = StrengthRecords.Key,
     int PersonalRecordRuleVersion = StrengthRecords.Version,
     WorkoutRecordKind? RecordKind = null,
-    decimal? EstimatedMax = null);
+    decimal? EstimatedMax = null,
+    int? ActualDurationSeconds = null);
 
+/// <param name="DurationSeconds">
+/// A hold's or a cardio set's time in whole seconds (TRN-055, the trainee fix plan's CX36a2), by the way its exercise was
+/// added with: a hold 1 to 3,600, cardio whole minutes (25 minutes is 1500). Only a workout of one's own logs one; a set
+/// logged in reps, a program's included, refuses it. Null on every other set.
+/// </param>
 public sealed record RecordSetActualRequest(
     int? Repetitions,
     decimal? Load,
@@ -2503,7 +2523,8 @@ public sealed record RecordSetActualRequest(
     decimal? Rir,
     bool IsCompleted,
     string? ClientNote,
-    uint Version);
+    uint Version,
+    int? DurationSeconds = null);
 
 public sealed record SubstituteExerciseRequest(Guid ExerciseId, uint Version);
 
@@ -2615,18 +2636,20 @@ public sealed record AddOwnWorkoutExerciseRequest(Guid ExerciseId, uint Version)
 public sealed record OwnWorkoutChangeRequest(uint Version);
 
 /// <summary>
-/// A logged set's four actual values, all of them, as they should have been (ADR 0042, T9b): what is not sent is
-/// cleared, so a page that changes only the weight sends the reps and effort back as they stand. RPE or RIR, never
-/// both (TRN-016's limits).
+/// A logged set's five actual values, all of them, as they should have been (ADR 0042, T9b; the time since CX36a2): what
+/// is not sent is cleared, so a page that changes only the weight sends the reps, effort and time back as they stand,
+/// and a hold's correction sent with no seconds is refused. RPE or RIR, never both (TRN-016's limits).
 /// </summary>
 /// <param name="Version">The workout's version as last read (its page's <c>own.version</c>).</param>
+/// <param name="DurationSeconds">A hold's or a cardio set's time in whole seconds (TRN-055); null on any other set.</param>
 public sealed record CorrectWorkoutSetRequest(
     int? Repetitions,
     decimal? Load,
     TrainingLoadUnit? LoadUnit,
     decimal? Rpe,
     decimal? Rir,
-    uint Version);
+    uint Version,
+    int? DurationSeconds = null);
 
 /// <summary>
 /// A workout of one's own as its player reads it (TRN-033, notes plan N9b2): the exercises from the house's pool in
@@ -2724,6 +2747,15 @@ public sealed record SessionGuideSetView(
 /// On a coach's workout (TRN-038), what its session writes for the exercise (<c>SessionGuide</c> v1); null on an exercise
 /// added later and on every other workout of one's own.
 /// </param>
+/// <param name="LoggedAs">
+/// How its sets are logged (TRN-055): the way it was added with, kept whatever the library says now; reps on a coach's
+/// workout. Its last time is only an earlier workout that logged it the same way.
+/// </param>
+/// <param name="TakesPlates">
+/// Whether the Plates sheet belongs on its sets (the coachless review's L29, TRN-055): logged in reps, and equipment
+/// Barbell, SpecialtyBar or Other as the library reads now (an exercise of one's own is Other).
+/// </param>
+/// <param name="Bodyweight">Its equipment is Bodyweight or None as the library reads now, so a weight on it is added weight.</param>
 public sealed record OwnWorkoutExerciseView(
     Guid PerformanceId,
     Guid ExerciseId,
@@ -2733,12 +2765,16 @@ public sealed record OwnWorkoutExerciseView(
     PreviousExercisePerformanceView? PreviousPerformance,
     IReadOnlyList<OwnWorkoutSetView> Sets,
     string? Instructions = null,
-    SessionGuideExerciseView? Guide = null);
+    SessionGuideExerciseView? Guide = null,
+    SetLogging LoggedAs = SetLogging.Reps,
+    bool TakesPlates = false,
+    bool Bodyweight = false);
 
 /// <param name="IsCorrected">
 /// The set was corrected after its workout was finished (ADR 0042, T9b), so its page can say so; false on a running
 /// workout.
 /// </param>
+/// <param name="ActualDurationSeconds">A hold's or a cardio set's time in whole seconds (TRN-055); else null.</param>
 public sealed record OwnWorkoutSetView(
     Guid PerformanceId,
     int Position,
@@ -2749,7 +2785,8 @@ public sealed record OwnWorkoutSetView(
     decimal? ActualRir,
     bool IsCompleted,
     string? ClientNote,
-    bool IsCorrected = false);
+    bool IsCorrected = false,
+    int? ActualDurationSeconds = null);
 
 public sealed record AddWorkoutNoteRequest(Guid? ExercisePerformanceId, string Text);
 
@@ -2765,6 +2802,10 @@ public sealed record WorkoutNoteView(
 /// The formula behind <paramref name="EstimatedOneRepMax"/>: <c>RpeChart</c> for a set with an RPE the RTS chart
 /// covers, <c>Epley</c> for any other set of 1 to 12 reps with a weight; null with no estimate.
 /// </param>
+/// <param name="DurationSeconds">
+/// A hold's or a cardio set's time in whole seconds (TRN-055, STR-016): such a set has no estimate and no volume.
+/// </param>
+/// <param name="LoggedAs">How the set's exercise was logged in its workout (TRN-055).</param>
 public sealed record ExerciseHistoryItem(
     Guid WorkoutExecutionId,
     DateOnly Date,
@@ -2779,7 +2820,9 @@ public sealed record ExerciseHistoryItem(
     decimal? EstimatedOneRepMax,
     string? EstimateMethodKey,
     decimal? Volume,
-    string? Note);
+    string? Note,
+    int? DurationSeconds = null,
+    SetLogging LoggedAs = SetLogging.Reps);
 
 public sealed record ExerciseHistoryPage(
     int Total,

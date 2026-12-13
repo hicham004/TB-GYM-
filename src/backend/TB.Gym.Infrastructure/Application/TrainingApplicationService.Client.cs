@@ -450,7 +450,8 @@ internal sealed partial class TrainingApplicationService
                 request.LoadUnit,
                 canonicalRpe,
                 request.IsCompleted,
-                request.ClientNote);
+                request.ClientNote,
+                request.DurationSeconds);
             await dbContext.SaveChangesAsync(cancellationToken);
             var saved = execution.Exercises.SelectMany(item => item.Sets)
                 .Single(item => item.Id == setPerformanceId);
@@ -829,7 +830,7 @@ internal sealed partial class TrainingApplicationService
                   execution.Status == WorkoutExecutionStatus.Completed &&
                   (performance.PrescribedExerciseId == exerciseId || performance.ActualExerciseId == exerciseId) &&
                   set.IsCompleted &&
-                  (set.ActualLoad != null || set.ActualRepetitions != null)
+                  (set.ActualLoad != null || set.ActualRepetitions != null || set.ActualDurationSeconds != null)
             select new { Execution = execution, Performance = performance, Set = set };
         var total = await query.CountAsync(cancellationToken);
         // By the day each workout was done (`WorkoutDay` v1, T8), the latest started first on one day.
@@ -862,7 +863,10 @@ internal sealed partial class TrainingApplicationService
                 item.Set.ActualLoad is not null && item.Set.ActualRepetitions is not null
                     ? item.Set.ActualLoad * item.Set.ActualRepetitions
                     : null,
-                item.Set.ClientNote);
+                item.Set.ClientNote,
+                // A hold's or cardio's time, which has no estimate and no volume (TRN-055, STR-016): it holds no reps.
+                item.Set.ActualDurationSeconds,
+                item.Performance.LoggedAs);
         }).ToArray();
         return new ExerciseHistoryPage(total, skip, take, items);
     }
@@ -1036,16 +1040,37 @@ internal sealed partial class TrainingApplicationService
     }
 
     /// <summary>
-    /// Last time (TRN-029, trainee fix plan T8): for each lift, the latest day before <paramref name="beforeDay"/> that
-    /// holds a logged set of it, a set ticked with reps or a weight (reps alone count), each workout on the day it was
-    /// done (`WorkoutDay` v1), so a lift skipped or ticked empty in its latest workout does not hide the one before. On
-    /// one day the workout started last wins. Its best set is the heaviest loaded one, else the one with the most reps.
+    /// Last time (TRN-029, trainee fix plan T8) of lifts logged in reps and a weight, as every program's exercise and a
+    /// coach's workout's are (TRN-055): <see cref="LoadPreviousPerformancesByWayAsync"/> read for that way alone.
     /// </summary>
     private async Task<IReadOnlyDictionary<Guid, PreviousExercisePerformanceView>> LoadPreviousPerformancesAsync(
         Guid clientProfileId,
         DateOnly beforeDay,
         IReadOnlyList<Guid> exerciseIds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        (await LoadPreviousPerformancesByWayAsync(
+            clientProfileId,
+            beforeDay,
+            exerciseIds,
+            SetLogging.Reps,
+            cancellationToken))
+        .ToDictionary(item => item.Key.ExerciseId, item => item.Value);
+
+    /// <summary>
+    /// Last time (TRN-029, trainee fix plan T8; by way since CX36a2, the lead's call L362): for each lift and way it was
+    /// logged in, the latest day before <paramref name="beforeDay"/> that holds a logged set of it logged that way, a set
+    /// ticked with reps, a weight or a time (reps alone count), each workout on the day it was done (`WorkoutDay` v1), so
+    /// a lift skipped or ticked empty in its latest workout does not hide the one before, and a plank logged in reps never
+    /// stands as a held plank's last time. On one day the workout started last wins. Its best set is the longest on a hold
+    /// or cardio, else the heaviest loaded one, else the one with the most reps. <paramref name="onlyWay"/> reads one way.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<(Guid ExerciseId, SetLogging Way), PreviousExercisePerformanceView>>
+        LoadPreviousPerformancesByWayAsync(
+            Guid clientProfileId,
+            DateOnly beforeDay,
+            IReadOnlyList<Guid> exerciseIds,
+            SetLogging? onlyWay,
+            CancellationToken cancellationToken)
     {
         var candidates =
             from performance in dbContext.WorkoutExercisePerformances.AsNoTracking()
@@ -1057,26 +1082,42 @@ internal sealed partial class TrainingApplicationService
                   execution.StartedOn < beforeDay &&
                   exerciseIds.Contains(performance.ActualExerciseId) &&
                   performance.Sets.Any(set =>
-                      set.IsCompleted && (set.ActualLoad != null || set.ActualRepetitions != null))
+                      set.IsCompleted &&
+                      (set.ActualLoad != null || set.ActualRepetitions != null || set.ActualDurationSeconds != null))
             select new { Performance = performance, Execution = execution };
+        if (onlyWay is { } way)
+        {
+            candidates = candidates.Where(item => item.Performance.LoggedAs == way);
+        }
+
         var latestDays =
             from item in candidates
-            group item by item.Performance.ActualExerciseId
+            group item by new { item.Performance.ActualExerciseId, item.Performance.LoggedAs }
             into grouped
             select new
             {
-                ExerciseId = grouped.Key,
+                ExerciseId = grouped.Key.ActualExerciseId,
+                Way = grouped.Key.LoggedAs,
                 Day = grouped.Max(item => item.Execution.StartedOn),
             };
         var rows = await (
             from item in candidates
             join latest in latestDays
-                on new { ExerciseId = item.Performance.ActualExerciseId, Day = item.Execution.StartedOn }
-                equals new { latest.ExerciseId, latest.Day }
-            // A loaded set first, then the heaviest, then the most reps: PostgreSQL sorts a null first when descending.
+                on new
+                {
+                    ExerciseId = item.Performance.ActualExerciseId,
+                    Way = item.Performance.LoggedAs,
+                    Day = item.Execution.StartedOn,
+                }
+                equals new { latest.ExerciseId, latest.Way, latest.Day }
+            // The longest time first (only a hold or cardio holds one), then a loaded set, then the heaviest, then the
+            // most reps: PostgreSQL sorts a null first when descending.
             let best = item.Performance.Sets
-                .Where(set => set.IsCompleted && (set.ActualLoad != null || set.ActualRepetitions != null))
-                .OrderByDescending(set => set.ActualLoad != null)
+                .Where(set =>
+                    set.IsCompleted &&
+                    (set.ActualLoad != null || set.ActualRepetitions != null || set.ActualDurationSeconds != null))
+                .OrderByDescending(set => set.ActualDurationSeconds ?? -1)
+                .ThenByDescending(set => set.ActualLoad != null)
                 .ThenByDescending(set => set.ActualLoad ?? 0m)
                 .ThenByDescending(set => set.ActualRepetitions ?? -1)
                 .ThenBy(set => set.Position)
@@ -1086,21 +1127,23 @@ internal sealed partial class TrainingApplicationService
             select new
             {
                 item.Performance.ActualExerciseId,
+                item.Performance.LoggedAs,
                 item.Execution.StartedOn,
                 best!.ActualLoad,
                 best.ActualLoadUnit,
                 best.ActualRepetitions,
                 best.ActualRpe,
+                best.ActualDurationSeconds,
                 Sets = item.Performance.Sets
                     .Where(set => set.IsCompleted)
                     .OrderBy(set => set.Position)
                     .Select(set => new PreviousSetPerformanceView(
                         set.Position, set.ActualRepetitions, set.ActualLoad,
-                        set.ActualLoadUnit, set.ActualRpe))
+                        set.ActualLoadUnit, set.ActualRpe, set.ActualDurationSeconds))
                     .ToArray(),
             })
             .ToListAsync(cancellationToken);
-        return rows.GroupBy(item => item.ActualExerciseId)
+        return rows.GroupBy(item => (item.ActualExerciseId, item.LoggedAs))
             .ToDictionary(
                 group => group.Key,
                 group =>
@@ -1113,7 +1156,8 @@ internal sealed partial class TrainingApplicationService
                         item.ActualLoad is null ? null : item.ActualLoadUnit,
                         item.ActualRepetitions,
                         item.ActualRpe,
-                        item.Sets);
+                        item.Sets,
+                        item.ActualDurationSeconds);
                 });
     }
 
@@ -1255,7 +1299,8 @@ internal sealed partial class TrainingApplicationService
                     : weightNotes.GetValueOrDefault(prescriptionId),
                 execution.MesocycleId is { } programId
                     ? instructions.GetValueOrDefault((programId, exercise.ActualExerciseId))
-                    : null)).ToArray(),
+                    : null,
+                exercise.LoggedAs)).ToArray(),
             notes.Select(ToView).ToArray(),
             execution.Version,
             execution.StartedAtUtc,
@@ -1311,7 +1356,8 @@ internal sealed partial class TrainingApplicationService
             set.ActualRpe is null ? null : TrainingExertion.RirFromRpe(set.ActualRpe.Value),
             set.IsCompleted,
             set.ClientNote,
-            maxShare);
+            maxShare,
+            set.ActualDurationSeconds);
 
     private static WorkoutNoteView ToView(WorkoutNote note) =>
         new(
@@ -1369,7 +1415,8 @@ internal sealed partial class TrainingApplicationService
                 StrengthRecords.Key,
                 StrengthRecords.Version,
                 record?.Kind,
-                showEstimate ? record?.Strength : null));
+                showEstimate ? record?.Strength : null,
+                set.ActualDurationSeconds));
 
     private sealed record TodayScheduleRow(Guid MesocycleId, Guid SessionId);
 

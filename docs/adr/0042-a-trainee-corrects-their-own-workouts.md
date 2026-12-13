@@ -36,7 +36,8 @@ into `training."WorkoutSetCorrections"`, append-only and never written by the ap
 workout's version, so two corrections from one read, or a correction and a remove, leave one. Asked again, a remove
 answers as done, and a correction whose numbers already stand writes nothing. Records and last time are worked out on
 read, so both follow at once. A max a coach recorded from a set later corrected or removed keeps its own append-only
-record (STR-017), and no new max names a removed workout.
+record (STR-017), and no new max names a removed workout. Amended by ADR 0049 (CX36a2): a correction replaces five values since,
+the four and a hold's or cardio set's time, which the trigger keeps too.
 
 **Never.** A program's workout, in the house or any coaching space, is never discarded, removed or corrected: it
 is finished, even empty, so its session stays done and the coach's record of the program holds.

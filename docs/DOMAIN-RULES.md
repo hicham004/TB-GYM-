@@ -1349,7 +1349,8 @@ program's workout is never discarded: it is finished, even empty, so its session
 may also remove a finished workout of their own: its status becomes `Voided`, the same two columns say when and who,
 when it was finished stays, its rows and notes stay, it leaves every read (history, records, last time, the week,
 Progress, the share facts and the coach's reads), and it still counts in the day's ten and keeps the house's mark. A
-logged set of one may be corrected, the old values kept (TRN-012). A program's workout is never removed or corrected.
+logged set of one may be corrected, the old values kept (TRN-012); since CX36a2 a correction replaces five values, a hold's
+or cardio set's time with the four (TRN-055). A program's workout is never removed or corrected.
 
 **TRN-009** Template/prescription coach notes are snapshotted separately from append-only
 workout notes. Workout notes carry author user, Coach/Client role, optional exercise-performance
@@ -1404,7 +1405,9 @@ T9b) is too. The one change a finished workout takes (T9b, ADR 0042): on a worko
 actual reps, weight, unit and RPE may be corrected through its own route (TRN-033), and nothing else of the set, so
 its tick and note stay; the set's guard compares the whole row and still asks for reps or a weight. Its trigger writes
 what the set held, who (the set's update stamp) and when into `training."WorkoutSetCorrections"`, append-only and
-never written by the application, so the first numbers logged are never lost. A program's set never changes.
+never written by the application, so the first numbers logged are never lost. A program's set never changes. Since
+CX36a2 (TRN-055) the time changes with the four values, the guard asks a corrected set its way's value (reps or a weight,
+the seconds, the minutes), and the trigger keeps the old time in `PreviousDurationSeconds`.
 
 **TRN-013** Planned and Active are derived from the mesocycle dates in its snapshotted time
 zone. Completed and Cancelled are explicit terminal states. Cancellation requires an audit
@@ -1450,7 +1453,9 @@ with the reason and no workout.
 has no prescribed load/unit, the client UI presents an unselected unit choice rather than
 displaying a default that is absent from the draft or silently assuming a measurement system.
 Since the trainee fix plan's T4a a database check (`CK_WorkoutSetPerformances_ActualLoadHasUnit`) refuses a set row
-holding a load with no unit, on every workout; a unit with no load is allowed, as the domain allows it. Since T4b the
+holding a load with no unit, on every workout; a unit with no load is allowed, as the domain allows it. A hold's or cardio
+set's time (TRN-055, CX36a2) is whole seconds and never converted either; a weighted hold's weight follows this rule,
+and a unit sent alone on cardio is not kept. Since T4b the
 player starts on the account's unit once it was chosen (CLI-017) where nothing in the workout names a unit (TRN-029
 v3), so the unselected choice stays only for a person who never chose. Since the coachless plan's CX01 (trainee fix
 plan) ✓ on a set whose load nothing names a unit for asks "kg or lb?" with two drawn plates ("20 kg", "45 lb") and
@@ -1731,7 +1736,10 @@ what it is sent, except a tick with nothing typed on a workout of one's own (TRN
 trainee fix plan's T8, E23) is the latest day before this workout's day (TRN-035) that holds a logged set of the
 exercise done, a set ticked with reps or a weight (reps alone count, bringing no weight and no unit), each workout on
 the day it was done, the one started last on a tie: a later workout where the lift was skipped or ticked empty never
-hides the one before. Its best set is the heaviest loaded one, else the one with the most reps.
+hides the one before. Its best set is the heaviest loaded one, else the one with the most reps. Since CX36a2 (TRN-055)
+last time keys by the lift and the way it was logged: a set holding a time counts too, only earlier workouts that logged
+the exercise the same way count (a plank logged in reps is no last time of a plank held in seconds), and a timed
+exercise's best set is its longest, then the heavier, then the first.
 
 **TRN-030** Share cards of records and programs (R6.1a, M9; the owner's decision of 2026-10-11). A client
 may turn a personal record from a workout's finish summary (TRN-019) or a finished program into a picture
@@ -1807,7 +1815,11 @@ locked, with its demos and its instructions read from the pool (MED-017, TRN-012
 weights only, each with its unit, TRN-016), and takes away an exercise with its sets, unless a note names it, or an
 exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). A set ticked done with neither
 reps nor a weight (0 counts as typed) answers 400 `set`, "Type your reps or a weight before logging this set.", with
-nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed, a mobility set, stays valid. Every write asks Training
+nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed, a mobility set, stays valid. Since
+CX36a2 the check is by the way the exercise was added with (TRN-055): reps as above, a hold its seconds ("Type the
+seconds before logging this set."), cardio its minutes ("Type the minutes before logging this set."). A walk counts:
+a workout holding only a hold or a walk counts as any finished workout does (the week's standing, Today's plate,
+Progress, history), with its sets done, no volume and no record (STR-025). Every write asks Training
 again and the workout's version. It is finished through the finish route, even with nothing logged, which takes an
 optional `name` (TRN-036; a program's workout answers 409 `own_workout_only` to one), and is then
 as frozen as a program's workout (TRN-012), but for being removed or having a logged set corrected (T9b, below).
@@ -1820,7 +1832,8 @@ for it, as for a workout that does not exist. Once finished it may be removed (T
 in your history."), `own_workout_not_finished` for one still running, `concurrency_conflict` for a stale version; 403
 while Training is closed; 404 for a discarded one, and every other route then answers 404 for it. A logged set of a
 finished one may be corrected (TRN-012): `PUT /api/training/me/workouts/{id}/sets/{setPerformanceId}/correction
-{ repetitions, load, loadUnit, rpe | rir, version }` replaces all four values, so what is not sent is cleared, within a
+{ repetitions, load, loadUnit, rpe | rir, durationSeconds, version }` replaces all four values (five since CX36a2, the
+time with them, TRN-055), so what is not sent is cleared, within a
 set's limits and T5a's rule (400 `set`), answers 200 with the workout's page read again (each set saying whether it was
 corrected), and writes nothing when the numbers already stand, whatever version comes; 409 `own_workout_only`,
 `own_workout_not_finished`, `set_not_logged` for a set never ticked done, or `concurrency_conflict`. The page's
@@ -2486,6 +2499,25 @@ is logged on it (LIB-008). Only TB Gym's own library logs a hold or cardio: in a
 before, so every coach's exercise stays in reps. The library's views (staff, pool, one's own) carry `logging`. A workout
 keeps the way its exercise had when it was added (CX36a2), so a later change never rewrites a set already logged.
 
+**TRN-055** A set's time (the trainee fix plan's CX36a2; the coachless plan's CX36; the lead's calls L357 to L362; ADR
+0049). A workout's exercise keeps the way its exercise was logged when it was added (`SetLogging`, Training's mirror of
+the library's `ExerciseLogging`, mapped in Infrastructure; the column `LoggedAs`, reps on every row before): the add
+route, a routine and a start from a finished workout read the library's way now with the name, so a plank logged in
+reps before its way changed starts again in seconds, while a running workout keeps each exercise's way, removing and
+adding it again taking the new one. A program's exercise and a coach's workout's always log reps
+(`CK_WorkoutExercisePerformances_LoggedAs`). A set holds an optional time in whole seconds (`ActualDurationSeconds`;
+`CK_WorkoutSetPerformances_ActualDuration`: 1 to 36,000, never beside reps, never on a prescribed set) by that way, each
+refusal 400 `set`: reps, a set with no time ("This exercise is logged in reps and weight.", a program's set included);
+seconds, a hold of 1 to 3,600 with an optional weight with its unit and an effort, no reps ("A hold is logged in seconds,
+not reps.", "A hold lasts 1 second to 60 minutes.", a tick "Type the seconds before logging this set."); minutes,
+cardio of 60 to 36,000 in whole minutes and nothing else ("Cardio is logged in minutes alone.", "Cardio lasts 1 to 600
+minutes.", a tick "Type the minutes before logging this set."). An unticked set keeps what is typed within these
+limits. The set route and the correction route carry it as `durationSeconds`, which a coach's client never sends; the
+correction replaces five values. The set guard refuses (23514) a time on reps, a time outside its way's limits and a
+weight or an effort on cardio; the exercise guard keeps the way. The reads carry the way and the time (the save, Today,
+a workout's page, last time, the lift history); a workout of one's own also says `takesPlates` (reps, and equipment
+Barbell, SpecialtyBar or Other) and `bodyweight` (Bodyweight or None) from the library now. A time is no health data.
+
 ## 5. Strength, 1RM, RPE, RIR, and progression
 
 **STR-001** A max observation belongs to tenant, client, exercise, kind (tested 1RM, estimated
@@ -2656,7 +2688,8 @@ audit A3, TRAIN-4) estimates each finished set's max by a named formula and says
 (`estimateMethodKey`). A set with an RPE the RTS chart covers (STR-010) is read on the chart, load /
 chart %, to three decimals, the same reading STR-011 makes of week 1's weight. Any other set of 1 to 12
 reps with a weight is read by Epley v1. A set with no weight or more than 12 reps has no estimate;
-nothing is extrapolated. The sheet names the formula on each row.
+nothing is extrapolated. The sheet names the formula on each row. Since CX36a2 it lists a set holding a time too, with
+its `durationSeconds` and the way its exercise was logged (`loggedAs`), with no estimate and no volume (STR-025).
 
 **STR-017** A max from a set they did (critique B7b, built 2026-10-30; the owner's choice of 2026-10-27,
 ADR 0036). Record a max takes a set's weight × reps, 1 to 10 reps (Epley v1 reads 12, STR-005, but an
@@ -2804,6 +2837,12 @@ share; the stored explanation of a weight stays the staff's. A read asks one que
 when a set shown is a share of a max, and no weight or max is logged. The player says it after the target's weight,
 "Target: 5 reps · 97.5 kg · 70% of your 140 kg max" (CX20b3, L199), wherever the read sends it and the lift was not
 swapped.
+
+**STR-025** A time ranks nothing (the trainee fix plan's CX36a2, TRN-055). A set holding a time, a hold with or without
+a weight or a cardio set, sets no PR, Heaviest weight or Most reps, no starting line, no estimate on any plan (D10
+untouched), no max, no stalled lift, no routine's best and no program's progress, and adds no volume: every record reads
+sets of at least one rep (`CountedSets`, `StrengthRecords.LineOf`), and no record rule weighs seconds against reps. It
+counts as a set done in its workout, and its workout as a workout done (TRN-033).
 
 ## 6. Nutrition, recipes, and calorie targets
 

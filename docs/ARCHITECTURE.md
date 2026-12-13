@@ -577,7 +577,9 @@ exercise's `SourceTemplateExerciseId`, all composite keys), with `CK_WorkoutExec
 (`training.guard_workout_house_source()`), the history triggers freezing the columns, and two partial unique indexes (a
 follow's session once while running or finished; a try once a program). Its guide is `SessionGuide` v1, a pure
 Training rule read live from the version in two tagged queries (`coach-workout-source`, `coach-workout-guide`); the
-try's refusal names the tier through `HouseTierNames`, which Infrastructure reads. A follow's days (CX11a3) are two
+try's refusal names the tier through `HouseTierNames`, which Infrastructure reads. How a set is logged (CX36a2, TRN-055, ADR 0049) is the
+library's `ExerciseLogging` mirrored into Training as `SetLogging` and mapped in Infrastructure, as a load unit is for
+Strength; a workout's exercise snapshots it (`LoggedAs`) and a set holds its time (`ActualDurationSeconds`). A follow's days (CX11a3) are two
 Training tables beside it, `training."StarterFollowPauses"` (a house week's first day) and `training."StarterFollowMoves"`
 (a session of the follow's version and its new day), dates alone, one a week and one a session, each a composite key to
 the follow, with `StarterDaysRule` and `tenancy.assert_house_row()`; `training.guard_starter_follow_day()` keeps a moved

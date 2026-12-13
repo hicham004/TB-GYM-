@@ -142,6 +142,29 @@ public sealed partial class Phase3TrainingWorkflowTests
         }
     }
 
+    /// <summary>
+    /// "A walk counts" (the trainee fix plan's CX36a2, TRN-033): a workout of one walk of one's own counts once in the
+    /// staff's week, on the client list's row and on the client's page, as any finished workout does.
+    /// </summary>
+    [TestMethod]
+    public async Task CX14eAWorkoutOfOneWalkCountsInTheStaffsWeekAsAnyWorkout()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("cx14e-walk", withCoach: true);
+        await N9a1SettingAsync(house.Admin, T11aSetting, "7");
+        using var nour = await N9a1TraineeAsync(house.TenantId, "cx14e-walk-nour@example.test", "Nour", "Khoury", address: "10.14.5.9");
+        var walk = await N9b2AOkAsync<TB.Gym.Modules.ExerciseLibrary.OwnExerciseView>(CX36AddAsync(nour.Client, "Incline walk", "Conditioning", "Minutes"));
+        var workout = await CX36bEmptyAsync(nour.Client, (walk.ExerciseId, 1));
+        var (_, version) = await CX36bLogEachAsync(nour.Client, workout, new CX36bSet(1_500));
+        await N9b2AOkAsync<WorkoutExecutionView>(N9b2AFinishAsync(nour.Client, workout.WorkoutExecutionId, version));
+
+        foreach (var staff in new[] { house.Coach!, house.Owner })
+        {
+            Assert.AreEqual(new TraineeWeekView(null, 1), (await CX14eListAsync(staff)).Rows[nour.ProfileId].TraineeWeek);
+            Assert.AreEqual(new TraineeWeekView(null, 1), (await CX14ePageAsync(staff, nour.ProfileId)).TraineeWeek);
+        }
+    }
+
     // ---------- 2. what the reads cost ----------
 
     [TestMethod]

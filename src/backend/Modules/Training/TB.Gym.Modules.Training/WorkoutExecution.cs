@@ -229,9 +229,10 @@ public sealed class WorkoutExecution : TenantEntity
         };
         foreach (var exercise in session.Exercises.OrderBy(item => item.Position).ThenBy(item => item.Id))
         {
+            // A coach's workout logs every exercise in reps, as its session writes it (TRN-055, L361).
             if (inUse.TryGetValue(exercise.ExerciseId, out var name))
             {
-                execution.AddOwnExercise(exercise.ExerciseId, name, exercise.Sets.Count, exercise.Id);
+                execution.AddOwnExercise(exercise.ExerciseId, name, exercise.Sets.Count, exercise.Id, SetLogging.Reps);
             }
         }
 
@@ -239,21 +240,28 @@ public sealed class WorkoutExecution : TenantEntity
     }
 
     /// <summary>
-    /// Adds an exercise to a workout of one's own, after the others, with that many empty sets (TRN-033). The caller
-    /// has checked that it is in use in the house's pool. It is its own prescribed exercise, so no swap opens on it.
+    /// Adds an exercise to a workout of one's own, after the others, with that many empty sets (TRN-033), logged the way
+    /// its exercise is logged now (TRN-055, the lead's call L357): the caller reads the way with the name, and the
+    /// workout keeps it whatever the library says later. The caller has checked that it is in use in the house's pool.
+    /// It is its own prescribed exercise, so no swap opens on it.
     /// </summary>
-    public WorkoutExercisePerformance AddOwnExercise(Guid exerciseId, string exerciseName, int emptySets = 0) =>
-        AddOwnExercise(exerciseId, exerciseName, emptySets, null);
+    public WorkoutExercisePerformance AddOwnExercise(
+        Guid exerciseId,
+        string exerciseName,
+        int emptySets = 0,
+        SetLogging loggedAs = SetLogging.Reps) =>
+        AddOwnExercise(exerciseId, exerciseName, emptySets, null, loggedAs);
 
     /// <summary>
-    /// <see cref="AddOwnExercise(Guid, string, int)"/>, naming the program's exercise of a coach's workout's session it
-    /// came from (TRN-038), only at its start.
+    /// <see cref="AddOwnExercise(Guid, string, int, SetLogging)"/>, naming the program's exercise of a coach's workout's
+    /// session it came from (TRN-038), only at its start.
     /// </summary>
     private WorkoutExercisePerformance AddOwnExercise(
         Guid exerciseId,
         string exerciseName,
         int emptySets,
-        Guid? sourceTemplateExerciseId)
+        Guid? sourceTemplateExerciseId,
+        SetLogging loggedAs)
     {
         EnsureOwnInProgress();
         if (emptySets is < 0 or > OwnWorkoutRule.MaximumSetsPerExercise)
@@ -274,7 +282,8 @@ public sealed class WorkoutExecution : TenantEntity
             exerciseId,
             exerciseName,
             exercises.Count == 0 ? 1 : exercises.Max(item => item.Position) + 1,
-            sourceTemplateExerciseId);
+            sourceTemplateExerciseId,
+            loggedAs);
         for (var count = 0; count < emptySets; count++)
         {
             exercise.AddOwnSet();
@@ -394,22 +403,24 @@ public sealed class WorkoutExecution : TenantEntity
     }
 
     /// <summary>
-    /// Corrects a logged set of a finished workout of one's own (TRN-008, ADR 0042, decision D5): its reps, weight with
-    /// its unit and effort are replaced, within the set's limits, and the database keeps the old ones. Answers false,
-    /// changing nothing, when those numbers already stand. A program's workout stays as it was logged.
+    /// Corrects a logged set of a finished workout of one's own (TRN-008, ADR 0042, decision D5): its five actual values
+    /// (reps, weight with its unit, effort and, since CX36a2, its time) are replaced, by its exercise's way and within the
+    /// set's limits, and the database keeps the old ones. A logged set keeps its way's value (T5a, TRN-055), so a
+    /// correction that sends a hold no seconds is refused. Answers false, changing nothing, when those values already
+    /// stand. A program's workout stays as it was logged.
     /// </summary>
     public bool CorrectSet(
         Guid setPerformanceId,
         int? repetitions,
         decimal? load,
         TrainingLoadUnit? loadUnit,
-        decimal? rpe)
+        decimal? rpe,
+        int? durationSeconds = null)
     {
         EnsureFinishedOwn(
             OwnWorkoutConflictException.NotOwnCorrectMessage,
             OwnWorkoutConflictException.NotFinishedCorrectMessage);
-        var set = exercises.SelectMany(item => item.Sets).SingleOrDefault(item => item.Id == setPerformanceId)
-            ?? throw new ArgumentException("The set performance does not belong to this workout.", nameof(setPerformanceId));
+        var (exercise, set) = FindSet(setPerformanceId);
         if (!set.IsCompleted)
         {
             throw new OwnWorkoutConflictException(
@@ -417,13 +428,7 @@ public sealed class WorkoutExecution : TenantEntity
                 OwnWorkoutConflictException.SetNotLoggedMessage);
         }
 
-        // T5a's rule holds for a correction too: a logged set of one's own keeps reps or a weight.
-        if (repetitions is null && load is null)
-        {
-            throw new ArgumentException(OwnWorkoutRule.NothingTypedRefusal);
-        }
-
-        if (!set.CorrectActual(repetitions, load, loadUnit, rpe))
+        if (!set.CorrectActual(exercise.LoggedAs, repetitions, load, loadUnit, rpe, durationSeconds))
         {
             return false;
         }
@@ -455,6 +460,12 @@ public sealed class WorkoutExecution : TenantEntity
         RegisterMutation();
     }
 
+    /// <summary>
+    /// Saves a set as typed, by its exercise's way (TRN-055): a time only on a hold or cardio, which only an exercise of
+    /// a workout of one's own logs, so a program's set refuses one. On a workout of one's own a tick holds its way's value
+    /// (TRN-033, T5a): reps or a weight, the seconds, or the minutes; a program's mobility tick with nothing typed stays
+    /// valid.
+    /// </summary>
     public void RecordSetActual(
         Guid performanceId,
         int? repetitions,
@@ -462,23 +473,35 @@ public sealed class WorkoutExecution : TenantEntity
         TrainingLoadUnit? loadUnit,
         decimal? rpe,
         bool isCompleted,
-        string? clientNote)
+        string? clientNote,
+        int? durationSeconds = null)
     {
-        var set = GetSet(performanceId);
-        // TRN-033 (T5a): on a workout of one's own a tick holds reps or a weight; a program's mobility tick stays valid.
-        if (IsOwn && isCompleted && repetitions is null && load is null)
-        {
-            throw new ArgumentException(OwnWorkoutRule.NothingTypedRefusal);
-        }
-
+        EnsureMutable();
+        var (exercise, set) = FindSet(performanceId);
         set.RecordActual(
+            exercise.LoggedAs,
+            IsOwn && isCompleted,
             repetitions,
             load,
             loadUnit,
             rpe,
+            durationSeconds,
             isCompleted,
             clientNote);
         RegisterMutation();
+    }
+
+    private (WorkoutExercisePerformance Exercise, WorkoutSetPerformance Set) FindSet(Guid setPerformanceId)
+    {
+        foreach (var exercise in exercises)
+        {
+            if (exercise.Sets.SingleOrDefault(item => item.Id == setPerformanceId) is { } set)
+            {
+                return (exercise, set);
+            }
+        }
+
+        throw new ArgumentException("The set performance does not belong to this workout.", nameof(setPerformanceId));
     }
 
     public void RegisterMutation()
@@ -606,7 +629,8 @@ public sealed class WorkoutExercisePerformance : TenantEntity
         Guid exerciseId,
         string exerciseName,
         int position,
-        Guid? sourceTemplateExerciseId)
+        Guid? sourceTemplateExerciseId,
+        SetLogging loggedAs)
         : base(tenantId)
     {
         if (workoutExecutionId == Guid.Empty || exerciseId == Guid.Empty || position < 1 ||
@@ -615,7 +639,14 @@ public sealed class WorkoutExercisePerformance : TenantEntity
             throw new ArgumentException("The workout, the exercise and a position are required.");
         }
 
+        // A coach's workout's exercise logs reps, as its session writes it (TRN-055, L361).
+        if (!Enum.IsDefined(loggedAs) || (sourceTemplateExerciseId is not null && loggedAs != SetLogging.Reps))
+        {
+            throw new ArgumentOutOfRangeException(nameof(loggedAs), "How the exercise is logged is not one this workout takes.");
+        }
+
         SourceTemplateExerciseId = sourceTemplateExerciseId;
+        LoggedAs = loggedAs;
         var name = TrainingText.Required(exerciseName, 160, nameof(exerciseName));
         WorkoutExecutionId = workoutExecutionId;
         PrescribedExerciseId = exerciseId;
@@ -640,6 +671,13 @@ public sealed class WorkoutExercisePerformance : TenantEntity
     public Guid PrescribedExerciseId { get; private set; }
 
     public string PrescribedExerciseName { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// How its sets are logged (TRN-055, the trainee fix plan's CX36a2): the library's way when it was added to a workout
+    /// of one's own, kept as its name is (L357); reps on a program's exercise and a coach's workout's (L361). Never
+    /// changed, as the exercise trigger keeps it.
+    /// </summary>
+    public SetLogging LoggedAs { get; private set; } = SetLogging.Reps;
 
     public Guid ActualExerciseId { get; private set; }
 
@@ -669,7 +707,8 @@ public sealed class WorkoutExercisePerformance : TenantEntity
 
     /// <summary>
     /// An exercise of a workout of one's own (TRN-033): its own prescribed exercise, locked, with no coach's notes, no
-    /// approved swap and no demo snapshot (its demos are the house pool's, MED-017).
+    /// approved swap and no demo snapshot (its demos are the house pool's, MED-017), logged the way it was added with
+    /// (TRN-055).
     /// </summary>
     internal static WorkoutExercisePerformance CreateOwn(
         Guid tenantId,
@@ -677,8 +716,9 @@ public sealed class WorkoutExercisePerformance : TenantEntity
         Guid exerciseId,
         string exerciseName,
         int position,
-        Guid? sourceTemplateExerciseId = null) =>
-        new(tenantId, workoutExecutionId, exerciseId, exerciseName, position, sourceTemplateExerciseId);
+        Guid? sourceTemplateExerciseId = null,
+        SetLogging loggedAs = SetLogging.Reps) =>
+        new(tenantId, workoutExecutionId, exerciseId, exerciseName, position, sourceTemplateExerciseId, loggedAs);
 
     internal WorkoutSetPerformance AddOwnSet()
     {
@@ -906,6 +946,12 @@ public sealed class WorkoutSetPerformance : TenantEntity
 
     public decimal? ActualRpe { get; private set; }
 
+    /// <summary>
+    /// A hold's or a cardio set's time, in whole seconds (TRN-055, the lead's call L358): a hold 1 to 3,600, cardio whole
+    /// minutes, 60 to 36,000. Null on a set logged in reps and a weight, so always null on a program's set.
+    /// </summary>
+    public int? ActualDurationSeconds { get; private set; }
+
     public bool IsCompleted { get; private set; }
 
     public string? ClientNote { get; private set; }
@@ -926,36 +972,51 @@ public sealed class WorkoutSetPerformance : TenantEntity
         int position) =>
         new(tenantId, workoutExercisePerformanceId, position);
 
+    /// <summary>
+    /// Saves what was typed, by the exercise's way (TRN-055); <paramref name="logged"/> asks a tick of one's own for its
+    /// way's value. A cardio set keeps no unit, since it holds no weight.
+    /// </summary>
     internal void RecordActual(
+        SetLogging loggedAs,
+        bool logged,
         int? repetitions,
         decimal? load,
         TrainingLoadUnit? loadUnit,
         decimal? rpe,
+        int? durationSeconds,
         bool isCompleted,
         string? clientNote)
     {
-        var roundedLoad = CheckedActual(repetitions, load, loadUnit, rpe);
+        var roundedLoad = CheckedActual(loggedAs, logged, repetitions, load, loadUnit, rpe, durationSeconds);
         ActualRepetitions = repetitions;
         ActualLoad = roundedLoad;
-        ActualLoadUnit = loadUnit;
+        ActualLoadUnit = loggedAs == SetLogging.Minutes ? null : loadUnit;
         ActualRpe = rpe;
+        ActualDurationSeconds = durationSeconds;
         IsCompleted = isCompleted;
         ClientNote = TrainingText.Optional(clientNote, 1_000, nameof(clientNote));
     }
 
     /// <summary>
-    /// Replaces a logged set's four actual values (ADR 0042, T9b) within the limits every set keeps; its tick and note
-    /// stay. A unit with no weight means nothing, so none is kept. Answers false, changing nothing, when the numbers
-    /// already stand (80 kg is 80.000 kg).
+    /// Replaces a logged set's five actual values (ADR 0042, T9b; the time since CX36a2) by the exercise's way, within the
+    /// limits every set keeps, keeping its way's value (TRN-055); its tick and note stay. A unit with no weight means
+    /// nothing, so none is kept. Answers false, changing nothing, when the values already stand (80 kg is 80.000 kg).
     /// </summary>
-    internal bool CorrectActual(int? repetitions, decimal? load, TrainingLoadUnit? loadUnit, decimal? rpe)
+    internal bool CorrectActual(
+        SetLogging loggedAs,
+        int? repetitions,
+        decimal? load,
+        TrainingLoadUnit? loadUnit,
+        decimal? rpe,
+        int? durationSeconds)
     {
-        var roundedLoad = CheckedActual(repetitions, load, loadUnit, rpe);
+        var roundedLoad = CheckedActual(loggedAs, true, repetitions, load, loadUnit, rpe, durationSeconds);
         var unit = roundedLoad is null ? null : loadUnit;
         if (repetitions == ActualRepetitions &&
             roundedLoad == ActualLoad &&
             (roundedLoad is null || unit == ActualLoadUnit) &&
-            rpe == ActualRpe)
+            rpe == ActualRpe &&
+            durationSeconds == ActualDurationSeconds)
         {
             return false;
         }
@@ -964,12 +1025,77 @@ public sealed class WorkoutSetPerformance : TenantEntity
         ActualLoad = roundedLoad;
         ActualLoadUnit = unit;
         ActualRpe = rpe;
+        ActualDurationSeconds = durationSeconds;
         return true;
     }
 
-    // A set's limits, which the database checks too: reps 0 to 200, a weight 0 to 2,000 with its unit, RPE 5 to 10.
-    private static decimal? CheckedActual(int? repetitions, decimal? load, TrainingLoadUnit? loadUnit, decimal? rpe)
+    /// <summary>
+    /// A set's shape by its exercise's way (TRN-055), then, when <paramref name="logged"/>, its way's value (T5a), then
+    /// the limits every set keeps, which the database checks too: reps 0 to 200, a weight 0 to 2,000 with its unit,
+    /// RPE 5 to 10, a hold 1 to 3,600 seconds and cardio 1 to 600 whole minutes.
+    /// </summary>
+    private static decimal? CheckedActual(
+        SetLogging loggedAs,
+        bool logged,
+        int? repetitions,
+        decimal? load,
+        TrainingLoadUnit? loadUnit,
+        decimal? rpe,
+        int? durationSeconds)
     {
+        switch (loggedAs)
+        {
+            case SetLogging.Reps:
+                if (durationSeconds is not null)
+                {
+                    throw new ArgumentException(OwnWorkoutRule.RepsOnlyRefusal, nameof(durationSeconds));
+                }
+
+                if (logged && repetitions is null && load is null)
+                {
+                    throw new ArgumentException(OwnWorkoutRule.NothingTypedRefusal);
+                }
+
+                break;
+            case SetLogging.Seconds:
+                if (repetitions is not null)
+                {
+                    throw new ArgumentException(OwnWorkoutRule.HoldRepsRefusal, nameof(repetitions));
+                }
+
+                if (logged && durationSeconds is null)
+                {
+                    throw new ArgumentException(OwnWorkoutRule.SecondsMissingRefusal, nameof(durationSeconds));
+                }
+
+                if (durationSeconds is < 1 or > OwnWorkoutRule.MaximumHoldSeconds)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(durationSeconds), OwnWorkoutRule.HoldRangeRefusal);
+                }
+
+                break;
+            case SetLogging.Minutes:
+                if (repetitions is not null || load is not null || rpe is not null)
+                {
+                    throw new ArgumentException(OwnWorkoutRule.CardioAloneRefusal);
+                }
+
+                if (logged && durationSeconds is null)
+                {
+                    throw new ArgumentException(OwnWorkoutRule.MinutesMissingRefusal, nameof(durationSeconds));
+                }
+
+                if (durationSeconds is { } seconds &&
+                    (seconds < 60 || seconds > OwnWorkoutRule.MaximumCardioSeconds || seconds % 60 != 0))
+                {
+                    throw new ArgumentOutOfRangeException(nameof(durationSeconds), OwnWorkoutRule.CardioRangeRefusal);
+                }
+
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(loggedAs), "How the exercise is logged is not one this workout takes.");
+        }
+
         if (repetitions is < 0 or > 200 || load is < 0m or > 2_000m)
         {
             throw new ArgumentOutOfRangeException(nameof(repetitions), "Actual repetitions or load are outside the supported range.");

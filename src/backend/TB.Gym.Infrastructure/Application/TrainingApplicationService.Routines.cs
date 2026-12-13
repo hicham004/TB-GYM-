@@ -332,9 +332,10 @@ internal sealed partial class TrainingApplicationService
 
     /// <summary>
     /// Those of <paramref name="steps"/> still in use in the house's pool (LIB-004), or kept as the client's own while the
-    /// house keeps them on (LIB-008), in their order, with the name each has now, at most a workout's 40.
+    /// house keeps them on (LIB-008), in their order, with the name each has now and the way it is logged now (TRN-055),
+    /// at most a workout's 40.
     /// </summary>
-    private async Task<IReadOnlyList<(WorkoutRoutineStep Step, string Name)>> StillInPoolAsync(
+    private async Task<IReadOnlyList<(WorkoutRoutineStep Step, string Name, SetLogging LoggedAs)>> StillInPoolAsync(
         IReadOnlyList<WorkoutRoutineStep> steps,
         Guid clientProfileId,
         CancellationToken cancellationToken)
@@ -351,13 +352,14 @@ internal sealed partial class TrainingApplicationService
                 clientProfileId,
                 cancellationToken))
             .Where(item => ids.Contains(item.Id))
-            .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
+            .Select(item => new { item.Id, item.Name, item.Logging })
+            .ToDictionaryAsync(item => item.Id, cancellationToken);
         return
         [
             .. steps
                 .Where(item => inPool.ContainsKey(item.ExerciseId))
                 .Take(OwnWorkoutRule.MaximumExercises)
-                .Select(item => (item, inPool[item.ExerciseId])),
+                .Select(item => (item, inPool[item.ExerciseId].Name, ToSetLogging(inPool[item.ExerciseId].Logging))),
         ];
     }
 

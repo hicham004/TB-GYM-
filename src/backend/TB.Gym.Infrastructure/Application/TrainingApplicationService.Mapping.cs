@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TB.Gym.Modules.Media;
 using TB.Gym.Modules.Strength;
 using TB.Gym.Modules.Training;
+using LibraryLogging = TB.Gym.Modules.ExerciseLibrary.ExerciseLogging;
 using StrengthLoadRoundingMode = TB.Gym.Modules.Strength.LoadRoundingMode;
 using StrengthLoadUnit = TB.Gym.Modules.Strength.LoadUnit;
 
@@ -763,6 +764,18 @@ internal sealed partial class TrainingApplicationService
         StrengthLoadUnit.Kilogram => TrainingLoadUnit.Kilogram,
         StrengthLoadUnit.Pound => TrainingLoadUnit.Pound,
         _ => throw new ArgumentOutOfRangeException(nameof(unit)),
+    };
+
+    /// <summary>
+    /// The library's way of logging an exercise (TRN-054) as Training's (TRN-055, ADR 0049): the two modules never read
+    /// each other's, so the composition maps one to the other, as it maps load units for Strength.
+    /// </summary>
+    private static SetLogging ToSetLogging(LibraryLogging logging) => logging switch
+    {
+        LibraryLogging.Reps => SetLogging.Reps,
+        LibraryLogging.Seconds => SetLogging.Seconds,
+        LibraryLogging.Minutes => SetLogging.Minutes,
+        _ => throw new ArgumentOutOfRangeException(nameof(logging)),
     };
 
     private static ProgramTemplateVersionView ToView(ProgramTemplateVersion version) =>

@@ -911,6 +911,7 @@ export type ClientExerciseView = {
   sets: Array<ClientSetView>;
   weightNote?: null | ClientWeightNoteView;
   instructions?: null | string;
+  loggedAs?: SetLogging;
 };
 
 export type ClientNutritionDayView = {
@@ -1202,6 +1203,7 @@ export type ClientSetView = {
   isCompleted: boolean;
   clientNote: null | string;
   maxShare?: null | ClientSetMaxShareView;
+  actualDurationSeconds?: null | number | string;
 };
 
 export type ClientStarterDayView = {
@@ -2118,6 +2120,7 @@ export type CorrectWorkoutSetRequest = {
   rpe: null | number | string;
   rir: null | number | string;
   version: number | string;
+  durationSeconds?: null | number | string;
 };
 
 export type CreateCheckInFormRequest = {
@@ -2566,6 +2569,8 @@ export type ExerciseHistoryItem = {
   estimateMethodKey: null | string;
   volume: null | number | string;
   note: null | string;
+  durationSeconds?: null | number | string;
+  loggedAs?: SetLogging;
 };
 
 export type ExerciseHistoryPage = {
@@ -4361,6 +4366,9 @@ export type OwnWorkoutExerciseView = {
   sets: Array<OwnWorkoutSetView>;
   instructions?: null | string;
   guide?: null | SessionGuideExerciseView;
+  loggedAs?: SetLogging;
+  takesPlates?: boolean;
+  bodyweight?: boolean;
 };
 
 export type OwnWorkoutSetView = {
@@ -4374,6 +4382,7 @@ export type OwnWorkoutSetView = {
   isCompleted: boolean;
   clientNote: null | string;
   isCorrected?: boolean;
+  actualDurationSeconds?: null | number | string;
 };
 
 export type OwnWorkoutView = {
@@ -4531,6 +4540,7 @@ export type PreviousExercisePerformanceView = {
   repetitions: null | number | string;
   rpe: null | number | string;
   sets?: null | Array<PreviousSetPerformanceView>;
+  durationSeconds?: null | number | string;
 };
 
 export type PreviousProgramMaxesView = {
@@ -4556,6 +4566,7 @@ export type PreviousSetPerformanceView = {
   load: null | number | string;
   loadUnit: null | TrainingLoadUnit;
   rpe: null | number | string;
+  durationSeconds?: null | number | string;
 };
 
 export type PricePlanView = {
@@ -5222,6 +5233,7 @@ export type RecordSetActualRequest = {
   isCompleted: boolean;
   clientNote: null | string;
   version: number | string;
+  durationSeconds?: null | number | string;
 };
 
 export type RecordStrengthMaxRequest = {
@@ -5544,6 +5556,8 @@ export type SetFoodArchivedRequest = {
 export type SetFoundingBadgeVisibilityRequest = {
   hidden: null | boolean;
 };
+
+export type SetLogging = 'Reps' | 'Seconds' | 'Minutes';
 
 export type SetOfferAvailabilityRequest = {
   isActive: boolean;
@@ -6418,6 +6432,7 @@ export type WorkoutSetSaveView = {
   personalRecordRuleVersion?: number | string;
   recordKind?: null | WorkoutRecordKind;
   estimatedMax?: null | number | string;
+  actualDurationSeconds?: null | number | string;
 };
 
 export type WorkoutStartingLineView = {

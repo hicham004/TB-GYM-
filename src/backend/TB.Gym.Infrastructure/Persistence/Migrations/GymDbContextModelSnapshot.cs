@@ -13925,6 +13925,13 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsMainLiftSnapshot")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("LoggedAs")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Reps");
+
                     b.Property<string>("ModificationPolicySnapshot")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -13978,6 +13985,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("WorkoutExercisePerformances", "training", t =>
                         {
+                            t.HasCheckConstraint("CK_WorkoutExercisePerformances_LoggedAs", "\"LoggedAs\" IN ('Reps', 'Seconds', 'Minutes') AND (\"LoggedAs\" = 'Reps' OR (\"ExercisePrescriptionId\" IS NULL AND \"SourceTemplateExerciseId\" IS NULL))");
+
                             t.HasCheckConstraint("CK_WorkoutExercisePerformances_OwnIsItsOwnPrescription", "\"ExercisePrescriptionId\" IS NOT NULL OR (NOT \"WasSubstituted\" AND \"ActualExerciseId\" = \"PrescribedExerciseId\" AND \"ModificationPolicySnapshot\" = 'Locked' AND NOT \"IsMainLiftSnapshot\" AND \"CoachNotesSnapshot\" IS NULL)");
 
                             t.HasCheckConstraint("CK_WorkoutExercisePerformances_SourceIsOwn", "\"SourceTemplateExerciseId\" IS NULL OR \"ExercisePrescriptionId\" IS NULL");
@@ -14190,6 +14199,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("PreviousDurationSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<decimal?>("PreviousLoad")
                         .HasPrecision(8, 3)
                         .HasColumnType("numeric(8,3)");
@@ -14244,6 +14256,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("ActualDurationSeconds")
+                        .HasColumnType("integer");
 
                     b.Property<decimal?>("ActualLoad")
                         .HasPrecision(8, 3)
@@ -14362,6 +14377,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("WorkoutSetPerformances", "training", t =>
                         {
+                            t.HasCheckConstraint("CK_WorkoutSetPerformances_ActualDuration", "\"ActualDurationSeconds\" IS NULL OR (\"ActualDurationSeconds\" >= 1 AND \"ActualDurationSeconds\" <= 36000 AND \"SetPrescriptionId\" IS NULL AND \"ActualRepetitions\" IS NULL)");
+
                             t.HasCheckConstraint("CK_WorkoutSetPerformances_ActualLoad", "\"ActualLoad\" IS NULL OR (\"ActualLoad\" >= 0 AND \"ActualLoad\" <= 2000)");
 
                             t.HasCheckConstraint("CK_WorkoutSetPerformances_ActualLoadHasUnit", "\"ActualLoad\" IS NULL OR \"ActualLoadUnit\" IS NOT NULL");

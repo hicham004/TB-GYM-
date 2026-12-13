@@ -101,6 +101,31 @@ internal static class HousePool
         .ToLookup(item => item.ExerciseId);
 
     /// <summary>
+    /// The equipment of these exercises as the library reads now, kept or archived, this client's own among them (always
+    /// Other, LIB-008): what a workout of one's own reads to say whether Plates belongs on a set and whether a weight is
+    /// added to the body's (TRN-055, the coachless review's L29). The tenant filter keeps them the house's.
+    /// </summary>
+    public static async Task<Dictionary<Guid, ExerciseEquipment>> EquipmentAsync(
+        GymDbContext dbContext,
+        Guid clientProfileId,
+        IReadOnlyCollection<Guid> exerciseIds,
+        CancellationToken cancellationToken) =>
+        exerciseIds.Count == 0
+            ? new Dictionary<Guid, ExerciseEquipment>()
+            : await LibraryAndOwnOf(dbContext, clientProfileId)
+                .Where(item => exerciseIds.Contains(item.Id))
+                .Select(item => new { item.Id, item.Equipment })
+                .ToDictionaryAsync(item => item.Id, item => item.Equipment, cancellationToken);
+
+    /// <summary>Plates belong on its sets of reps (TRN-055): a barbell, a specialty bar, or anything else (Other).</summary>
+    public static bool TakesPlates(ExerciseEquipment equipment) =>
+        equipment is ExerciseEquipment.Barbell or ExerciseEquipment.SpecialtyBar or ExerciseEquipment.Other;
+
+    /// <summary>A weight on it is added to the body's (TRN-055): its equipment is the body, or none.</summary>
+    public static bool IsBodyweight(ExerciseEquipment equipment) =>
+        equipment is ExerciseEquipment.Bodyweight or ExerciseEquipment.None;
+
+    /// <summary>
     /// How to do those of these exercises in use that have words, as the library reads now (TRN-012, the trainee fix
     /// plan's T7); an archived exercise has none, as its demos close.
     /// </summary>

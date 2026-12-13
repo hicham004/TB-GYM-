@@ -449,8 +449,17 @@ public sealed partial class Phase3TrainingWorkflowTests
         var (workout, day) = await A3StartTodayAsync(client);
         var sets = day.Exercises.Single().Sets.OrderBy(set => set.Position).Select(set => set.PerformanceId!.Value).ToArray();
 
-        // As logged: on the chart, below it, without an RPE, and with no weight at all.
+        // A program's lift is logged in reps (TRN-055, the trainee fix plan's CX36a2): it reads so, and a time sent with a
+        // set is refused in words, the set left as it was.
         var version = workout.Version;
+        Assert.AreEqual(SetLogging.Reps, day.Exercises.Single().LoggedAs);
+        await RefreshCsrfAsync(client);
+        var timed = await client.PutAsJsonAsync(
+            $"/api/training/me/workouts/{workout.Id}/sets/{sets[0]}",
+            new { repetitions = 7, load = 62.5m, loadUnit = "Kilogram", rpe = 8.5m, isCompleted = true, clientNote = (string?)null, version, durationSeconds = 30 });
+        Assert.AreEqual(CX36bRepsOnly, (await B7bErrorsAsync(timed))["set"].Single());
+
+        // As logged: on the chart, below it, without an RPE, and with no weight at all.
         version = (await A3LogAsync(client, workout.Id, sets[0], 7, 62.5m, 8.5m, version)).ExecutionVersion;
         version = (await A3LogAsync(client, workout.Id, sets[1], 5, 60m, 6m, version)).ExecutionVersion;
         version = (await A3LogAsync(client, workout.Id, sets[2], 5, 50m, null, version)).ExecutionVersion;
@@ -467,6 +476,11 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((70m, "Epley"), (byLoad[60m].EstimatedOneRepMax, byLoad[60m].EstimateMethodKey));
         Assert.AreEqual((58.333m, "Epley"), (byLoad[50m].EstimatedOneRepMax, byLoad[50m].EstimateMethodKey));
         Assert.AreEqual(((decimal?)null, (string?)null), (byLoad[0m].EstimatedOneRepMax, byLoad[0m].EstimateMethodKey));
+
+        // The coach's history lists every set in reps with no time, the client's read too.
+        Assert.IsTrue(history.Items.All(item => item is { DurationSeconds: null, LoggedAs: SetLogging.Reps }));
+        var read = await ReadSliceAsync<ClientWorkoutDetailResult>(client, $"/api/training/me/workouts/{workout.Id}");
+        Assert.IsTrue(read.Program!.Exercises.Single().Sets.All(set => set.ActualDurationSeconds is null));
     }
 
     /// <summary>

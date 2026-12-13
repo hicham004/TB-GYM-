@@ -28,6 +28,33 @@ public static class OwnWorkoutRule
     /// </summary>
     public const string NothingTypedRefusal = "Type your reps or a weight before logging this set.";
 
+    /// <summary>The longest hold, in seconds (TRN-055, the lead's call L359): 60 minutes.</summary>
+    public const int MaximumHoldSeconds = 3_600;
+
+    /// <summary>The longest cardio set, in seconds (TRN-055, L359): 600 minutes, in whole minutes from 1.</summary>
+    public const int MaximumCardioSeconds = 36_000;
+
+    /// <summary>A hold ticked done with no seconds (TRN-055, the lead's call L360).</summary>
+    public const string SecondsMissingRefusal = "Type the seconds before logging this set.";
+
+    /// <summary>A cardio set ticked done with no minutes (TRN-055, L360).</summary>
+    public const string MinutesMissingRefusal = "Type the minutes before logging this set.";
+
+    /// <summary>A time on a set logged in reps and a weight, a program's set included (TRN-055, L360).</summary>
+    public const string RepsOnlyRefusal = "This exercise is logged in reps and weight.";
+
+    /// <summary>Reps on a hold (TRN-055, L360).</summary>
+    public const string HoldRepsRefusal = "A hold is logged in seconds, not reps.";
+
+    /// <summary>Reps, a weight or an effort on a cardio set (TRN-055, L360).</summary>
+    public const string CardioAloneRefusal = "Cardio is logged in minutes alone.";
+
+    /// <summary>A hold outside 1 second to 60 minutes (TRN-055, L360).</summary>
+    public const string HoldRangeRefusal = "A hold lasts 1 second to 60 minutes.";
+
+    /// <summary>A cardio set outside 1 to 600 whole minutes (TRN-055, L360).</summary>
+    public const string CardioRangeRefusal = "Cardio lasts 1 to 600 minutes.";
+
     /// <summary>
     /// The empty sets an exercise starts with in a workout started from a finished one: as many as were done there, at
     /// least one and at most the limit. No weight, rep or effort is carried in.

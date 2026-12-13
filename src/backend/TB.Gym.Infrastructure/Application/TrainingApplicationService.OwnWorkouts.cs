@@ -81,15 +81,15 @@ internal sealed partial class TrainingApplicationService
         if (routine is not null)
         {
             // The routine's exercises still in the library or kept as the client's own, in their order, each with its
-            // sets, empty (LIB-004, LIB-008).
-            foreach (var (step, name) in await StillInPoolAsync(
+            // sets, empty (LIB-004, LIB-008), logged as the library logs them now (TRN-055).
+            foreach (var (step, name, loggedAs) in await StillInPoolAsync(
                          [.. routine.Exercises
                              .OrderBy(item => item.Position)
                              .Select(item => new WorkoutRoutineStep(item.ExerciseId, item.SetCount))],
                          client.Id,
                          cancellationToken))
             {
-                execution.AddOwnExercise(step.ExerciseId, name, step.Sets);
+                execution.AddOwnExercise(step.ExerciseId, name, step.Sets, loggedAs);
             }
 
             if (execution.Exercises.Count == 0)
@@ -118,11 +118,12 @@ internal sealed partial class TrainingApplicationService
                 return Conflict("own_workout_nothing_to_copy", "That workout has no exercises to start from.");
             }
 
-            // The lifts done there, as the pool or the client's own list names them now; one that left either stays out
+            // The lifts done there, as the pool or the client's own list names them now and logged as it logs them now
+            // (TRN-055), so a plank logged in reps before CX36a2 starts again in seconds; one that left either stays out
             // (LIB-004, LIB-008).
-            foreach (var (step, name) in await StillInPoolAsync(StepsOf(source), client.Id, cancellationToken))
+            foreach (var (step, name, loggedAs) in await StillInPoolAsync(StepsOf(source), client.Id, cancellationToken))
             {
-                execution.AddOwnExercise(step.ExerciseId, name, step.Sets);
+                execution.AddOwnExercise(step.ExerciseId, name, step.Sets, loggedAs);
             }
 
             if (execution.Exercises.Count == 0)
@@ -170,17 +171,20 @@ internal sealed partial class TrainingApplicationService
             return NotFound();
         }
 
-        // An exercise of the house's pool in use.
-        var exerciseName = await HousePool.InUse(dbContext)
+        // An exercise of the house's pool in use, with the way it is logged now, read with its name (TRN-055, L357).
+        var inPool = await HousePool.InUse(dbContext)
             .Where(item => item.Id == request.ExerciseId)
-            .Select(item => item.Name)
+            .Select(item => new { item.Name, item.Logging })
             .SingleOrDefaultAsync(cancellationToken);
-        if (exerciseName is not null)
+        if (inPool is not null)
         {
             return await ChangeOwnWorkoutAsync(
                 execution,
                 request.Version,
-                () => TrackOwnAsAdded(execution.AddOwnExercise(request.ExerciseId, exerciseName)),
+                () => TrackOwnAsAdded(execution.AddOwnExercise(
+                    request.ExerciseId,
+                    inPool.Name,
+                    loggedAs: ToSetLogging(inPool.Logging))),
                 cancellationToken);
         }
 
@@ -200,11 +204,12 @@ internal sealed partial class TrainingApplicationService
             await dbContext.Database.ExecuteSqlAsync(
                 $"SELECT pg_advisory_xact_lock_shared({HousePool.OwnExerciseLockKey(tenantId, clientId)}) /* own-exercises */",
                 cancellationToken);
-            var ownName = await HousePool.LibraryAndOwnOf(dbContext, clientId)
+            // Its way is read with its name under the same lock, so a change of way (CX36a1) waits or comes first.
+            var own = await HousePool.LibraryAndOwnOf(dbContext, clientId)
                 .Where(item => item.Id == request.ExerciseId && item.OwnerClientProfileId == clientId && !item.IsArchived)
-                .Select(item => item.Name)
+                .Select(item => new { item.Name, item.Logging })
                 .SingleOrDefaultAsync(cancellationToken);
-            var current = ownName is null ? null : await LoadOwnExecutionAsync(workoutExecutionId, cancellationToken);
+            var current = own is null ? null : await LoadOwnExecutionAsync(workoutExecutionId, cancellationToken);
             if (current is null)
             {
                 return NotFound();
@@ -213,7 +218,10 @@ internal sealed partial class TrainingApplicationService
             var result = await ChangeOwnWorkoutAsync(
                 current,
                 request.Version,
-                () => TrackOwnAsAdded(current.AddOwnExercise(request.ExerciseId, ownName!)),
+                () => TrackOwnAsAdded(current.AddOwnExercise(
+                    request.ExerciseId,
+                    own!.Name,
+                    loggedAs: ToSetLogging(own.Logging))),
                 cancellationToken);
             if (result.Status == TrainingCommandStatus.Success)
             {
@@ -567,8 +575,8 @@ internal sealed partial class TrainingApplicationService
 
     /// <summary>
     /// Corrects a logged set of the client's finished workout of their own (TRN-008, ADR 0042, decision D5; T9b): its
-    /// reps, weight with its unit and effort are replaced within a logged set's limits, and the set's trigger keeps the
-    /// old ones in <c>training."WorkoutSetCorrections"</c>. Records and last time follow at once, since they are worked
+    /// reps, weight with its unit, effort and time (CX36a2) are replaced by its exercise's way, within a logged set's
+    /// limits, and the set's trigger keeps the old ones in <c>training."WorkoutSetCorrections"</c>. Records and last time follow at once, since they are worked
     /// out on read. Numbers that already stand write nothing and answer as done. Answers the workout's page read again.
     /// </summary>
     public async Task<TrainingCommandResult> CorrectOwnWorkoutSetAsync(
@@ -601,7 +609,13 @@ internal sealed partial class TrainingApplicationService
         {
             var canonicalRpe = CanonicalRpe(request.Rpe, request.Rir);
             dbContext.Entry(execution).Property(item => item.Version).OriginalValue = request.Version;
-            if (execution.CorrectSet(setPerformanceId, request.Repetitions, request.Load, request.LoadUnit, canonicalRpe))
+            if (execution.CorrectSet(
+                    setPerformanceId,
+                    request.Repetitions,
+                    request.Load,
+                    request.LoadUnit,
+                    canonicalRpe,
+                    request.DurationSeconds))
             {
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
@@ -752,12 +766,16 @@ internal sealed partial class TrainingApplicationService
         var instructions = exerciseIds.Length == 0
             ? new Dictionary<Guid, string>()
             : await HousePool.InstructionsAsync(dbContext, exerciseIds, cancellationToken);
+        // Its equipment as the library reads now, for Plates and added weight (TRN-055, L29).
+        var equipment = await HousePool.EquipmentAsync(dbContext, execution.ClientProfileId, exerciseIds, cancellationToken);
+        // Last time by the lift and its way (TRN-029, TRN-055, L362).
         var previous = exerciseIds.Length == 0
-            ? new Dictionary<Guid, PreviousExercisePerformanceView>()
-            : await LoadPreviousPerformancesAsync(
+            ? new Dictionary<(Guid, SetLogging), PreviousExercisePerformanceView>()
+            : await LoadPreviousPerformancesByWayAsync(
                 execution.ClientProfileId,
                 execution.StartedOn,
                 exerciseIds,
+                null,
                 cancellationToken);
         // The newest notes only, shown oldest first (TRN-009, T8); one more is read to tell whether older ones are left.
         var newest = await dbContext.WorkoutNotes.AsNoTracking()
@@ -798,7 +816,7 @@ internal sealed partial class TrainingApplicationService
                         exercise.ActualExerciseName,
                         exercise.Position,
                         [.. demos[exercise.ActualExerciseId].Select(demo => demo.MediaAssetId)],
-                        previous.GetValueOrDefault(exercise.ActualExerciseId),
+                        previous.GetValueOrDefault((exercise.ActualExerciseId, exercise.LoggedAs)),
                         [
                             .. exercise.Sets.OrderBy(set => set.Position).Select(set => new OwnWorkoutSetView(
                                 set.Id,
@@ -810,10 +828,16 @@ internal sealed partial class TrainingApplicationService
                                 set.ActualRpe is null ? null : TrainingExertion.RirFromRpe(set.ActualRpe.Value),
                                 set.IsCompleted,
                                 set.ClientNote,
-                                corrected.Contains(set.Id))),
+                                corrected.Contains(set.Id),
+                                set.ActualDurationSeconds)),
                         ],
                         instructions.GetValueOrDefault(exercise.ActualExerciseId),
-                        exercise.SourceTemplateExerciseId is { } from ? guides.GetValueOrDefault(from) : null)),
+                        exercise.SourceTemplateExerciseId is { } from ? guides.GetValueOrDefault(from) : null,
+                        exercise.LoggedAs,
+                        exercise.LoggedAs == SetLogging.Reps &&
+                        equipment.TryGetValue(exercise.ActualExerciseId, out var plated) &&
+                        HousePool.TakesPlates(plated),
+                        equipment.TryGetValue(exercise.ActualExerciseId, out var body) && HousePool.IsBodyweight(body))),
             ],
             [.. notes.Select(ToView)],
             execution.SourceRoutineId,

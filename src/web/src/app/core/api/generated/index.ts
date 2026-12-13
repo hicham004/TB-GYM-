@@ -2196,6 +2196,7 @@ export type {
   SetFoundingBadgeVisibilityRequest,
   SetFoundingBadgeVisibilityResponse,
   SetFoundingBadgeVisibilityResponses,
+  SetLogging,
   SetMesocycleWeekPublishedData,
   SetMesocycleWeekPublishedError,
   SetMesocycleWeekPublishedErrors,

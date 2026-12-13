@@ -10267,6 +10267,24 @@ Database, a new `CX36HoldsAndCardioDatabaseTests` (raw SQL, as `T9bWorkoutCorrec
 
 Extended: `N9b2OwnWorkoutDatabaseTests` and `T9bWorkoutCorrectionDatabaseTests` keep every case with the new guard functions; `T12aStrengthRecordTests` gains a hold beside the PR cases; `CX14eTraineeWeekTests` gains a walk-only workout; `A3TrainingRecordTests` gains a timed set in the coach's history. The architecture tests stay as they are: `SetLogging` lives in Training and nothing crosses modules.
 
+**As built, CX36a2** (13 December 2026), for CX36b1 and CX36b2. Server, with the web client regenerated (`SetLogging`;
+`loggedAs`, `takesPlates`, `bodyweight`, `durationSeconds` and `actualDurationSeconds` on the requests and views). Every new
+member is a last record member with a default, so the generated client marks each optional and no web fixture changes;
+no screen reads them yet. The ADR is 0049 as the plan numbers it: 0048 was never written. Last time for a workout of one's
+own reads `LoadPreviousPerformancesByWayAsync`, keyed by the lift and its way; the program's, the starter day's and the
+reads' callers keep `LoadPreviousPerformancesAsync`, now that reader asked for reps alone, so a program's lift never shows
+a hold as its last time. A unit sent with no weight on cardio is not kept (stored null) rather than refused; on reps and
+on a hold a unit with no weight stays allowed, as TRN-016 says. `takesPlates` and `bodyweight` read the equipment live
+through `HousePool.EquipmentAsync` (the library's and one's own exercises, archived ones included, so an old workout still
+reads them). The refusals keep their order: 404, Training closed 403, 409 `workout_immutable` before the set is looked up,
+then 400 `set`, then `concurrency_conflict` at the save. In the database a time beside reps on a hold, and 0 seconds,
+pass the guard and meet `CK_WorkoutSetPerformances_ActualDuration`; a time on a prescribed set, 36,001 seconds and a way
+other than reps on a program's or a session's exercise meet the guard first, so their tests run the checks with the
+triggers off. A time changed alone is a correction the trigger keeps. The Pro trainee's case is the new
+`T12aAHoldBesideThePrCasesSetsNoRecordAndHasNoEstimateOnAPaidPlan` (a paid Pro+ plan: the PR carries its estimate, the
+hold none); `A3`'s case is a time refused on a program's set and the coach's history reading every set in reps with no
+time, since a coach's client cannot log one. No screen changed, so there is no live pass or still for this row.
+
 ### CX36b1 · Holds and cardio, on screen: the player
 
 **Fixes** on screen the coachless review's L30 (a plank, a treadmill or a bike asks "Load (kg)" and "Reps"), its B19 ("A plank logged as 20 reps becomes "Plank. Most reps · 20""; the "Plates" sheet opening on Dumbbell Curl) and L29's part about "Plates" on a plank and a treadmill. No coach prescribes a hold or a walk in this group: only an exercise of a workout of one's own can log seconds or minutes (CX36a2), so every program's player keeps its boxes. A hold or a walk earns no mark, no record and no estimate (STR-025): the player shows none, as the server sends none. Coaching spaces change in one way only (the lead's call L366): a set of reps alone reads "8 reps" and a set of weight alone "60 kg" in the player's logged line and last time, where they read "— × 8" and "60 kg × —"; every weighted set still reads "60 kg × 5". On Max nothing else changes.

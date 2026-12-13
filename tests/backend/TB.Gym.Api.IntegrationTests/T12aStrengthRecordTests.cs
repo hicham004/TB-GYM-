@@ -163,6 +163,54 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(reads[11], reads[22], "Eleven more earlier workouts must not add a command or a row.");
     }
 
+    /// <summary>
+    /// STR-025 beside the PR cases (the trainee fix plan's CX36a2): on a paid plan of the house, where a PR carries its
+    /// estimate, a hold heavier and longer than the last sets no record, no starting line and no estimate anywhere.
+    /// </summary>
+    [TestMethod]
+    public async Task T12aAHoldBesideThePrCasesSetsNoRecordAndHasNoEstimateOnAPaidPlan()
+    {
+        var dayZero = N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("t12a-hold", withCoach: true, withExercise: false);
+        var library = await N9b1PLibraryAsync(house.Coach!);
+        var plank = await CX36SavedAsync(await CX36CreateAsync(house.Coach!, "Plank", "Seconds"));
+        using var rana = await N9a1TraineeAsync(house.TenantId, "t12a-hold-rana@example.test", address: "203.0.113.226");
+        var client = rana.Client;
+        var proPlus = await N9b1FProductAsync(house.Owner, "Pro+ Programs", 4, 45m, "ProPlus");
+        var plan = await A7EnrollAsync(house.Owner, rana.ProfileId, proPlus.Offers[0].Id, dayZero);
+        await A7PayAsync(house.Owner, plan.Id, 45m, dayZero, Guid.NewGuid());
+
+        // Day 0: 100 kg × 10 is the squat's starting line; a hold of 30 s with 5 kg is none.
+        var first = await CX36bEmptyAsync(client, (library.Squat.Id, 1), (plank.Id, 1));
+        var (firstSaves, firstVersion) = await CX36bLogEachAsync(client, first, new CX36bSet(null, 10, 100m), new CX36bSet(30, Load: 5m));
+        Assert.AreEqual("- | -", string.Join(" | ", firstSaves.Select(T12aSave)));
+        var firstSummary = (await N9b2AOkAsync<WorkoutExecutionView>(N9b2AFinishAsync(client, first.WorkoutExecutionId, firstVersion))).FinishSummary!;
+        Assert.AreEqual("Back Squat", string.Join(", ", firstSummary.StartingLines.Select(line => line.ExerciseName)));
+
+        // Day 1: 110 × 15 is a PR with its estimate; a hold of 60 s with 10 kg at RPE 9 and one of 120 s are nothing.
+        N9b1FSetHouseDay(dayZero.AddDays(1));
+        var second = await CX36bEmptyAsync(client, (library.Squat.Id, 1), (plank.Id, 2));
+        var (saves, version) = await CX36bLogEachAsync(
+            client, second, new CX36bSet(null, 15, 110m), new CX36bSet(60, Load: 10m, Rpe: 9m), new CX36bSet(120));
+        Assert.AreEqual("StrongestSet 165.000 | - | -", string.Join(" | ", saves.Select(T12aSave)));
+        var summary = (await N9b2AOkAsync<WorkoutExecutionView>(N9b2AFinishAsync(client, second.WorkoutExecutionId, version))).FinishSummary!;
+        const string marks = "StrongestSet Back Squat 15x110 Kilogram 165.000";
+        Assert.AreEqual(marks, T12aMarks(summary.PersonalRecords));
+        Assert.IsEmpty(summary.StartingLines);
+        Assert.AreEqual(marks, T12aMarks((await ReadSliceAsync<ClientWorkoutHistoryPage>(client, "/api/training/me/history")).Items[0].PersonalRecords));
+
+        // The records lists, the trainee's and the coach's, hold the squat alone; the coach's lift history gives no hold
+        // an estimate.
+        Assert.AreEqual(string.Empty, T12aList(await T9bRecordsAsync(client), plank.Id));
+        Assert.AreEqual(string.Empty, T12aList(await T9bCoachRecordsAsync(house.Coach!, rana.ProfileId), plank.Id));
+        StringAssert.StartsWith(T12aList(await T9bRecordsAsync(client), library.Squat.Id), "StrongestSet 15x110 Kilogram 165.000");
+        var history = await ReadSliceAsync<ExerciseHistoryPage>(
+            house.Coach!, $"/api/training/clients/{rana.ProfileId}/exercises/{plank.Id}/history");
+        Assert.AreEqual(
+            "60 - | 120 - | 30 -",
+            string.Join(" | ", history.Items.Select(item => $"{item.DurationSeconds} {T12aNumber(item.EstimatedOneRepMax)}")));
+    }
+
     // ---------- helpers ----------
 
     /// <summary>History's reads: commands, and (commands, reads) in all, on the set table and by the two grouped reads.</summary>

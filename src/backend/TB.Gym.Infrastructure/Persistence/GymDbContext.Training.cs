@@ -563,6 +563,12 @@ public sealed partial class GymDbContext
             entity.Property(item => item.ActualExerciseName).HasMaxLength(160).IsRequired();
             entity.Property(item => item.ModificationPolicySnapshot).HasConversion<string>().HasMaxLength(32);
             entity.Property(item => item.CoachNotesSnapshot).HasMaxLength(2_000);
+            // How its sets are logged (TRN-055, CX36a2); every exercise written before it reads reps.
+            entity.Property(item => item.LoggedAs)
+                .HasConversion<string>()
+                .HasMaxLength(16)
+                .HasDefaultValue(SetLogging.Reps)
+                .HasSentinel(default(SetLogging));
             entity.HasIndex(item => new { item.TenantId, item.WorkoutExecutionId, item.Position }).IsUnique();
             entity.HasIndex(item => new { item.TenantId, item.ActualExerciseId, item.WorkoutExecutionId });
             // The program's exercise a coach's workout's exercise came from (TRN-038, CX11a2), whose guide it reads.
@@ -600,6 +606,10 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_WorkoutExercisePerformances_SourceIsOwn",
                     "\"SourceTemplateExerciseId\" IS NULL OR \"ExercisePrescriptionId\" IS NULL");
+                // One of the three ways, and reps on a program's exercise and on a coach's workout's (TRN-055, L361).
+                table.HasCheckConstraint(
+                    "CK_WorkoutExercisePerformances_LoggedAs",
+                    "\"LoggedAs\" IN ('Reps', 'Seconds', 'Minutes') AND (\"LoggedAs\" = 'Reps' OR (\"ExercisePrescriptionId\" IS NULL AND \"SourceTemplateExerciseId\" IS NULL))");
             });
             ConfigureTenantEntity(entity);
         });
@@ -656,6 +666,11 @@ public sealed partial class GymDbContext
                 // A logged load always names its unit (TRN-016, T4); a unit with no load stays allowed, as the domain allows it.
                 table.HasCheckConstraint("CK_WorkoutSetPerformances_ActualLoadHasUnit", "\"ActualLoad\" IS NULL OR \"ActualLoadUnit\" IS NOT NULL");
                 table.HasCheckConstraint("CK_WorkoutSetPerformances_ActualRpe", "\"ActualRpe\" IS NULL OR (\"ActualRpe\" >= 5 AND \"ActualRpe\" <= 10 AND mod(\"ActualRpe\" * 2, 1) = 0)");
+                // A time is a hold's or cardio's, in a workout of one's own, never beside reps (TRN-055); the set guard
+                // reads each way's limits from the exercise.
+                table.HasCheckConstraint(
+                    "CK_WorkoutSetPerformances_ActualDuration",
+                    "\"ActualDurationSeconds\" IS NULL OR (\"ActualDurationSeconds\" >= 1 AND \"ActualDurationSeconds\" <= 36000 AND \"SetPrescriptionId\" IS NULL AND \"ActualRepetitions\" IS NULL)");
                 // A snapshot keeps its step exactly when it was started from a last time + step set (N6a).
                 table.HasCheckConstraint(
                     "CK_WorkoutSetPerformances_LoadStep",
