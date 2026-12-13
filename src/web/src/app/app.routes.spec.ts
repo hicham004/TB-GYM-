@@ -19,6 +19,7 @@ import { firstRunRoutes } from './features/first-run/first-run.routes';
 import { GetHelpPage } from './features/food/get-help';
 import { FirstWeeks } from './features/month/first-weeks';
 import { NotFound } from './features/not-found/not-found';
+import { LiftHistoryPage } from './features/progress/lift-history';
 import { platformAdminGuard } from './features/platform-admin/platform-admin.guard';
 import { PlatformCoaches } from './features/platform-admin/platform-coaches';
 import { PlatformHouse } from './features/platform-admin/platform-house';
@@ -72,6 +73,18 @@ describe('the app routes', () => {
     expect(await (help.loadComponent as () => Promise<unknown>)()).toBe(GetHelpPage);
     expect(serverRoutes.map((item) => item.path)).not.toContain('get-help');
     expect(routes.indexOf(help)).toBeLessThan(routes.findIndex((item) => item.path === '**'));
+  });
+
+  // Trainee fix plan CX37b: a lift's page, a client's, lazy, under Progress, following the person's light or dark.
+  it('opens a lift’s page at /progress/lifts/:exerciseId to a signed-in client, as a lazy page of its own', async () => {
+    const lift = route('progress/lifts/:exerciseId');
+    expect(lift.canActivate).toEqual([authGuard, clientGuard]);
+    expect(lift.canDeactivate).toBeUndefined();
+    expect(lift.title).toBe('Lift | TB Gym');
+    expect(lift.data).toBe(REDESIGNED);
+    expect(await (lift.loadComponent as () => Promise<unknown>)()).toBe(LiftHistoryPage);
+    expect(serverRoutes.map((item) => item.path)).not.toContain('progress/lifts/:exerciseId');
+    expect(routes.indexOf(lift)).toBeLessThan(routes.findIndex((item) => item.path === '**'));
   });
 
   // Trainee fix plan CX23b: the house's first weeks, the house's Owner's alone (L34), drawn as This month is.

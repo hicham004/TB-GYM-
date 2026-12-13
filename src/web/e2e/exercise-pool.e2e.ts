@@ -3,10 +3,12 @@ import type { Locator, Page, Route } from '@playwright/test';
 import type {
   OwnExercisesView,
   MediaAccessView,
+  MyExerciseHistoryResult,
   OwnWorkoutView,
   PoolExerciseView,
 } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
+import { benchWeeks, liftHistory } from '../src/testing/lift-history-fixtures';
 import {
   keptOwnExercise,
   ownExercisesList,
@@ -207,6 +209,8 @@ interface Options {
   readonly own?: OwnExercisesView;
   /** The demos' grants, `GRANTS` unless a check gives its own (R8.1b: a link its provider called upright). */
   readonly grants?: readonly MediaAccessView[];
+  /** The trainee's sets of an exercise by its id (CX37b); none logged unless given. */
+  readonly history?: Readonly<Record<string, MyExerciseHistoryResult>>;
 }
 
 interface Scene {
@@ -412,6 +416,14 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
           : poolResult(exercise),
       );
     };
+    // The exercise's page reads the trainee's sets of it once it is drawn (CX37b, L383).
+    handlers[`GET /api/training/me/exercises/${exercise.id}/history`] = (route) =>
+      json(
+        route,
+        200,
+        options.history?.[exercise.id] ??
+          liftHistory([], { exerciseId: exercise.id, exerciseName: exercise.name }),
+      );
     const row = `perf-${exercise.id}`;
     handlers[`POST ${OWN_ROUTE}/exercises/${row}/sets`] = (route) => {
       written(route);
@@ -1448,6 +1460,63 @@ test('an exercise’s page says “Logged in · Seconds” on a hold, after Type
   await page.getByRole('link', { name: 'Bench press' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bench press' })).toBeVisible();
   await expect(page.locator('[data-fact="logged"]')).toHaveCount(0);
+});
+
+// The trainee fix plan's CX37b (L383, L384): an exercise logged says when, with its sets, and opens its lift's page,
+// whose back link comes to the exercise again; one never logged says nothing.
+test('an exercise once logged says Your history with its last workout, and See your history opens the lift, Exercise back (CX37b)', async ({
+  page,
+}) => {
+  const bench = POOL_BENCH_PRESS.id;
+  const weeks = benchWeeks().map((set) => ({
+    ...set,
+    prescribedExerciseId: bench,
+    actualExerciseId: bench,
+  }));
+  const history = {
+    [bench]: liftHistory(weeks, { exerciseId: bench, exerciseName: 'Bench press' }),
+  };
+  const scene = await openExercise(page, 390, 844, POOL_BENCH_PRESS, { history });
+
+  const section = page.locator('[data-your-history]');
+  await expect(section.getByRole('heading', { level: 2 })).toHaveText('Your history');
+  await expect(section.locator('.last-time')).toHaveText('Last time · Thu 10 Dec');
+  await expect(section.locator('[data-last-sets] .last-set')).toHaveText([
+    '60 kg × 5',
+    '62.5 kg × 5',
+    '65 kg × 4',
+  ]);
+  expect(scene.calls.filter((call) => call.startsWith('GET /api/training/me/exercises/'))).toEqual([
+    `GET /api/training/me/exercises/${bench}/history`,
+  ]);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx37b-your-history-390.png'),
+    fullPage: true,
+  });
+
+  await section.getByRole('link', { name: 'See your history' }).click();
+  await expect(page).toHaveURL(`/progress/lifts/${bench}?from=exercise`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Bench press' })).toBeVisible();
+  await expect(page.locator('[data-workout]')).toHaveCount(5);
+  await expect(page.locator('[data-lift-line] h2')).toHaveText('Heaviest weight');
+  const back = page.locator('[data-back]');
+  await expect(back).toHaveText('Exercise');
+  await back.click();
+  await expect(page).toHaveURL(`/training/pool/${bench}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Bench press' })).toBeVisible();
+
+  // An exercise never logged has no history to show.
+  await page.getByRole('link', { name: 'Exercises', exact: true }).click();
+  await page.getByRole('link', { name: 'Goblet squat' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Goblet squat' })).toBeVisible();
+  await expect
+    .poll(() =>
+      scene.calls.includes(`GET /api/training/me/exercises/${POOL_GOBLET_SQUAT.id}/history`),
+    )
+    .toBe(true);
+  await expect(page.locator('[data-your-history]')).toHaveCount(0);
 });
 
 test.describe('outside TB Gym’s own space', () => {

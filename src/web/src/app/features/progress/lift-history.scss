@@ -1,0 +1,214 @@
+// A lift's page under Progress (trainee fix plan CX37b): the way back, the lift's name, its records, its line and its
+// workouts, in one column as wide as an exercise's page. Brand v2 tokens only, so it follows the person's light or dark
+// mode; logical properties only, so it reads right to left.
+:host {
+  color: var(--tb-ink);
+  display: block;
+}
+* {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.lift-page {
+  display: grid;
+  gap: var(--space-16);
+  margin-inline: auto;
+  max-inline-size: 44rem;
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(1.95rem, 7vw, 2.4rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+h1:focus {
+  outline: none;
+}
+h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+// The way back, as an exercise's page has it.
+.back {
+  align-items: center;
+  color: var(--tb-muted);
+  display: inline-flex;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  gap: var(--space-4);
+  justify-self: start;
+  margin-block-end: calc(-1 * var(--space-8));
+  margin-inline-start: -0.375rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.375rem;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--tb-ink);
+  }
+}
+.back-icon {
+  transform: scaleX(-1);
+}
+:host-context([dir='rtl']) .back-icon {
+  transform: none;
+}
+.head {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+// "About this exercise": a 44 px target that wraps whole at 200% text.
+.text-link {
+  align-items: center;
+  color: var(--tb-accent-ink);
+  display: inline-flex;
+  font-weight: 600;
+  min-block-size: 2.75rem;
+  text-underline-offset: 3px;
+}
+.back:focus-visible,
+.text-link:focus-visible,
+.row:focus-visible {
+  border-radius: var(--tb-radius-control);
+  outline: 3px solid var(--tb-focus);
+}
+
+.panel {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card);
+  box-shadow: var(--tb-shadow-card);
+}
+.pad {
+  display: grid;
+  gap: var(--space-8);
+  padding: 1.25rem;
+}
+.load-failed,
+.none {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+.closed,
+.lead-line,
+.span {
+  color: var(--tb-muted);
+}
+
+// The records, as Progress words a lift: "PR · 65 kg × 5 · Thu 3 Dec", the estimate under a PR where it was sent.
+.record-lines {
+  display: grid;
+  gap: var(--space-4);
+  list-style: none;
+  padding: 0;
+}
+.record-line {
+  color: var(--tb-muted);
+}
+.record-mark {
+  color: var(--tb-accent-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.record-line strong {
+  color: var(--tb-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.record-line time {
+  white-space: nowrap;
+}
+.record-estimate {
+  color: var(--tb-muted);
+  display: block;
+  font-size: 0.8rem;
+}
+
+// The line: 48 px high at the card's full width, in the kit's colours.
+.chart {
+  block-size: 3rem;
+  inline-size: 100%;
+}
+.span {
+  font-size: 0.875rem;
+}
+
+// One row a workout, each its workout's page: the day, its sets wrapping under it on a narrow screen.
+.workouts {
+  padding: 1.25rem 1.25rem 0.75rem;
+}
+.rows {
+  display: grid;
+  list-style: none;
+  margin-block-start: var(--space-8);
+  padding: 0;
+}
+.rows li + li {
+  border-block-start: 1px solid var(--tb-line);
+}
+.row {
+  align-items: center;
+  color: var(--tb-ink);
+  display: flex;
+  gap: var(--space-8);
+  min-block-size: 2.75rem;
+  padding-block: 0.625rem;
+  text-decoration: none;
+
+  &:hover .when {
+    text-decoration: underline;
+  }
+}
+.row-words {
+  align-items: baseline;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+}
+.when {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sets {
+  color: var(--tb-muted);
+  font-variant-numeric: tabular-nums;
+}
+.set {
+  white-space: nowrap;
+}
+.row-icon {
+  color: var(--tb-muted);
+  flex: none;
+}
+:host-context([dir='rtl']) .row-icon {
+  transform: scaleX(-1);
+}
+.more {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+  padding-block: var(--space-8) var(--space-4);
+}
+.more-failed {
+  color: var(--tb-danger);
+}
+
+@media (forced-colors: active) {
+  .panel {
+    border-color: CanvasText;
+  }
+}

@@ -4,11 +4,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject, throwError, type Observable } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type {
   ClientTrainingDayResult,
   ExercisePoolExerciseResult,
+  MyExerciseHistoryResult,
   OwnWorkoutView,
   PoolExerciseView,
 } from '../../core/api/generated';
@@ -28,6 +29,8 @@ import {
   poolExercise,
   poolResult,
 } from '../../../testing/own-workout-fixtures';
+import { benchWeeks, liftHistory, liftSet } from '../../../testing/lift-history-fixtures';
+import { LiftHistoryApi } from '../progress/lift-history-api';
 import { ExercisePoolApi } from './exercise-pool-api';
 import { OwnWorkoutApi } from './own-workout-api';
 import { PoolExercise } from './pool-exercise';
@@ -49,6 +52,12 @@ interface Options {
   readonly api?: Record<string, unknown>;
   /** Overrides any `OwnWorkoutApi` method. */
   readonly own?: Record<string, unknown>;
+  /** The person's own sets of the exercise (CX37b): none logged unless a test says otherwise. */
+  readonly history?: (
+    id: string,
+    skip: number,
+    take: number,
+  ) => Observable<MyExerciseHistoryResult>;
 }
 
 /** The workout the server answers once the exercise is in it: a row of its own with no set (TRN-033). */
@@ -106,6 +115,10 @@ async function render(options: Options = {}) {
     ),
     ...options.own,
   };
+  const lifts = {
+    history: vi.fn(options.history ?? (() => of(liftHistory([])))),
+    allRecords: vi.fn(),
+  };
   const refresh = vi.fn(() => Promise.resolve());
   const selectedTenantId = signal<string | null>('tenant-house');
   TestBed.configureTestingModule({
@@ -114,7 +127,9 @@ async function render(options: Options = {}) {
         { path: 'training/pool', component: PoolStub },
         { path: 'training/pool/:exerciseId', component: PoolExercise },
         { path: 'training/today', component: PlayerStub },
+        { path: 'progress/lifts/:exerciseId', component: PlayerStub },
       ]),
+      { provide: LiftHistoryApi, useValue: lifts },
       { provide: ExercisePoolApi, useValue: pool },
       { provide: ApiClient, useValue: api },
       { provide: OwnWorkoutApi, useValue: ownApi },
@@ -132,6 +147,7 @@ async function render(options: Options = {}) {
     pool,
     api,
     ownApi,
+    lifts,
     refresh,
     navigate,
     selectedTenantId,
@@ -321,6 +337,100 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
       ['Type', 'Conditioning'],
       ['Logged in', 'Minutes'],
     ]);
+  });
+
+  describe('Your history, once the person has logged it (CX37b, L383)', () => {
+    // Days are written against the device's year: a fixed day keeps "Thu 10 Dec" without its year.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-13T12:00:00Z'));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('says the last time, its sets in the player’s words and the way to the lift’s page, last on the page', async () => {
+      const { host, lifts, harness } = await render({
+        history: () => of(liftHistory(benchWeeks())),
+      });
+
+      expect(lifts.history).toHaveBeenCalledExactlyOnceWith('pool-walking-lunge', 0, 20);
+      const section = query(host, '[data-your-history]');
+      expect(section.previousElementSibling?.matches('section.how')).toBe(true);
+      expect(textOf(section.querySelector('h2'))).toBe('Your history');
+      expect(textOf(section.querySelector('.last-time'))).toBe('Last time · Thu 10 Dec');
+      expect(section.querySelector('.last-time time')?.getAttribute('datetime')).toBe('2026-12-10');
+      const sets = query(section, '[data-last-sets]');
+      expect(Array.from(sets.querySelectorAll('.last-set')).map((set) => textOf(set))).toEqual([
+        '60 kg × 5',
+        '62.5 kg × 5',
+        '65 kg × 4',
+      ]);
+      const link = query<HTMLAnchorElement>(section, 'a[data-see-history]');
+      expect(textOf(link)).toBe('See your history');
+      expect(link.getAttribute('href')).toBe('/progress/lifts/pool-walking-lunge?from=exercise');
+
+      link.click();
+      await settle(harness.fixture);
+      expect(url()).toBe('/progress/lifts/pool-walking-lunge?from=exercise');
+    });
+
+    it('writes a hold’s last time as the player does', async () => {
+      const { host } = await render({
+        url: '/training/pool/pool-plank',
+        history: () =>
+          of(
+            liftHistory([
+              liftSet({
+                repetitions: null,
+                load: null,
+                loadUnit: null,
+                durationSeconds: 45,
+                loggedAs: 'Seconds',
+              }),
+              liftSet({
+                repetitions: null,
+                load: '10.000',
+                durationSeconds: 30,
+                loggedAs: 'Seconds',
+              }),
+            ]),
+          ),
+      });
+
+      expect(
+        Array.from(host.querySelectorAll('[data-your-history] .last-set')).map((set) =>
+          textOf(set),
+        ),
+      ).toEqual(['45 s', '30 s · 10 kg']);
+    });
+
+    it('leaves the section away with nothing logged, Training closed, a 404 or a failure, the page as it was', async () => {
+      for (const history of [
+        () => of(liftHistory([])),
+        () => of(liftHistory(benchWeeks(), { isAllowed: false, accessReason: 'Expired' })),
+        () => throwError(() => new HttpErrorResponse({ status: 404 })),
+        () => throwError(() => new HttpErrorResponse({ status: 0 })),
+      ]) {
+        const { host } = await render({ history });
+        expect(host.querySelector('[data-your-history]')).toBeNull();
+        expect(textOf(host.querySelector('h1'))).toBe('Walking lunge');
+        expect(host.querySelector('[role="alert"]')).toBeNull();
+        expect(host.querySelector('section.how')).not.toBeNull();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('asks nothing of the person’s sets when the exercise is not there or Training is closed', async () => {
+      const gone = await render({
+        get: () => throwError(() => new HttpErrorResponse({ status: 404 })),
+      });
+      expect(gone.lifts.history).not.toHaveBeenCalled();
+      TestBed.resetTestingModule();
+
+      const closed = await render({
+        get: () => of(poolResult(null, { isAllowed: false, accessReason: 'Expired' })),
+      });
+      expect(closed.lifts.history).not.toHaveBeenCalled();
+    });
   });
 
   describe('a workout with it, for a trainee of TB Gym’s own space alone', () => {

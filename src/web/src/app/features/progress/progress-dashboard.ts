@@ -59,6 +59,8 @@ import { BeforeAfterButton } from '../share-cards/before-after-button';
 import { recordListExercises } from '../training/record-marks';
 import { recordsStartingLines } from '../training/starting-lines.models';
 import { EntrySheets } from './entry-sheets';
+import { LiftHistoryApi } from './lift-history-api';
+import { sectionClosedWords } from './section-closed-words';
 import { dayWords, weighInRows, type Audience } from './progress-entries.models';
 import { bodyweightShown, measurementShown, tenthsChange } from '../../core/units/body-units';
 
@@ -95,6 +97,8 @@ export class ProgressDashboardView {
   private readonly locale = inject(LOCALE_ID);
   private readonly tenants = inject(TenantStore);
   private readonly self = inject(ClientSelfStore);
+  /** Every lift's records at once (CX37b), kept out of `ApiClient` and the first download. */
+  private readonly lifts = inject(LiftHistoryApi);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly motion = inject(Motion);
   private readonly injector = inject(Injector);
@@ -126,6 +130,25 @@ export class ProgressDashboardView {
       ? recordsStartingLines(result.items, this.today(), this.locale)
       : null;
   });
+  /**
+   * How many lifts the records list leaves out (`moreExercises`, L377), which the person's own Progress in TB Gym's own
+   * space offers to show (CX37b, L382); none anywhere else. A list read before the count was sent says none.
+   */
+  protected readonly moreLifts = computed(() => {
+    const result = this.personalRecords();
+    return this.house() && result?.isAllowed ? Number(result.moreExercises ?? 0) || 0 : 0;
+  });
+  /** "Show all 13 lifts": the lifts listed and those left out. */
+  protected readonly allLiftsCount = computed(
+    () =>
+      new Set((this.personalRecords()?.items ?? []).map((item) => item.exerciseId)).size +
+      this.moreLifts(),
+  );
+  /** The person asked for every lift: the next reads of the page (a range tap, a weigh-in) keep every lift. */
+  private readonly allLifts = signal(false);
+  protected readonly allLiftsReading = signal(false);
+  /** The last "Show all" could not be read: said under the button, which stays. */
+  protected readonly allLiftsFailed = signal(false);
   /** The ⓘ beside "Personal records" is open: what a record is (T12b). */
   protected readonly aboutRecords = signal(false);
   protected readonly aboutRecordsLabel = $localize`What a personal record is`;
@@ -353,6 +376,7 @@ export class ProgressDashboardView {
       this.loading.set(false);
       this.voice.set('unknown');
       this.weightLineFailed.set(false);
+      this.forgetAllLifts();
       if (key !== null) {
         // Asked here, not in load(), so a range tap or a logged weight never asks again.
         if (clientId === null) void this.readVoice();
@@ -380,26 +404,10 @@ export class ProgressDashboardView {
 
   /**
    * Why a cross-domain section could not be shown. The dashboard says this out loud rather than
-   * rendering an empty panel, because "you are not entitled to see this" and "nothing was recorded"
-   * are different facts and must not look the same.
+   * rendering an empty panel (`sectionClosedWords`, which a lift's page shares).
    */
   protected unavailableReason(reason: FeatureAccessReason): string {
-    switch (reason) {
-      case 'Expired':
-        return $localize`This subscription has ended.`;
-      case 'NotStarted':
-        return $localize`This subscription has not started yet.`;
-      case 'PaymentRequired':
-        return $localize`This subscription is awaiting payment.`;
-      case 'Paused':
-        return $localize`This subscription is paused.`;
-      case 'Cancelled':
-        return $localize`This subscription was cancelled.`;
-      case 'NoEntitlement':
-        return $localize`This is not part of the current plan.`;
-      default:
-        return $localize`This section is not available.`;
-    }
+    return sectionClosedWords(reason);
   }
 
   /**
@@ -420,6 +428,38 @@ export class ProgressDashboardView {
 
   protected retry(): void {
     void this.load();
+  }
+
+  /**
+   * Every lift, read once (`?all=true`, CX37b, L382): the list draws them all and the button goes. The focus goes to the
+   * first lift it adds, since the button pressed is gone.
+   */
+  protected async showAllLifts(): Promise<void> {
+    if (this.allLiftsReading() || !this.house()) return;
+    const shown = new Set((this.personalRecords()?.items ?? []).map((item) => item.exerciseId));
+    return this.scope.run('allLifts', async (owner) => {
+      this.allLiftsReading.set(true);
+      this.allLiftsFailed.set(false);
+      try {
+        const all = await owner.wait(firstValueFrom(this.lifts.allRecords()));
+        this.allLifts.set(true);
+        this.personalRecords.set(all);
+        const added = all.items.find((item) => !shown.has(item.exerciseId));
+        if (added) {
+          afterNextRender(
+            () =>
+              Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-lift]'))
+                .find((lift) => lift.dataset['lift'] === added.exerciseId)
+                ?.focus(),
+            { injector: this.injector },
+          );
+        }
+      } catch {
+        if (owner.current) this.allLiftsFailed.set(true);
+      } finally {
+        if (owner.current) this.allLiftsReading.set(false);
+      }
+    });
   }
 
   private async load(): Promise<void> {
@@ -448,10 +488,12 @@ export class ProgressDashboardView {
               ? firstValueFrom(this.api.getClientProgress(clientId, 'Kilogram', from, to))
               : firstValueFrom(this.api.getMyProgress(unit, from, to)),
             // The same list by the same rule (TRN-019); a refused or failed read leaves it blank
-            // rather than the whole dashboard.
+            // rather than the whole dashboard. Every lift once the person asked for them (CX37b).
             (clientId
               ? firstValueFrom(this.api.getClientTrainingPersonalRecords(clientId))
-              : firstValueFrom(this.api.getMyTrainingPersonalRecords())
+              : this.allLifts() && this.house()
+                ? firstValueFrom(this.lifts.allRecords())
+                : firstValueFrom(this.api.getMyTrainingPersonalRecords())
             ).catch(() => null),
           ]),
         );
@@ -615,6 +657,14 @@ export class ProgressDashboardView {
     this.grantedPreviewIds.set(new Set());
     this.voice.set('unknown');
     this.weightLineFailed.set(false);
+    this.forgetAllLifts();
+  }
+
+  /** Another person or space lists twelve lifts again. */
+  private forgetAllLifts(): void {
+    this.allLifts.set(false);
+    this.allLiftsReading.set(false);
+    this.allLiftsFailed.set(false);
   }
 }
 

@@ -50,6 +50,8 @@ import { docsPicture } from './docs-pictures';
 import { expectWordsWhole } from './words-whole';
 import { trainingWeek } from './client-day-fixtures';
 import { endLine, starterEndView } from '../src/testing/program-end-fixtures';
+import { liftHistory, liftSet } from '../src/testing/lift-history-fixtures';
+import { programView } from '../src/testing/training-program-fixtures';
 
 const membership = {
   tenantId: '00000000-0000-4000-8000-000000000003',
@@ -999,6 +1001,171 @@ test('an account that hid its weight line opens Progress with it hidden, and by 
   await page.keyboard.press('Enter');
   await expect(card.locator('[data-weight-hidden]')).toBeVisible();
   expect(saves).toEqual([false, true]);
+});
+
+// The trainee fix plan's CX37b (STR-028, L379-L382): a lift's own page under Progress, opened from Progress's
+// lifts, with its records, its line and its workouts newest first, each its workout's page; on Free, no estimate.
+
+/** Goblet squat in two workouts on Free: 22 and 24 kg on Mon 28 Sep, then 26 kg × 10 and 28 kg × 4. */
+const gobletSets = [
+  liftSet({ workoutExecutionId: 'w-g2', date: '2026-09-29', load: '26.000', repetitions: 10 }),
+  liftSet({ workoutExecutionId: 'w-g2', date: '2026-09-29', load: '28.000', repetitions: 4 }),
+  liftSet({ workoutExecutionId: 'w-g1', date: '2026-09-28', load: '22.000', repetitions: 10 }),
+  liftSet({ workoutExecutionId: 'w-g1', date: '2026-09-28', load: '24.000', repetitions: 10 }),
+].map((set) => ({ ...set, prescribedExerciseId: 'goblet', actualExerciseId: 'goblet' }));
+
+/** The newest of those workouts on its own page: the two goblet sets, nothing left to log. */
+const gobletWorkout = {
+  isAllowed: true,
+  accessReason: 'Granted',
+  program: null,
+  own: {
+    workoutExecutionId: 'w-g2',
+    name: 'Workout',
+    date: '2026-09-29',
+    status: 'Completed',
+    startedAtUtc: '2026-09-29T17:30:00Z',
+    completedAtUtc: '2026-09-29T18:10:00Z',
+    version: 4,
+    exercises: [
+      {
+        performanceId: 'perf-goblet',
+        exerciseId: 'goblet',
+        exerciseName: 'Goblet squat',
+        position: 1,
+        mediaAssetIds: [],
+        previousPerformance: null,
+        sets: [
+          [26, 10],
+          [28, 4],
+        ].map(([load, reps], index) => ({
+          performanceId: `goblet-set-${index + 1}`,
+          position: index + 1,
+          actualRepetitions: reps,
+          actualLoad: load,
+          actualLoadUnit: 'Kilogram',
+          actualRpe: null,
+          actualRir: null,
+          isCompleted: true,
+          clientNote: null,
+          isCorrected: false,
+        })),
+      },
+    ],
+    notes: [],
+  },
+  programName: null,
+  startedOn: '2026-09-29',
+  plannedOn: null,
+  summary: {
+    durationSeconds: 2400,
+    completedSetCount: 2,
+    totalSetCount: 2,
+    volume: [],
+    personalRecords: [],
+    startingLines: [],
+    finishedProgram: null,
+  },
+  actions: {
+    canLog: false,
+    canFinish: false,
+    canDiscard: false,
+    canRemove: false,
+    canCorrect: false,
+  },
+  nextNotesSkip: null,
+};
+
+test('a trainee opens a lift from Progress, reads its records, line and workouts, opens a workout and comes back; Show all lifts reads the rest (CX37b)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const bench = standing({
+    exerciseId: 'bench',
+    exerciseName: 'Bench press',
+    load: 60,
+    repetitions: 5,
+  });
+  const recordReads: string[] = [];
+  await traineeSession(page, {
+    'GET /api/progress/me/dashboard': (route) => json(route, 200, freeDashboard),
+    'GET /api/progress/me': (route) => json(route, 200, { ...progress, from: '2026-07-02' }),
+    'GET /api/progress/me/span': (route) =>
+      json(route, 200, { firstDate: '2026-09-21', lastDate: '2026-09-28' }),
+    'GET /api/training/me/personal-records': (route) => {
+      const all = new URL(route.request().url()).searchParams.get('all') === 'true';
+      recordReads.push(all ? 'all' : 'some');
+      return json(route, 200, {
+        isAllowed: true,
+        accessReason: 'Granted',
+        items: all ? [...laterLifts, bench] : laterLifts,
+        startingLineOnly: false,
+        moreExercises: all ? 0 : 1,
+      });
+    },
+    'GET /api/training/me/exercises/goblet/history': (route) =>
+      json(
+        route,
+        200,
+        liftHistory(gobletSets, {
+          exerciseId: 'goblet',
+          exerciseName: 'Goblet squat',
+          records: laterLifts
+            .filter((record) => record.exerciseId === 'goblet')
+            .map((record) => ({ ...record, load: String(record.load) })),
+        }),
+      ),
+    'GET /api/training/me/workouts/w-g2': (route) => json(route, 200, gobletWorkout),
+    'GET /api/training/me/program': (route) => json(route, 200, programView({ program: null })),
+  });
+  await page.goto('/progress/dashboard');
+  const lifts = page.locator('[data-lifts]');
+  await expect(lifts.getByRole('link')).toHaveText(['Goblet squat', 'Push-up']);
+
+  // Show all 3 lifts reads every lift once (L382) and takes the person to the first one it added.
+  await lifts.getByRole('button', { name: 'Show all 3 lifts' }).click();
+  await expect(lifts.getByRole('link')).toHaveText(['Goblet squat', 'Push-up', 'Bench press']);
+  await expect(lifts.getByRole('link', { name: 'Bench press' })).toBeFocused();
+  await expect(lifts.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
+  expect(recordReads).toEqual(['some', 'all']);
+
+  await lifts.getByRole('link', { name: 'Goblet squat' }).click();
+  await expect(page).toHaveURL('/progress/lifts/goblet');
+  await expect(page.getByRole('heading', { level: 1, name: 'Goblet squat' })).toBeVisible();
+  await expect(page.locator('[data-back]')).toHaveText('Progress');
+  await expect(page.locator('[data-about]')).toHaveAttribute('href', '/training/pool/goblet');
+  await expect(page.locator('.lift-page h2')).toHaveText([
+    'Your records',
+    'Heaviest weight',
+    'Your workouts',
+  ]);
+  await expect(page.locator('[data-lift-records] li')).toHaveCount(2);
+  await expect(page.locator('[data-lift-records]')).not.toContainText(/e1RM|Estimated/);
+  const line = page.locator('[data-lift-line]');
+  await expect(line.locator('[data-span]')).toHaveText(
+    'Your last 2 workouts · Mon 28 Sep to Tue 29 Sep',
+  );
+  await expect(line.locator('app-sparkline')).toContainText(
+    'Heaviest weight in your last 2 workouts, from 24 kg to 28 kg.',
+  );
+  const rows = page.locator('[data-workout]');
+  await expect(rows).toHaveText([
+    /^Tue 29 Sep\s*,?\s*26 kg × 10\s*·?\s*,?\s*28 kg × 4$/,
+    /^Mon 28 Sep\s*,?\s*22 kg × 10\s*·?\s*,?\s*24 kg × 10$/,
+  ]);
+  await expect(page.locator('[data-more]')).toHaveCount(0);
+  await waitForFonts(page);
+  expect(await pastTheEdge(page, '.lift-page section, .lift-page .row')).toEqual([]);
+  await axeClean(page);
+  await page.screenshot({ path: test.info().outputPath('cx37b-lift-390.png'), fullPage: true });
+
+  // A row is its workout's page (L381); Back comes to the lift again.
+  await rows.first().click();
+  await expect(page).toHaveURL('/training/workouts/w-g2');
+  await expect(page.getByText('Goblet squat').first()).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL('/progress/lifts/goblet');
+  await expect(page.locator('[data-workout]')).toHaveCount(2);
 });
 
 const workoutSet = (position: number, id: string) => ({

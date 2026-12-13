@@ -1545,7 +1545,9 @@ standing PR (the strongest set so far, the starting line's included, the first t
 weight when its load is above the PR's, and with no weight the most reps, for the twelve exercises whose newest standing
 record is newest. Since CX37a it says how many exercises with a standing record it leaves out (`moreExercises`, the
 lead's call L377), to the person and their coach alike, and the person's own read gives every exercise in the same
-order with `?all=true` (`moreExercises: 0`); the coach's read takes no `all`. Since CX42a it also says whether every set behind it is one workout's (`startingLineOnly`): true while
+order with `?all=true` (`moreExercises: 0`); the coach's read takes no `all`. On the person's own Progress in TB Gym's
+own space (CX37b, L382) the list then ends with "Show all {n} lifts", which reads every lift once, and each lift's name
+opens its page (STR-028); a coach's client's own Progress and a coach's read keep the names as text. Since CX42a it also says whether every set behind it is one workout's (`startingLineOnly`): true while
 every set the rule counts for the client belongs to one finished workout, so after the first and again once a second is
 removed; false with none and from a second finished one, weighted or not; a discarded or unfinished workout never
 counts. Staff read the same answer, and it is asked of a list with an item alone (the lead's call L99: only then does
@@ -2873,7 +2875,10 @@ builds them (TRN-019). Both estimates follow D10: sent to Pro, Max and a client 
 plan asked once a read and only when something holds one. A workout of one's own and a program's count alike; a
 discarded, removed or unfinished one never, and a corrected set reads with its new numbers at once. It names the lift
 (`exerciseName`) and whether it is the trainee's own (`isOwnExercise`: no exercise page, LIB-008), converts no unit,
-writes nothing and logs nothing but ids.
+writes nothing and logs nothing but ids. Since CX37b the trainee reads it as a lift's page (`/progress/lifts/{id}`, L379):
+its records, a line of one point a workout from two workouts on (the estimate, else the heaviest weight in the newest
+weighted set's unit; with no weight the most reps; a hold's longest, cardio's minutes summed; L380), and its workouts
+newest first, each its workout's page (L381); the exercise's page reads 20 sets for "Your history" (L383).
 
 ## 6. Nutrition, recipes, and calorie targets
 

@@ -1,0 +1,184 @@
+<div class="lift-page tb-theme">
+  <!-- Back where it was opened from (L384): the exercise's page, or Progress from anywhere else. -->
+  @if (fromExercise() && exerciseId(); as id) {
+    <a class="back" [routerLink]="['/training/pool', id]" data-back>
+      <app-icon name="chevron-right" class="back-icon" />
+      <span i18n>Exercise</span>
+    </a>
+  } @else {
+    <a class="back" routerLink="/progress/dashboard" data-back>
+      <app-icon name="chevron-right" class="back-icon" />
+      <span i18n>Progress</span>
+    </a>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel pad" aria-busy="true">
+        <app-skeleton [label]="loadingLabel" [lines]="4" />
+      </div>
+    }
+    @case ('error') {
+      <div class="panel pad load-failed" data-lift-failed>
+        <p role="alert" i18n>Your lift couldn’t be loaded.</p>
+        <button appButton type="button" variant="outlined" size="touch" (click)="load()" i18n>
+          Try again
+        </button>
+      </div>
+    }
+    @case ('gone') {
+      <app-empty-state
+        class="panel"
+        [headingLevel]="1"
+        heading="This lift isn’t in your history here"
+        i18n-heading
+        description="Your lifts and their records are in Progress."
+        i18n-description
+        data-lift-gone
+      >
+        <a
+          appButton
+          empty-state-action
+          variant="outlined"
+          size="touch"
+          routerLink="/progress/dashboard"
+          i18n
+          >Open Progress</a
+        >
+      </app-empty-state>
+    }
+    @default {
+      @if (result(); as lift) {
+        <header class="head">
+          <h1 tabindex="-1" dir="auto">{{ lift.exerciseName }}</h1>
+          <!-- An exercise of one's own has no exercise page (LIB-008); the library's do. -->
+          @if (!lift.isOwnExercise && state() === 'ready') {
+            <a class="text-link" [routerLink]="['/training/pool', lift.exerciseId]" data-about
+              ><ng-container i18n>About this exercise</ng-container></a
+            >
+          }
+        </header>
+
+        @if (state() === 'closed') {
+          <!-- Training closed: Progress's words for the reason, and nothing of the lift. -->
+          <p class="panel pad closed" data-lift-closed>{{ closedWords() }}</p>
+        } @else if (none()) {
+          <div class="panel pad none" data-lift-none>
+            <p dir="auto" i18n>You haven’t logged {{ lift.exerciseName }} yet.</p>
+            <a appButton variant="outlined" size="touch" routerLink="/training/program" i18n
+              >Open Training</a
+            >
+          </div>
+        } @else {
+          @if (startingLines(); as lines) {
+            @if (lines.length) {
+              <!-- One workout behind the page: its first sets are the numbers to beat, said, never marked. -->
+              <section class="panel pad" aria-labelledby="lift-records-heading" data-lift-records>
+                <h2 id="lift-records-heading" i18n>Your starting line</h2>
+                <ul class="record-lines" data-starting-lines>
+                  @for (line of lines; track line.key) {
+                    <li>
+                      <span class="record-line"
+                        ><strong>{{ line.figures }}</strong
+                        ><span aria-hidden="true"> · </span
+                        ><span class="tb-visually-hidden">, </span
+                        ><time [attr.datetime]="line.isoDate">{{ line.day }}</time></span
+                      >
+                    </li>
+                  }
+                </ul>
+                <p class="lead-line" data-next-time i18n>
+                  Next time, these are the numbers to beat.
+                </p>
+              </section>
+            }
+          } @else if (records().length) {
+            <section class="panel pad" aria-labelledby="lift-records-heading" data-lift-records>
+              <h2 id="lift-records-heading" i18n>Your records</h2>
+              <ul class="record-lines">
+                @for (line of records(); track line.key) {
+                  <li [attr.data-record-kind]="line.kind">
+                    <span class="record-line"
+                      ><span class="record-mark" aria-hidden="true">{{ line.mark }}</span
+                      ><span class="tb-visually-hidden">{{ line.spoken }}, </span
+                      ><span aria-hidden="true"> · </span><strong>{{ line.figures }}</strong
+                      ><span aria-hidden="true"> · </span><span class="tb-visually-hidden">, </span
+                      ><time [attr.datetime]="line.isoDate">{{ line.day }}</time></span
+                    >
+                    @if (line.estimate) {
+                      &ngsp;<small class="record-estimate">{{ line.estimate }}</small>
+                    }
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+
+          @if (line(); as drawn) {
+            <!-- One point a workout, oldest first (L380); what it measures above it, its span under it. -->
+            <section class="panel pad" aria-labelledby="lift-line-heading" data-lift-line>
+              <h2 id="lift-line-heading">{{ drawn.label }}</h2>
+              <app-sparkline class="chart" [values]="drawn.values" [summary]="drawn.summary" />
+              <p class="span" data-span>{{ drawn.span }}</p>
+            </section>
+          }
+
+          <section
+            class="panel workouts"
+            aria-labelledby="lift-workouts-heading"
+            data-lift-workouts
+          >
+            <h2 id="lift-workouts-heading" i18n>Your workouts</h2>
+            <!-- One row a workout, newest first, each its workout's page (L381). -->
+            <ul class="rows">
+              @for (row of workouts(); track row.id) {
+                <li>
+                  <a
+                    class="row"
+                    [routerLink]="['/training/workouts', row.id]"
+                    [attr.data-workout]="row.id"
+                  >
+                    <span class="row-words">
+                      <time class="when" [attr.datetime]="row.isoDate">{{ row.day }}</time
+                      ><span class="tb-visually-hidden">, </span>&ngsp;<span class="sets">
+                        @for (set of row.sets; track $index) {
+                          @if (!$first) {
+                            <span class="dot" aria-hidden="true"> · </span
+                            ><span class="tb-visually-hidden">, </span>
+                          }
+                          <span class="set">{{ set }}</span>
+                        }
+                      </span>
+                    </span>
+                    <app-icon name="chevron-right" class="row-icon" />
+                  </a>
+                </li>
+              }
+            </ul>
+            @if (more()) {
+              <div class="more">
+                <button
+                  appButton
+                  type="button"
+                  variant="outlined"
+                  size="touch"
+                  [loading]="reading()"
+                  (click)="showMore()"
+                  data-more
+                  i18n
+                >
+                  Show more
+                </button>
+                @if (moreFailed()) {
+                  <p class="more-failed" role="alert" i18n>
+                    More of your sets couldn’t be loaded. Try again.
+                  </p>
+                }
+              </div>
+            }
+          </section>
+        }
+      }
+    }
+  }
+</div>

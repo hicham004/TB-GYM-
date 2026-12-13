@@ -236,6 +236,15 @@ export const routes: Routes = [
       ),
   },
   {
+    // A lift's own page (trainee fix plan CX37b, L379): under Progress, so its tab stays lit and Back returns there.
+    path: 'progress/lifts/:exerciseId',
+    canActivate: [authGuard, clientGuard],
+    data: REDESIGNED,
+    title: $localize`Lift | TB Gym`,
+    loadComponent: () =>
+      import('./features/progress/lift-history').then((module) => module.LiftHistoryPage),
+  },
+  {
     // Weight, measurements and photos (R5.3c); `?tab=` names the one that opens.
     path: 'progress',
     canDeactivate: [confirmSheetLeave],

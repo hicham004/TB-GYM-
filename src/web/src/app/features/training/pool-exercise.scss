@@ -155,6 +155,43 @@ dd {
   white-space: pre-line;
 }
 
+// ---------- the person's own history of it (CX37b) ----------
+
+.history {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+.history h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-block-end: var(--space-4);
+}
+.last-time {
+  color: var(--tb-muted);
+  font-size: 0.9375rem;
+}
+.last-sets {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.last-set {
+  white-space: nowrap;
+}
+.history-link {
+  align-items: center;
+  color: var(--tb-accent-ink);
+  display: inline-flex;
+  font-weight: 600;
+  min-block-size: 2.75rem;
+  text-underline-offset: 3px;
+
+  &:focus-visible {
+    border-radius: var(--tb-radius-control);
+    outline: 3px solid var(--tb-focus);
+  }
+}
+
 // ---------- the states ----------
 
 .panel {

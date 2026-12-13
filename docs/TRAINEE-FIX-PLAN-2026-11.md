@@ -10553,6 +10553,22 @@ Live pass on a fresh demo in a throwaway database of the row's own (never `tbgym
 
 Stills go to `artifacts/trainee-plan/CX37b/`.
 
+**As built, CX37b** (13 December 2026). Web only. The page is `features/progress/lift-history.*` with its models
+(`lift-history.models.ts`: `liftWorkouts`, `liftLine`) and a lazy `LiftHistoryApi` (`history`, `allRecords`) kept out of
+`ApiClient`, which Progress and the exercise's page inject too. A 404 is the not-here state, an empty state headed by the
+row's sentence with "Your lifts and their records are in Progress." under it; a closed read says Progress's words, now one
+function both read (`section-closed-words.ts`). The records are headed "Your records" ("Your starting line" while one
+workout lies behind the lift) and the rows "Your workouts" (section 3). The line follows the newest set: a hold's longest
+or cardio's minutes summed when it is timed, else the estimate in the newest weighted set's unit, else its heaviest
+weight, else most reps; two workouts on one day are two points. Show more asks from the sets already read and focuses the
+first new row. Progress's starting line links its names too (`RecordsStartingLine` carries `exerciseId`). "Show all {n}
+lifts" sits under the list in both of the house's branches, counts the lifts listed plus `moreExercises`, and a range tap
+or a weigh-in after it keeps every lift until the person or the space changes. The exercise's page reads 20 sets once it
+is drawn and shows "Your history" only with a set; a refused or failed read shows nothing. The route adds 0.17 kB to
+`main`: the first download went from 483.46 kB to 483.62 kB. In the live pass Jana has no weigh-in in the demo, so L38's
+drawn weight line was read on Sami, and Mira's Day A was logged through the API so a lift of hers holds two workouts. One
+line added to section 3.
+
 ### CX34a · Sets in chalk, the server: a key on the set routes, a replay at any version
 
 **Fixes** the coachless review's L42 and B15 in part, on the server: with no signal, a ✓ or an added set cannot be sent again safely, since a second send writes twice or is refused as a change made elsewhere. It builds Q13 (a)'s server half (the owner, 13 December 2026): writes resent under idempotency keys against the workout's version. Server only, before CX34b1, CX34b2 and CX34b3: no screen changes, and a write with no key is served exactly as today. **The set's write serves every coaching space**: a coach's client's ✓ in their coach's space, a trainee's in the house and a Max trainee's on their coach's program all go through it, so each may carry a key; nothing else changes for them. Add set and Remove set are routes of a workout of one's own (TRN-033, the house alone). Coaches' own routes and screens do not change.
@@ -14427,6 +14443,16 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   or "Edit set" becomes a pencil heard "Edit set {n}". Recommendation: the row of its own, in the sweep (CX48c), with
   `workout-progress.e2e.ts` at 200% text. To see it:
   `artifacts/trainee-plan/CX36b1/stills/cx36b1-live-sami-big-2c-pull-up-logged-no-rest.png`.
+- **CX37b · The lift page's own words, which the row does not name.** The row names the page's states, the line's
+  labels, its span and the starting line, not the headings over the records and the rows, the not-here state's second
+  line, what a failed Show more or Show all says, or a span within one day. Built: "Your records" over the records (from
+  a second workout), "Your workouts" over the rows, "Your lifts and their records are in Progress." under "This lift
+  isn’t in your history here", "More of your sets couldn’t be loaded. Try again." under Show more, "The rest of your
+  lifts couldn’t be loaded. Try again." under Show all, and two workouts of a lift on one day read "Your last 2 workouts
+  · Sun 13 Dec to Sun 13 Dec", the row's pattern. The other way: no headings, the rows straight under the line; the
+  failures as one "Try again" line for the page; a span within one day said once ("Your last 2 workouts · Sun 13 Dec").
+  Recommendation: keep the words, and say a one-day span once, in the sweep (CX48c). To see it:
+  `artifacts/trainee-plan/CX37b/stills/sami-lift-bench-390.png` and `jana-lift-bench-390.png`.
 
 ## 4. Where each finding went
 

@@ -6,6 +6,7 @@ import {
   effect,
   ElementRef,
   inject,
+  LOCALE_ID,
   signal,
   untracked,
 } from '@angular/core';
@@ -20,9 +21,12 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink } from '../../ui/button';
+import { deviceToday } from '../../ui/calendar';
 import { EmptyState } from '../../ui/empty-state';
 import { Icon } from '../../ui/icon';
 import { Skeleton } from '../../ui/skeleton';
+import { LiftHistoryApi } from '../progress/lift-history-api';
+import { liftWorkouts, mapLiftSet, type LiftWorkout } from '../progress/lift-history.models';
 import { DemoClip } from './demo-clip';
 import { ExerciseDemo } from './exercise-demo';
 import { ExercisePoolApi } from './exercise-pool-api';
@@ -72,6 +76,8 @@ export class PoolExercise {
   private readonly route = inject(ActivatedRoute);
   private readonly tenants = inject(TenantStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
+  private readonly lifts = inject(LiftHistoryApi);
+  private readonly locale = inject(LOCALE_ID);
 
   private readonly exerciseId = toSignal(
     this.route.paramMap.pipe(map((params) => poolExerciseIdFrom(params.get('exerciseId')))),
@@ -92,6 +98,11 @@ export class PoolExercise {
   private readonly unfinished = signal<OwnWorkoutView | null | undefined>(undefined);
   protected readonly working = signal(false);
   protected readonly problem = signal<Problem | null>(null);
+  /**
+   * "Your history" (CX37b, L383): the last workout that held this exercise, its day and its sets, while the person has
+   * logged it; null otherwise, and when the read failed or was refused, so the page stays as it was.
+   */
+  protected readonly lastTime = signal<LiftWorkout | null>(null);
 
   protected readonly demos = computed(() => {
     const exercise = this.exercise();
@@ -125,6 +136,7 @@ export class PoolExercise {
       this.unfinished.set(undefined);
       this.working.set(false);
       this.problem.set(null);
+      this.lastTime.set(null);
     });
     effect(() => {
       this.scope.epoch();
@@ -144,6 +156,7 @@ export class PoolExercise {
       this.state.set('loading');
       this.exercise.set(null);
       this.problem.set(null);
+      this.lastTime.set(null);
       if (id === null) {
         this.state.set('gone');
         return;
@@ -181,6 +194,26 @@ export class PoolExercise {
       if (self) this.unfinished.set((await owner.wait(today)) ?? null);
       this.exercise.set(exercise);
       this.state.set('ready');
+      // Below everything else, so it is drawn once read and pushes nothing down.
+      void this.readHistory(exercise.id);
+    });
+  }
+
+  /** The person's own sets of the exercise (CX37a's read, `take=20`): its last workout, or nothing said at all. */
+  private async readHistory(exerciseId: string): Promise<void> {
+    return this.scope.run('history', async (owner) => {
+      try {
+        const result = await owner.wait(firstValueFrom(this.lifts.history(exerciseId, 0, 20)));
+        if (!result.isAllowed || this.exercise()?.id !== exerciseId) return;
+        const [last] = liftWorkouts(
+          result.history.items.map(mapLiftSet),
+          deviceToday(),
+          this.locale,
+        );
+        this.lastTime.set(last ?? null);
+      } catch {
+        // Refused or failed: the page stays as it was.
+      }
     });
   }
 

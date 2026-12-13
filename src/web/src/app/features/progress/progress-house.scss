@@ -41,6 +41,33 @@
   flex-wrap: wrap;
   gap: 0 1.5rem;
 }
+// A lift's name opens its page (CX37b): the name keeps its weight and colour, underlined as a link, and a 44 px target
+// in the line it sits on.
+.lift-link {
+  color: var(--tb-ink);
+  justify-self: start;
+  min-block-size: 2.75rem;
+  margin-block: -0.75rem;
+  padding-block: 0.75rem;
+  text-decoration-color: var(--tb-accent-ink);
+  text-underline-offset: 0.2rem;
+}
+.lift-link:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid var(--tb-focus);
+  outline-offset: 2px;
+}
+// "Show all 13 lifts" under the list (L382); a failed read said under it.
+.all-lifts {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  margin-block-start: 0.75rem;
+}
+.all-lifts-failed {
+  color: var(--tb-danger, #9b3a23);
+  margin: 0;
+}
 // The period's row: the range switch and Free's reach note, which set every section after it (L101).
 .period {
   display: grid;

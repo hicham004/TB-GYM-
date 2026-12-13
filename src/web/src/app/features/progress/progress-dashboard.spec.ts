@@ -17,6 +17,7 @@ import { UiSheet } from '../../ui/sheet';
 import { mapProgressDashboard, previewAssetIds } from './progress-dashboard.models';
 import { By } from '@angular/platform-browser';
 import { EntrySheets } from './entry-sheets';
+import { LiftHistoryApi } from './lift-history-api';
 import { TrendChart } from '../../ui/trend-chart';
 
 const WEEKLY_CHANGE = {
@@ -216,6 +217,8 @@ async function renderWith(
       { provide: TenantStore, useValue: { selectedTenantId, selectedMembership } },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
       { provide: UiSheet, useValue: { open: vi.fn(() => ({ close: vi.fn() })) } },
+      // Every lift at once (CX37b): read only on "Show all"; a test that presses it gives its own.
+      { provide: LiftHistoryApi, useValue: { history: vi.fn(), allRecords: vi.fn() } },
       ...(options.providers ?? []),
     ],
   }).compileComponents();
@@ -1908,8 +1911,16 @@ describe('ProgressDashboardView in TB Gym’s own space (CX42c)', () => {
       estimatedMax: null,
     }),
   ];
-  const lifts = (items: unknown[], startingLineOnly = false) =>
-    vi.fn(() => of({ isAllowed: true, accessReason: 'Granted', items, startingLineOnly } as never));
+  const lifts = (items: unknown[], startingLineOnly = false, moreExercises = 0) =>
+    vi.fn(() =>
+      of({
+        isAllowed: true,
+        accessReason: 'Granted',
+        items,
+        startingLineOnly,
+        moreExercises,
+      } as never),
+    );
   const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
   const maxTrainee = () =>
     vi.fn(() => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })));
@@ -2173,6 +2184,139 @@ describe('ProgressDashboardView in TB Gym’s own space (CX42c)', () => {
       expect(textOf(query(host, '[data-lifts] .empty'))).toBe('This subscription has ended.');
       expect(host.querySelector('[data-lifts-failed]')).toBeNull();
       expect(host.querySelector('[data-workouts]')).toBeNull();
+    });
+  });
+
+  describe('a lift’s page and every lift (CX37b, L382)', () => {
+    const openTraining = () => contract({ training: training(), nutrition: closed('Nutrition') });
+    /** Twelve lifts, each a PR, the newest first: what the list keeps. */
+    const twelve = Array.from({ length: 12 }, (_, index) =>
+      record({ exerciseId: `lift-${index + 1}`, exerciseName: `Lift ${index + 1}` }),
+    );
+    const thirteenth = record({ exerciseId: 'lift-13', exerciseName: 'Lift 13' });
+    const names = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll<HTMLElement>('[data-lifts] .record-lift'));
+
+    it('makes each lift’s name the way to its page', async () => {
+      const { host } = await house(openTraining(), {
+        getMyTrainingPersonalRecords: lifts(firstWorkout) as never,
+      });
+
+      const links = names(host);
+      expect(links.map((link) => [link.tagName, textOf(link), link.getAttribute('href')])).toEqual([
+        ['A', 'Back squat', '/progress/lifts/squat'],
+        ['A', 'Push-up', '/progress/lifts/push-up'],
+      ]);
+      expect(host.querySelector('[data-all-lifts]')).toBeNull();
+    });
+
+    it('makes each name of the starting line the way to its page too', async () => {
+      const { host } = await house(openTraining(), {
+        getMyTrainingPersonalRecords: lifts(firstWorkout, true) as never,
+      });
+
+      expect(
+        Array.from(host.querySelectorAll('[data-starting-lines] a.record-lift')).map((link) =>
+          link.getAttribute('href'),
+        ),
+      ).toEqual(['/progress/lifts/squat', '/progress/lifts/squat', '/progress/lifts/push-up']);
+    });
+
+    it('says “Show all 13 lifts” under the twelve, reads every lift once, draws them, and moves focus to the first added', async () => {
+      const allRecords = vi.fn(() =>
+        of({
+          isAllowed: true,
+          accessReason: 'Granted',
+          items: [...twelve, thirteenth],
+          startingLineOnly: false,
+          moreExercises: 0,
+        } as never),
+      );
+      const { fixture, host } = await house(
+        openTraining(),
+        { getMyTrainingPersonalRecords: lifts(twelve, false, 1) as never },
+        { providers: [{ provide: LiftHistoryApi, useValue: { allRecords } }] },
+      );
+
+      expect(names(host)).toHaveLength(12);
+      press(query(host, '[data-lifts]'), 'Show all 13 lifts');
+      await settle(fixture);
+
+      expect(allRecords).toHaveBeenCalledOnce();
+      expect(names(host)).toHaveLength(13);
+      expect(textOf(names(host)[12])).toBe('Lift 13');
+      expect(document.activeElement).toBe(names(host)[12]);
+      expect(host.querySelector('[data-all-lifts]')).toBeNull();
+    });
+
+    it('keeps every lift once asked, through a range tap', async () => {
+      const allRecords = vi.fn(() =>
+        of({
+          isAllowed: true,
+          accessReason: 'Granted',
+          items: [...twelve, thirteenth],
+          startingLineOnly: false,
+          moreExercises: 0,
+        } as never),
+      );
+      const list = lifts(twelve, false, 1);
+      const { fixture, host } = await house(
+        openTraining(),
+        { getMyTrainingPersonalRecords: list as never },
+        { providers: [{ provide: LiftHistoryApi, useValue: { allRecords } }] },
+      );
+      press(query(host, '[data-lifts]'), 'Show all 13 lifts');
+      await settle(fixture);
+      press(query(host, '[data-period]'), '4 w');
+      await settle(fixture);
+
+      expect(list).toHaveBeenCalledOnce();
+      expect(allRecords).toHaveBeenCalledTimes(2);
+      expect(names(host)).toHaveLength(13);
+    });
+
+    it('says so under the button when every lift can’t be read, and keeps it', async () => {
+      const allRecords = vi.fn(() => throwError(() => new Error('offline')));
+      const { fixture, host } = await house(
+        openTraining(),
+        { getMyTrainingPersonalRecords: lifts(twelve, false, 3) as never },
+        { providers: [{ provide: LiftHistoryApi, useValue: { allRecords } }] },
+      );
+      press(query(host, '[data-lifts]'), 'Show all 15 lifts');
+      await settle(fixture);
+
+      expect(textOf(query(host, '.all-lifts-failed'))).toBe(
+        'The rest of your lifts couldn’t be loaded. Try again.',
+      );
+      expect(host.querySelector('[data-all-lifts]')).not.toBeNull();
+      expect(names(host)).toHaveLength(12);
+    });
+
+    it('keeps the names as text, with no button, on a coach’s client’s own Progress and a coach’s read', async () => {
+      const own = await renderWith(of(contract({ training: training() })), {
+        getMyTrainingPersonalRecords: lifts(twelve, false, 1) as never,
+      });
+      expect(own.host.querySelector('.house-sections')).toBeNull();
+      expect(own.host.querySelector('a.record-lift')).toBeNull();
+      expect(own.host.querySelectorAll('span.record-lift')).toHaveLength(12);
+      expect(own.host.querySelector('[data-all-lifts]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const dashboard = contract({ training: training() });
+      const coach = await renderWith(
+        of(dashboard),
+        {
+          getClientProgressDashboard: vi.fn(() => of(dashboard)) as never,
+          getClientProgress: vi.fn(() =>
+            of({ days: [], weeks: [], trend: TREND, displayUnit: 'Kilogram' } as never),
+          ) as never,
+          getClientTrainingPersonalRecords: lifts(twelve, false, 1) as never,
+        },
+        { clientId: 'client-9', house: true },
+      );
+      expect(coach.host.querySelector('a.record-lift')).toBeNull();
+      expect(coach.host.querySelectorAll('span.record-lift')).toHaveLength(12);
+      expect(coach.host.querySelector('[data-all-lifts]')).toBeNull();
     });
   });
 

@@ -85,6 +85,8 @@ export function bestSet(
 /** One line of Progress's "Your starting line": "Back squat", "best 60 kg × 8 · Wed 2 Dec". */
 export interface RecordsStartingLine {
   readonly key: string;
+  /** The exercise, whose lift's page the name opens in TB Gym's own space (CX37b). */
+  readonly exerciseId: string;
   readonly exercise: string;
   /** "best 60 kg × 8", "best 12 reps". */
   readonly figures: string;
@@ -109,6 +111,7 @@ export function recordsStartingLines(
       const load = item.kind === 'MostReps' ? null : item.load;
       return {
         key: `${item.exerciseId}:${unit ?? 'none'}`,
+        exerciseId: item.exerciseId,
         exercise: item.exerciseName,
         figures: $localize`best ${bestSet(Number(item.repetitions), load, unit, locale)}:best:`,
         day: houseDay(item.date, locale, today),

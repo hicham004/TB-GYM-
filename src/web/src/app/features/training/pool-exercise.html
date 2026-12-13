@@ -163,6 +163,32 @@
             <p class="instructions" dir="auto">{{ steps }}</p>
           </section>
         }
+
+        @if (lastTime(); as last) {
+          <!-- Only once the person has logged it (CX37b, L383): the last time, its sets, and the lift's page. -->
+          <section class="history" aria-labelledby="pool-history-heading" data-your-history>
+            <h2 id="pool-history-heading" i18n>Your history</h2>
+            <p class="last-time" i18n>
+              Last time · <time [attr.datetime]="last.isoDate">{{ last.day }}</time>
+            </p>
+            <p class="last-sets" data-last-sets>
+              @for (set of last.sets; track $index) {
+                @if (!$first) {
+                  <span aria-hidden="true"> · </span><span class="tb-visually-hidden">, </span>
+                }
+                <span class="last-set">{{ set }}</span>
+              }
+            </p>
+            <a
+              class="history-link"
+              [routerLink]="['/progress/lifts', current.id]"
+              [queryParams]="{ from: 'exercise' }"
+              data-see-history
+              i18n
+              >See your history</a
+            >
+          </section>
+        }
       }
     }
   }

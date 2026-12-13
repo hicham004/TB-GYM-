@@ -71,8 +71,14 @@
             <ul class="record-list" data-starting-lines>
               @for (line of lines; track line.key) {
                 <li>
-                  <!-- The space keeps the name and its set apart where the line is read as one. -->
-                  <span class="record-lift" dir="auto">{{ line.exercise }}</span
+                  <!-- The space keeps the name and its set apart where the line is read as one; the name opens the
+                       lift's page (CX37b). -->
+                  <a
+                    class="record-lift lift-link"
+                    dir="auto"
+                    [routerLink]="['/progress/lifts', line.exerciseId]"
+                    [attr.data-lift]="line.exerciseId"
+                    >{{ line.exercise }}</a
                   >&ngsp;<span class="record-line"
                     ><strong>{{ line.figures }}</strong
                     ><span aria-hidden="true"> · </span><span class="tb-visually-hidden">, </span
@@ -82,8 +88,10 @@
               }
             </ul>
             <p class="lead-line" data-next-time i18n>Next time, these are the numbers to beat.</p>
+            <ng-container [ngTemplateOutlet]="allLiftsButton" />
           } @else if (recordExercises().length) {
             <ng-container [ngTemplateOutlet]="recordList" />
+            <ng-container [ngTemplateOutlet]="allLiftsButton" />
           } @else {
             <p class="lead-line" i18n>
               After your first workout, each move’s starting line shows here.
@@ -677,7 +685,18 @@
   <ul class="record-list">
     @for (exercise of recordExercises(); track exercise.key) {
       <li>
-        <span class="record-lift" dir="auto">{{ exercise.exercise }}</span>
+        @if (house()) {
+          <!-- The person's own Progress in TB Gym's own space: the name opens the lift's page (CX37b, L382). -->
+          <a
+            class="record-lift lift-link"
+            dir="auto"
+            [routerLink]="['/progress/lifts', exercise.key]"
+            [attr.data-lift]="exercise.key"
+            >{{ exercise.exercise }}</a
+          >
+        } @else {
+          <span class="record-lift" dir="auto">{{ exercise.exercise }}</span>
+        }
         <ul class="record-lines">
           @for (line of exercise.lines; track line.key) {
             <li [attr.data-record-kind]="line.kind">
@@ -697,6 +716,31 @@
       </li>
     }
   </ul>
+</ng-template>
+
+<ng-template #allLiftsButton>
+  <!-- The list keeps twelve lifts and says how many there are (L382, TRN-019): every one is read once, on a press. -->
+  @if (moreLifts() > 0) {
+    <div class="all-lifts">
+      <button
+        appButton
+        type="button"
+        variant="outlined"
+        size="touch"
+        [loading]="allLiftsReading()"
+        (click)="showAllLifts()"
+        data-all-lifts
+        i18n
+      >
+        Show all {{ allLiftsCount() }} lifts
+      </button>
+      @if (allLiftsFailed()) {
+        <p class="all-lifts-failed" role="alert" i18n>
+          The rest of your lifts couldn’t be loaded. Try again.
+        </p>
+      }
+    </div>
+  }
 </ng-template>
 
 <ng-template #trainingBody>

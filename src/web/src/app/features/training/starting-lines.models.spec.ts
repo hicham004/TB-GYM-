@@ -118,6 +118,8 @@ describe('a workout’s starting lines in words (the trainee fix plan’s CX42b,
     expect(lines).toEqual([
       {
         key: 'squat:Kilogram',
+        // The exercise's id, whose lift's page the name opens in TB Gym's own space (CX37b).
+        exerciseId: 'squat',
         exercise: 'Back squat',
         figures: 'best 60 kg × 8',
         day: 'Wed 2 Dec',
@@ -125,6 +127,7 @@ describe('a workout’s starting lines in words (the trainee fix plan’s CX42b,
       },
       {
         key: 'squat:Pound',
+        exerciseId: 'squat',
         exercise: 'Back squat',
         figures: 'best 135 lb × 5',
         day: 'Wed 2 Dec',
@@ -133,6 +136,7 @@ describe('a workout’s starting lines in words (the trainee fix plan’s CX42b,
       // Another year's day carries its year, as every day the app writes.
       {
         key: 'push-up:none',
+        exerciseId: 'push-up',
         exercise: 'Push-up',
         figures: 'best 12 reps',
         day: '30 Dec 2025',

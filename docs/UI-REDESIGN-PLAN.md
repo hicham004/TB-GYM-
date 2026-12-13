@@ -3735,6 +3735,9 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   measurements asks once for all its lines, Add photos once before its first upload; a version replaced meanwhile is
   read and asked again, and the server's 409 opens it too. Once said, no sheet asks again. Coaches' sheets never ask:
   the house's staff read the server's sentence in the sheet's summary.
+- Trainee fix plan CX37b (STR-028, L379 to L384): in TB Gym's own space a lift's name in "Your lifts" opens its page
+  (`/progress/lifts/{id}`: records, its line, "Your workouts" newest first), and "Show all {n} lifts" ends a list that
+  leaves lifts out; an exercise's page says "Your history" once logged, with "See your history" (back link "Exercise").
 
 **M6. Check-in**
 - A step-by-step form (one question per screen, a progress bar), photo capture, and a
