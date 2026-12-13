@@ -162,7 +162,11 @@ the plate, the shelf, `/train`, Me, Food, Progress, Training, the player, Get he
 lists, the same way. Phase C (rows CX20a1 to CXC.g, opened 2026-12-10) adds a program's page and the start sheet,
 and changes the shelf, Today's card and its one offer, Training's hero, the player, the finish and a past workout's
 page, the first run's reveal, the exercise picker, and the house's staff screens for Programs and Plans you sell, the
-same way.
+same way. Phase G (rows CX47a to CXG.g, opened 2026-12-12) adds a lift's page under Progress and the first finish's
+calendar ask and install moment, and changes the player (sets waiting for a signal, holds and cardio), the exercise
+library and its picker, the exercise's page, Progress's lifts, Today's bar, the first run's reveal, the past workout's
+page, the kit's dialog and sheet titles, and the house's staff screens for a trainee's program and the exercise
+editor, the same way.
 
 ### Follow-ups
 

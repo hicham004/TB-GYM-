@@ -1164,13 +1164,17 @@ Work follows this order; anything outside it needs the user's approval first.
   a four-question first run with Today as the week, Ramadan, Training and Progress for a trainee, a yes before body
   data is kept, Food (a calorie log on Free; protein, carbs and fat, a daily target and the plate guide on Pro),
   the dinner face, TB Gym's WhatsApp, and the whole journey walked again. Phase C (the owner's go and Q7 (a) of
-  2026-12-10) is open as rows CX20a1 to CXC.g, programs in depth: a program's page with week 1 in full, "Try Day A
-  free", a start sheet that says the days and the last day to start, a program placed on the days the trainee
-  chose, the trainee's max calculator and the share of the max beside a weight, Stop, a workout left open that can
-  still be finished, workouts of one's own beside a program, what the staff write for trainees about a program and
+  2026-12-10) was built by 2026-12-12 as rows CX20a1 to CXC.g, programs in depth: a program's page with week 1 in
+  full, "Try Day A free", a start sheet that says the days and the last day to start, a program placed on the days the
+  trainee chose, the trainee's max calculator and the share of the max beside a weight, Stop, a workout left open that
+  can still be finished, workouts of one's own beside a program, what the staff write for trainees about a program and
   their warning when a plan leaves few days to start one, offers on Today with "Not interested", honest limits, a
-  program's end, and the phase walked again. It absorbs T16a and T16b. Phases D to H
-  are written into that table when the owner opens each one.
+  program's end, and the phase walked again. It absorbs T16a and T16b. Phase G (the owner's go of 2026-12-12, the look
+  at phase C left for later, and Q13 (a) of 2026-12-13) is open as rows CX47a to CXG.g, the gym floor: phase C's
+  leftover faults fixed, search in plain words (English, Arabic and Arabizi, "Legs", other names, demos on a tap),
+  holds in seconds and cardio in minutes, a lift over time, sets logged with no signal kept on the phone and sent when
+  it returns, the calendar file and the install moment at the first finish, and the group walked again. Phases D, E
+  and H, and phase F's emails, are written into that table when the owner opens each one.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.
 - Suggested follow-up, not scheduled (owner, 2026-10-13): show the client what their coach changed

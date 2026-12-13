@@ -184,7 +184,34 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX46b2b | The walk · phase C walked live at 360 × 800, journey 7: a program's end, on the starter and on a paid program, with "Run it again, heavier" and the next block | Split from CX46b2 by its chat (2026-12-12): items 5 and 6, with item 7 for them, on CX46b2a's helpers. D12. The coachless plan's default 15 (360 × 800, 200% text and by keyboard) and default 9 (a program's end sends no notice). T24b's way, kept: each journey a live Playwright spec that makes what it changes; a defect fixed here when small and inside a built row's spec, else listed in section 3 with how to see it; a fix that would change a coach's screen listed, not made. Left out: the offers and the limits (CX46b2a); CX20's screens (CX46b1); the sweep (CX46c); a second run started live; real phones and other browsers (the owner's look). | Done · 2026-12-12 · 8531669; 1 line added to Waiting for the owner |
 | CX46c | The walk · the trainee sweep reads phase C's people, screens and open sheets in every size, light and dark, and the mocked suite is run whole once more | D12. The coachless plan's default 15. T24c1's way, kept: every check soft, each person's state checked so a demo built on another day says so, nothing a person shows changed for good, and each failure of the mocked suite fixed or listed. Section 3's line "T24c1 · States the demo does not hold on the day it is built". Left out: a paid program's completing finish in the sweep (CX46b2 walks it); a Max trainee's rest day (the demo holds none); a run in the fasting month; the docs (CX46d); other browser engines. | Done · 2026-12-12 · 8d3157d; no lines added to Waiting for the owner |
 | CX46d | The walk · phase C's docs read against the code, section 3's lines that name the walk or a row of phase C each brought up to date, and CXC.g's list brought up to date against what was built | T24c2's way, kept: a doc that disagrees with a decided rule the code holds is fixed in a few lines; code that breaks a written rule is fixed when small, else listed; nothing new is built. AGENTS.md's "Keep docs light": no new report, audit or checklist. Left out: the owner's answers (the gate's); a new ADR; removing the build chats' scratch files and databases (the owner's). | Done · 2026-12-12 · 418b1dd; no lines added to Waiting for the owner |
-| CXC.g | 🚦 **The owner judges phase C on a phone and a laptop** (the list is section 2's CXC.g) | D12: the owner judges the built screens after CX46a to CX46d; a change the owner names becomes a row before it is built. Left out: nothing. | Open |
+| CXC.g | 🚦 **The owner judges phase C on a phone and a laptop** (the list is section 2's CXC.g) | D12: the owner judges the built screens after CX46a to CX46d; a change the owner names becomes a row before it is built. Left out: nothing. | Done · 2026-12-12 · the owner's go on the next group with the look left for later ("im not gonna look now, start the next steps"); Q13 (a) on 13 December 2026; the runner on Opus 5.5 at extra-high effort, each chat working alone |
+| | **The coachless plan, phase G: the gym floor, after phase C's faults and with phase F's calendar file (the owner's go of 12 December 2026 and Q13 (a) of 13 December 2026)** | | |
+| CX47a | Phase C's faults · the server: Today's bar letters a program's sessions by their place in their own program week and names the week of today's or the next session, the shelf says each program's later weeks, and the staff's read says the day a trainee stopped a program and when a program's plan is closed | Section 3's Waiting lines, each by its recommendation: CX46a's bar ("a program's pairs take their sessions' own names, and the line names the program week of today's or the next session", on the server with Today's pins), CX46b1a's reveal (the server's later-weeks answer, `HouseProgramLaterWeeks` 1.0, for the pick) and CX46b1b's staff card (the house's case only); TRN-007, TRN-022, TRN-040, TRN-041, TRN-043; D12. Left out: every screen (CX47b); a coach's client's card (T16c, the owner's to open); which numbers a program's end sets against day 1 when its last week is lighter (the trainer partner first). | Open |
+| CX47b | Phase C's faults · on screen: the first run's reveal says "heavier" only where the program's weeks rise, the staff's program card says "{name} stopped it on {day}." and "Plan closed" with its sessions closed, and Today's bar read live on Mira, Ghadi and Sami | CX46b1a's and CX46b1b's Waiting lines, by their recommendations, on CX47a's facts ("a little heavier each week" only for `SameLiftsHeavier`; "Carla stopped it on {day}.", and a plan-closed program that says so, says only the open workout can be finished and reads no later session as coming, the house's case only); CX46a's bar line, read live once CX47a fixed it; D12 (no mockups: the owner judges the built screens at the gate). Left out: a coach's client's card (T16c, the owner's to open); why a plan closed, on the card. | Open |
+| CX47c1 | Phase C's faults · words whole at 200% text: the kit's dialog and sheet titles on a phone (coaches' too), Plans you sell's price options (a coach's screen), Training's hero heading and the past workout's heading | Section 3's Waiting lines CX20b4 (one kit fix, checked on a coach's dialogs too), CX20b9, CX20b5 and CX42b, each by its line's other way, as their recommendations ask; CX14d's cap on "Workout done." as the model; the coachless plan's default 15 (360 px, 200% text, by keyboard); D12. Left out: coaches' other screens at 200% text. | Open |
+| CX47c2 | Phase C's faults · the trainee's small faults: the library page's own tiles whole at 200% text, "Search" in the picker, the share card's kicker breaking between words only, and no time in the player's header or its finish's summary for a workout started on an earlier day | Section 3's Waiting lines CX21b3 (the tiles, by its other way), CX46b2a ("Search" in the picker), CX46b2b (`flex-wrap: wrap` on the card's top row, checked with `share-cards.e2e.ts` at 200% text) and CX46b1b's clock (no running clock for a workout started on an earlier day, its "Started for {day}" line saying enough), each by its recommendation, the clock's rule reaching the finish's summary too (the lead's call L332); the lead's calls L309 and L311 for the live pass; D12. Left out: the library page's own search box (CX35b1). | Open |
+| CX35a | Search in plain words · the server: other names on TB Gym's exercises (Arabic and Arabizi among them) from the sheet's new optional column, `SearchFold` 1.0 for Arabic spellings, `PlainSearchWords` 1.0 ("legs", "belly", "arms" and the rest in English, Arabic and Arabizi, matched to the main muscle, and "cardio"), a `part` filter for Legs and Arms, and the exercise library's search over all of it, counted and timed over 1,400 exercises | The coachless plan's CX35 ("aliases from {Coach}", "Legs") and its default 15 (Arabic and Arabizi typing work everywhere; Arabic screens come later); LIB-003 (every word, up to eight, accents count); LIB-007 (the sheet and its loader; a run again changes nothing); the trainer partner's sheets hold no real Arabic names (12 December 2026), so the field, the column and the search are built and filling the names is the owner's step. Left out: the screens (CX35b1, CX35b2); a staff field for other names; other names and body words in a coach's own library search; Arabic and Arabizi food search; goal words ("lose weight"); treadmill and bike exercises; ranking and fuzzy spelling. | Open |
+| CX35b1 | Search in plain words · on screen: "Legs" and "Arms" first in the exercise library's Muscle filter, "Search" in both search boxes with Arabic typed right to left, "Try a body part, like legs, or a move, like squat." when nothing matches, and "Also called {names}" on an exercise's page | The coachless plan's CX35 ("Legs") and default 15 (Arabic and Arabizi typing work everywhere; Arabic screens come later); its 3.8 (no gym words on screen); CX46b2a's Waiting line ("Search" in the picker, recommended); D12 (no mockups); LIB-010 (CX35a). Left out: the demos on a tap (CX35b2); the matched other name on a list's row; Arabic screens; a Muscle filter in the picker. | Open |
+| CX35b2 | Demos on a tap · the picker: a link's demo plays from the one press that opens it, and an uploaded clip's looping thumbnail opens its bigger view with controls | The coachless plan's CX35 ("demos playing in the picker as MED-018 already plays them (no poster made); demos on a tap") and its concept's "Demos play on a tap"; MED-016 (nothing of the provider loads before a press) and MED-018 (clips loop muted, inline, no poster), both kept; D12 (no mockups). Left out: demos on a tap on the library's cards; any change to the workout player's, the exercise's page's or coaches' demo sheets; clips in the library (none yet). | Open |
+| CX36a1 | Holds and cardio · the server: how an exercise is logged (reps and weight, seconds or minutes) on TB Gym's library, the library's sheet and a trainee's own exercises, and the demo's plank in seconds | The coachless plan's CX36 ("seconds and minutes") and the coachless review's L30. LIB-005: a type labels and filters, so the way of logging is a field of its own. LIB-008's lock on the type holds for it too. Left out: a coach's program writing a hold or a walk; a coach's own library logging one; distance. | Open |
+| CX36a2 | Holds and cardio · the server: a set of a workout of one's own holds seconds (a hold, with or without a weight) or minutes (cardio) by the way its exercise was added with; the set and correction routes carry the time; last time, history and every count read it; no record reads it | The coachless plan's CX36 ("seconds and minutes (TRN-033's check migrated); a walk counts") and the coachless review's L30 and B19. TRN-033's tick check becomes one per way. Q13 (a): the set routes stay the ones every space shares, so the new field rides through them. D10 is untouched: a time has no estimate on any plan. Left out: a program's set holding a time; a record for the longest hold; distance. | Open |
+| CX36b1 | Holds and cardio · on screen: the player logs a hold in seconds (with an added weight when there is one) and cardio in minutes, says every set the same way ("8 reps", "45 s", "25 min"), shows Plates only where plates go, and the correction sheet corrects a time | The coachless plan's CX36 and the coachless review's L29 ("Plates" on a plank and a treadmill), L30 and B19, on CX36a2's fields. D12: no mockup, the live app is the proof. Changes every client's player in one way, named in the first lines: a set of reps alone reads "8 reps", not "— × 8". Left out: a hold's own timer; Plates by equipment on a program's exercise. | Open |
+| CX36b2 | Holds and cardio · on screen: a trainee says how an exercise of their own is logged, TB Gym's staff say it for the library's exercises, the exercise's page says "Logged in" for a hold or cardio, and the staff's lift history writes a timed set | The coachless plan's CX36 and the coachless review's L30, on CX36a1's field. LIB-008: the way locks with the type once a set is logged. D12: no mockup. Coaching spaces' screens do not change: the staff's select shows only in the house. Left out: the way of logging in the exercise picker's rows. | Open |
+| CX37a | Lift history · the server: a trainee of TB Gym reads one lift's sets over time through the coach's lift-history route turned to their own, with that lift's records, the estimate only where D10 lets it show; the records list says how many lifts it leaves out and gives them all when asked | The coachless plan's CX37 ("a lift over time; the trend drawn"), reusing the coach's lift history (`TrainingEndpoints.cs:454-473`, STR-016), and the coachless review's L33 (no lift over time; records cut at twelve unsaid). CX42c's L100: TB Gym's own space only. D10: Free reads weights, reps, PR and Heaviest weight, never the estimate. Left out: a coach's client's own lift history; renaming and sharing from the logbook. | Open |
+| CX37b | Lift history · on screen: a lift's own page under Progress (its records, its line drawn with the app's sparkline, its workouts newest first), opened from Progress's lifts and from the exercise's page; Progress's lifts list says "Show all {n} lifts" | The coachless plan's CX37 ("a lift over time; the trend drawn") and the coachless review's L33, on CX37a's read; CX42c's L100: TB Gym's own space only. D10: Free reads weights, reps, PR and Heaviest weight, never the estimate. D12: no mockup. Coaches' screens do not change. Left out: a past workout's exercises as links; a lift's page for a coach's client. | Open |
+| CX34a | Sets in chalk · the server: an idempotency key on the set's write, shared by every coaching space, and on Add set and Remove set of a workout of one's own; a replay answers the first command as the workout reads now, whatever version it carries; an add's answer names the set it made | Q13 (a), the owner, 13 December 2026: unsent sets resent with idempotency keys against the workout's version; the set routes are shared with every coaching space. AGENTS.md: a key bound to its normalized command, identical concurrent retries answering the first result, a changed command under a spent key refused, optimistic concurrency kept. CX17a's calorie log and CX20a4's max as the pattern. Left out: the phone's queue and every screen (CX34b1 to CX34b3); a key on starting, a swap, an exercise added or removed, the note, Finish, discard, remove and a correction; a sweep of spent keys. | Open |
+| CX34b1 | Sets in chalk · the player: every ✓ kept on the phone until TB Gym answers it and sent again by itself under its key when the signal returns, the set drawn waiting meanwhile and Finish waiting for the sets, in every coaching space's player | Q13 (a), the owner, 13 December 2026: unsent sets kept in the page and in the browser's storage until sent, resent with idempotency keys against the workout's version, wiped at sign-out. Q8 (a), the phone rule (CLI-019, CX08b): kept under the account, past the browser only for a kept sign-in, wiped at sign-out, Sign out everywhere, an ended session and another account's sign-in; widened for the waiting sets alone to a coach's client's kept sign-in (the lead's call L392, after Q13 (a)). CX05a's 8 seconds. Left out: sending from any page after a reload and the sign-out question off the player (CX34b2); Add set and Remove set with no signal (CX34b3); the note, a swap, starting and Finish with no signal; a service worker and opening the app with no signal. | Open |
+| CX34b2 | Sets in chalk · everywhere: sets kept on the phone sent from whatever page opens after a reload, a sign-out asking first from any page while sets wait, an ended session's notice naming them, and Today's line | Q13 (a), the owner, 13 December 2026: unsent sets wiped at sign-out. Q8 (a): the phone rule's wipes, an ended session's included. Left out: Add set and Remove set with no signal (CX34b3); a question at Sign out everywhere and at closing the account; opening the app with no signal. | Open |
+| CX34b3 | Sets in chalk · a workout of one's own: Add set and Remove last set with no signal, the new set drawn at once and logged before TB Gym has it, taking TB Gym's id when the add is answered; the other changes wait for the sets | Q13 (a), the owner, 13 December 2026. TRN-033 as built: a set is added empty, 20 an exercise at most, only the last one is removed, and workouts of one's own are the house's alone. Left out: adding or removing an exercise, Discard and starting a workout with no signal; an added set in a program's workout (TRN-033). | Open |
+| CX29a | Calendar file and install moment · the server: `TrainingCalendarFile` 1.0 (the trainee's chosen days as one weekly "Training · TB Gym" event at the time they pick, a 30-minute alarm, the house's time zone with its `VTIMEZONE`), `GET /api/client-profile/me/training-calendar?at=`, and `firstWorkout` on the finish | The coachless plan's 3.9 ("Chosen days": "Training · TB Gym" events, on an iPhone a weekly .ics file with a 30-minute alarm, on Android Google's "add event" link, both tested on real phones before the words promise a reminder; "End of the first workout", asked once) and phase F's CX29; the owner's go of 12 December 2026 (phase F's calendar after phase G); Q10 not asked, CX29 being common to all its answers; CLI-032 (the days are the trainee's own); AGENTS.md (explicit tenant time zones). TB Gym sends nothing, so NOT-035 and ADR 0036 do not change. Left out: the screens (CX29b1, CX29b2); a subscribed feed that follows a change of days; a training time kept with the answers; emails (CX31); web push and automated WhatsApp. | Open |
+| CX29b1 | Calendar file and install moment · the calendar ask: at the first finish in TB Gym's own space, "Want a reminder before Saturday's session?" with "Session time", "Add to my calendar" (the file on an iPhone and elsewhere, Google's "add event" link on Android) and "Not now", asked once; "and reminders" on Your answers | The coachless plan's 3.4 "The first finish" ("Want a reminder before Saturday's session? Add to my calendar") and 3.9 (asked once at the end of the first workout; "Training · TB Gym"; both ways tested on real phones before the words promise a reminder); default 20 (Max off; a trainee Max coaches is not asked); D12 (no mockups); CX13b's Waiting line ("CX29 adds 'and reminders' with the reminders"). Left out: Today's day-one line "Put Thursday and Saturday in my calendar" (3.4); picking weekdays inside the ask; a lasting calendar link on Me; the install moment (CX29b2); real phones (the owner's, at the gate). | Open |
+| CX29b2 | Calendar file and install moment · the install moment: "Keep TB Gym on your home screen. It opens straight to your week." at the first finish, after the calendar ask; the iPhone's steps for iOS 26 and 27 on every install card; and Today's install banner moved out of TB Gym's own space | The coachless plan's 3.4 "The first finish" ("then once: 'Keep TB Gym on your home screen. It opens straight to your week.'") and 3.9 (after the first finish: install, with the iOS 26/27 steps, the built install card moved); its research (Apple's iOS 27 guide: ⋯, Share, Add to Home Screen, Open as Web App on, Add, with the Share button itself for the Bottom and Top tab layouts); R2.5c and the UI plan's "No service worker, on purpose", kept; default 20 (a trainee Max coaches sees it too: the app is the same). Coaches' spaces change in one thing, said in the first lines: the iPhone steps. Left out: pictures of the steps; the installed app starting at Today; a second showing at a later finish. | Open |
+| CX48a | The walk · the demo learns phase G's states: Layal Haddad on Free, four workouts of Layal's own over three weeks (Plank held in seconds, an incline walk of Layal's own in minutes, Back Squat rising, thirteen lifts with records), sample other names on two of the house's exercises, `demo-day.ps1 -LibrarySheet`, a proposed `logged` column for the trainer partner to check, and the sign-ins in the summary, `demo-day.ps1` and the live specs' accounts | D12 (the owner judges the built screens on real people). T24a's rules for the demo, kept: every figure a sample, each person printed with what they show. L354 (the demo's library gains no exercise; a walk is an exercise of one's own) and L356 (this row writes the proposed `logged` column; the owner's step loads it once the trainer partner has checked it). Default 15 (Arabic and Arabizi typing work everywhere). Left out: a set waiting on a phone; a first finish's calendar ask and install moment; the trainer partner's real other names; a hold on a paid plan. | Open |
+| CX48b1 | The walk · phase G walked live, the gym floor: sets logged with no signal on a trainee of the house and on a coach's client (the network cut, a reload, a sign-out asking), a hold and a walk logged and corrected, and a lift over time on Layal and Marwan, each a live spec at 360 × 800 | D12 (the owner judges the built screens on real people). Q13 (a), the owner, 13 December 2026 (unsent sets kept and resent, wiped at sign-out). The walk's way, kept from CX46b1: each journey a live spec in `e2e/live/` that runs again; a small defect inside a built row's spec fixed here, any other listed in section 3 with how to see it; a fix that would change a coach's screen listed, not made. Left out: the search, the demos, the calendar ask, the install moment and phase C's faults (CX48b2); the sweep and the mocked suite (CX48c). | Open |
+| CX48b2 | The walk · phase G walked live, the library and the first finish: search in plain words over the trainer partner's library (English, Arabic and Arabizi, "Legs", the no-match line, "Also called"), demos on a tap in the picker, the calendar ask and the install moment at a first finish, and phase C's faults read again on the demo's people, each a live spec at 360 × 800 | D12. Default 15 (Arabic and Arabizi typing work everywhere). CX29a's lead's call (the first version proven from Safari; the real iPhone at the gate). The walk's way, kept from CX46b1: each journey a live spec that runs again; a small defect inside a built row's spec fixed here, any other listed in section 3; a fix that would change a coach's screen listed, not made. Left out: the gym floor (CX48b1); the sweep and the mocked suite (CX48c); a real phone's calendar and home screen (the owner's, at the gate). | Open |
+| CX48c | The walk · the sweep and the mocked suite: phase G's screens swept in every size, light and dark, on the demo's people (Layal's Progress and lift pages, Marwan's lift with its estimate, the player holding a hold and a walk, the library with "Legs", the exercise's page with "Also called"), the staff's editor and a coach's dialog that CX47c1 changed, and the mocked suite run whole | CX46c's way, kept: every size light and dark, soft checks, a defect fixed when small and inside a built row's spec, else listed in section 3 with how to see it, a coach's screen listed and not fixed; the mocked suite whole once, since the runner's final check runs no Playwright. Left out: the waiting state on the live demo (CX48b1 walks it, the mocked suite sweeps it); a first finish's ask and card (CX48b2 walks them). | Open |
+| CX48d | The walk · phase G's docs read against the code, section 3's lines that name the walk or a row of the group brought up to date, and CXG.g's list brought up to date against what was built, phase C's look folded in | CX46d's way, kept: a doc that disagrees with a decided rule the code holds is fixed in a few lines; code that breaks a written rule is fixed when small, else listed; nothing new is built. AGENTS.md's "Keep docs light": no new report, audit or checklist. The owner's go of 12 December 2026 left phase C's look for later, so CXG.g's list holds both looks. Left out: the owner's answers (the gate's); a new ADR; removing the build chats' scratch files and databases (the owner's). | Open |
+| CXG.g | 🚦 **The owner judges phase G, and phase C with it, on a phone and a laptop** (the list is section 2's CXG.g) | D12: the owner judges the built screens after CX48a to CX48d; the look at phase C left for later on 12 December 2026 comes here too; a change the owner names becomes a row before it is built. Left out: nothing. | Open |
 | | **Before any money is taken** | | |
 | T13a | Telling the trainee · the server | D11: a WhatsApp number the admin sets shows while an ask is open or a paid plan runs. | Waits · built as CX02a1 and CX02a2 (phase A) |
 | T13b | Telling the trainee · on screen | | Waits · built as CX02b (phase A), but for its Training button, which CX16b replaces |
@@ -215,21 +242,24 @@ finishing it); WebP uploads; a unit per exercise; warm-up sets.
 ultracode on, with at most four readers and one adversarial review of at most four lenses (the owner's limits
 of 10 November 2026). Phase B's rows CX10a to CX17b2 were built alone, with no workflows and no subagents (the
 owner, 4 December 2026, to save tokens); ultracode was back from CX17c to T24c2 (the owner, 10 December 2026).
-Phase C's rows are built alone again, with no workflows and no subagents: the chat reads its own diff once against
-its spec, section 1 and the domain rules before the checks (the owner, 10 December 2026, to save tokens). Every chat,
+Phase C's rows, and phase G's after them, are built alone again, with no workflows and no subagents: the chat reads
+its own diff once against its spec, section 1 and the domain rules before the checks (the owner, 10 December 2026,
+to save tokens). Every chat,
 and every agent it starts, runs on Opus 5.5 at extra-high effort (the owner, 17 November and 4 December 2026). The plan was registered in the runner that day: `-Plan trainee` is the default of
 `scripts/plan-runner.ps1` and `scripts/start-plan-runner.ps1`, and `docs/ROADMAP.md` names the plan. A row is
 never built by a chat that also edits the runner.
 
 **Size.** The 37 rows written on 15 November 2026 (five of them split since), phase A's 23 new ones (six split
-while building), phase B's 41 (eight split while building) and phase C's 27 with its gate. The notes plan's last five rows, on 14 November 2026, took between 1 hour 41 minutes and
+while building), phase B's 41 (eight split while building), phase C's 27 with its gate (three split while building) and phase G's
+26 with its gate. The notes plan's last five rows, on 14 November 2026, took between 1 hour 41 minutes and
 3 hours 3 minutes each on Opus at extra-high effort. Its rows cost about 7 points of the weekly limit each at
 max effort; the cost at extra-high was not measured. The five groups in section 0 are natural places to stop
 and look. The first group made Free ready for a stranger (Done by 20 November 2026). Phase A of the coachless
 plan, opened on 2 December 2026, was 25 rows, Done on 4 December 2026. Phase B, opened that day, was 48 rows
 once split, Done on 10 December 2026 but for CX10b, which waits for {Coach}'s content. Phase C, opened on
-10 December 2026, is 27 rows, about three days of runner time. The runner stops at each phase's gate (CXA.g,
-CXB.g, CXC.g) and runs the full backend suite and Vitest once.
+10 December 2026, was 30 steps once split, Done on 12 December 2026. Phase G, opened on 12 December 2026 with
+phase C's faults and phase F's calendar file, is 26 rows, about three days of runner time. The runner
+stops at each phase's gate (CXA.g, CXB.g, CXC.g, CXG.g) and runs the full backend suite and Vitest once.
 
 **The coachless plan.** Phase A's rows come from the coachless review of 2 December 2026. The owner's page is the
 artifact WNDpQiSV2kBePzbeAnX2JD; the builders' plan is `artifacts/coachless-review/reports/plan-final.md`
@@ -250,6 +280,13 @@ Their specs were drafted from the code at phase B's end (eeb79cb7) in `artifacts
 (git-ignored) and checked across rows; their line numbers are from that commit. T16a and T16b, written on
 15 November 2026 and never built, are built as CX20a1 to CX20a4, CX20b1 to CX20b6 and CX20b9: where a CX20 spec
 and T16a or T16b differ, the CX20 spec stands.
+Phase G's rows were written in on 13 December 2026, after the owner's go of 12 December (the look at phase C left
+for later) and Q13 (a) of 13 December (section 3). Their specs were drafted from the code at 2abd5c00 in
+`artifacts/coachless-review/phase-g/` (git-ignored) and checked across rows; their line numbers are from that
+commit. The group holds phase C's leftover faults first (CX47, from section 3's Waiting lines), then the coachless
+plan's phase G without CX33 (it needed Q9 (b), and the owner chose (a)) and CX38 (built in phase B as CX38a and
+CX38b), then phase F's calendar file and install moment (CX29; its emails, CX31, wait for Q10). Phases D, E and H
+wait for the owner.
 
 **What every row keeps.**
 
@@ -257,7 +294,7 @@ and T16a or T16b differ, the CX20 spec stands.
   row carries its tenant, and its tests include the unauthorized and wrong-tenant cases. History that AGENTS.md
   names append-only stays append-only. No money rule, price or legal wording is invented by a chat.
 - Coaches' spaces do not change unless the row says so. The rows that do say it in their first lines: T2c,
-  T4, T5, T6, T7, T8, T9a, T9c, T12a, T12b, T16c and T22, and in phase A CX01, CX03b, CX04, CX05a, CX05b, CX06b, CX07a, CX07b, CX08a, CX08b, CX09, CX16b, CX45a, CX45b1 and CX45b2, and in phase B CX42b and CX42d. No row of phase C does.
+  T4, T5, T6, T7, T8, T9a, T9c, T12a, T12b, T16c and T22, and in phase A CX01, CX03b, CX04, CX05a, CX05b, CX06b, CX07a, CX07b, CX08a, CX08b, CX09, CX16b, CX45a, CX45b1 and CX45b2, and in phase B CX42b and CX42d. No row of phase C does. In phase G: CX47c1 (the kit's dialog and sheet titles, Plans you sell), CX47c2 (a coach's client's finish and player), CX34a and CX36a2 (the set's routes every space shares), CX34b1 and CX34b2 (a coach's client's player and bar), CX36b1 (a set of reps alone reads "8 reps" in every player) and CX29b2 (the install card's iPhone steps).
 - Everything stays switched off until the owner turns it on. A new house setting starts empty, and its row says
   what empty means. Sign-up, asks and Max open only when their settings are filled (CLI-023). Food, Pro's numbers
   and the self-check open once built (the owner, 2 December 2026: not waiting for the lawyer); a setting, or a
@@ -273,7 +310,7 @@ and T16a or T16b differ, the CX20 spec stands.
   notice names no plan, price or day (NOT-006).
 - A write straight after sign-in awaits `CsrfService.refresh()` first, where the row's spec says (CX13b's
   `answers-api.ts` does it inside the API file; the other rows in the component that sends).
-- The first download is 483.46 kB against a 520 kB limit at phase B's end (T24c1; 482.64 kB at phase A's end; 478.74 kB after the UI plan's R9 rows:
+- The first download is 483.46 kB against a 520 kB limit at phase B's end, and still at phase C's (T24c1; 482.64 kB at phase A's end; 478.74 kB after the UI plan's R9 rows:
   R9.1a moved the coach's shell out of it, 515.45 to 475.60 kB; R7.1a had moved the client's bar, 518.79 to 513.89). A web row measures it before
   and after and names both numbers. New trainee code goes in lazy files. A row that would pass 519.5 kB first
   moves trainee-only code out of the first download and says what moved.
@@ -9566,6 +9603,1502 @@ The architecture tests stay as they are: the rule lives in Training and reads Tr
 - CX46d (2026-12-12) brought this list up to date against what was built and walked, as T24c2 did for CXB.g: each
   look names its demo person, the looks that spend a person's state say so, and items 4 and 5 are new.
 - Phase D, paying, opens with the owner's go and Q15 (the coachless plan's section 7). It is built switched off, and no money is taken until T18, T19, CX44 and the lawyer's price block exist.
+- On 12 December 2026 the owner said go without this look ("im not gonna look now, start the next steps"):
+  phase G came next (section 0), with phase C's faults first, and the look comes later. A change the owner names
+  at it becomes a row before it is built.
+- The chat that records the owner's answer sets this row to "Done · {date} · the owner's go", with the owner's words, and builds nothing.
+
+**Rules and docs.** None.
+
+**Tests.** None: the owner's eyes. The runner's final check, run as it stops here, is in its summary.
+
+### CX47a · Phase C's faults, the server: the bar's letters and week, the shelf's later weeks, and the staff's stopped and plan-closed programs
+
+**Fixes** three faults the walk saw outside its rows (section 3's Waiting for the owner), on the server, each by its line's recommendation: CX46a's "Today's bar letters a program's sessions by their order in the house week"; CX46b1b's "The house's staff read a trainee's stopped program and a plan-closed one as a coach's program", the house's case only; and the one fact CX46b1a's line needs from the server (the first run's reveal promises "a little heavier each week" where the program's page does not). Server only, after CX46d: no screen changes (CX47b draws them), nothing is written and no table changes. Coaches' spaces do not change: the bar's standing is the house's alone, and both new facts of the staff's read are set in the house alone, so a coach's client reads what they read today. On Max: a Max trainee's bar follows their coach's program by the same rule (Mira's), and a coach's program whose Max plan stopped is plan-closed (TRN-040's one path).
+
+**Today.**
+
+- The bar's program standing. `WeekStanding.Program` (`Modules/Training/WeekStanding.cs:35-62`) letters this house week's sessions by their order in it (`StarterWeek.Letter(index)`, `:56-60`), and `StandingAsync` hands it one week, the one holding today by dates (`Application/TrainingApplicationService.WeekStanding.cs:88-98`). The sessions come from `WeekProgramSessionsAsync` (`:108-156`): the client's sessions planned in this house week, of blocks not cancelled, in shared weeks, by date then place, in one command tagged `week-planned-sessions` (`:116-129`); house programs whose plan closed are dropped (`:130-131`) and weeks not shown yet (`:132-138`). `WeekProgramSession(Id, ScheduledDate, DoneOn)` (`:365`) and `WeekStandingSession(PlannedOn, DoneOn)` (`WeekStanding.cs:87`) carry no week and no place. The day read's standing (`DayWeekAsync`, `:40-63`) and the week read's (`GetMyWeekAsync`, `Application/TrainingApplicationService.Client.cs:120-161`) share it.
+- When a program started on another weekday than the house's first, the house week holds the end of one program week and the start of the next. Mira's bar reads "Week 2 of Strength Base 1 · 1 of 2 done", Tuesday "Day A, done" and Saturday "Day B, planned", while the card under it says "Week 2 of 4 · Today Day A" (Tuesday was week 1's Day B); Ghadi's names week 1's Day B and week 2's Day A as Day A and Day B of week 1; Sami's does the same on some build days (CX46a's line). House programs name their sessions by their place in a program week ("Day A" first: `TB.Gym.Infrastructure/Initialization/DemoWorkspaceCast.House.cs:245-251`, `:343-354`), as the starter's pairs are lettered (`Modules/Training/TrainingContracts.cs:1680`).
+- The pins on the bar today: `CX14a2WeekStandingDomainTests` (`tests/backend/TB.Gym.Domain.Tests/CX14a2WeekStandingDomainTests.cs:131-159`: A, B and C for three sessions of one program week), `T8WorkoutDayServerTests` (`:455-528`: Maya's program `("A", today)` and `("B", today + 2)`) and `N9c5MaxCoachedTests` (`:257-292`: Max Maya's one-week program, `("A", today)`). Each holds sessions of one program week, so each stays true under the fix.
+- The later weeks. `HouseProgramLaterWeeks.Of(version)` (`Modules/Training/HousePrograms.cs:847-886`) answers the program's page alone (`Application/TrainingApplicationService.ProgramPage.cs:89`). The shelf's item is built by `ShelfItem` (`Application/TrainingApplicationService.HousePrograms.cs:313-351`), the one builder the shelf and the page share, from a version already read with its weeks, sessions, exercises and sets (`:1378-1382`), and carries no such answer. Every house program of the demo answers `SameLifts`: the starter's sets hold no numbers, and Strength Base 1 and 2 are lighter in week 4 (`DemoWorkspaceCast.House.cs:243`, `:260-261`).
+- The staff's read, `GET /api/training/clients/{clientProfileId}/program` (`Modules/Training/TrainingEndpoints.cs:490-497`; `GetClientProgramAsync`, `Application/TrainingApplicationService.Program.cs:159-287`). It reads each block's lifecycle with its reason and author (`:212-228`) and each session's state through `ClientSessionStatePolicy.EvaluateForCoach` (`:249-250`; `Modules/Training/ClientSessionStatePolicy.cs`): a session never started in an unshared week or a cancelled block has none (TRN-022). Its first check asks only whether the profile exists (`:163-167`).
+- A trainee's Stop records a `Cancelled` event with "Stopped by the trainee." (`HousePrograms.cs:25`, `:600-608`), its author stamped from the trainee's own account (`TB.Gym.Infrastructure/Persistence/GymDbContext.cs:1596-1604`). A Start that closes a stranded block records its own reason under the same account (`:1157-1166`). So the house's coach reads Carla's stopped program as "Cancelled", with no word that Carla stopped it.
+- Tony's Pro was cancelled by the house's Owner with a workout left open (TRN-040). His block stays active, so the staff read "Week 2 of 4", Day B "In progress" and the later sessions "Upcoming". The house already asks the question: `HouseProgramsClosedAsync` (`HousePrograms.cs:1203-1229`) names the begun programs whose plan no longer grants Training today, none outside the house; the bar's read and Upcoming use it.
+
+**Builds.**
+
+1. The rule. `WeekStandingSession` gains `int Week` (its program week), `int Place` (its place among that week's sessions, from 0) and `bool OfProgram` (it belongs to the program the standing names). `WeekStanding.Program(programName, weekHoldingToday, weeks, today, weekOf, sessions)`:
+   - each pair's letter is `StarterWeek.Letter(Place)` (the lead's call L313);
+   - the standing's week is the program week of the named program's session planned today, done or not (the first of two); else of its first session planned after today in this house week and not done; else `weekHoldingToday` (the lead's call L314);
+   - the target stays this house week's sessions and the count those finished (the lead's call L315). The pairs' days, `doneOn`, `paused` and the kind do not change.
+2. The read. `WeekProgramSessionsAsync`'s one command also selects each session's week number and its place in its program week: a correlated count of that week's sessions with a lower `Position` (unique a week, `TB.Gym.Infrastructure/Persistence/GymDbContext.Training.cs:320`), so a week with a session removed still reads A, B. `WeekProgramSession` gains `BlockId`, `WeekNumber` and `Place`. `StandingAsync` passes today, and `OfProgram` for a session of the named block (`CoveringProgram.Id` is the block's id, `:356`). One command still, under the same tag. `GetMyWeekAsync`'s day strip counts by date as before.
+3. The shelf's later weeks (the lead's call L316). `HouseProgramView` (`TrainingContracts.cs:901-929`) gains a last optional member, `HouseProgramLaterWeeksAnswer? LaterWeeks = null`, set in `ShelfItem` from `HouseProgramLaterWeeks.Of(version)`. The shelf's items and a program's page's `program` then carry the page's own answer. The page's own `laterWeeks` stays. No query is added.
+4. The staff's facts on a block. `CoachProgramBlockView` (`TrainingContracts.cs:2203-2219`) gains two last optional members.
+   - `DateOnly? StoppedOn = null`: the house day (`HouseDayAsync`, `HousePrograms.cs:617-621`) of the block's first `Cancelled` event whose reason is "Stopped by the trainee." and whose author is the trainee's own account (the lead's call L317). The profile check reads the profile's user id for it in place of `AnyAsync`. The events are the ones the read already loads. Null for a block the staff cancelled, one a Start closed and every other block.
+   - `bool PlanClosed = false`: true for a block whose effective status is Active and that `HouseProgramsClosedAsync` names. The read asks it once, with every such block's id. It answers none outside the house, at no cost.
+5. A plan-closed block's sessions. A session of such a block that was never started and is planned today or later has no state, as a cancelled block's. `EvaluateForCoach`'s last parameter is renamed `closed` and given `status == Cancelled || (planClosed && session.ScheduledDate >= today)`. An earlier session keeps its state ("Missed"), and a started one its workout's (the lead's call L318). The policy's key and version stay: the same inputs give the same answer. `CurrentWeekNumber` stays by dates (the lead's call L319). The counts follow the states, as before.
+6. The rules and section 3, as below.
+
+**Small details.**
+
+- Nothing is stored and no migration is added: both facts are read each time, so a plan resumed or booked again clears `PlanClosed`, as TRN-040's list clears.
+- A house week can hold two programs' sessions (a block ended mid-week and the next begun, or a coach's second block on Max). Each pair keeps its own program week's letter, so two days may both read "Day A". Only the named program's sessions decide the line's week.
+- A session moved to another day keeps its letter: it follows the session's place, not its day.
+- On a training day the line's week is the week by dates too, since a program's session falls inside its week's seven days. They differ only on a rest day before the next program week, and after today's session is done when the next one is in the next week.
+- A plan-closed block past its last day keeps `PlanClosed` true; its sessions are all before today, so no state changes. CX47b says "Ended" there first.
+- `/me/today` and `/me/week` give the same standing. The `Take(50)` and the tags stay.
+- `HouseProgramLaterWeeks.Of` reads the version already loaded with its sets, so the shelf costs no query more.
+- Nothing is logged and no audit row is written: these are reads.
+- The generated client is regenerated by CX47b.
+
+**Rules and docs.**
+
+- TRN-052 (new): Today's bar names a program's sessions by their place in their own program week. Each pair's letter is `StarterWeek.Letter` of its session's place among its program week's sessions (the first is A, as a house program names it "Day A"), whatever house week it falls in. The line's week is the program week of the named program's session planned today, else of its first session after today in this house week not yet done, else the week holding today (TRN-007). The target stays this house week's sessions. The day read and the week read give the same standing from one command. The starter's pairs (StarterWeek 2.0) and a logger's standing do not change.
+- TRN-053 (new): the staff's read says when a trainee stopped a program and when a program's plan is closed. On `GET /api/training/clients/{clientProfileId}/program` each block carries `stoppedOn`, the house day of its `Cancelled` event with the trainee's reason written by the trainee's own account (TRN-041), else null; and `planClosed`, true for a running block of the house whose plan no longer grants Training today (TRN-034, TRN-040; a Max plan too). A plan-closed block's sessions never started and planned from today on have no state, as a cancelled block's (TRN-022); earlier ones and started ones keep theirs. Both are read each time and stored nowhere. A coach's client reads neither.
+- TRN-022: one sentence, a plan-closed block's sessions from today on (TRN-053). TRN-041: "the staff read it as any cancelled program with its reason" gains "and the day the trainee stopped it (TRN-053)". TRN-043: the shelf's item carries `laterWeeks` too, the page's own answer.
+- The bar's sentence (`docs/DOMAIN-RULES.md:2221-2223`, "its line names the program's week") and PRG-009's standing paragraph (`:4081-4085`): one clause each, naming TRN-052.
+- Section 3: the lead's calls of this row; the Left out lines; CX46a's bar line, CX46b1a's reveal line and CX46b1b's staff line each gain a sentence saying what CX47a built and that CX47b draws it. CX46a's line on a program's end stays open for the trainer partner.
+
+**Tests.**
+
+Domain, a new `CX47aWeekStandingDomainTests`, on a house week from Mon 7 to Sun 13 Dec 2026:
+- Mira's shape: a program started Sat 5 Dec on Tue and Sat; week 1's Day B on Tue 8 done, week 2's Day A on Sat 12 today: pairs "B" (Tue, done) then "A" (Sat), week 2, 1 of 2 done.
+- Ghadi's shape: a program started Fri 4 Dec on Fri and Mon; today Thu 10 is a rest day; week 1's Day B on Mon 7 done, week 2's Day A on Fri 11: pairs "B" then "A", week 2, though the week holding today is 1.
+- Today's session done and the next one in the next program week: today's week. No session today or later this house week: `weekHoldingToday`. Two sessions today: the first's.
+- A session at place 2 reads "C".
+- A session of another block is lettered by its own place and never decides the week.
+- An empty week; a week all done (`doneOn` the last day done, as before).
+- `CX14a2WeekStandingDomainTests`: called with the new arguments, its expectations unchanged.
+
+Integration, a new `CX47aWeekStandingTests` (in `Phase3TrainingWorkflowTests`, as the others, on T8's and CX14a's helpers):
+- The straddle: a Pro trainee of the house starts a two-day program with days today and today + 3; the house's week is moved to begin on today + 3's weekday, as `CX14aWeekStartsTodayAsync` moves it; Day B is done on today + 3. On today + 7 (`N9b1FSetHouseDay`), `/me/today`'s and `/me/week`'s standing both read pairs "B" (today + 3, done) and "A" (today + 7), week 2, 1 of 2 done, and Upcoming's `todayCoverage.activeBlock.weekNumber` is 2.
+- On today + 6, a rest day before week 2's Day A: week 2 and the same pairs.
+- With every session of the house week done and none after today: the week by dates.
+- Max: a coach's program on Max (N9c5's helpers) whose week holds sessions at positions 0 and 2, after the middle one is removed (the coach's program edit, else a raw update as `CX14aWeekStartsTodayAsync` makes one): "A" and "B".
+- Cost, counted by tag (`CX14aWeekReadsAsync`): one `week-planned-sessions` and one `week-finished-sessions` command a read, as before.
+- Access as before: a coach's client's reads carry no standing; a member of another space sending the house's `X-Tenant-Id` refused; a trainee who left answered exactly as today (ADR 0027).
+- `T8WorkoutDayServerTests`, `N9c5MaxCoachedTests` and `CX14aStarterWeekTests`: unchanged and passing.
+
+Integration, a new `CX47aStaffProgramReadTests`:
+- A trainee stops a program (TRN-041), then the trainee's coach (the house's Coach, as Joelle is in the demo) reads it: the block `Cancelled`, `stoppedOn` today, `planClosed` false. Read the next day, `stoppedOn` is still the stop's day.
+- The staff cancel a trainee's block typing "Stopped by the trainee.": `stoppedOn` null. A Start that closes a stranded block: null for that block.
+- A plan cancelled with a workout left open, set up as `CX20FinishOnlyTests` does (`CX20FProgramAsync`): `planClosed` true; the open session `InProgress`; today's and later sessions never started with no state; yesterday's never started still `Missed`; a completed one `Completed`; `currentWeekNumber` by dates; the counts as the states give them.
+- The plan resumed or booked again: `planClosed` false. A block completed: false. An active block past its last day whose plan ended: true, its sessions' states as before.
+- Max: a coach's program under a Max plan that is cancelled: `planClosed` true, `stoppedOn` null.
+- A coach's client in a coach's own space, with a cancelled block and a lapsed plan: both facts empty, the read otherwise as `R34aCoachProgramTests` pins it.
+- Access, as the private side answers today (ADR 0026; `CoachClientScope`'s "may coach"): anonymous 401; a trainee calling the staff's route 403; a member of another space sending the house's `X-Tenant-Id` refused; another Coach of the house, and the house's Owner when not the trainee's coach, 404; a trainee who left answered exactly as today (TRN-022, ADR 0027), with neither new fact anywhere in the answer.
+- The read writes nothing: no row changes in any table (counted before and after).
+
+Extended:
+- `CX20ProgramPageTests`: the shelf's item, the page's `program` and the page's `laterWeeks` agree for a one-week program (null), weeks lighter in week 4 (`SameLifts`), weeks that rise (`SameLiftsHeavier`) and a changed week (`Changes`).
+- `R34aCoachProgramTests`, `CX20StopProgramTests`, `CX20FinishOnlyTests` and `N9c3HouseProgramTests`: unchanged and passing.
+
+The architecture tests stay as they are: the rules live in Training and read Training's own types.
+
+### CX47b · Phase C's faults, on screen: the reveal's "heavier", the staff's stopped and plan-closed programs, and the bar read live
+
+**Fixes** two of the walk's faults with CX47a's facts, each by its line's recommendation (section 3's Waiting for the owner): CX46b1a's "the first run's reveal promises "a little heavier each week" where the program's page does not", and CX46b1b's "The house's staff read a trainee's stopped program and a plan-closed one as a coach's program". It also reads CX46a's bar live once CX47a has fixed it. Web only, after CX47a. Coaches' spaces do not change: the staff's Training tab is every space's, but its new words show only for facts the server sets in the house (CX47a), so a coach's client's card reads as before; the first run is the house's alone. On Max: the first run is not shown to a trainee Max coaches (CLI-032); a Max trainee's program whose Max plan stopped reads "Plan closed" on the staff's card, as TRN-040 serves Max.
+
+**Today.**
+
+- The reveal's goal line. `goalWords(goal, 'reveal', fasting)` (`features/fasting/goal-words.ts:25-42`) gives `revealLine` (`:73-84`): "Then every muscle twice a week, a little heavier each time." for Build muscle and "Then the same moves, a little heavier each week." for Get stronger, whatever the program. The first run draws it under the program (`features/first-run/first-run.ts:334-336`, `first-run.html:109-111`). The reveal's program is the preview's pick or the free starter (`first-run.ts:257-277`), found in the programs read with `listingOf` (`first-run.models.ts:80`). The program's page words the same weeks from the server's answer (`laterWeeksLine`, `features/training/house-program-page.models.ts:154-168`: "The same lifts, a little heavier each week.", "The same lifts." or "They are on Training once you start it."). Every house program of the demo answers `SameLifts`, so today the reveal promises "heavier" where the page does not; the live journey pins that promise for Full Body Starter (`e2e/live/journey-door.e2e.ts:617-619`).
+- Since CX47a the shelf's items carry `laterWeeks`; `HouseProgram` (`features/training/house-programs.models.ts:81-126`) and `toHouseProgram` (`:224-265`) do not map it yet.
+- The staff's card. `blockCard` (`features/clients/client-program.models.ts:387-444`) words a block's eyebrow and pill by its status (`blockStatusWords`, `:352-385`: Active "Week {n} of {m}" or "Ended {day}", Cancelled "Cancelled") and its facts: the dates, "{n} of {m} workouts done", "{n} missed". A session with no state reads "Cancelled" in a cancelled block and "Not shared" otherwise, the latter in the warning tone (`sessionMark`, `:67-89`; `markTone`, `:92-105`). The hero draws the eyebrow, the name and the facts (`client-program.html:57-69`), and History with a cancel's reason (`:95-117`; `historyRows`, `client-program.models.ts:292-306`). The maxes panel says "This program is over, so its maxes stay as they were." for a block completed or cancelled, else "Update maxes for the coming weeks" (`features/clients/program-maxes.ts:113-121`).
+- Since CX47a each block carries `stoppedOn` and `planClosed`, and a plan-closed block's sessions never started from today on come with no state.
+
+**Builds.**
+
+1. The client. `npm run api:generate` from a scratch API, as the earlier rows did (never the owner's 5134). `HouseProgram` gains `laterWeeks` (`HouseProgramLaterWeeksAnswer | null`), mapped by `toHouseProgram` as `view.laterWeeks ?? null`, so an older server reads as no answer. A spec literal typed `HouseProgram` gains `laterWeeks: null` where the type asks it (CX22a's `lastRun: null` sits in three: `house-programs.models.spec.ts`, `house-programs.spec.ts`, `house-program-page.spec.ts`). `src/web/src/testing/house-program-fixtures.ts` gives each program the demo's answer: the starter and Strength Base 1 `SameLifts`.
+2. The reveal's words. `goalWords` gains a fourth, optional argument, `laterWeeks`, read by the reveal's line alone (the lead's call L321):
+   - Get stronger: `SameLiftsHeavier` keeps "Then the same moves, a little heavier each week."; `SameLifts` reads "Then the same moves each week."; `Changes`, no answer or none known shows no line.
+   - Build muscle: `SameLiftsHeavier` keeps "Then every muscle twice a week, a little heavier each time."; any other answer reads "Then every muscle twice a week."
+   - Lose fat keeps its line, Feel fitter has none, and "Keep your strength this month" still wins while fasting.
+3. The first run passes the reveal's own program's answer: `goal` reads `listingOf(this.programs(), this.reveal()?.program.listingId)?.laterWeeks ?? null`. A paid pick on Free reads the pick's answer, not the starter's beside it.
+4. The stopped program on the staff's card. With `stoppedOn`, the block's first fact reads "{firstName} stopped it on {day}." (the day as `houseDay` writes it), before the dates. The eyebrow and the pill keep "Cancelled" (the lead's call L322). History keeps "Cancelled {day}" with "Stopped by the trainee.".
+5. The plan-closed program on the staff's card. With `planClosed` on a block not past its last day (the lead's call L323):
+   - the eyebrow and the pill read "Plan closed", the pill neutral;
+   - the first facts read "{firstName}'s plan for this program isn't running now, so its sessions are closed." (warm), then "Only the workout left open can be finished." (warm) while a session is in progress;
+   - a session with no state reads "Closed", neutral, where "Not shared" stood (`sessionMark` takes the block's `planClosed`);
+   - `BlockCard` gains `planClosed`. The dates, the counts, History, the week bar and the menu stay as built. Past its last day, "Ended {day}" stands as built.
+6. The maxes panel. Under a closed plan it says "Its plan isn't running now, so its maxes stay as they were." where "Update maxes for the coming weeks" stood (the lead's call L324). A block completed or cancelled keeps its note.
+7. The live pins. `e2e/live/journey-door.e2e.ts:617-619` reads "Then the same moves each week." for Full Body Starter with "Get stronger". `e2e/live/journey-program-page-and-try.e2e.ts` (the reveal of Strength Base 1, `:152-189`) gains the goal line "Then the same moves each week.".
+8. UI plan §5 (the first run's reveal; the staff's Training tab) and §6 ("Then the same moves each week.", "Then every muscle twice a week.", "stopped it on", "Plan closed", "Closed").
+
+**Small details.**
+
+- The line follows the server's answer alone: the screen compares no weight and reads no week.
+- A trainee on Pro reads the same reveal.
+- The card reads `planClosed` from the server. It never guesses from Upcoming or from the plan's dates.
+- In a coach's space neither fact is set, so the card, its marks and the panel read as before, "Not shared" included.
+- The new words are short and wrap whole at 390 px with 200% text; each name keeps `dir="auto"`.
+- `client-program`, `program-maxes` and the first run are lazy. The first download is measured before and after (483.46 kB of 520 kB).
+- No server change.
+- The live pass, on a fresh demo in a throwaway database of the chat's own, with the chat's API built from the tree:
+  - Today's bar: Mira (Max), Ghadi (Pro, a rest day) and Sami (Pro), at 390 px and at 360 px with 200% text, dark. Each pair's letter is its session's place in its program week, read from `GET /api/training/me/program`; the hidden list says the same ("{Weekday}: Day {letter}, done"); the line's week is the program week of today's session, else of the next one this house week. On a training day it equals the card's "Week {n} of {m}". The demo places them by the build's weekday, so the chat reads the expected letters from the reads, never from a fixed list.
+  - The staff's card: Joelle, the house's coach, on Carla's and Tony's pages, Training, at 390 px, at 390 px with 200% text and dark, and at 1440 px, by keyboard through the hero, History and the maxes panel. Carla's reads "Cancelled" with "Carla stopped it on {yesterday}."; Tony's "Plan closed", its two lines, Day B "In progress", the later sessions "Closed" and the panel's note. Sami's running program reads as built.
+  - The reveal: a Free trainee the chat signs up who answers "More than three years" at a gym and "Get stronger" reads "Then the same moves each week." under Strength Base 1, at 390 px and at 360 px with 200% text, dark, by keyboard; another who answers as `journey-door` does reads the same under Full Body Starter.
+  - Stills go to `artifacts/trainee-plan/CX47b/`.
+
+**Rules and docs.** CLI-032's paragraph on screen (`docs/DOMAIN-RULES.md:776-783`): one sentence, the reveal's goal line says "heavier" only where the program's `laterWeeks` is `SameLiftsHeavier` (TRN-043). UI plan §5 and §6, as build 8 says. Section 3: the lead's calls of this row; the Left out lines; CX46b1a's and CX46b1b's Waiting lines gain the screens' half, and CX46a's bar line the live pass's result.
+
+**Tests.** `format:check`, `lint`, the production build with the first download's size said, and `git diff --check`.
+
+- Vitest:
+  - `fasting.spec.ts` (`:327-348`): the reveal's line for each goal with `SameLiftsHeavier`, `SameLifts`, `Changes` and none; fasting still wins with each; the other lines unchanged.
+  - `first-run.spec.ts`: the starter's reveal (`SameLifts`) reads "Then every muscle twice a week." for Build muscle (`:424-425` changes on purpose); a pick answering `SameLiftsHeavier` keeps "…, a little heavier each time."; a paid pick on Free follows the pick's answer; Get stronger on `SameLifts` reads "Then the same moves each week."; with the programs read failed, Get stronger shows no line; Feel fitter (`:457`) and fasting (`:1068`, `:1082`) as built.
+  - `house-programs.models.spec.ts`: `laterWeeks` mapped, and a missing one read as null.
+  - `client-program.models.spec.ts`: a stopped block's first fact and its "Cancelled"; a block the staff cancelled, with no `stoppedOn`, as built; a plan-closed block's eyebrow, pill, warm lines (the second only with a session in progress) and "Closed" marks; a plan-closed block past its last day reads "Ended {day}"; `planClosed` false or missing as built; a coach's client's unshared week still "Not shared".
+  - `client-program.spec.ts`: the hero draws those facts in order.
+  - `program-maxes.spec.ts`: the note where the button stood under a closed plan; the note of a block over and the button as built.
+- Mocked Playwright:
+  - `e2e/first-run.e2e.ts`: the fixtures' answers; the reveal at `:267` reads "Then every muscle twice a week."; a case whose pick answers `SameLiftsHeavier` keeps "…, a little heavier each time."; 360 px with 200% text as built (`:300-327`).
+  - `e2e/client-training.e2e.ts`: a stopped house program and a plan-closed one with a workout open, at 390 px, at 390 px with 200% text and dark, and at 1440 px: the words above, axe clean, nothing past the screen, by keyboard; the coach's client's cases as built (`:510`, `:1437`, `:1600`, `:1623`, `:1809`).
+- Live: as Small details says.
+
+### CX47c1 · Phase C's faults, words whole at 200% text: the kit's dialog title, Plans you sell's options, Training's hero and the past workout's heading
+
+**Fixes** four faults the walk saw at large text, each a word broken inside itself (section 3's Waiting for the owner), each by its line's other way, as the recommendations ask: CX20b4's "a dialog's title at 360 px with 200% text", CX20b9's "Plans you sell's price options cut mid-word at 390 px with 200% text", CX20b5's "Training's hero heading cut mid-word at 360 px with 200% text" and CX42b's "a past workout's page heading cut mid-word at 200% text". Web only, styles only. **Coaches' spaces change, on purpose:** every kit dialog and sheet, a coach's too, lays its title out anew on a narrow screen at large text; Plans you sell is a coach's screen in every space, the house's included; Training's hero and the past workout's heading change for a coach's client too. At 100% text nothing changes on a phone 320 px wide or more, and nothing changes at 1440 px with 100% or 200% text: the kit's screenshot baselines prove the first. On Max the same.
+
+**Today.**
+
+- The kit's dialog and sheet share `app-modal-surface` (`ui/modal-surface.ts:87-112`): a header with the title (`h2.tb-modal__title`) and the close button side by side (`:148-167`: a flex row, `gap: 1rem`, `padding-inline: 1.5rem`), the title at `--text-section-title-size` (1.25rem, `styles/_tokens.scss:207`) with `overflow-wrap: anywhere`. A dialog's pane is `min(28rem, calc(100vw - 2rem))` wide (`ui/dialog.ts:48`), 328 px on a 360 px screen; a sheet takes the screen's width up to 40rem (`ui/sheet.ts:51-52`). At 360 px with 200% text the title keeps little room beside the button, so "Stop Strength Base 1?" (`features/training/house-programs.ts:585-591`) reads "Stop / Streng / th / Base / 1?", as every kit dialog's title does at that size (the mocked still `artifacts/trainee-plan/CX20b4/mocked/cx20b4-stop-360-200-dark-dialog.png`). The kit lab pins the dialog, the sheet and the toast as screenshots at 390 px, right to left and dark (`e2e/ui-lab.e2e.ts:79-107`), and the lab at 200% text for clipping alone (`:437-474`).
+- Plans you sell (`features/commercial/products.html:179-199`, `products.scss:166-233`): an option is a grid row of three areas, the price with its length (`.option-main`), the clients' count and the menu (`'main clients menu'` over `minmax(0, 1fr) auto auto`). At 390 px with 200% text the count and the 44 px menu leave the length almost no room, and `.length`'s `overflow-wrap: anywhere` breaks "4 weeks" and "365 days · Free" letter by letter, on every plan's card, a coach's too (the still `artifacts/trainee-plan/CX20b9/stills/plans-none-390-dark-200.png`). The page is a container (`:4-7`); the cards are a grid of at least 22rem (`:71-78`) with 1.25rem of padding at each side (`:80-90`).
+- Training's hero heading (`features/training/training-program.scss:111-118`): `clamp(1.5rem, 6vw, 1.85rem)` with `overflow-wrap: anywhere`. At 360 px with 200% text "Strength Foundations" breaks "Strength Foundation / s" (the mocked closed hero, `e2e/training-program.e2e.ts:2313-2438`), on every program's hero, a coach's client's too.
+- The past workout's heading (`features/training/past-workout.scss:25-32`): `clamp(1.95rem, 7vw, 2.4rem)` with `overflow-wrap: anywhere`. At 360 px with 200% text "Your workout" breaks "Your workou / t" beside the header's menu.
+- CX14d's way with "Workout done.": `font-size: min(clamp(2.5rem, 7vw, 4.5rem), 21vw)` (`features/training/today-training-moments.scss:17-20`), which keeps the word whole down to 280 px and leaves every other size as it was.
+- No shared check finds a word broken inside itself. The live `checkPage` finds words past a card's edge and words over each other (`e2e/live/journey-support.ts:52-97`); the mocked specs keep their own overlap checks; `e2e/support.ts` has `pastTheEdge` and `expectNoHorizontalOverflow` (`:351`, `:368`).
+
+**Builds.**
+
+1. A shared check, `e2e/words-whole.ts` (new): `brokenWords(locator)` lists each word of the element's text that is drawn on more than one line (a `Range` around each word, more than one line box), and `expectWordsWhole(locator)` expects none. The mocked specs import it from `./words-whole`, the live ones from `../words-whole`.
+2. The kit's title on a narrow surface (`ui/modal-surface.ts`, the lead's call L326):
+   - the surface is a named inline-size container (`container: tb-modal / inline-size` on `.tb-modal-pane app-modal-surface`, whose width the pane already sets);
+   - the title's size is `min(var(--text-section-title-size), 10cqi)`, which only a phone at large text reaches;
+   - under `@container tb-modal (width < 18rem)` the header wraps, its inline padding 1rem: the close button takes a line of its own at the end (`order: -1`, `margin-inline-start: auto`) and the title the whole width under it (`flex-basis: 100%`).
+   - 18rem follows the text's size: 288 px at 100% text, so no phone of 320 px or more changes then; 576 px at 200%, so every phone does then, and a laptop never does. The button stays the header's one control, so the order of focus does not change, and the title still names the dialog.
+3. Plans you sell's options (`products.scss`, the lead's call L327). `.card` is a named container (`container: plan-card / inline-size`). Under `@container plan-card (width < 16rem)` an option's grid is `'main main' 'clients menu'` (with `'includes includes'` where it has them) over `minmax(0, 1fr) auto`: the price and its length on the first line, the clients' count under them from the start, the menu at that line's end. `.length` breaks inside a word only when the word alone is wider than its line (`overflow-wrap: break-word`). 16rem is 256 px of card at 100% text, so no card on a phone of 360 px or more changes then.
+4. Training's hero heading (`training-program.scss`, the lead's call L328): `.hero h2 { font-size: min(clamp(1.5rem, 6vw, 1.85rem), 10vw) }`. "Foundations" stays whole at 360 px with 200% text; at 100% text nothing changes on a screen 240 px wide or more.
+5. The past workout's heading (`past-workout.scss`, the lead's call L328): `h1 { font-size: min(clamp(1.95rem, 7vw, 2.4rem), 13vw) }`, CX42b's line's own rule; at 100% text nothing changes from 240 px.
+6. Docs, as below.
+
+**Small details.**
+
+- The numbers (18rem, 16rem, 10cqi, 10vw, 13vw) are where the stills say words stay whole. If a still shows a word still broken, the chat moves a number, keeping the two promises: nothing moves at 100% text on a phone of 320 px or more, nor at 1440 px.
+- Right to left the close button sits at the line's end on the left, by logical properties alone.
+- A dialog's message, buttons and footer do not change: they already wrap and stack (CX20b4's line).
+- The kit is in the first download: the build says its size before and after (483.46 kB of 520 kB), a few hundred bytes of styles at most.
+- No word changes, no logic changes and no server change.
+- The live pass, on a fresh demo in a throwaway database of the chat's own:
+  - Lea, Atlas's coach: Plans you sell at 390 px and 1440 px, and at 390 px with 200% text, dark. "Add price option" opens "New price option"; after typing, closing asks "Close without saving?"; both at 390 px with 200% text and at 1440 px. By keyboard to an option's menu and back.
+  - Nadim, the house's owner: Plans you sell at 390 px with 200% text, the house's Pro and Max options.
+  - Sami: Programs' "Stop this program" at 360 px with 200% text, dark, answered "Keep going", so nothing is stopped; Training's hero; a past workout from history.
+  - Wael: a past workout of Wael's own at 360 px with 200% text, "Your workout" whole beside its menu.
+  - Stills go to `artifacts/trainee-plan/CX47c1/`.
+
+**Rules and docs.** UI plan §4, the kit's `ModalSurface` (`docs/UI-REDESIGN-PLAN.md:1800-1809`): one sentence, the header on a narrow surface at large text. UI plan §5, Plans you sell: an option on a narrow card. Section 1's list of rows that say they change coaches' spaces gains CX47c1. Section 3: the lead's calls; the Left out line; CX20b4's, CX20b9's, CX20b5's and CX42b's Waiting lines each gain a sentence saying CX47c1 built the other way. No domain rule changes.
+
+**Tests.** `format:check`, `lint`, the production build with the first download's size said, and `git diff --check`. Vitest: no logic changed; `ui/modal-surface.spec.ts` and `products.spec.ts` run unchanged and pass.
+
+- Mocked Playwright:
+  - `e2e/ui-lab.e2e.ts`: the screenshots `toast-390-rtl-dark.png`, `dialog-390-rtl-dark.png`, `sheet-390-rtl-dark.png`, `kit-*` and `lab-*` (`:59`, `:85`, `:94`, `:103`, `:266`) pass unchanged; a changed baseline is the row's fault, never an update. A new test opens the lab's dialog ("Plan changes") and sheet ("Quick actions") at 360 px with 200% text, light, dark and right to left: the close button on its own line at the end, the title under it with its words whole (`expectWordsWhole`), focus on the heading, Escape back to its trigger, axe clean, nothing past the screen. The same dialog at 1440 px with 200% text keeps the button beside the title, their tops level.
+  - `e2e/house-programs.e2e.ts` (`:2450`, the stop dialog at 360 px with 200% text, dark): "Stop Strength Base 1?" with its words whole; "Keep going" focused first, as built (`:2437`).
+  - `e2e/commercial-products.e2e.ts`: at 390 px with 200% text (the house's Pro plan, `:386-387`, and a coach's plans): each option's length and name whole, the clients' count under the price, the menu's box 44 px at that line's end, axe clean, nothing past the screen; the new plan sheet's title whole (`:158`); at 390 px and 1440 px with 100% text an option's price, count and menu on one row, as before.
+  - `e2e/training-program.e2e.ts`: the closed hero at 360 px with 200% text, dark (`:2313-2438`): "Strength Foundations" whole; the past workout at 390 px, dark, with 200% text (`:1308`) and at 360 px with 200% text (`:1645`): its heading whole, a workout of one's own's "Your workout" beside its menu included.
+- Live: as Small details says.
+
+### CX47c2 · Phase C's faults, the trainee's small faults: the library's own tiles, "Search" in the picker, the share card's kicker, and the clock of a workout started on an earlier day
+
+**Fixes** four small faults the walk saw (section 3's Waiting for the owner), each by its line's recommendation: CX21b3's "the library page's own tiles at 360 px with 200% text", CX46b2a's "The picker's search box cuts its placeholder at 200% text", CX46b2b's "The share card's kicker breaks inside its words at 200% text" and CX46b1b's "The player's clock counts minutes alone, so a workout left open for days reads "2242:20"". Web only, after CX47c1, whose `e2e/words-whole.ts` it uses. **Every client's finish and player change, a coach's client's included, for two of the four:** the share card's top row wraps at large text, and the player's header and its finish's summary show no time for a workout started on an earlier day. The library's tiles and the picker are TB Gym's own space alone. A coach's own screens do not change. On Max the same as on Free and Pro.
+
+**Today.**
+
+- The library page's own tiles (`features/training/exercise-pool.html:88-107`, `exercise-pool-own.scss:41-75`): a flex row of the letters' square (2.75rem with a 0.75rem margin, `exercise-pool.scss:151-165`), the body (the name and its type) and the 44 px menu (`exercise-pool-own.scss:58-61`). At 360 px with 200% text the body keeps about 70 px and the name breaks letter by letter ("Battl / e / rope / s", "Condi / tionin / g"); nothing overlaps or passes the screen's edge, so the checks pass (the still `artifacts/trainee-plan/CX21b3/stills/09-library-360-200.png`). The page is its own container (`exercise-pool.scss:4-8`), one tile a row under 40rem (`exercise-pool-own.scss:83-89`). The picker's sheet "Your exercises" (CX21b3) wraps its names whole there.
+- The picker's box (`features/training/pool-picker.html:6-16`): `placeholder="Search by name"` (`:10`), named "Search exercises". At 360 px with 200% text it shows "Search by". The library page's own box says "Search by name" too (`exercise-pool.ts:129`, pinned at `exercise-pool.spec.ts:373`); no test reads the picker's.
+- The share card's top row (`features/share-cards/share-teaser.ts:39-48`, `:173-201`): the kicker ("New PR" or "Heaviest weight", "Program complete", "Before and after": `share-card.models.ts:129`, `:159`, `:184`) shares a flex row with the 2.5rem mark and may break anywhere (`overflow-wrap: anywhere`, `:180-187`). At 360 px with 200% text the completing finish's card reads "PROG / RAM / COMPL / ETE" (the still `artifacts/trainee-plan/CX46b2b/stills/final/j7-16-roula-finish-200.png`). The shared picture is drawn apart (`share-card-paint.ts`).
+- The player's clock (`features/training/today-training.html:21-32`; `workoutSeconds`, `today-training.ts:1930-1939`; `elapsed`, `:1924-1928`; `clockLabel`, `:1919-1922`): while a workout runs it counts from `startedAtUtc` in minutes and seconds, ticking on `now` (`:595`); once finished it shows the time taken, named "Workout took". A workout a trainee can only finish (TRN-040) is opened days later: Tony's Day B, started two days before, reads "2242:20" over "Started for Thu 10 Dec" (`today-training.html:320-324`, drawn for a workout in Upcoming's `unfinishedWorkouts`). The house's day and zone come with the reads: Upcoming's `localDate` and `timeZoneId`, each listed workout's own `timeZoneId` (`noteTimeZone`, `today-training.ts:2781-2786`); `core/client-day/client-day.models.ts:340-358` already turns a start into its house day with `dayInZone` (`core/i18n/house-dates.ts:14`).
+
+**Builds.**
+
+1. The library's own tiles at large text (`exercise-pool-own.scss`, the line's other way; the lead's call L329). Under `@container (max-width: 15rem)`, the page's own container, an own tile is a grid of two rows: the body across the whole tile, then the letters' square at the start and the menu at the end on the line under it. A refusal under a tile still takes the whole width. 15rem follows the text's size: 240 px at 100% text, so no phone of 320 px or more changes then. The menu keeps its 44 px, and the order of focus does not change.
+2. The picker's placeholder (`pool-picker.html:10`) reads "Search"; its name stays "Search exercises". The library page's box keeps "Search by name" (the lead's call L330).
+3. The share card's top row (`share-teaser.ts`, the line's own fix). `.top` gains `flex-wrap: wrap` and a row gap of 0.5rem, and the mark keeps the card's end edge on a line of its own (`margin-inline-start: auto`) (the lead's call L331). A kicker too wide for its line beside the mark then takes the line alone and breaks between words; at 100% text nothing moves. `share-card-paint.ts` is not touched.
+4. No time for a workout started on an earlier day (the line's recommendation; the lead's call L332).
+   - A new `features/training/workout-clock.ts`: `startedOnEarlierDay(startedAtUtc, today, timeZone)`, true when the start's day on the house's clock (`dayInZone`) falls before `today`, false with no start or no today.
+   - `workoutSeconds` answers null for such a workout before anything else, running or finished, so the header shows no time, neither "Workout time" nor "Workout took".
+   - Today is the day read's `localDate`, else Upcoming's; the zone the listed workout's own `timeZoneId`, else Upcoming's, else the device's.
+   - "Started for {day}" stays as built. A workout started today keeps its clock, past midnight too, until the page is read again.
+   - The finish's summary of such a workout leaves its time out by the same rule: the house's one line (`finishLine`, `finish-moment.ts:119-125`) starts at its sets ("8 sets · 4 moves"), and a coach's space's time tile (`today-training.html:102-106`) is not drawn, the other tiles keeping their places. A workout started today keeps both as built.
+5. Docs, as below.
+
+**Small details.**
+
+- The clock's rule only hides a number. It decides nothing: the finish, its duration and the server do not change; the past workout's page and the coach's reads keep their minutes as built.
+- A start at 23:59 in Beirut, read at 00:01 the next house day, reads as an earlier day once the page is read again; while it stays open the clock keeps running, since the read's today does not move.
+- The share card's other kickers follow the same top row: "Heaviest weight" and "New PR" wrap whole at 360 px with 200% text too.
+- The tiles' names keep `hyphens: auto` and `overflow-wrap: anywhere` as the last resort for one word wider than the tile.
+- All four live in lazy pages (the exercise library, the player, the share teaser). The first download is measured before and after (483.46 kB of 520 kB).
+- No word changes but "Search". No server change.
+- The live pass, on a fresh demo in a throwaway database of the chat's own:
+  - Wael: Wael's library page at 360 px with 200% text, light and dark, no name of Wael's seven exercises broken; then the picker in a workout of Wael's own at 360 px with 200% text, "Search" whole in its box, its clock running; the workout is discarded after.
+  - Tony: Tony's player opened from Today at 390 px and at 360 px with 200% text, dark: no time in the header, "Started for {day}", the finish-only banner; read and left unfinished (the lead's call L311). The finish's summary of a workout started on an earlier day is seen on the chat's own demo only: a workout of one's own started, its start moved a day back in the throwaway database, then finished, its one line with no time.
+  - Roula: Roula's last session finished once at 360 px with 200% text, on the chat's own demo only, since it cannot be put back (L309): "PROGRAM COMPLETE" whole on its line, the mark under it at the end; by keyboard to the card's share button.
+  - Stills go to `artifacts/trainee-plan/CX47c2/`.
+
+**Rules and docs.** UI plan §5 (the exercise library's own tiles, the picker's box, the share card's top row, the player's header and its finish's summary) and §6 ("Search"). Section 1's list of rows that say they change coaches' spaces gains CX47c2 (a coach's client's finish and player). Section 3: the lead's calls; the Left out line; CX21b3's, CX46b2a's, CX46b2b's and CX46b1b's clock lines each gain a sentence. No domain rule changes.
+
+**Tests.** `format:check`, `lint`, the production build with the first download's size said, and `git diff --check`.
+
+- Vitest:
+  - `workout-clock.spec.ts` (new): in Asia/Beirut a start at 21:59 UTC on 9 Dec (23:59 there) is an earlier day for today 10 Dec, and 22:00 UTC (00:00 there) is not; with no zone the device's clock decides; no start or no today answers false.
+  - `today-training.interaction.spec.ts`, the clock's describe (`:2798-2833`): its four cases unchanged; a workout of Upcoming's `unfinishedWorkouts` started the day before its `localDate` (as at `:1192-1221`, Asia/Beirut) shows no clock and keeps "Started for Mon 24 Aug"; one finished after starting on an earlier day shows no "Workout took", and its finish's summary no time (the house's one line from its sets, a coach's space's tiles with no time tile); one started today keeps its running clock and its summary's time.
+  - `finish-moment.spec.ts`: `finishLine` with no time when told the workout started on an earlier day, as built otherwise.
+  - `pool-picker.spec.ts`: the placeholder "Search" and the name "Search exercises".
+  - `exercise-pool.spec.ts`: unchanged, "Search by name" kept (`:373`).
+- Mocked Playwright:
+  - `e2e/exercise-pool.e2e.ts`, in T11b's describe (`:1341`, its 200% case at `:1457`): at 360 px with 200% text each own tile's name and type whole (`expectWordsWhole`), the square at the start and the 44 px menu at the end under them, axe clean, nothing past the screen; at 390 px with 100% text the square, the name and the menu on one line, as before; by keyboard to a tile's menu.
+  - `e2e/workout-progress.e2e.ts`: the picker at 360 px with 200% text, its placeholder "Search" (beside T11b's picker tests); in CX20b3's describe (`:5034`), a finish-only workout started two days before shows no time in the header and says "Started for {day}"; a workout started today shows its clock ticking under `page.clock`.
+  - `e2e/share-cards.e2e.ts`: the completing finish at `[360, 780, '200%']` (`:530-575`): "Program complete" with its words whole and the mark under it at the end; at `[390, 844, 'standard']` the kicker and the mark on one line, as before; a record's card at 360 px with 200% text, "New PR" and "Heaviest weight" whole (T12b's case, `:300`).
+- Live: as Small details says.
+
+### CX35a · Search in plain words, the server: other names, Arabic spellings, body words and the Legs and Arms filter
+
+**Fixes** the coachless review's L28 in part (the search reads names only, 0 of Rima's 7 words; the filter speaks anatomy), on the server. It builds the coachless plan's CX35 ("aliases from {Coach}", "Legs") and its default 15 (Arabic and Arabizi typing work everywhere). Server only, after CX10a and N9b1; in the group after CX47, whose code it does not need. A coach's own library search does not change: `GET /api/exercises` keeps matching each word in a name or a tag (LIB-003), and the coach's exercise requests and views gain nothing. Coaches' spaces do not change: their clients read no library (MED-002). On Max: the same search, since a trainee Max coaches reads TB Gym's exercise library as any trainee does (LIB-006).
+
+**Today.**
+
+- A coach's search, `GET /api/exercises` (`Modules/ExerciseLibrary/ExerciseEndpoints.cs:22-74`), calls `ExerciseLibraryApplicationService.Search` with `matchTags: true` (`Application/ExerciseLibraryApplicationService.cs:57`, `:82-139`).
+- The exercise library's search, `GET /api/exercise-pool` (`ExerciseEndpoints.cs:142-169`), runs `ExercisePoolService.SearchAsync` (`Application/ExercisePoolService.cs:27-60`). It calls the same `Search` with `matchTags: false` (`:43-52`): each word, up to eight (`TB.Gym.Infrastructure/Persistence/LikePattern.cs`), must sit inside the name (`ILIKE`, `ExerciseLibraryApplicationService.cs:95-99`). The muscle filter takes a muscle of any role (`:129`). Results come in name order (`:142-145`). It sends a count and a page, the muscles in a split query, then the demos; none of it is tagged.
+- An exercise has one name and no other (`Modules/ExerciseLibrary/Exercise.cs:30-54`; `ExerciseDefinition`, `:353-363`). `PoolExerciseView` (`Modules/ExerciseLibrary/ExercisePool.cs:56-65`) carries that name alone.
+- The sheet's columns are name, type, equipment, movement, muscles and instructions, all required, and clip, link or both (`Modules/ExerciseLibrary/ExerciseSheet.cs:45-52`, `:147-155`); any other heading refuses the whole sheet (`:138`). The loader (`TB.Gym.Infrastructure/Initialization/HouseLibraryCommand.cs`) creates and updates through the application service as the house's Coach (`:513-529`), finds a line's exercise by `NormalizedName` (`:610-616`) and lists what would change (`Changes`, `:767`). A run again changes nothing.
+- PostgreSQL has `pg_trgm`, a trigram index on exercise names and one on tags (`TB.Gym.Infrastructure/Persistence/Migrations/20260820155922_Phase3TrainingEngine.cs:1531-1536`), and an index on muscles by tenant, muscle and role (`:1212`).
+- The library holds 1,317 exercises in use: the trainer partner's 1,307 and the demo's 10. Their main muscles: Back 160, Glutes 136, Shoulders 135, Forearms 123, Abdominals 119, Quadriceps 97, Calves 91, Chest 89, Other 83, Triceps 77, Biceps 74, Full body 58, Hamstrings 54, Adductors 11. Their kinds: Strength 921, Mobility 224, Other 74, Balance 45, Warm-up 23, Power 18, Conditioning 2. No name holds "treadmill" or "bike". The partner's sheets hold no real Arabic name (`exercise_name_ar_search` is a search phrase, mostly the muscle's name).
+- Rima typed "legs", "belly", "abs", "arms", "cardio", "treadmill" and "lose weight"; each answered "No exercise matches." (live-journey L28, `rima-beginner/133-pool-search-legs.png`).
+
+**Builds.**
+
+1. `SearchFold` 1.0, a named pure rule in a new `Modules/ExerciseLibrary/PlainSearch.cs` (`Key = "SearchFold"`, `Version = "1.0"`), with fixed reference tests (the lead's call L339).
+   - It joins Arabic letter forms: أ, إ, آ and ٱ read as ا; ة as ه; ى and ی as ي; ک as ك.
+   - It drops Arabic marks (U+064B to U+065F, U+0670) and the tatweel (U+0640).
+   - It reads Arabic-Indic digits (٠ to ٩, ۰ to ۹) as 0 to 9.
+   - It turns runs of spaces into one and trims. It changes no case and keeps Latin accents.
+   - Item 2's lookups compare a word folded, then lower-cased by the invariant culture.
+2. `PlainSearchWords` 1.0, a named word list in the same file (`Key = "PlainSearchWords"`, `Version = "1.0"`), each word stored folded (the lead's calls L334, L335 and L336).
+   - Legs (Quadriceps, Hamstrings, Glutes, Calves, Adductors, Abductors): "legs", "leg", "thighs", "thigh"; "أرجل", "رجلين", "إجرين", "إجر", "فخذ", "أفخاذ"; "ijrein", "ijrayn", "ejrein", "ijr".
+   - Arms (Biceps, Triceps, Forearms): "arms", "arm"; "ذراع", "ذراعين", "إيدين", "زند", "زنود"; "iden", "ideyn", "zned", "znoud".
+   - Abdominals: "belly", "abs", "stomach", "tummy", "core"; "بطن", "معدة", "كرش"; "batn", "ba6n", "kersh", "me3de".
+   - Back: "back"; "ظهر", "ضهر"; "dahr", "zahr". Chest: "chest"; "صدر"; "sadr", "sedr". Shoulders: "shoulders", "shoulder"; "كتف", "كتاف", "أكتاف"; "ktef", "ktaf". Glutes: "glutes", "bum", "butt"; "أرداف"; "ardaf". Calves: "calves", "calf"; "سمانة".
+   - The Conditioning kind: "cardio", "كارديو".
+   - Filler words, dropped from a search: "exercise", "exercises", "workout", "workouts", "for", "the", "my"; "تمرين", "تمارين", "عضلة", "عضلات"; "tamrin", "tamarin". A search of fillers alone is a search of no words.
+   - An Arabic word that starts with "ال" and holds more than three letters is tried as typed and without it, for names and words alike: "البطن" finds the belly, "السكوات" finds "سكوات".
+   - `Parts` names the two groups the filter knows (item 4): `Legs` and `Arms`, with the muscles above (the lead's call L341).
+3. Other names on an exercise (LIB-009).
+   - `Exercise.OtherNames`, a list kept in order (PostgreSQL `text[]`): at most 10, each 2 to 80 characters once trimmed, one line with no control or direction-override marks, no two alike by `SearchFold` (case aside) and none alike the exercise's name.
+   - `Exercise.SearchNames`: the fold of the name and of each other name, one a line. The aggregate sets it whenever the name or the names change. It is a search key and is sent to no one.
+   - `SetOtherNames(IReadOnlyList<string>)` changes them and refuses others: "Other names hold at most 10 names of 2 to 80 characters, each once." `ApplyDefinition` keeps them, so a staff edit or rename keeps the names and refreshes `SearchNames`.
+   - An exercise of one's own (LIB-008) keeps none: `CK_Exercises_OwnExercise` (`TB.Gym.Infrastructure/Persistence/GymDbContext.ExerciseLibrary.cs:34-36`) gains `cardinality("OtherNames") = 0`.
+   - A migration, `ExerciseOtherNames`: `OtherNames text[] NOT NULL DEFAULT '{}'`; `SearchNames text`, filled for every row with SQL that folds as `SearchFold` 1.0 does (`translate` and `regexp_replace`), then `NOT NULL`; a check `CK_Exercises_OtherNames` (`cardinality("OtherNames") <= 10`); the own-exercise check widened; `IX_Exercises_SearchNames_Trgm` (`gin ("SearchNames" gin_trgm_ops)`, as the name's).
+4. The exercise library's search (LIB-010). `ExercisePoolService.SearchAsync` passes no text to the shared `Search` and applies its own match, so the coach's call (`matchTags: true`) stays exactly as it is.
+   - Fillers are dropped. Each word left, up to eight as today, is folded and must match one of: inside `SearchNames` (`ILIKE`, escaped as `LikePattern` escapes); a word of `PlainSearchWords` whose muscles hold the exercise's main muscle (the lead's call L333); a kind word whose kind is the exercise's. Words combine with AND, as LIB-003.
+   - `GET /api/exercise-pool` gains `part` (`Legs` or `Arms`; another value answers 400 as an unknown `muscle` does): only exercises whose main muscle is in the part. It combines with the other filters.
+   - Results stay in name order (`InNameOrder`) (the lead's call L340).
+   - One statement counts and one reads the page, as today, tagged `exercise-pool-count` and `exercise-pool-page`: no command a word and none a row.
+5. The library's views. `PoolExerciseView` gains `OtherNames` (in their order, empty for none), on the search and on `GET /api/exercise-pool/{exerciseId}`. `ExercisePoolSearchRequest` gains `Part`.
+6. The sheet and the loader (LIB-007).
+   - `ExerciseSheet` knows a seventh word column, "other names", that a sheet may leave out: a sheet without it loads as today, and `ColumnList` names it as optional.
+   - A cell holds names separated by semicolons; each is trimmed and empty ones are dropped. A cell outside item 3's limits refuses the sheet on its line: "Line {n}: other names hold at most 10 names of 2 to 80 characters, each once."
+   - `ExerciseSheetLine` gains `OtherNames`, null where the column is missing or the cell empty.
+   - The loader sets them through a new internal `ExerciseLibraryApplicationService.SetOtherNamesAsync(exerciseId, names, version)`, which checks its caller as `UpdateAsync` does (the house's Coach) and writes under the exercise's version. No route reaches it (the lead's call L338).
+   - An empty cell keeps the names an exercise has (the lead's call L337). `Changes` lists "other names", so `--dry-run` says them. A run again changes nothing.
+
+**Small details.**
+
+- How it stays fast. The words and the body words become one SQL statement for the count and one for the page. Name words read `SearchNames`, which its trigram index serves. Body words become a set of muscles in memory and one `EXISTS` over `ExerciseMuscles`, served by `IX_ExerciseMuscles_TenantId_Muscle_Role`. At 1,317 exercises PostgreSQL reads the whole table in a few milliseconds even where its planner skips an index; whether trigrams are taken from Arabic letters depends on the database's character type, and the row does not rely on it.
+- A body word must be a whole word of the list. "leg" inside "Leg press" still matches by the name.
+- A word that is in the list and inside names matches either way: "back" finds "Back extension" and every exercise whose main muscle is Back.
+- "lose weight" and "treadmill" match nothing, and CX35b1 says so in plain words.
+- Exercises of one's own stay out of TB Gym's list as built (`LibraryOnlyFilter`, `TB.Gym.Infrastructure/Persistence/GymDbContext.ExerciseLibrary.cs:81`), and the page searches them by name (T11b).
+- Two exercises may share an other name ("سكوات" on several squats); other names are never unique.
+- Nothing is logged but ids, as today.
+- If the session runs short, items 1 to 5 with their tests come first; item 6 (the sheet's column) is the part to finish last.
+
+**Rules and docs.**
+
+- LIB-009 (new): other names. The limits, `SearchFold` 1.0, `SearchNames`, the sheet's optional column and its empty cell, the loader's internal write, the library's views carrying them, the coach's API unchanged.
+- LIB-010 (new): the exercise library's search in plain words. `PlainSearchWords` 1.0 and its words, the fillers, the "ال" rule, the main-muscle match, the kind word, the `part` filter, name order, how it stays fast. A coach's library search is LIB-003's, unchanged.
+- LIB-003: one sentence, TB Gym's exercise library searches by LIB-010. LIB-006: its views name other names. LIB-007: the optional seventh column.
+- ARCHITECTURE.md: the search's two tagged commands.
+- No ADR: no module boundary and no business decision changes.
+
+**Tests.**
+
+Domain, a new `CX35PlainSearchDomainTests`:
+- `SearchFold`: "أرجل" and "ارجل" fold alike; "إجرين" to "اجرين"; "بَطْن" with its marks to "بطن"; "معدة" to "معده"; "مـشـي" to "مشي"; "ى" to "ي"; "٣" to "3"; "Squat" keeps its case; "ra2bé" keeps its accent; two spaces become one; the key and version.
+- `PlainSearchWords`: "legs", "LEGS", "ارجل", "أرجل", "ijrein" give the legs' muscles; "belly", "abs", "بطن", "البطن", "batn", "ba6n" give Abdominals; "arms", "إيدين", "zned" the arms'; "cardio" and "كارديو" the Conditioning kind; "treadmill", "lose" and "weight" nothing; "تمارين" and "exercises" fillers; `Parts`; the key and version.
+- `Exercise.SetOtherNames`: 10 names kept in order; 11 names, a name of 1 or of 81 characters, a line break, a direction-override mark, two names alike by the fold, and a name alike the exercise's name, each refused; `SearchNames` refreshed by a rename and by new names; `ApplyDefinition` keeping the names.
+- `N9b6ExerciseSheetDomainTests` (extended): a sheet with "other names" read with its names; without the column, as before; a cell outside the limits refused on its line; an empty cell read as null.
+
+Integration, a new `CX35PlainSearchTests` (in `Phase3TrainingWorkflowTests`, as the others):
+- In the house, a trainee searching "legs" gets the exercises whose main muscle is a leg muscle, and one that works the hamstrings second to Back is left out; "belly" and "abs" Abdominals; "arms" the arms'; "cardio" the Conditioning ones; "treadmill" and "lose weight" none; "legs dumbbell" the leg exercises whose name holds "dumbbell"; "تمارين البطن" the belly's.
+- An exercise with other names "سكوات" and "skwat" is found by "سكوات", by "السكوات", by "سكوات" typed with a mark, by "skwat" and by its name; its view and its one read carry the names in order.
+- `part=Legs` and `part=Arms` by main muscle, with `muscle` and with `equipment`; an unknown `part` 400.
+- The coach's `GET /api/exercises` with "legs" and with an other name finds what it found before (names and tags only).
+- Another trainee's exercise of their own, named "Legs day", is never in a trainee's results.
+- Cost, counted by tag: one `exercise-pool-count` and one `exercise-pool-page` for one word and for eight, for a body word and for Arabic alike. Over 1,400 exercises seeded in the test's house, the second, warmed call answers within two seconds (a bound for a slow test machine, not a target) and returns no more than `take` items.
+- The migration's SQL fold equals `SearchFold` 1.0 over the domain test's reference strings, run on PostgreSQL.
+- Access, as N9b1's: anonymous 401; staff 403 on the library; a coach's client 404; a trainee Max coaches the same results as a trainee; a member of another space sending the house's `X-Tenant-Id` refused; a released trainee 404; Training closed answers `isAllowed: false` and no items.
+- `SetOtherNamesAsync` under a stale version refused with `concurrency_conflict`; called as a coach of another space, refused as `UpdateAsync` refuses.
+- The search writes nothing: no row changes in any table (counted before and after).
+
+Extended:
+- `N9b6HouseLibraryTests`: a sheet with "other names" creates exercises with them and updates another's; `--dry-run` lists "other names" and writes nothing; a run again changes nothing; an empty cell keeps the names; a sheet without the column keeps them; a staff edit of the exercise afterwards keeps them.
+- `N9b1ExercisePoolTests`, `A13cExerciseSearchTests`, `B9ExerciseLibraryTests`, `T11aOwnExerciseTests`: unchanged, run to show the coach's search, the library's demos and exercises of one's own did not move.
+
+The architecture tests stay as they are: the rules live in ExerciseLibrary and read its own types.
+
+### CX35b1 · Search in plain words, on screen: "Legs" and "Arms" in the filter, "Search", the no-match line and "Also called"
+
+**Fixes** the coachless review's L28 in part (the search reads names only; the filter speaks anatomy), on screen. It builds the coachless plan's CX35 ("Legs") over CX35a's search, and gives the library page's own box the word CX47c2 gave the picker (CX46b2a's Waiting line). Web only, after CX35a and CX47c2. Coaches' spaces do not change: the coach's exercise library and the program builder keep their search, their placeholders and their filters. On Max: the same, since a trainee Max coaches reads TB Gym's exercise library.
+
+**Today.**
+
+- The library page (`features/training/exercise-pool.html:31-77`): the box's placeholder reads "Search by name" (`exercise-pool.ts:129`), its name "Search exercises" (`:128`). Two chips, "Muscle" and "Equipment", each "Any" then every value (`exercise-pool.models.ts:90-115`), the muscles in `poolMuscleLabel`'s words ("Front of thighs", "Back of thighs", "Inner thighs", "Outer thighs": `features/training/own-workout.models.ts:61-74`). The address keeps `?q=&muscle=&equipment=` (`exercise-pool.models.ts:42-59`).
+- Nothing matching: "No exercise matches" or "None of TB Gym's exercises matches", with "Try another word, or clear the filters." and "Show all exercises" (`exercise-pool.html:150-168`, `exercise-pool.ts:228-237`).
+- The picker (`features/training/pool-picker.html:4-17`): "Search" since CX47c2 (`:10`), no chips; nothing matching: "No exercise matches “{search}”." with "Show all exercises" (`pool-picker.ts:186-190`, `pool-picker.html:102-108`).
+- Neither box sets a direction, so Arabic typed sits on the left.
+- An exercise's page names it once (`features/training/pool-exercise.html:55`).
+- `ExercisePoolApi.search` sends `query`, `muscle` and `equipment` (`features/training/exercise-pool-api.ts:30-38`).
+- Since CX35a: the search reads other names and plain body words in English, Arabic and Arabizi, drops filler words, takes `part=Legs|Arms`, and `PoolExerciseView` carries `otherNames`.
+
+**Builds.**
+
+1. The client. `npm run api:generate`. `PoolQuery` gains `part`, sent when set; `otherNames` mapped (a missing one reads as none).
+2. The filter (the lead's call L342). `PoolFilters` gains `part` (`Legs`, `Arms` or null), kept in the address as `?part=` and read back by `poolFiltersFrom`, an unknown value left out. The "Muscle" chip lists "Any", then "Legs" and "Arms", then the muscles as built. A part and a muscle are one choice: picking one clears the other, and the chip reads "Muscle: Legs". "Clear filters" clears it with the rest.
+3. The boxes (the lead's call L343). The library page's placeholder reads "Search", as the picker's since CX47c2. Their names stay "Search exercises". Both boxes take `dir="auto"`, so Arabic typing sits right to left.
+4. Nothing matching (the lead's call L344). On the library page and in the picker the line reads "Try a body part, like legs, or a move, like squat." in place of "Try another word, or clear the filters.". The headings and "Show all exercises" stay.
+5. "Also called" (the lead's call L345). An exercise's page shows, under its name, "Also called {names}" when `otherNames` holds any: each name in its own `<bdi dir="auto">`, joined by " · ".
+
+**Small details.**
+
+- The summary line ("42 exercises", "3 exercises match") counts the server's total as built, so "legs" says how many it found.
+- The picker gains the server's words with no code beyond items 3 and 4: it asks the same route.
+- Exercises of one's own are searched by name on the page, as built (T11b), and a part leaves them as they are.
+- At 390 px the two chips stay one row; at 360 px with 200% text they wrap as built, and "Muscle: Legs" wraps whole.
+- An Arabic name on the exercise's page keeps its own direction inside an English line.
+- The first download does not change: all of it is in the lazy Training chunk. It is measured before and after (483.46 kB of 520 kB).
+- A live pass on a fresh demo in a throwaway database of the chat's own, with the trainer partner's sheet (`artifacts/exercise-review/tbgym-library-all.csv`) loaded into its house by `house-library`, then a scratch copy of five of its lines with sample other names ("سكوات; skwat" on a goblet squat, and so on) loaded the same way, kept in the chat's artifacts folder and never committed. A trainee the chat signs up types Rima's seven words on the library page and in the picker: "legs", "belly", "abs", "arms" and "cardio" find exercises; "treadmill" and "lose weight" read the new line. Then "ارجل", "بطن", "تمارين البطن", "ijrein" and "batn", a sample other name, its page's "Also called", and the "Legs" and "Arms" choices with "Equipment". Mira (Max) reads the same. Stills for the row's own check: 390 px, 360 px at 200% text, dark, and by keyboard.
+
+**Rules and docs.** UI plan §5 (the exercise library and the picker): "Legs" and "Arms" in the Muscle filter, "Search", the no-match line, "Also called"; §6: "Legs", "Arms", "Search", "Also called", "Try a body part, like legs, or a move, like squat.". LIB-010: one sentence, what the screens offer. Section 3: the lead's calls; CX46b2a's Waiting line gains the library page's half.
+
+**Tests.** Web only.
+
+- Vitest:
+  - `exercise-pool.models.spec.ts`: `part` read from and written to the address, an unknown one left out; the chip's items in order ("Any", "Legs", "Arms", then the muscles); a part clearing a muscle and a muscle clearing a part; "Muscle: Legs"; `isPoolFiltered` with a part;
+  - `exercise-pool-api.spec.ts`: `part` sent, and left out when null; `otherNames` mapped and a missing one read as none;
+  - `exercise-pool.spec.ts`: "Search" and `dir="auto"`; the no-match line; choosing "Legs" sends `part=Legs` and keeps it in the address; "Clear filters";
+  - `pool-picker.spec.ts`: "Search" and `dir="auto"`; the no-match line with the word typed;
+  - `pool-exercise.spec.ts`: "Also called" with two names, one Arabic in its own `bdi`; no line with none.
+- Playwright, mocked: `exercise-pool.e2e.ts` (the filter with "Legs" at 390 px, 360 px at 200% text and dark; axe; by keyboard through the chip's list; an Arabic word typed; the no-match line); `workout-progress.e2e.ts` (the picker's box and its no-match line at 360 px with 200% text).
+
+### CX35b2 · Demos on a tap in the picker: a link plays from its one press, a clip opens bigger
+
+**Fixes** the coachless review's L28 in part (a beginner cannot learn the exercises: no picture or clip in reach where they choose them), in the picker. It builds the coachless plan's CX35 "demos playing in the picker as MED-018 already plays them (no poster made); demos on a tap". Web only, after CX35b1. Coaches' spaces do not change: coaches' demo sheets keep MED-016's tile and press. On Max: the same picker.
+
+**Today.**
+
+- The picker's demo place (`features/training/pool-picker.html:167-189`): a link keeps a compact button, "Watch the {exercise} demo" (`features/training/exercise-demo.ts:284`), which opens a sheet (`:299-310`). There the video player draws TB Gym's tile, "Plays from {provider}" (`features/training/video-player.ts:50-64`), and a second press adds the provider's frame (MED-016).
+- An upload loops as a square thumbnail with no press of its own (`app-demo-clip decorative`, `pool-picker.html:180-186`), as MED-018 plays it, with one pause for all (`:19-21`). Its bigger view exists only in the sheet, as a muted looping video with controls (`exercise-demo.ts:97-108`).
+- The trainer partner's library has 255 links and no clip; the demo's ten exercises have neither.
+
+**Builds.**
+
+1. `app-video-player` gains an input `playing` (false by default). Set, the frame is added at once with MED-016's fixed settings (it starts, inline on a phone), and no tile is drawn. "Watch on {provider}" stays beside it, and the frame still goes when the sheet closes.
+2. `app-exercise-demo` gains an input `playOnOpen` (false by default). Set, a sheet that its own button opened gives a link's player `playing` (MED-021: that press is MED-016's press, the lead's calls L346 and L347). "Demo 2" in the sheet is a press too, so the next link plays at once as well. Unset, nothing changes.
+3. The picker (the lead's call L348). A link's compact button takes `playOnOpen`. An upload's looping thumbnail becomes that same button's content (`<app-exercise-demo compact touch stayOnBack playOnOpen>` around `<app-demo-clip decorative>`), so a tap on it opens the sheet's bigger view with the browser's controls (MED-018). A picture opens the same way. The button's name stays "Watch the {exercise} demo".
+
+**Small details.**
+
+- The row's own button still adds the exercise; the demo's button sits beside it, never inside it (T6).
+- The thumbnail keeps MED-018's manners: a grant asked only near the screen, at most 96 live, one pause for all, the first frame with a play mark for reduced motion or less data. The sheet asks for its own grant on the press, as built.
+- Closing the sheet removes the frame and stops the sound (MED-016). Back closes the sheet and keeps the picker (`stayOnBack`), and focus returns to the demo's button.
+- On Android the frame starts with sound from the press. On an iPhone YouTube may still show its own play mark, since iOS wants a press inside the frame before sound: the owner sees it on a real phone at the gate.
+- The pause control (`app-demo-clips-toggle`) shows while a thumbnail loops, as built.
+- New rules go in the picker's stylesheet, measured against the 8 kB limit. The first download does not change; it is measured before and after.
+- A live pass on a fresh demo in a throwaway database of the chat's own, with the trainer partner's sheet loaded into its house by `house-library`. A trainee the chat signs up starts a workout of their own, opens "Add an exercise", searches "squat" and taps a row's demo: the sheet opens with YouTube's frame playing and no tile first; closing it stops the sound; "Demo 2" where an exercise has two. The upload's tap is the mocked spec's, since the demo holds no clip; the chat loads one only if it can make a short MP4 for a sheet line's `clip` column (LIB-007). Stills for the row's own check: 390 px, 360 px at 200% text, dark, and by keyboard (Tab to the demo's button, Enter opens it playing, Escape closes it and focus is back on the button).
+
+**Rules and docs.** MED-021 (new): demos on a tap in the trainee's picker. The press on a row's demo opens its sheet; for a link that press is MED-016's press, so the frame is added at once and starts; an upload's looping thumbnail is that press's button, and its sheet plays it with the browser's controls (MED-018's bigger view). Elsewhere MED-016 stands. MED-016: one sentence pointing at MED-021. UI plan §5 (the picker). Section 3: the lead's calls.
+
+**Tests.** Web only.
+
+- Vitest:
+  - `video-player.spec.ts`: `playing` adds the frame with no tile, with the fixed settings; unset, the tile and its press as built; the frame gone when the player goes;
+  - `exercise-demo.spec.ts`: `playOnOpen` opens a link playing; "Demo 2" plays at once; unset, the tile as built; an upload's sheet as built;
+  - `pool-picker.spec.ts`: a link's button and an upload's thumbnail both open the sheet; the thumbnail inside the button, named "Watch the {exercise} demo"; the row's add button unchanged.
+- Playwright, mocked: `workout-progress.e2e.ts` (the picker: a link opening with its frame at 390 px, 360 px at 200% text and dark; an upload opening bigger; axe; by keyboard), with the media grant mocked as the demo specs mock it (`e2e/demo-clip-support.ts`).
+
+### CX36a1 · Holds and cardio, the server: how an exercise is logged
+
+**Fixes** the server's first half of the coachless review's L30 (a plank, a treadmill walk or a bike asks "Load (kg)" and "Reps") and of its B19: nothing says that an exercise is held for seconds or done for minutes. It builds the coachless plan's CX36 ("seconds and minutes") as the exercise's own fact, which CX36a2 snapshots onto a workout's exercise and its sets. Server only, after CX35's rows: no screen changes. Only trainees log a hold or a walk, in workouts of their own, which only the house holds (TRN-033); no coach writes one into a program in this group. A hold or a walk sets no record of any kind (CX36a2's STR-025): it counts as a set done and a workout done, nothing more. Coaches' spaces do not change: a coach's library answers 400 `logging` to seconds or minutes (the lead's call L351), its screens send no `logging`, and its reads carry `logging: "Reps"` beside what they carry now. On Max nothing new: a trainee Max coaches adds an exercise of their own with a way as LIB-008 lets them.
+
+**Today.**
+
+- The library knows seven types that label and filter: `ExerciseClassification` (`Modules/ExerciseLibrary/Exercise.cs:371-386`, "A type labels and filters the library; none changes what a program may prescribe."). No field says how an exercise is logged. The trainer partner's sheet (`artifacts/exercise-review/tbgym-library-all.csv`, git-ignored, 1,307 exercises) names 87 holds (plank, hold, hang, wall sit, isometric, hollow), almost all typed Strength, 22 of them with equipment (Weighted Wall Sit, Single-Arm Farmer Hold); its tags file marks 120 exercises "Stretch: Static" and 22 "Stretch: Dynamic"; it holds no treadmill, bike or rower, and two exercises typed Conditioning (Sled Push, Jump Rope).
+- Staff write an exercise through `POST /api/exercises` and `PUT /api/exercises/{exerciseId}` (`Modules/ExerciseLibrary/ExerciseEndpoints.cs:88-118`), with `CreateExerciseRequest` and `UpdateExerciseRequest` (`Modules/ExerciseLibrary/ExerciseContracts.cs:110-135`), in every space, applied by `ApplyDefinition` (`Modules/ExerciseLibrary/Exercise.cs:137-237`) from `ExerciseDefinition` (`:353-363`), and read `ExerciseView` (`ExerciseContracts.cs:90-103`). The service is `Application/ExerciseLibraryApplicationService.cs` (`CreateAsync` `:193`, `UpdateAsync` `:215`); it knows nothing of the house.
+- The library's sheet (LIB-007) names six word columns and a clip or a link (`Modules/ExerciseLibrary/ExerciseSheet.cs:6-51`); a line is an `ExerciseSheetLine` (`:379-387`). The loader updates the house's exercise of the same name through the staff's update (`Initialization/HouseLibraryCommand.cs:520-540`) and says what changes (`:770-792`).
+- An exercise of one's own (LIB-008): `POST /api/exercise-library/me/own { name, type }` (`AddOwnExerciseRequest`, `Modules/ExerciseLibrary/OwnExercises.cs:27`), `PUT /{exerciseId} { name, version, type? }` (`ChangeOwnExerciseRequest`, `:33`) that changes the type only until a set is logged on it (409 `own_exercise_type_locked`), and the list's `OwnExerciseView` (`:47`). Its row holds a name and a type, its equipment and movement Other (`Persistence/GymDbContext.ExerciseLibrary.cs:32-36`). The coachless review's treadmill was one, typed Other, and the player asked it for "Load (kg)" and "Reps" (`artifacts/coachless-review/shots/rima-beginner/162-own-exercise-other-type-in-workout.png`). The service is `Application/OwnExerciseService.cs` (`AddAsync` `:48`, `ChangeAsync` `:109`); it already asks whether the space is the house (`:255`, `HousePool.IsOpenHereAsync`).
+- The trainee's library read, `PoolExerciseView` (`Modules/ExerciseLibrary/ExercisePool.cs:56`, built at `Application/ExercisePoolService.cs:107-131`), names the equipment, movement, type, muscles, instructions and demos.
+- The demo's house library holds ten exercises (`Initialization/DemoWorkspaceCast.House.cs:57-99`), Pull-up and Plank with equipment Bodyweight (`:79-82`, `:95-98`), every one typed Strength by the cast's helper (`:325-334`, `DemoExercise` at `Initialization/DemoWorkspaceCast.cs:766`). Plank is in no program.
+
+**Builds.**
+
+1. The field. `ExerciseLogging` in `Modules/ExerciseLibrary/Exercise.cs`: `Reps = 1` (reps and a weight, as every exercise is logged today), `Seconds = 2` (a hold), `Minutes = 3` (cardio). `Exercise.Logging`, `Reps` by default. The column holds the name, as the type's does.
+   - A migration, `ExerciseLogging`: `exercise_library."Exercises"."Logging"`, `varchar(16) NOT NULL DEFAULT 'Reps'`, every row reads `Reps`, and `CK_Exercises_Logging`, `"Logging" IN ('Reps', 'Seconds', 'Minutes')`. Its `Down` drops both.
+   - It labels nothing and filters nothing: it says which boxes a set of the exercise holds in a workout of one's own (CX36a2).
+2. The staff's routes. `CreateExerciseRequest` and `UpdateExerciseRequest` gain a last optional member, `ExerciseLogging? Logging`, and `ExerciseDefinition` carries it. On create, none reads `Reps`; on update, none keeps the stored way. `ExerciseView` gains `Logging`.
+   - In the house it is saved as sent.
+   - In any other space `Seconds` or `Minutes` answers 400 with the error `logging`, "Only TB Gym’s own exercise library logs holds and cardio." (the lead's calls L351 and L355), and nothing is saved. `Reps` or none is taken, so every coach's screen works as before.
+   - A change of way writes nothing else and moves the exercise's version as any change does; what already stands writes nothing.
+3. The library's sheet (the lead's call L352). An optional column, `logged` (`ExerciseSheet.LoggedColumn`), outside the six word columns every sheet names, so a sheet without it reads as before. A cell holds `reps`, `seconds` or `minutes`, read as the other words are (any case; spaces, hyphens and underscores ignored). `ExerciseSheetLine` gains `ExerciseLogging? Logging`.
+   - A new exercise takes the cell's way, or `Reps` when the cell is empty or the column absent.
+   - An existing exercise takes the cell's way when the cell names one, and keeps its own when it is empty. The loader's list of what changes names "logged", as it names "type" (`Initialization/HouseLibraryCommand.cs:770-792`).
+   - Any other word refuses that line alone, in the sheet's words for a wrong word: "The logged "{word}" is not one of: reps, seconds, minutes."
+   - The sheet's comment (`ExerciseSheet.cs:6-31`) names the column.
+4. An exercise of one's own.
+   - `AddOwnExerciseRequest` gains a last optional member, `ExerciseLogging? Logging = null` (none reads `Reps`), so `new AddOwnExerciseRequest("Cable Crunch", ExerciseClassification.Strength)` (`DemoWorkspaceTests.cs:741`) stands. `Exercise.CreateOwn` takes it.
+   - `ChangeOwnExerciseRequest` gains `ExerciseLogging? Logging = null` after its type: another way until a set is logged on the exercise, ticked in any workout, finished or running; after that 409 `own_exercise_logging_locked`, "Sets are logged on this exercise, so how it’s logged stays as it is." (the lead's call L353), beside `TypeLockedMessage` (`Modules/ExerciseLibrary/OwnExercises.cs:95-97`). It is asked in the same transaction and by the same reading of "a set is logged on it" as the type's lock (`own_exercise_type_locked`). A name, a type and a way may change in one call; what already stands writes nothing.
+   - `OwnExerciseView` gains `Logging`. Every other rule of LIB-008 (the cap, the per-trainee lock, the house's setting, archive or delete) stays.
+5. The trainee's library read. `PoolExerciseView` gains `Logging` (the pool's search and its exercise page). An exercise of one's own is never in it (LIB-008), so the picker's own list reads its way from `OwnExerciseView`.
+6. The demo (the lead's call L354). `DemoExercise` gains `Logging` (`Reps` by default); the cast's helper takes it; Plank is `Seconds`; `BuildHouseLibraryAsync` (`Initialization/DemoWorkspaceGenerator.House.cs:148-171`) sends it. No demo workout logs Plank (the routines are Push, Pull and Legs, `DemoWorkspaceCast.House.cs:161-163`), so every workout the demo writes stands. Nothing else in the demo changes: no new exercise, no new person, no workout moved. `scripts/demo-workspace.ps1` builds as before, with the house's ten exercises in use.
+
+**Small details.**
+
+- The field is the exercise's, not a set's: a set's time, its limits and the database's checks on it are CX36a2's. This row writes no Training table.
+- A trainee's own exercise keeps equipment and movement Other (`CK_Exercises_OwnExercise` is unchanged). Its way is the one fact it gains.
+- Changing a library exercise's way later never changes a workout already logged with it: CX36a2 snapshots the way onto the workout's exercise when it is added, as a workout snapshots a name.
+- The house's staff and a coach's client answer 403 and 404 on the own-exercise routes, as today; another trainee's exercise 404; Training closed 403; a trainee who left 403 before any code (the `TenantClient` policy, ADR 0027), and one who came back reaches only the new record's exercises (`CurrentFor`).
+- `Logging` comes last in every request and view, after CX35's members, so every construction already written stands.
+- `npm run api:generate` regenerates the client: `ExerciseLogging` and the new members appear; no screen reads them yet (CX36b2 draws them).
+
+**Rules and docs.**
+
+- TRN-054 (new): how an exercise is logged. `ExerciseLogging` (reps and a weight, seconds, minutes); who sets it (the house's staff, the library's sheet, a trainee on an exercise of their own until a set is logged); reps and a weight by default and in every coach's space; it labels nothing and filters nothing; a workout keeps the way its exercise had when it was added (CX36a2).
+- LIB-005: one sentence, how an exercise is logged is not a type (TRN-054). LIB-007: the optional `logged` column and its refusal. LIB-008: the request's `logging`, its lock and `own_exercise_logging_locked`.
+- Section 3: the lead's calls above; the owner's step on the trainer partner's sheet.
+
+**Tests.**
+
+Domain, a new `CX36ExerciseLoggingDomainTests`:
+- a new exercise is logged in reps; a definition sets seconds and minutes; an update with no way keeps it;
+- an exercise of one's own created with each way; `ChangeOwn` with another way; with the same way changes nothing;
+- the sheet's reader: `logged` read in any case and with a hyphen or a space; empty; a column absent; a wrong word refuses its line alone and names it.
+
+Integration, a new `CX36ExerciseLoggingTests`:
+- the house's staff create an exercise with `logging: "Seconds"` and read it back; update it to `Minutes`, then send no `logging` and keep `Minutes`; the trainee's pool read and its exercise page carry `logging`;
+- a coach's space: create and update with `Seconds` or `Minutes` answer 400 `logging` with the sentence and save nothing; with `Reps` or none, 200 as before;
+- the loader: a sheet with `logged` (seconds, minutes, reps, an empty cell) creates and updates as said, an empty cell keeps an exercise's way, a sheet without the column changes no way, and a wrong word refuses only its line;
+- an exercise of one's own: added with `logging`, listed with it; changed before any set; after a set is ticked in a running workout, 409 `own_exercise_logging_locked`, and the same for a set of a finished workout; a name changed with the way unchanged still saves;
+- access on the own routes: anonymous 401; the house's staff 403; a coach's client 404; another trainee's exercise 404; a member of another space sending the house's `X-Tenant-Id` refused; a trainee who left 403 (the `TenantClient` policy, ADR 0027), and once back, the old record's exercise 404 (`CurrentFor`); a trainee Max coaches adds one with a way; the routes take no idempotency key, so an add sent twice answers 409 `own_exercise_name_taken` the second time, as today;
+- concurrency: two changes of one exercise sent with one version leave one, the other 409 `concurrency_conflict`.
+
+Extended:
+- `T11aOwnExerciseTests` and `T11aOwnExerciseDatabaseTests`: every case as before, with `logging` absent; `CK_Exercises_Logging` refuses another word.
+- `N9b6HouseLibraryTests`: the sheets of every case read as before without the column.
+- `N9b1ExercisePoolTests` and `B9ExerciseLibraryTests`: the views carry `logging: "Reps"`.
+
+The architecture tests stay as they are: the field lives in the library's module and no other module reads it.
+
+### CX36a2 · Holds and cardio, the server: a set's time
+
+**Fixes** the server's second half of the coachless review's L30 (a plank, a treadmill or a bike logged as "Load (kg)" and "Reps") and its B19: "A plank logged as 20 reps becomes "Plank. Most reps · 20"". After CX36a1 an exercise says how it is logged; this row makes a set of a workout of one's own hold seconds or minutes by that way, and gives the review's L29 its server's part: the facts that tell the player when "Plates" belongs. No coach can prescribe a hold or a walk in this group: a program's set refuses a time and a program's exercise always logs reps. A hold's or a walk's set has no record of any kind: STR-025 (new) keeps a time out of PR, Heaviest weight, Most reps, the estimate, a max, a stalled lift, a routine's best and a program's end. "A walk counts" means what TRN-033 already gives every finished workout: the week's standing on Today (`WeekStanding`, the logger's count of days included), Today's plate, Progress's workouts and the history count it; this row pins that with tests. The set routes are the ones every space shares: they gain one optional field and a coach's client never sends it, so coaching spaces do not change. The house's staff see a timed set in a trainee's lift history on the client page (CX36b2 draws it).
+
+**Today.**
+
+- A set of a workout of one's own holds reps, a weight with its unit and an effort (`WorkoutSetPerformance`, `Modules/Training/WorkoutExecution.cs:880-911`). A tick needs reps or a weight: `RecordSetActual` (`:458-482`) throws `OwnWorkoutRule.NothingTypedRefusal` ("Type your reps or a weight before logging this set.", `Modules/Training/OwnWorkouts.cs:29`), and `CorrectSet` (`WorkoutExecution.cs:401-433`) asks the same of a correction. The limits are `CheckedActual` (`:971-989`): reps 0 to 200, a weight 0 to 2,000 with its unit, RPE 5 to 10.
+- An exercise enters a workout of one's own through `AddOwnExercise` (`WorkoutExecution.cs:245-262`): from the add route (`Application/TrainingApplicationService.OwnWorkouts.cs:150-225`, the library's exercise at `:174-184`, the trainee's own at `:203-216`), from a routine or a finished workout (`:81-126`, `StillInPoolAsync`), and from a house session (`StartFromHouseSession`, `WorkoutExecution.cs:195-236`, naming its `SourceTemplateExerciseId`).
+- The routes: `RecordSetActualRequest` (`Modules/Training/TrainingContracts.cs:2489-2497`) on `PUT /api/training/me/workouts/{workoutExecutionId}/sets/{setPerformanceId}` (`TrainingEndpoints.cs:949-968`), and `CorrectWorkoutSetRequest` (`TrainingContracts.cs:2614-2620`, "A logged set's four actual values, all of them") on `PUT …/sets/{setPerformanceId}/correction` (`TrainingEndpoints.cs:1149-1167`).
+- The database: the set checks (`Persistence/GymDbContext.Training.cs:654-666`); the set guard `training.protect_workout_set()` and its correction branch, which compares the whole row with only the four values and the update stamps allowed to change, and refuses a corrected set with neither reps nor a weight (`Persistence/Migrations/20261119063452_WorkoutRemoveAndCorrect.cs:288-365`); the correction trigger, `AFTER UPDATE OF` the four columns, writing their old values (`:111-152`, `WorkoutSetCorrection`); the exercise guard, whose list of columns that never change is CX11a2's (`20261204173054_CoachWorkouts.cs:141-193`).
+- The reads: `ClientExerciseView` and `ClientSetView` (`TrainingContracts.cs:1925-2035`, built at `Application/TrainingApplicationService.Client.cs:1183-1318`), `OwnWorkoutExerciseView` and `OwnWorkoutSetView` (`TrainingContracts.cs:2718-2743`, built at `Application/TrainingApplicationService.OwnWorkouts.cs:795-815`, demos and instructions read live from the library at `:747-754`), `WorkoutSetSaveView` (`TrainingContracts.cs:2472-2487`). Last time (`LoadPreviousPerformancesAsync`, `Application/TrainingApplicationService.Client.cs:1044-1114`) counts a set with reps or a weight, best by loaded first, heaviest, most reps. The coach's lift history (`GetExerciseHistoryAsync`, `:807-868`, STR-016) lists sets with reps or a weight.
+- Every count of a workout already counts any finished workout, an empty one included (TRN-033): the week (`Application/TrainingApplicationService.WeekStanding.cs:40-101`), Today's plate, the history row (`SummarizeWorkout`, `Application/TrainingApplicationService.Program.cs:466-485`, whose set count counts ticked sets and whose volume needs reps, a weight and a unit). Records count only sets of at least one rep (`CountedSets`, `Application/WorkoutRecordsReader.cs:414-437`; `StrengthRecords.LineOf` returns none without reps, `Modules/Training/StrengthRecords.cs:106-117`, which `LiftStall` and a routine's best read).
+
+**Builds.**
+
+1. The way on a workout's exercise (the lead's calls L357 and L361). `SetLogging` in the Training module (`Reps = 1`, `Seconds = 2`, `Minutes = 3`), the library's `ExerciseLogging` mirrored, as Training's load unit is mirrored for Strength (`ToStrengthUnit` in `Application/`): Infrastructure maps one to the other, and no module reads the other's.
+   - `WorkoutExercisePerformance.LoggedAs`, `Reps` by default. `CreateOwn` and `AddOwnExercise(exerciseId, exerciseName, emptySets, loggedAs)` take it; a program's exercise (`Create`) and a coach's workout's (the private overload naming its session's exercise) are `Reps`.
+   - Every way in reads the way with the name, in the same query: `HousePool.InUse` and the trainee's own exercise on the add route, `StillInPoolAsync` for a routine and a finished workout (the library's way now, as it reads the name now).
+2. A set's time (the lead's calls L358 to L360). `WorkoutSetPerformance.ActualDurationSeconds` (`int?`). `RecordActual`, `CorrectActual` and `CheckedActual` take it with the exercise's way:
+   - `Reps`: no time ("This exercise is logged in reps and weight."); a tick needs reps or a weight, as today.
+   - `Seconds`: 1 to 3,600 ("A hold lasts 1 second to 60 minutes."); no reps ("A hold is logged in seconds, not reps."); a weight with its unit and an effort as any set; a tick needs the seconds ("Type the seconds before logging this set.").
+   - `Minutes`: 60 to 36,000 in whole minutes ("Cardio lasts 1 to 600 minutes."); no reps, weight or effort ("Cardio is logged in minutes alone."); a tick needs the minutes ("Type the minutes before logging this set.").
+   - An unticked set keeps what is typed within these limits, as today. `OwnWorkoutRule` holds the sentences beside `NothingTypedRefusal`; each answers 400 with the error `set`, as that one does.
+3. The routes. `RecordSetActualRequest` and `CorrectWorkoutSetRequest` gain a last optional member, `int? DurationSeconds = null`. The correction replaces five values: what is not sent is cleared, so a page correcting a hold's weight sends its seconds back, and one that sends none is refused by the tick's words.
+   - A program's workout: any time answers 400 `set`, "This exercise is logged in reps and weight." Every other refusal and its order stay as they are (404, Training closed 403, 409 `workout_immutable`, `concurrency_conflict`).
+   - `WorkoutSetSaveView` gains `ActualDurationSeconds`.
+   - A trainee who left, the house's staff and a coach's client answer as they do today; nothing new reaches another person's workout.
+4. The database, one migration, `HoldsAndCardio`.
+   - Columns: `WorkoutExercisePerformances."LoggedAs"` `varchar(16) NOT NULL DEFAULT 'Reps'`; `WorkoutSetPerformances."ActualDurationSeconds"` `integer NULL`; `WorkoutSetCorrections."PreviousDurationSeconds"` `integer NULL`.
+   - `CK_WorkoutExercisePerformances_LoggedAs`: one of the three names, and `Reps` unless `ExercisePrescriptionId` and `SourceTemplateExerciseId` are both null.
+   - `CK_WorkoutSetPerformances_ActualDuration`: null, or 1 to 36,000 with `SetPrescriptionId` null and `ActualRepetitions` null.
+   - The exercise guard: `LoggedAs` joins the columns that never change.
+   - The set guard reads the exercise's `LoggedAs` with its status and refuses (`23514`) a time on reps, a time outside its way's limits, and a weight or an effort on minutes. Its correction branch lets the time change with the four values and asks each way's value of a corrected set: reps or a weight, the seconds, the minutes.
+   - The correction trigger: `AFTER UPDATE OF` and its `WHEN` name the time too, and the row it writes keeps `PreviousDurationSeconds`; the table stays append-only.
+   - `Down` refuses while a set holds a time, an exercise logs otherwise than reps or a correction keeps a time ("Some sets hold a time; roll forward instead of reverting this migration.", as T9b's `Down` refuses), then restores CX11a2's and T9b's functions and drops the columns.
+5. The reads.
+   - `ClientExerciseView.LoggedAs` (always `Reps` on a program) and `ClientSetView.ActualDurationSeconds` (always null there), so the player reads one shape: it plays a workout of one's own by mapping it into these (`ownWorkoutAsPlayed`). A coach's client's read gains the two fields and shows nothing new.
+   - `OwnWorkoutExerciseView` gains `LoggedAs`, `TakesPlates` and `Bodyweight`, the last two read live from the library with its demos and instructions (`HousePool`): `TakesPlates` for equipment Barbell, SpecialtyBar or Other, `Bodyweight` for Bodyweight or None. An exercise of one's own is equipment Other, so it takes plates when it logs reps.
+   - `OwnWorkoutSetView` gains `ActualDurationSeconds`; the past workout's page reads it through `ClientWorkoutDetailResult.Own`.
+6. Last time and the history (the lead's call L362).
+   - `LoadPreviousPerformancesAsync` keys by the lift and its way: a candidate set holds reps, a weight or a time; only earlier workouts that logged the exercise the same way count. A timed exercise's best set is its longest (then the heavier, then the first). `PreviousExercisePerformanceView` and `PreviousSetPerformanceView` gain `DurationSeconds`.
+   - `GetExerciseHistoryAsync` lists a set holding a time too; `ExerciseHistoryItem` gains `DurationSeconds` and `LoggedAs`. A timed set has no estimate and no volume (STR-016).
+7. Records and counts (STR-025). No code changes: `CountedSets` and `StrengthRecords.LineOf` already pass over a set without reps. Tests pin that a hold, a weighted hold and a walk set nothing in records, the starting line, the finish's records and lines, the history row's marks, a stalled lift, a routine's best or a program's progress; and that a workout holding only a walk counts in the week's standing (a logger's days included), Today's plate, Progress's workout count and the history, with one set and no volume.
+
+**Small details.**
+
+- A workout started from a finished one copies its exercises and set counts with the library's way now, so a plank logged in reps before this row starts again in seconds.
+- A running workout keeps the way each exercise was added with: an exercise of one's own whose way changes before a set is logged (CX36a1) keeps the old way in a workout that already holds it; removing it from the workout and adding it again takes the new one.
+- A weighted hold's weight follows TRN-016 (its unit, never converted); a time is never converted either.
+- A time never enters the finish's volume, the share card, the coach's Today records, the chat's last workout or the routine's best set.
+- The time is no health data and needs no new consent; it is logged as a set's other values are (never in logs or notices).
+- `npm run api:generate` regenerates the client; the player reads the new fields in CX36b1.
+
+**Rules and docs.**
+
+- TRN-055 (new): a set's time. The way on a workout's exercise and when it is taken; each way's values, limits and refusals; a program's and a coach's workout's exercise log reps; the correction's five values.
+- STR-025 (new): a time ranks nothing (no record, line, estimate, max, stalled lift, routine's best or program's progress), and why: no record rule weighs seconds against reps.
+- TRN-033: its tick check by way, and "a walk counts" said in one sentence. TRN-029: last time by way, a timed exercise's best its longest. TRN-016: a time in whole seconds, never converted. TRN-008: a correction replaces five values. STR-016: a timed set listed, with no estimate.
+- ADR 0049 (new), "A set may hold a time": one nullable column on the set shared by every space, the way snapshotted on the workout's exercise, the guard and trigger widened, records untouched; the other way named (a separate timed-set table). ADR 0042: one amendment line, five values since CX36a2.
+- `docs/ARCHITECTURE.md`: one line, the library's way of logging mirrored into Training as `SetLogging`, mapped in Infrastructure.
+- Section 3: the lead's calls above.
+
+**Tests.**
+
+Domain, a new `CX36SetTimeDomainTests`:
+- each way's limits at their edges (0, 1, 3,600, 3,601 seconds; 59, 60, 61, 36,000, 36,060 for minutes), each refusal's words, reps refused on a hold and on cardio, a weight and an effort refused on cardio, a weighted hold kept with its unit;
+- the tick per way; an unticked set within limits kept; a program's set refusing a time; a correction of each way, its five values, and "nothing changed" answered false;
+- `AddOwnExercise` with each way; a coach's workout's exercises in reps.
+
+Integration, a new `CX36HoldsAndCardioTests` (the house, a trainee on Free and one on Pro, an exercise of one's own logged in minutes, the library's Plank in seconds):
+- log a hold, a weighted hold and a walk, read them back on the set's answer, `GET /api/training/me/workouts/{id}`, Today's unfinished workout and the history; correct each and read the correction kept;
+- every refusal's code and words; a correction sending no time for a hold refused;
+- last time: a plank logged in reps before its way changed is not a seconds plank's last time; the longest hold is the best; only earlier days count (TRN-029);
+- the coach's lift history lists a hold with its seconds and no estimate;
+- records: a hold of 60 s with 10 kg, then 90 s, then a walk set none of PR, Heaviest weight or Most reps; the finish summary names none;
+- "a walk counts": a workout of one walk finishes, counts once in the week's standing (a logger's days included), Today's plate and Progress, and the history row says one set with no volume;
+- access: anonymous 401; the house's staff 403; a coach's client 404 on a house workout; another trainee's workout 404; a member of another space sending the house's `X-Tenant-Id` refused; Training closed 403; a trainee who left 403 before any code (the `TenantClient` policy, ADR 0027), and once back, the old record's workout 404 (`CurrentFor`); a trainee Max coaches logs a hold and a walk in a workout of their own;
+- an exercise of one's own whose way changes (CX36a1) while a running workout holds it with no set logged keeps the old way there, and the next add takes the new one;
+- concurrency: two saves of one set with one version keep one, the other 409 `concurrency_conflict`; the set route takes no idempotency key before CX34, whose tests resend a timed set under one key (an identical resend answers as the first, another time under the same key 409 `idempotency_conflict`).
+
+Database, a new `CX36HoldsAndCardioDatabaseTests` (raw SQL, as `T9bWorkoutCorrectionDatabaseTests` does):
+- `CK_WorkoutExercisePerformances_LoggedAs` refuses `Seconds` on a program's exercise and on a coach's workout's; `CK_WorkoutSetPerformances_ActualDuration` refuses a time beside reps, on a prescribed set, and 0 or 36,001;
+- the set guard refuses a time on reps, 3,601 on seconds, 90 on minutes, a weight on minutes; the exercise guard refuses a change of `LoggedAs`;
+- a correction of a time writes `PreviousDurationSeconds`; a corrected hold with no time is refused; the corrections stay append-only;
+- `Down` refuses with a time stored and runs on an empty table.
+
+Extended: `N9b2OwnWorkoutDatabaseTests` and `T9bWorkoutCorrectionDatabaseTests` keep every case with the new guard functions; `T12aStrengthRecordTests` gains a hold beside the PR cases; `CX14eTraineeWeekTests` gains a walk-only workout; `A3TrainingRecordTests` gains a timed set in the coach's history. The architecture tests stay as they are: `SetLogging` lives in Training and nothing crosses modules.
+
+### CX36b1 · Holds and cardio, on screen: the player
+
+**Fixes** on screen the coachless review's L30 (a plank, a treadmill or a bike asks "Load (kg)" and "Reps"), its B19 ("A plank logged as 20 reps becomes "Plank. Most reps · 20""; the "Plates" sheet opening on Dumbbell Curl) and L29's part about "Plates" on a plank and a treadmill. No coach prescribes a hold or a walk in this group: only an exercise of a workout of one's own can log seconds or minutes (CX36a2), so every program's player keeps its boxes. A hold or a walk earns no mark, no record and no estimate (STR-025): the player shows none, as the server sends none. Coaching spaces change in one way only (the lead's call L366): a set of reps alone reads "8 reps" and a set of weight alone "60 kg" in the player's logged line and last time, where they read "— × 8" and "60 kg × —"; every weighted set still reads "60 kg × 5". On Max nothing else changes.
+
+**Today.**
+
+- Each set has a weight box ("Less weight"/"More weight", `loadCaption`: "Weight (kg)" in the house, "Load (kg)" elsewhere, up to 2,000) and a reps box, then "Log set" (`features/training/today-training.html:553-668`; `today-training.ts:707-721`). The head reads "Set · Last time · Weight · Reps" (`today-training.html:479-485`). More options holds "How hard", "Reps you had left" and the note (`:740-840`). A step is 2.5 kg or 5 lb, or one rep (`stepSet`, `today-training.ts:2165-2180`).
+- A logged set reads `{{ set.actualLoad ?? '—' }} {unit} × {{ set.actualRepetitions ?? '—' }}` (`today-training.html:514-525`); each set's last time is `previousLabel` ("57.5 kg × 7", or "— × 20" for reps alone, `today-training.ts:2152-2157`); the exercise's "Last time · {date}" line is written the same way (`today-training.html:448-463`). The coachless review's plank reads "— × 20" (`artifacts/coachless-review/shots/rima-beginner/114-workout-plank-logged-as-reps.png`).
+- "Plates" shows for any exercise with a set to log, whatever its equipment (`today-training.html:887-900`): on Dumbbell Curl it opens "2 kg / Just the bar" (`artifacts/coachless-review/shots/rima-beginner/110-workout-plates.png`).
+- A workout of one's own is played as a program's read: `ownWorkoutAsPlayed` (`features/training/own-workout.models.ts:81-160`) maps its exercises and sets into `ClientExerciseView` and `ClientSetView`, the guides kept apart by performance id. The player's set helpers (the file beside it that `today-training.ts` imports them from, named in this row's files) hold each set's typed values (`WorkoutSetDraft`), build the request (`toRecordSetRequest`), nudge for nothing typed (`nothingTyped`; "Type your reps first.", `today-training.ts:694`), say "Same as set 1" (`copiedSetNumber`) and ask "kg or lb?" only for a weight typed with no unit (`wantsLoadUnit`). Typed numbers survive the top sheet's Back in `workout-memory.ts` (CX05b2).
+- The past workout's page writes a set with `setFigures` ("80 kg × 5", "12 reps", "80 kg" or "Done", `features/training/past-workout.models.ts:100-112`), and its correction sheet (`features/training/correct-set-sheet.ts`, limits at `:34-36`, "Was {figures}." at `:193`) corrects reps, weight, unit and effort.
+
+**Builds.**
+
+1. The way in the player's read. `ownWorkoutAsPlayed` carries each exercise's `loggedAs`, `takesPlates` and `bodyweight` (kept by performance id, as the guides are) and each set's `actualDurationSeconds`; a program's read carries `loggedAs: 'Reps'`. The set helpers:
+   - each set's typed values gain `actualDurationSeconds`, kept in seconds (the minutes box shows and steps minutes); `toRecordSetRequest` sends it as `durationSeconds`;
+   - `nothingTyped` asks each way's value: reps or a weight, the seconds, the minutes;
+   - where a set starts (TRN-029: last time's same set, else the set logged above, T5a), `loggedSetAbove` and `copiedSetNumber` read the time with the reps and the weight;
+   - `applyWorkoutSetSave` and `applyWorkoutSetSaveToDay` take the saved time, so `ClientDayStore` stays in step; `workout-memory.ts` keeps a typed time across the top sheet's Back.
+2. A hold's set (the lead's calls L363 and L364). The weight box as today, and "Seconds" in the reps box's place: "Fewer seconds"/"More seconds" step by 5, the box takes 1 to 3,600, Enter logs. The head reads "Set · Last time · Weight · Seconds". More options keeps "How hard" and the note and drops "Reps you had left".
+3. Cardio's set. One box, "Minutes": "Fewer minutes"/"More minutes" step by 1, the box takes 1 to 600, Enter logs; no weight box. The head reads "Set · Last time · Minutes". More options holds the note alone.
+4. The added weight (the lead's call L365). On an exercise of a workout of one's own with `bodyweight`, logged in reps or seconds, the weight box reads "Added weight (kg)" (or "(lb)", or "Added weight") with "Bodyweight" shown while empty, and its name for a screen reader is "Added weight". A program's box keeps its words.
+5. One way of writing a set (the lead's call L366). `setFigures(reps, load, unit, locale, durationSeconds = null)` writes a time: under a minute "45 s"; under an hour "1 min 30 s", or "25 min" on the minute; from an hour "1 h 10 min"; with a weight "45 s · 10 kg". The player's logged line, `previousLabel` and the exercise's "Last time · {date}" line all call it. The past workout's page reads the time through `pastSet`, with no change to its template.
+6. Plates (the lead's call L367). The button shows on a set of reps alone; in a workout of one's own only when `takesPlates`. So it leaves Dumbbell Curl, Pull-up, Plank and a walk, and stays on Back Squat and on an exercise of one's own logged in reps. A program's player keeps it as built, the target weight's tap included.
+7. The correction sheet. A hold's sheet asks the seconds, the weight and "How hard"; cardio's asks the minutes alone; each within the server's limits, said before the save. It sends the five values ("Was 45 s · 10 kg."). A correction that leaves a hold with no seconds is said, not sent: "Type the seconds first."
+8. The nudges (the lead's call L368). ✓ with nothing typed says "Type the seconds first." or "Type the minutes first." and sends nothing. "kg or lb?" is asked only for a weight typed with no unit, as `wantsLoadUnit` already does, so never for cardio or a hold with no weight. The far-above question reads weights only, as it does.
+
+**Small details.**
+
+- New rules go in `today-training-own.scss` (3,211 B); `today-training-sets.scss` (7,950 B) is at its limit and takes none.
+- A hold's or a walk's set has no "PR" mark and no estimate, as the server sends none; the finish moment names its sets and nothing else.
+- "Same as set 1" holds for a hold or a walk whose time (and weight) are the set above's.
+- The seconds and minutes boxes, "Added weight" and the nudges are the house's plain words; only a workout of one's own shows them, so a coach's client never meets them.
+- The share card, the rest chip, the guide's line and the notes are untouched.
+- At 360 px with 200% text the head and the two boxes keep the row's layout; the minutes box takes the two boxes' room.
+- Arabic and right-to-left: "45 s" and "25 min" go through `$localize` with their numbers as placeholders, read by the locale's digits.
+- The e2e run rewrites PNGs under `docs/design/`; they are restored before the commit, not committed.
+
+**Rules and docs.**
+
+- TRN-029: where a timed set starts (last time's same set, else the set logged above), and its step.
+- TRN-033: one sentence, the player's boxes by way, and "Plates" only on a set of reps whose equipment takes plates in a workout of one's own.
+- `docs/UI-REDESIGN-PLAN.md` §5 M2 (the player): two lines, the hold's and cardio's boxes, and one way of writing a set.
+- Section 3: the lead's calls above.
+
+**Tests.**
+
+Vitest:
+- The set helpers' spec (named in this row's files): the request carries `durationSeconds` for a hold and minutes × 60 for cardio; `nothingTyped` by way; `copiedSetNumber` with a time; a timed set starting from last time's time, else the set above's.
+- `own-workout.models.spec.ts`: `loggedAs`, `takesPlates`, `bodyweight` and each set's time carried; a program's read is reps.
+- `past-workout.models.spec.ts`: `setFigures` for 45 s, 60 s ("1 min"), 90 s, 1,500 s, 4,200 s, a weighted hold, and the existing four cases unchanged.
+- `today-training.own.spec.ts`: a hold's boxes, head and steps of 5; cardio's one box and steps of 1; "Added weight (kg)" and "Bodyweight" on Pull-up and Plank; "Reps you had left" absent on a hold; each nudge; Enter logs a hold; Plates absent on Dumbbell Curl, Pull-up, Plank and a walk, present on Back Squat and on an exercise of one's own in reps; a saved time reaches `ClientDayStore`.
+- `today-training.spec.ts`: a coach's client's set of reps alone reads "8 reps" in the logged line and last time; Plates and the target weight's tap as before.
+- `past-workout.spec.ts`: the correction sheet's seconds and minutes boxes, their limits, the five values sent, "Was 45 s · 10 kg.".
+- `workout-memory.spec.ts`: a typed time kept across Back.
+
+Playwright: `workout-progress.e2e.ts` logs a hold and a walk on a mocked workout of one's own and reads the logged lines; `training-program.e2e.ts` corrects a hold on a past workout's page.
+
+Live pass on a fresh demo in a throwaway database of the row's own (never `tbgym`, `tbgym_demo` or the owner's API and web), at 390 px, at 360 px with 200% text, in dark mode and by keyboard. A trainee on Pro (Sami, not Wael, who holds Free's seven exercises of their own) adds an exercise of one's own logged in minutes through `POST /api/exercise-library/me/own` (CX36a1; its sheet comes with CX36b2), starts a workout with Plank, Pull-up, Dumbbell Curl and Back Squat and that walk, logs a hold of 45 s, a weighted hold, 8 pull-ups and a 25-minute walk, opens Plates where it shows, finishes, reads the past workout's page and corrects the hold. A coach's client of the Atlas demo, at 390 px, logs a weighted set and a set of reps with no weight: "60 kg × 5" as before, and "8 reps" where "— × 8" stood. Stills go to `artifacts/trainee-plan/CX36b1/`. Last time across days needs a later day, which the server's clock does not give a live pass; the mocked specs show it.
+
+### CX36b2 · Holds and cardio, on screen: saying how an exercise is logged
+
+**Fixes** the rest of the coachless review's L30 on screen: the treadmill the review made was an exercise of one's own typed Other, with no way to say it is done for minutes (`artifacts/coachless-review/shots/rima-beginner/161-own-exercise-type-options.png`). After CX36a1 the server takes the way and CX36b1's player logs by it; this row lets a trainee and TB Gym's staff choose it. No coach prescribes a hold or a walk in this group, and a hold or a walk sets no record (STR-025). Coaching spaces' screens do not change: the staff's select shows only in TB Gym's own space, and the lift history's new words reach only a set holding a time, which only a trainee of the house logs. The house's staff read a trainee's hold and walk in the client page's "How they have done".
+
+**Today.**
+
+- The trainee's sheet (`features/training/own-exercise-sheet.ts`) asks a name and a type, and once a set is logged it says the type instead of offering it: "Sets are logged on it, so its type stays as it is." (`:74-92`, `typeLocked` at `:154-157`, from `OwnExerciseView.isLogged`). It opens from "Manage your exercises" and from the picker's offer.
+- The staff's editor (`features/training/exercise-sheet.ts`) asks the type with what each means (`:100-126`, `typeOptions` at `:579`); it does not know whether it is in the house, which the web reads from the open membership's `isHouse` (`core/auth/auth.guards.ts:81`; staff of the house hold it too, `core/tenancy/house-client.ts`).
+- The exercise's page lists Equipment, Movement, Type and the muscles (`poolExerciseFacts`, `features/training/exercise-pool.models.ts:186-212`), shown by `pool-exercise.html:140-147`.
+- The staff's lift history ("How they have done", `features/clients/exercise-history-sheet.ts`) writes each set with `mapPerformance` (`features/clients/client-strength.models.ts:390-424`): "60 kg × 5", "5 reps", or "—" for anything else, so a hold would read "—", or nothing at all for a walk.
+
+**Builds.**
+
+1. The trainee's sheet (the lead's calls L369 and L370). Under Type, a select, "How you log it": "Reps and weight", "Seconds (a hold)", "Minutes (cardio)", reps and weight first for a new exercise, the exercise's own way when editing. It is sent with the name and type (`logging`). "That is how it is already." counts the way too.
+   - Once a set is logged, the type and the way are said, not offered, with one line under both: "Sets are logged on it, so its type and how it’s logged stay as they are."
+   - A 409 `own_exercise_logging_locked` (another phone logged a set meanwhile) reads that line too, in the words `own-exercises.models.ts` gives each refusal, and the sheet reads the exercise again.
+2. The house's staff editor (the lead's call L371). In TB Gym's own space only, after Type, a select, "How a trainee logs it", with the same three choices and the help line "Seconds for a hold such as a plank; minutes for cardio such as a walk.". It is sent on create and update (`logging`); a new exercise starts on reps and weight. A coach's space shows no select and sends none, so nothing there changes.
+3. The exercise's page (the lead's call L372). `poolExerciseFacts` adds "Logged in" after Type, "Seconds" or "Minutes", only for a hold or cardio.
+4. The staff's lift history. `mapPerformance` writes a set holding a time with the player's words (`setFigures`, CX36b1): "45 s", "45 s · 10 kg", "25 min"; a timed set has no estimate and no volume, so `summarize` draws no point for it.
+
+**Small details.**
+
+- The sheet's select uses the kit's `app-select` at touch size, as Type does; at 360 px with 200% text the two selects stack.
+- Changing an exercise of one's own's way never changes a workout that already holds it (CX36a2); the sheet says nothing of it, since the lock comes with the first set.
+- The staff editor's list of exercises shows nothing new.
+- The words "Reps and weight", "Seconds (a hold)" and "Minutes (cardio)" are the same in the trainee's sheet and the staff's editor, from one function beside `exerciseClassificationLabel` in `core/i18n/display-labels.ts`; the exercise's page says "Seconds" and "Minutes" alone.
+- A write straight after sign-in awaits `CsrfService.refresh()`, as both sheets already do.
+
+**Rules and docs.**
+
+- LIB-008: one sentence, the sheet's "How you log it" and its lock with the type.
+- `docs/UI-REDESIGN-PLAN.md` §5 M3 (Training, the exercise library): one line, "Logged in" among an exercise's facts.
+- Section 3: the lead's calls above.
+
+**Tests.**
+
+Vitest:
+- `own-exercises-sheet.spec.ts`: the select's three choices, their order and their words from the one function; a new exercise sends `logging`; editing keeps the exercise's way; "That is how it is already." with only the way unchanged; the locked line once `isLogged`; a 409 `own_exercise_logging_locked` said and the exercise read again.
+- `own-exercises.models.spec.ts`: the refusal's words.
+- `exercise-sheet.spec.ts`: the select in the house with the same three words, its help line, `logging` sent on create and update; no select and no `logging` in a coach's space.
+- `exercise-pool.models.spec.ts` and `pool-exercise.spec.ts`: "Logged in · Seconds" on Plank, "Logged in · Minutes" on cardio, no fact for reps.
+- `client-strength.models.spec.ts`: `mapPerformance` for a hold, a weighted hold and a walk; `summarize` ignores them.
+
+Playwright: `exercise-pool.e2e.ts` adds an exercise of one's own in minutes, reads the lock after a set, and reads Plank's "Logged in · Seconds"; `exercises.e2e.ts` shows the staff's select in the house and none in a coach's space.
+
+Live pass on a fresh demo in a throwaway database of the row's own (never `tbgym`, `tbgym_demo` or the owner's API and web), at 390 px, at 360 px with 200% text, in dark mode and by keyboard. A trainee on Pro (Sami) adds "Treadmill walk" in minutes from "Manage your exercises", logs a 25-minute walk and a 45-second plank, opens the sheet again and reads the lock; Plank's page says "Logged in · Seconds". TB Gym's staff, at 390 px and 1440 px, open Plank in the library and read "How a trainee logs it"; then open the trainee's client page, "How they have done", and read the walk and a hold. A coach of the Atlas demo opens an exercise in the library at 1440 px and sees no new select. Stills go to `artifacts/trainee-plan/CX36b2/`.
+
+### CX37a · Lift history, the server: a trainee's own lift over time
+
+**Fixes** the server's half of the coachless review's L33, "no lift over time; records cut at twelve unsaid" (`artifacts/coachless-review/shots/sami-week/165-exercise-page-bench.png`). L33's other parts were built or are kept: Progress no longer opens on empty body cards (CX42c), renaming and sharing from the logbook are left out here (CX42b's leftovers), and "Last time —" through a same-day sitting is TRN-029's rule. L38 was closed by CX14c (the plate on a direct load), CX42d (the weight line drawn, one change) and CX42c ("All entries"); CX37b's live pass reads it again and this row builds nothing for it. Server only: a read route and a count, no write. D10 holds: on Free no estimate leaves the server. Coaches' screens do not change: the coach's route keeps its reading, and the coach's records read gains a count no coach's screen reads.
+
+**Today.**
+
+- The coach reads a client's lift set by set: `GET /api/training/clients/{clientProfileId}/exercises/{exerciseId}/history`, a page of `NormalizePage(skip, take, 50)` (1 to 100, `Modules/Training/TrainingEndpoints.cs:454-473`, `:1398-1399`). `GetExerciseHistoryAsync` (`Application/TrainingApplicationService.Client.cs:807-868`) lists completed sets with reps or a weight of finished workouts, under the prescribed lift or the one done, newest first by the day each workout was done; each item (`ExerciseHistoryItem`, `Modules/Training/TrainingContracts.cs:2759-2779`) carries an estimate by the RTS chart or Epley (STR-016, `EstimateLoggedMax` at `:875-892`).
+- A trainee has nothing like it: the records list is the only lift-by-lift read (`GET /api/training/me/personal-records`, `TrainingEndpoints.cs:874-879`). `ReadPersonalRecordsAsync` (`Application/TrainingApplicationService.Client.cs:48-92`) reads every standing record and keeps the twelve exercises whose newest record is newest (`PersonalRecordExercises`, `:12-13`, cut in memory at `:58-64`), so a thirteenth lift falls off unsaid. A PR's estimate reaches a trainee only when `ShowsRecordEstimateAsync` allows it (`:102-105`): never on Free (D10).
+- The house's own reader is `HouseTraineeAsync` (`Application/TrainingApplicationService.OwnWorkouts.cs:390-401`): TB Gym's own space, open, and a current client, so Free, Pro, Max and a client the house invited. The library and the trainee's own exercises, removed ones included, are `HousePool.LibraryAndOwnOf` (`Application/HousePool.cs:33`).
+- CX42a to CX42d built Progress's lifts first and its starting line (`startingLineOnly`), the weight line and its states; they left "a lift's line and "and N more"" to CX37 (CX42c) and renaming and sharing "for CX37 or a later row" (CX42b).
+
+**Builds.**
+
+1. The route (the lead's call L373). `GET /api/training/me/exercises/{exerciseId:guid}/history?skip&take`, named `GetMyExerciseHistory`, in the client group: the coach's handler with `NormalizePage(skip, take, 50)` and one call, `GetMyExerciseHistoryAsync(exerciseId, skip, take)`, in a new `Application/TrainingApplicationService.LiftHistory.cs`. It answers `MyExerciseHistoryResult(IsAllowed, AccessReason, ExerciseId, ExerciseName, IsOwnExercise, Records, History)`, `History` an `ExerciseHistoryPage`.
+2. Who reads it (the lead's call L376).
+   - Signed out 401; staff 403 and a trainee who left 403 (the group's `TenantClient` policy, ADR 0027); outside TB Gym's own space, or no current client there, 404 (`HouseTraineeAsync`). A trainee who came back reads the new record alone (`CurrentFor`): the old record's sets are not in it, and its exercises of their own answer 404.
+   - An exercise that is neither the library's (in use or archived) nor one of the caller's own (removed included) 404; another trainee's own exercise 404.
+   - Training closed: 200, `isAllowed: false`, the reason, the name, and no records or sets.
+   - It writes nothing and logs nothing but ids.
+3. One query (the lead's call L374). The set query of `GetExerciseHistoryAsync` (`:820-831`) moves into one private method both reads call. The coach's read keeps the prescribed lift or the one done; the trainee's counts a set under the lift done (`ActualExerciseId`), as `CountedSets` does. Its order, its count and its paging stay as they are; since CX36a2 it lists a set holding a time.
+4. The estimate (the lead's call L375). The trainee's items carry, for a weighted set of at least one rep, `SetStrength.Of(load, reps)` (reps above 30 counted as 30) as `estimatedOneRepMax` with `estimateMethodKey: "SetStrength"`; none for a set with no weight or a timed set. Only for a reader `ShowsRecordEstimateAsync` allows (Pro, Max, a client the house invited); on Free both are null, asked once a read, only when a set holds an estimate. Volume stays as the coach's read writes it.
+5. The lift's records. `Records` holds the lift's standing records, every unit and kind (PR, Heaviest weight, Most reps), from `WorkoutRecordsReader.ReadStandingAsync` kept to this exercise, built as the records list builds its items (`ClientPersonalRecordView`, the estimate by the same gate), so the page and Progress say the same.
+6. The records list's count (the lead's call L377). `ClientPersonalRecordsResult` gains a last member, `int MoreExercises = 0`: how many exercises with a standing record the list leaves out. `GET /api/training/me/personal-records?all=true` keeps every exercise, in the list's order, with `moreExercises: 0`. The coach's read (`GET …/clients/{clientProfileId}/personal-records`) carries the count and takes no `all`; its screens read neither.
+
+**Small details.**
+
+- `ExerciseName` is the library's name or the trainee's own, as the records list names it; `IsOwnExercise` tells the page whether the lift has an exercise page (LIB-008: an exercise of one's own has none).
+- A workout of one's own and a program's workout count alike, as TRN-033 lets own workouts count in history and records; a discarded or removed workout never counts.
+- A corrected set reads with its new numbers at once (T9b); a removed workout's sets leave the history and the records together.
+- Kilograms and pounds are never converted: an item keeps its unit and the page draws one unit.
+- The route sits beside the coach's in `TrainingEndpoints.cs`; the OpenAPI client is regenerated (`npm run api:generate`); no screen reads it until CX37b.
+
+**Rules and docs.**
+
+- STR-028 (new): a trainee's own lift history. The route, its reader and refusals, the set counted under the lift done, the estimate by `SetStrength` v1 under D10's gate, the lift's records, the page of 1 to 100 sets; it writes nothing.
+- TRN-019: the list's `moreExercises` and the person's own `all`.
+- STR-016: one sentence, the coach's read keeps its reading; the trainee's is STR-028.
+- Section 3: the lead's calls above.
+
+**Tests.**
+
+Integration, a new `CX37LiftHistoryTests` (the house, Jana on Free with five bench press workouts of their own, a trainee on Pro, one on Max, a client the house invited):
+- Jana reads bench press: its sets newest first, the page's total and paging, `take` held to 100; no estimate on any item or record; the PR and Heaviest weight lines as the records list gives them;
+- Pro, Max and the invited client read `SetStrength` estimates (65 kg × 6 is 78.000; a set of 35 reps counts 30; a single is its load), none on a set with no weight or a hold;
+- a program's workout with an approved swap: the swapped set is in the lift done, not in the one prescribed; the coach's read of the same client still lists it under both, with RTS chart and Epley estimates;
+- an exercise of one's own read by its owner; an archived library exercise with sets read; an exercise never logged answers an empty page and no records;
+- refusals: anonymous 401; the house's staff 403; a coach's client in a coaching space 404; a member of another space sending the house's `X-Tenant-Id` refused; another trainee's exercise of their own 404; an exercise of another space 404; a trainee who left 403, and once back, the old record's sets left out and its exercise of their own 404; Training closed 200 with `isAllowed: false` and nothing else;
+- the records list: thirteen lifts give twelve and `moreExercises: 1`; `all=true` gives thirteen and 0; the coach's read gives twelve and 1.
+
+Extended: `T12aStrengthRecordTests` (the twelve kept with the count); `A3TrainingRecordTests` (the coach's history unchanged after the query moved); `CX42StartingLineReadTests` (`startingLineOnly` unchanged with `all`). The architecture tests stay as they are.
+
+### CX37b · Lift history, on screen: a lift's page
+
+**Fixes** on screen the coachless review's L33, "no lift over time; records cut at twelve unsaid" (`artifacts/coachless-review/shots/sami-week/165-exercise-page-bench.png`, `127-progress-scroll-s2.png`), on CX37a's read. A trainee of TB Gym opens a lift from Progress and sees its records, its line drawn and every workout that holds it. D10 holds on screen: on Free the page shows weights, reps, PR, Heaviest weight and Most reps, never an estimate, since the server sends none. Coaches' screens do not change: the coach's "How they have done" sheet stays as it is, and Progress's lifts become links only in the person's own Progress in TB Gym's own space (`house()`), never in a coach's read or a coach's client's own Progress. L38's four parts were built by CX14c, CX42c and CX42d; this row's live pass reads them again.
+
+**Today.**
+
+- Progress in TB Gym's own space opens on the lifts (CX42c): "Your lifts", or "Your starting line" while one workout lies behind them (`features/progress/progress-dashboard.html:36-96`), drawn by the shared `#recordList` (`:675-700`), which a coach's read and a coach's client's own Progress use too. A lift's name is text. The list holds twelve lifts (`recordListExercises`, `features/training/record-marks.ts:196-227`, keyed by the exercise's id); a thirteenth is not said. `house` is the person's own Progress in TB Gym's own space (`progress-dashboard.ts:147-149`).
+- The starting line's rows (`recordsStartingLines`, `features/training/starting-lines.models.ts:100-118`) are keyed by the exercise and unit, with no id of their own.
+- The coach's sheet draws a lift's sets with `app-sparkline` (`ui/sparkline.ts`: ordered values, a required spoken summary, 120 by 48, right to left and forced colours handled) and `summarize` (`features/clients/client-strength.models.ts:439-459`), one point a set, one unit or none (`features/clients/exercise-history-sheet.ts:60-90`).
+- The exercise's page (`features/training/pool-exercise.html`, `pool-exercise.ts:141-185`) shows the demo, "Start a workout" or "Add to your workout", the facts and "How to do it"; nothing of the person's own sets.
+- Progress lives at `/progress/dashboard`; the Progress tab lights every page under `/progress` (`shell/client-navigation.ts:77-84`).
+
+**Builds.**
+
+1. The page (the lead's calls L379 and L384). `/progress/lifts/:exerciseId` in `app.routes.ts`, lazy, behind `authGuard` and `clientGuard`, titled "Lift | TB Gym": `LiftHistoryPage` (`features/progress/lift-history.*`). A back link, "Progress" to `/progress/dashboard`, or "Exercise" to `/training/pool/{exerciseId}` when opened with `?from=exercise`. It reads `GET /api/training/me/exercises/{exerciseId}/history?take=100` (CX37a). The heading is the lift's name; a lift of the library adds "About this exercise", its exercise's page.
+   - States: loading (the kit's skeleton); failed ("Your lift couldn’t be loaded." and "Try again"); not here (404: "This lift isn’t in your history here." with "Open Progress"); Training closed (Progress's words for the reason); none ("You haven’t logged {exercise} yet." with "Open Training").
+2. The lift's records. The records CX37a sends, drawn as Progress draws a lift (`recordListExercises`): "PR", "Heaviest weight", "Most reps", each with its figures and day, and "about {n} kg estimated max" under a PR only where it was sent.
+3. The line (the lead's call L380). `liftLine` in `lift-history.models.ts` groups the loaded sets by workout and gives one value a workout, oldest first, in the unit of the newest set: the highest `estimatedOneRepMax` when the read holds estimates, else the heaviest weight; the most reps with no weight; the longest hold; the minutes added up. `app-sparkline` draws it at the page's width once two workouts hold a value. Above it, what it measures: "Estimated max", "Heaviest weight", "Most reps", "Longest hold" or "Minutes"; under it, "Your last {n} workouts · {first day} to {last day}". Its spoken summary: "Heaviest weight in your last 8 workouts, from 60 kg to 65 kg." (the measure's words in each case).
+   - One workout behind the page: no line; its heading reads "Your starting line" and "Next time, these are the numbers to beat.", CX42c's words.
+4. The list (the lead's call L381). One row a workout, newest first: its day (house day words, as the records list writes them) and its sets in the player's words (`setFigures`: "60 kg × 5", "8 reps", "45 s · 10 kg", "25 min"), each row a link to `/training/workouts/{workoutExecutionId}`. "Show more" reads the next 100 sets while the page's total says more are left; a workout cut by a page joins its row, and the line takes the new workouts.
+5. Progress (the lead's call L382). In `house()` alone, each lift's name in the records list and in the starting line is a link to its page (`starting-lines.models.ts` carries the exercise's id). Under the records list, while `moreExercises` is above 0, "Show all {n} lifts" reads `GET /api/training/me/personal-records?all=true` once and draws every lift; the button then goes. A coach's read and a coach's client's own Progress keep the names as text and show no button.
+6. The exercise's page (the lead's call L383). After "How to do it", "Your history", only when the read (`take=20`) holds a set: "Last time · {day}", that workout's sets in the player's words, and "See your history" to `/progress/lifts/{exerciseId}?from=exercise`. A failed or refused read leaves the section away and the page as it is.
+
+**Small details.**
+
+- The page's estimate words are `estimateWords` (`record-marks.ts`), "about 78 kg estimated max", in whole units, as Progress writes them.
+- The line draws only its unit's sets; with a lift lifted in kilograms and in pounds, the list keeps both and nothing is converted.
+- A walk's minutes and a hold's seconds draw as the server sends them (CX36a2), with no estimate.
+- The new page's stylesheet is its own; Progress's link styles go in `progress-house.scss` (2,620 B), the exercise page's in `pool-exercise.scss` (3,425 B). The page is lazy, so the first download does not move.
+- At 360 px with 200% text a row's sets wrap under its day; the line keeps 48 px high at full width; in dark mode the line takes the kit's colours, as the coach's sheet does.
+- The page's reads go through the tenant scope as Progress's do; a space switch drops them.
+
+**Rules and docs.**
+
+- STR-028: one sentence, the page that shows it, with what the line draws.
+- TRN-019: one sentence, "Show all {n} lifts" in TB Gym's own space.
+- `docs/UI-REDESIGN-PLAN.md` §5 M5 (Progress): two lines, a lift's page and its door.
+- Section 3: the lead's calls above.
+
+**Tests.**
+
+Vitest:
+- `lift-history.models.spec.ts`: rows a workout, newest first, with their sets' words; a workout cut by a page joined; the line by measure (estimates sent, none sent, reps alone, seconds, minutes added), one unit, two workouts at least, oldest first; the spoken summary for each measure.
+- `lift-history.spec.ts`: every state; Free's page with PR and Heaviest weight and no estimate words; Pro's "about … estimated max"; "Show more" and its request; each row's link; both back links; the starting line's words with one workout.
+- `progress-dashboard.spec.ts`: the names as links in TB Gym's own space, as text in a coach's read and a coach's client's own Progress; "Show all {n} lifts" and its `all=true` read; the starting line's names as links.
+- `starting-lines.models.spec.ts`: the exercise's id carried.
+- `pool-exercise.spec.ts`: "Your history" with last time and the link when a set is read; nothing when none, refused or failed.
+- `app.routes.spec.ts`: the lazy route and its guards; `client-tabs.spec.ts`: Progress lit on `/progress/lifts/…`.
+
+Playwright: `workout-progress.e2e.ts` opens a lift from Progress, reads its line and rows, opens a workout and comes back; `exercise-pool.e2e.ts` follows "See your history" and its "Exercise" back link.
+
+Live pass on a fresh demo in a throwaway database of the row's own (never `tbgym`, `tbgym_demo` or the owner's API and web), at 390 px, at 360 px with 200% text, in dark mode and by keyboard:
+- Jana (Free, five workouts of bench press): Progress, Bench Press, the heaviest weight's line from 62.5 to 65 kg, no estimate anywhere; Bench Press's exercise page, "Your history", "See your history";
+- Sami (Pro) and Mira (Max), on a lift of theirs logged in two workouts or more: the same with "about … estimated max" and the estimate's line;
+- Sami logs two workouts through the API holding thirteen lifts (the library's nine logged in reps, Plank being a hold since CX36a1 that sets no record, and four of their own); Progress says "Show all 13 lifts" and shows them; an exercise of one's own opens from the list;
+- a coach of the Atlas demo reads a client's records at 390 px and 1440 px: names as text, no button;
+- L38 read again: on Jana's Progress the weight line is drawn with one change and "All weigh-ins"; Training loaded fresh keeps today's plate.
+
+Stills go to `artifacts/trainee-plan/CX37b/`.
+
+### CX34a · Sets in chalk, the server: a key on the set routes, a replay at any version
+
+**Fixes** the coachless review's L42 and B15 in part, on the server: with no signal, a ✓ or an added set cannot be sent again safely, since a second send writes twice or is refused as a change made elsewhere. It builds Q13 (a)'s server half (the owner, 13 December 2026): writes resent under idempotency keys against the workout's version. Server only, before CX34b1, CX34b2 and CX34b3: no screen changes, and a write with no key is served exactly as today. **The set's write serves every coaching space**: a coach's client's ✓ in their coach's space, a trainee's in the house and a Max trainee's on their coach's program all go through it, so each may carry a key; nothing else changes for them. Add set and Remove set are routes of a workout of one's own (TRN-033, the house alone). Coaches' own routes and screens do not change.
+
+**Today.**
+
+- The set's write. `PUT /api/training/me/workouts/{workoutExecutionId}/sets/{setPerformanceId}` (`RecordMyTrainingSet`, `Modules/Training/TrainingEndpoints.cs:949-968`) sits in the client group (`/api/training/me`, `AuthorizationPolicies.TenantClient`, `:581-584`), so a coach's client, a trainee of the house and a Max trainee all log through it. Its body is `RecordSetActualRequest(Repetitions, Load, LoadUnit, Rpe, Rir, IsCompleted, ClientNote, Version)` (`Modules/Training/TrainingContracts.cs:2489-2497`, with CX36's members since) and its answer `WorkoutSetSaveView` (`:2472-2487`: the set as saved, the workout's new version, the record facts).
+- `RecordSetActualAsync` (`Application/TrainingApplicationService.Client.cs:424-478`) loads the workout and asks `ClientExecutionCheckAsync` (`:943-979`: 404 for a workout not the caller's or removed, 403 while Training is closed, 409 `program_plan_closed` for a house program's workout whose plan stopped, TRN-040). It takes the request's version as the row's expected one, writes and saves. A moved version answers 409 `concurrency_conflict` ("Training data was changed by another request.", `Application/TrainingApplicationService.cs:795-796`); a finished workout answers 409 `workout_immutable`.
+- So a ✓ sent twice either writes the same values twice or, once the first landed and moved the version, is refused as a change made elsewhere. The phone cannot tell those apart without reading the workout again, which CX05a's player does after a time-out (TRN-017), and it never resends by itself.
+- Add set and Remove set. `POST /api/training/me/workouts/{workoutExecutionId}/exercises/{exercisePerformanceId}/sets` (`AddMyOwnWorkoutSet`, `TrainingEndpoints.cs:1066-1086`) and `DELETE /api/training/me/workouts/{workoutExecutionId}/sets/{setPerformanceId}` (`RemoveMyOwnWorkoutSet`, `:1088-1108`, with a body) take `OwnWorkoutChangeRequest(Version)` (`TrainingContracts.cs:2606`, shared with remove exercise, discard and remove) and answer the whole `OwnWorkoutView` (`:2635-2646`). Both refuse through `OwnWorkoutRefusalAsync` (`Application/TrainingApplicationService.OwnWorkouts.cs:408-426`: the client's checks, then 409 `own_workout_only` for a program's workout, then `workout_immutable`) and write through `ChangeOwnWorkoutAsync` (`:639-687`), which reads any unique violation as a changed workout.
+- TB Gym makes the added set, empty (`WorkoutExecution.AddOwnSet`, `Modules/Training/WorkoutExecution.cs:289-295`), and the answer does not say which set it is: the player guesses from the count (`features/training/today-training.ts:1076-1088`) and never sends an add twice (`:1270`, "adding is not idempotent"). An add sent twice adds two sets. Remove set takes an exercise's last set only (409 `own_workout_not_last_set`) and deletes its row (`WorkoutExecution.cs:314-322`); 20 sets an exercise is the limit (409 `own_workout_limit`).
+- The workout's version is PostgreSQL's `xmin` (`Persistence/GymDbContext.cs:1121`), moved through `MutationSequence` by every change to the workout or its sets (`WorkoutExecution.cs:484-491`). A `SELECT … FOR UPDATE` of the workout's row moves no version; the note route already takes one (`AddWorkoutNoteAsync`, `Client.cs:626` on).
+- Keys the app already spends. CX17a's calorie log (`Application/NutritionApplicationService.FoodLog.cs:363-424`) runs one transaction under the execution strategy, takes the trainee's lock and reads the key under it; the same command answers its first result as the day now reads, and another command, or another trainee's use of the key, 409 with nothing of theirs shown. Its spent keys sit in `nutrition."FoodLogCommands"` (`Persistence/GymDbContext.Nutrition.cs:321-338`) with a SHA-256 fingerprint of the normalized command (`FoodLogRule.Fingerprint`, `Modules/Nutrition/FoodLog.cs:505-538`) and an append-only trigger (`TR_FoodLogCommands_AppendOnly`, `Persistence/Migrations/20261206001622_FoodLog.cs:218-220`). Start's key (`Application/TrainingApplicationService.HousePrograms.cs:405-463`) answers an empty key 400 under `idempotencyKey` ("A non-empty idempotency key is required.") and a key spent on another start 409 `idempotency_conflict`. CX20a4's max keeps its key on its own row and answers a retry before 403 and 409.
+- The three routes keep `RateLimitPolicies.RoutineWrite` (300 writes a window a person, `TB.Gym.Infrastructure/DependencyInjection.cs:427-435`), pinned by `A10bApiSurfaceTests`.
+
+**Builds.**
+
+1. Bodies. `RecordSetActualRequest` gains a last optional member, `Guid? IdempotencyKey = null`, after CX36's members, so every construction stands. Add set and Remove set take a new `OwnWorkoutSetRequest(uint Version, Guid? IdempotencyKey = null)` in place of `OwnWorkoutChangeRequest`, which stays for remove exercise, discard and remove. A body of `{ "version": n }` still binds, so the web works as it is until CX34b1. With no key, each route is served exactly as today. An all-zero key answers 400 under `idempotencyKey`, "A non-empty idempotency key is required.", before anything is read.
+2. The spent key. A new `WorkoutSetCommand` in `Modules/Training/WorkoutSetCommand.cs`, written once and never changed: `Id`, `TenantId`, `IdempotencyKey`, `Kind` (`WorkoutSetCommandKind`: `Record = 1`, `AddSet = 2`, `RemoveSet = 3`, stored as text as `FoodLogCommand.Kind` is), `ClientProfileId`, `WorkoutExecutionId`, `SetPerformanceId` (the set written, added or removed), `Fingerprint` and `RecordedAtUtc`. Migration `WorkoutSetCommands` makes `training."WorkoutSetCommands"`:
+   - the tenant's query filter and write-scope guard (`ConfigureTenantEntity`);
+   - a unique index on `(TenantId, IdempotencyKey)`, `DatabaseConstraintNames.OneWorkoutSetCommandPerKey` (`UX_WorkoutSetCommands_OneCommandPerKey`), and `CK_WorkoutSetCommands_Key` (the key is not all zeros);
+   - composite foreign keys on `(TenantId, ClientProfileId)` to `clients."ClientProfiles"` and on `(TenantId, WorkoutExecutionId)` to `training."WorkoutExecutions"`, both restrict: a discarded or removed workout keeps its row (`OwnWorkouts.cs:433` on), and no path deletes one;
+   - `SetPerformanceId` a plain id with no foreign key, since a removed set's row is deleted, as a workout keeps its routine's id (`Persistence/GymDbContext.Training.cs:457-459`);
+   - `TR_WorkoutSetCommands_AppendOnly`, `platform.reject_append_only_mutation()` before update and delete, as `TR_FoodLogCommands_AppendOnly`.
+3. The fingerprint, `WorkoutSetCommandRule.Fingerprint` beside it: a pure function giving the lowercase hex SHA-256 of one canonical line, as `FoodLogRule.Fingerprint` does. The line holds the kind, the tenant, the client profile, the workout and the command's target (the set for a write and a removal, the exercise performance for an add). For a write it holds every member of `RecordSetActualRequest` but `Version` and `IdempotencyKey`, each as the set stores it (the lead's call L389):
+   - the reps; the load in invariant form with trailing zeros dropped (`80`, `80.0` and `80.00` are one command); the unit;
+   - the effort as its canonical RPE (`CanonicalRpe`, `Client.cs:444`: RIR 2 and RPE 8 are one command);
+   - `IsCompleted`; the note as `TrainingText.Optional` keeps it (trimmed, empty as none, `WorkoutExecution.cs:943`), in base64, so no character in it can pass for a separator;
+   - CX36's members the same way (a number in invariant form, a unit by its name, none as `-`).
+   The version is never in it: a resend on a newer version is the same command, which is what lets the phone read the workout again and send once more.
+4. The keyed path, one method for the three routes in a new `Application/TrainingApplicationService.SetKeys.cs`, in this order:
+   - the workout's 404s, as today (missing, removed, not the caller's; for Add set and Remove set, those of `LoadOwnExecutionAsync`);
+   - one transaction under the execution strategy, as `WriteFoodLogAsync` runs one: a row lock on the workout (`SELECT 1 FROM training."WorkoutExecutions" WHERE … FOR UPDATE /* workout-set-key */`), which moves no version, then the key read under it;
+   - a key spent with the same fingerprint: the replay (item 5), answered before Training's 403, TRN-040's 409, `own_workout_only`, `workout_immutable` and the version check (the lead's call L388);
+   - a key spent with another fingerprint (another set, value, kind or workout, or another person's): 409 `idempotency_conflict`, "This idempotency key was already used for another set.", with nothing of the other command in it;
+   - a key not spent: the route's own checks and write exactly as today, with its `WorkoutSetCommand` added in the same transaction. Any refusal (400, 403, 409) rolls back and stores nothing, so the same key is judged afresh when it comes again;
+   - the unique index refusing the insert (another workout's write under the same key, which the row lock does not hold back): the key is read again and answered as spent. The key's index is told apart by its name before `ChangeOwnWorkoutAsync` reads a unique violation as a changed workout.
+5. A replay writes nothing, moves no version and answers 200 with the first command's result as the workout reads now (the lead's call L387):
+   - a write: `WorkoutSetSaveView` of that set as it stands, with the workout's version now and the record facts as a fresh answer would read them (`SavedSetRecordAsync`, `Client.cs:1165`; the estimate hidden on Free, D10). A set no longer in the workout (removed since, from another tab) answers 409 `concurrency_conflict`, so the phone reads the workout again;
+   - an add: `OwnWorkoutView` as it reads now, with `AddedSetPerformanceId` the set that command added, even once it was removed;
+   - a removal: `OwnWorkoutView` as it reads now.
+   A replay on a finished workout answers 200, and a new write there 409 `workout_immutable` as today. On a finish-only workout (TRN-040) a replay answers 200, and a new set 409 `program_plan_closed`.
+6. `OwnWorkoutView` gains a last optional member, `Guid? AddedSetPerformanceId = null`: set on an add's answer and on its replay, null on every other answer and read (the lead's call L390).
+
+**Small details.**
+
+- A write with no key takes no row lock and stores nothing: every path the web uses today is unchanged, and CX34b1 starts sending keys.
+- Nothing else takes a key (the lead's call L385). Starting a program's session is already answered by the workout it made (`POST /api/training/me/sessions/{sessionId}/start`).
+- A coach's own routes, a coach's reads of a client's workout and the past workout's page do not change; `AddedSetPerformanceId` is null on the past workout's read (`Application/TrainingApplicationService.PastWorkouts.cs:13`).
+- The demo's one add (`Initialization/DemoWorkspaceGenerator.HouseTrainees.cs:604`) builds the new body, with no key.
+- A write and its key commit together or not at all: a key is never spent on a write that did not happen.
+- Neither a key, nor a fingerprint, nor a set's values goes into a log line or an exception's message. No audit row: the table is plumbing, read by these routes alone, never by a screen or a coach.
+- The routes keep their rate limit; the phone sends a backlog one write at a time (CX34b1).
+- The OpenAPI document changes: CX34b1 regenerates the web client.
+
+**Rules and docs.**
+
+- TRN-058 (new): the key on the set routes. Which routes take one, and that a coach's client's ✓ may carry it; the fingerprint and what it leaves out (the version); the order (an empty key 400, the 404s, the row lock, a replay before 403 and 409, another command 409 `idempotency_conflict`, the write and its key in one transaction, a refusal storing nothing); a replay's answer as the workout reads now; `AddedSetPerformanceId`; spent keys kept for good.
+- TRN-017: one sentence, a ✓ may carry a key (TRN-058); what the phone does with it is CX34b1's. TRN-033: Add set and Remove set take an optional key, and Add set names the set it added. TRN-040: a replay of a set written before the plan stopped answers 200; a new set is refused as before.
+- ADR 0050 (new), "Unsent sets on the phone", written whole by this row. Context: the coachless review's L42 and B15, no service worker, the phone rule, the set's write shared by every coaching space. Decision: keys on three routes and a replay at any version, as the workout reads now; the phone keeps unsent set writes under the phone rule until TB Gym answers them, sends them again by itself and drops them at sign-out (CX34b1 to CX34b3); still no service worker, so the app does not open with no signal; nothing else is queued. Consequences: a coach's client's player changes too; a few sets may wait on a shared phone until sign-out; spent keys are kept for good.
+- ARCHITECTURE.md, beside CX20a4's key line (from line 563): the set routes' spent keys (`training."WorkoutSetCommands"`, `UX_WorkoutSetCommands_OneCommandPerKey`, append-only) and the row lock tagged `workout-set-key`.
+
+**Tests.**
+
+Domain, a new `CX34SetKeyDomainTests`, the fingerprint's reference cases:
+- one write's canonical line and hash pinned as fixed text;
+- `80`, `80.0` and `80.00` one command; RIR 2 and RPE 8 one; a note " good " and "good" one; an empty note and none one;
+- another rep count, unit, set, workout, kind, tenant or client profile: another command each;
+- each of CX36's members changes it; none of them given is one command with them absent;
+- the rule takes no version, so none can change it.
+
+Integration, a new `CX34SetKeyTests`:
+- a trainee of the house, in a workout of one's own and in a house program's: a keyed write answers 200; the same key and body again answers 200 with the same set and the current version, and nothing is written (row counts and the workout's version unchanged); sent on the old version after the first moved it, still 200; the same key with another rep count, or for another set, 409 `idempotency_conflict`; an all-zero key 400 under `idempotencyKey`; with no key, as today (a second send on the old version 409 `concurrency_conflict`);
+- RIR 2 and then RPE 8 under one key: one write, the second a replay;
+- another trainee sending the same key to their own workout: 409 with the code and the sentence alone, nothing of the first set; signed out: 401; staff calling the route: 403;
+- a coach's client in a coach's space: a keyed write and its replay 200; another client of that coach sending the key: 409; the same key used in the house is another key (one key per space);
+- a trainee Max coaches, on their coach's program: a keyed write and its replay 200;
+- a member of another space sending the house's `X-Tenant-Id`: refused; a workout of another space: 404; a released client refused at the workspace (ADR 0027), a replay too;
+- Training closed: a replay of an earlier write 200; a new keyed write 403, and no key stored;
+- finish-only (TRN-040): a write keyed before the plan stopped replays 200 after it; a new keyed write 409 `program_plan_closed` with no key stored, and the same key, once the plan resumes, writes 200;
+- a finished workout: a replay 200, a new keyed write 409 `workout_immutable`; a workout removed (T9b) or discarded: 404;
+- Add set keyed: 200 with `addedSetPerformanceId` the new set; its replay 200 with the same id and no second set; after that set is removed, the replay 200, still naming it; on a program's workout 409 `own_workout_only`; at 20 sets 409 `own_workout_limit`, and no key stored;
+- Remove set keyed: 200; its replay 200, and the new last set stays;
+- concurrency: two keyed writes at once with one key and one body leave one write (the workout's version moved once), both answering 200 with the same set, the second waiting on the row lock (`N9b1FAwaitLockWaitAsync("workout-set-key", …)`); with one key and two bodies, one 200 and one 409 `idempotency_conflict`; two adds at once under one key add one set; one key sent at once to two workouts of the same trainee, one 200 and one 409 (`RequiredInsertBarrier.Arm("training.\"WorkoutSetCommands\"", 2)`); two keys at once on one workout from the same version, one 200 and the other 409 `concurrency_conflict`, its key not stored.
+
+A new `CX34SetKeyDatabaseTests`: an update and a delete of a spent key refused by the trigger; one key per space (the same key in two spaces allowed); an all-zero key refused; a foreign key to another space's workout refused; the migration reverts.
+
+Extended: `N9b2OwnWorkoutTests` (add and remove with `{ version }` alone, as before); `Phase3TrainingWorkflowTests` (an unkeyed ✓, as before); `A10bApiSurfaceTests` (the three routes keep their rate limit). The architecture tests stay as they are: the record and its rule are Training's own.
+
+### CX34b1 · Sets in chalk, the player: a ✓ waits for a signal and is sent by itself
+
+**Fixes** the coachless review's L42 (with no signal nothing can be recorded and nothing is resent when the signal returns; the set still says "Couldn't save this set…" and "retry" names no button) and the first half of B15 (a set ticked offline, the signal back: unchanged after 8 seconds), for the ✓. It builds Q13 (a)'s phone half for a set's write (the owner, 13 December 2026): kept in the page and in the browser's storage until TB Gym has it, sent again under its key against the workout's version, wiped at sign-out. Web only, after CX34a. **The player is shared**: a coach's client's ✓ waits and is sent the same way in their coach's space, and so does a Max trainee's; coaches' own screens do not change. Add set and Remove set with no signal are CX34b3's; sending from other pages after a reload, and the sign-out question off the player, are CX34b2's.
+
+**Today.**
+
+- The ✓ (`saveSet`, `features/training/today-training.ts:1425-1620`) checks the unit and the effort, takes the typed numbers, starts the tap's 8 seconds (`PlayerDeadline`, CX05a) and chains the write behind the workout's earlier ones (`workoutSaveQueues`, `:328`, `:1460-1462`). After a wait that ran out it reads the day first and treats a set the read shows logged as saved (`:1474-1482`). It sends on the day's current version (`:1484-1512`); on a 409 it reads the day again and sends once more unless the workout was finished (`:1515-1532`). An answer sets the set, the day's version, its record, the moment, "Set saved." or the record's toast, and the buzz (`:1536-1562`).
+- On a refusal (`:1563-1601`) a 403 reads access again, and `program_plan_closed` turns the workout finish-only (`markFinishOnly`, `:1674`; TRN-040, CX20b3). The words come from `saveFailure` (`:1699-1721`): "This workout was finished on another phone or tab, so this set wasn't saved."; "This workout changed on another phone or tab, so this set wasn't saved. Your entries are still on this page. Log the set again."; "Couldn't save this set: the app couldn't connect. Your entries are still on this page. Tap the tick to try again once you have a signal."; and "Couldn't save this set. Your entries are still on this page. Retry.".
+- A time-out says `playerTimeoutWords.set` (`features/training/player-limit.ts:119-122`: "TB Gym didn't answer in time, so this set may not be saved. Your entries are still on this page. Tap the tick to try again."), sets `readFirst` and `timedOutSetIds`, and a ✓ queued behind it gives up with it (`today-training.ts:1467-1471`). Nothing is ever sent again by itself; the next read settles a timed-out set (`settleTimedOutSets`, `:1627-1667`, with `loggedAsTicked`, `player-limit.ts:146`).
+- Finish (`requestFinish`, `today-training.ts:2272-2331`) reads the day first after a time-out (`:2276-2284`); then `finishWaits` (`:3258-3279`) refuses with "A set is still saving. Finish once it has saved." or names a set holding numbers not logged.
+- Leaving (`canLeave`, `:2552-2556`): × or Back keeps typed numbers in `WorkoutMemory` (`features/training/workout-memory.ts:34-60`), in memory only, ended by a reload; its `unsettledSetIds` (`:22-23`) marks a ✓ still out when the person left. A sign-out, a space switch or an ended session with the player on screen asks "Leave without saving?" (`confirmLosingWork`, `today-training.ts:2563-2585`); a reload gets the browser's question (`onBeforeUnload`, `:2588-2594`).
+- The phone rule. `KeptOnThisPhone` (`core/auth/kept-on-this-phone.ts:14-24`) keeps `tb.me:<account id>:<name>` in local storage while the browser holds the mark of a trainee's kept sign-in, and in session storage otherwise; `keep` (`:45-53`) swallows a browser's refusal; `wipe` (`:119-123`) removes every such name. `AuthStore` wipes at sign-out (`core/auth/auth.store.ts:144`), at an ended session (`:166-178`) and when a session check answers nobody (`:247-252`); Sign out everywhere (`features/account/account-security.ts:188`) and closing the account (`features/account/close-account.ts:137`) wipe too. An unticked sign-in lasts the browser session (CLI-019).
+- `newIdempotencyKey` (`core/security/idempotency-key.ts:7-17`) makes a key on a plain http address too. `OwnWorkoutApi.get` (`features/training/own-workout-api.ts:111-115`) reads any workout of the caller's, a running one too: a program's with `executionVersion`, one's own with `version`.
+- No service worker (UI plan line 1920): a reload with no signal shows the browser's own page. Storage helps a page reloaded, or a tab the phone closed, once a signal is back.
+- Since CX34a the set's write takes an optional key, and a replay answers 200 as the workout reads now, at any version.
+
+**Builds.**
+
+1. The web client, regenerated against CX34a's API (`npm run api:generate`): `RecordSetActualRequest.idempotencyKey`, `OwnWorkoutSetRequest`, `OwnWorkoutView.addedSetPerformanceId`. Nothing else in the first download changes but item 2's one return value.
+2. `SetsWaiting`, a root service in a new `features/training/sets-waiting.ts`, importing from `core/` and `own-workout-api.ts` alone, so the player, Today and the client's bar can share one small lazy file (CX34b2):
+   - a waiting write holds its space, workout, session and set; the body the ✓ built (`toRecordSetRequest` less `version`, so CX36's members ride along as they are); a key from `newIdempotencyKey`; the version the player held; when it was queued; and whether it was ever sent;
+   - writes keep their order within a workout. A ✓ on a set whose write was never sent replaces it, with a fresh key; one already sent stays, and the new write follows it;
+   - held in a signal and kept, on every change, through `KeptOnThisPhone` under `sets-waiting`, as one JSON object `{ "v": 1, "writes": [...] }` for the signed-in account. It is read back once, the first time the service serves that account, so a reload or a tab the phone closed finds the writes again; an object it cannot read, or of another `v`, is dropped whole;
+   - it follows the phone rule, widened for its one name (the lead's call L392): local storage while the browser holds the mark or the queue's own mark `tb.kept-sets`, which `AuthStore.login` sets through `KeptOnThisPhone.signedIn` for any sign-in with "Keep me signed in" ticked and removes for any other, session storage otherwise; no other name moves, and the greeting at `/` still reads the trainee's mark alone. Its stored copy goes with every wipe, and its memory empties at a sign-out, a new session or another account's sign-in. It follows the signed-in account, not `TenantAsyncScope`, which resets at a space switch: a switch keeps the writes, a space's writes are sent only while that space is chosen (the tenant interceptor sends the chosen space's id), and the player shows only the chosen space's (the lead's call L393);
+   - `KeptOnThisPhone.keep` answers whether the browser took the value (its other callers ignore it), so the service knows when the phone refuses storage.
+3. The sender: one write at a time per workout, in the order queued, oldest workout first (the lead's call L391: every ✓ goes through it, signal or none).
+   - It runs at a ✓, when the browser comes back online (`online`), when the page comes back into view, every 15 seconds while the page is in view and something of the chosen space waits, and when the player reads its workout. The timer does not run while the browser says it is offline.
+   - Before a run's first write it refreshes the security token (`CsrfService.refresh`).
+   - Each write goes on the newest version the service knows for its workout: the last answer's, else its own. A write sent before with no answer, or read back from storage, goes after one read of its workout (`OwnWorkoutApi.get`), which gives the version TB Gym holds and says whether the workout still runs; that read is handed to the player.
+   - Each request has the player's 8 seconds (`PLAYER_WAIT_MS`, `player-limit.ts:12`).
+4. Its answers:
+   - 200, a first write or a replay: the write goes, and its answer is handed to the player (item 5);
+   - 409 `concurrency_conflict` (another phone or tab wrote to the workout): one read of the workout, then the same write again under its key; after two in a row, that workout waits for the next run (the lead's call L397);
+   - no connection, the 8 seconds, a 5xx or a 429 (which waits at least as long as its `Retry-After` says): the write stays, marked sent, for the next run, and nothing is said but its waiting line;
+   - for good, dropping every waiting write of that workout: 409 `workout_immutable`, or a read showing the workout finished; 409 `program_plan_closed` (the player turns the workout finish-only, TRN-040); 403 (Training closed, or the space left and refused at the workspace, ADR 0027); 404 (the workout removed or gone);
+   - for good, dropping that set's waiting writes alone: 400 (a number TB Gym refuses) and 409 `idempotency_conflict`;
+   - 401: they stay. The session's end is `session-expiry`'s, and the phone rule's wipe then takes them (Q8 (a)).
+5. The player's ✓ goes through it. `saveSet` keeps its checks and queues the write in place of sending it:
+   - "Saving…" still shows from the first second, and the ✓'s 8 seconds still count from the tap. Answered in time, the player does what it does today: the set and the day from the answer (`applyWorkoutSetSaveToDay`), its record, the moment, "Set saved." or the record's toast, the buzz;
+   - not answered in time, or with no signal: the set is drawn logged in the muted colour with its queued numbers, and its own line, where "Saving…" shows, says "Waiting for a signal. It's sent by itself."; focus stays on the ✓, and the next set can be logged at once;
+   - a ✓ never gives up behind another, and "Tap the tick to try again." is no longer said for a set: `timedOutSetIds`, `settleTimedOutSets`, `loggedAsTicked` and `playerTimeoutWords.set` go, and `saveFailure`'s words for a set give way to item 6's. `readFirst` stays for the writes the queue does not carry (a swap, a change to a workout of one's own, the note, Finish). `WorkoutMemory`'s `unsettledSetIds` goes: a ✓ out when the person left is the queue's;
+   - a late answer is applied when it comes, if the player shows that workout: the set loses its line and shows its record mark, and one polite line says "Set saved." or "{n} sets saved." for those saved in one run, with no moment and no buzz (the lead's call L395).
+6. The player while sets wait (the words, the lead's call L396):
+   - a line under the workout's heading, held while anything of it waits: "1 set is waiting for a signal. It's sent by itself." or "{n} sets are waiting for a signal. They're sent by themselves.", read once, not at every change;
+   - Finish runs the sender for that workout and waits for it within its 8 seconds; with sets still waiting it finishes nothing and says "A set is still waiting for a signal. Finish once it's saved." or "{n} sets are still waiting for a signal. Finish once they're saved." (the lead's call L394). A swap waits the same way, since it moves the workout's version too; still waiting, it says "Sets are still waiting for a signal. Try again once they're saved." and sends nothing. The note does not wait: its route moves no version;
+   - a refusal for good says why once, on the page's line, and the waiting lines go: "This workout was finished on another phone or tab, so {n} sets waiting here weren't saved."; after `program_plan_closed`, CX20b3's finish-only words, then "{n} sets waiting here weren't saved."; after a 403, "You can't log training in this space now, so {n} sets waiting here weren't saved."; after a 404, "This workout was removed, so {n} sets waiting here weren't saved."; after a 400 or a key clash, the set's numbers back in its boxes, unticked, with "This set wasn't saved. Check its numbers and log it again.". A refusal that comes while the player is not on screen is said when it next shows that workout (CX34b2 says it on Today);
+   - leaving: × and Back ask nothing, since the sets wait. A sign-out or an ended session with the player on screen asks in today's question with one more sentence, "{n} sets you logged haven't reached TB Gym yet. If you leave now, they're lost."; a space switch asks nothing for them. A reload or a closed tab gets the browser's question only while sets wait outside local storage (in session storage, or in the page alone), since a closed tab would lose them; with a kept sign-in it asks nothing for them.
+7. The player drawn over waiting writes. Every read of the day while writes wait (the player opened again after ×, a read after a refusal, a reload once the service has read them back) draws each waiting set with its queued numbers and its line over what the read holds. A waiting write whose set the read no longer has, or whose workout the read shows finished, is settled by the next run, as item 4 says.
+8. Limits and privacy (the lead's call L398):
+   - at most 500 writes wait on one phone; a ✓ past that is refused with "Too many sets are waiting for a signal. Find a signal so they're saved, then log this one.";
+   - no time limit: TB Gym judges each write when it arrives;
+   - when the browser refuses storage (a private window, a full store), writes wait in the page alone, the player says once "This phone isn't keeping sets, so keep this page open until they're saved.", and the browser's question guards a reload and a closed tab;
+   - nothing of a waiting write (its numbers, its note, its key) goes into a log line, an analytics event, a notice or an error report. The stored object holds ids, numbers, units and the set's own note, under the account's name and nothing else.
+
+**Small details.**
+
+- The service lives on once the player has loaded it, so sets are sent from any page until a reload; after a reload the player sends them when it opens, and CX34b2 starts them from any page.
+- A coach's client's waiting sets are sent in their coach's space, and their leave question carries the same sentence. A coach's client never holds the phone rule's mark (`core/auth/auth.store.ts:124-130`), so with "Keep me signed in" ticked theirs sit in local storage under the queue's own mark, and unticked in session storage, the browser's question guarding a closed tab (the lead's call L392). A trainee Max coaches is a trainee of the house here.
+- A hold's or a cardio set's write (CX36) waits as any ✓ does: the queue keeps the whole body the ✓ built. The set's own note rides in its write; the workout's note box is not queued, and CX05a's words for it stay.
+- A waiting set's unit and its open options come back with it, as CX05b2 restores them.
+- One workout never has two writes out at once.
+- The words go through `$localize`, each said in the singular for one.
+- The service imports nothing from the player's own files. The first download is measured before and after (483.46 kB of 520 kB).
+- No new package.
+- The live pass, on a fresh demo in a throwaway database of the chat's own (never the owner's ports or databases, section 1). A trainee the chat signs up starts a workout of one's own, adds two exercises and logs two sets, then cuts the network (Playwright's `context.setOffline(true)`) and logs three more: each set's line, the workout's line, Finish refused in its words, × and back to the player still showing them. The network back, each is saved once, with one "3 sets saved.", and the server's read shows each set once. Then one set logged offline and a reload with the network back: drawn waiting, then saved once. A coach's client of Atlas Performance with a program running does the same in their coach's space. Stills for the row's own check at 390 px, 360 px at 200% text and dark, and by keyboard, in `artifacts/trainee-plan/CX34b1/`.
+
+**Rules and docs.**
+
+- TRN-059 (new): the phone's queue of set writes. What waits (a ✓'s write, in every coaching space's player); where (`sets-waiting`, under the phone rule); how it is sent (one at a time per workout, the workout read first when the version is unsure, the key); its answers, and which are for good; Finish waiting; leaving; the cap; nothing of it logged.
+- TRN-017: "a ✓ queued behind it gives up with it" and "Nothing is resent by itself or kept on the phone; that is CX34" become a pointer to TRN-059; the read-first stays for the writes the queue does not carry; the memory's sentence loses the ✓ out when the person left.
+- TRN-040: one sentence, a waiting set refused `program_plan_closed` is dropped with its words, and the workout turns finish-only.
+- CLI-019: the phone rule's list gains the waiting sets (ids, numbers, units and the set's own note, until TB Gym has them), the only thing it keeps that is sent later, and the only one kept past the browser for a coach's client's kept sign-in (the queue's own mark); wiped with the rest, another account's sign-in included.
+- UI plan, "No service worker, on purpose" (line 1920): pages and reads are still never cached; the phone keeps one more thing under the phone rule, the sets logged and not yet received, until TB Gym has them (TRN-059, ADR 0050); still no service worker, so the app does not open with no signal ("offline use" in its Not built becomes "opening the app with no signal"). §5 M2, "A save that hangs": a ✓ no longer gives up; its waiting line, the workout's line and Finish's words. §6: the new words.
+- ARCHITECTURE.md §6, the phone-rule bullet: `sets-waiting` and its service. Line 1099: nothing is cached offline but the sets waiting to be sent.
+- ADR 0050: checked against what was built, and amended only where it differs.
+
+**Tests.**
+
+Vitest:
+- `sets-waiting.spec.ts` (new): order within a workout; a write never sent replaced with a fresh key, one sent followed; kept after every change under `sets-waiting` and read back once for the account; an unreadable object, and another `v`, dropped; a sign-out's wipe and another account empty it; a space switch keeps it, and only the chosen space's are sent; the token refreshed before a run's first write; the version from the last answer; a write sent before, or read back, sent after one read of its workout; `concurrency_conflict` read and sent again twice, then waiting; no connection, a time-out, a 5xx and a 429 keep it; each refusal for good dropping the workout's writes, or the set's alone; 401 keeping them; the runs (a ✓, online, back in view, the 15-second timer only in view with something waiting, none offline); the cap; storage refused (in memory alone, the flag set); no console output holding a number, a note or a key.
+- `today-training.interaction.spec.ts`: a ✓ answered in time, as today; a ✓ with no answer at 8 seconds drawn waiting with its line and the workout's line, the next set logged meanwhile, both saved in order once the signal is back, with one "2 sets saved." and no moment; "Tap the tick to try again." never said for a set; a ✓ on a waiting set (never sent: replaced; sent: followed); Finish running the queue, then refusing in its words; a swap waiting the same way, and the note not waiting; each refusal for good in its words, and the set's numbers back after a 400; a sign-out and an ended session asking with the waiting sentence; a space switch and × asking nothing for them; the browser's question while sets wait in session storage or in the page alone, and none with the mark; a coach's client's player (a coach's space) the same, their sets in local storage after a kept sign-in and in session storage after an unticked one; a finish-only workout (CX20b3) dropping its waiting sets in its words.
+- `today-training.spec.ts`, and wherever CX05a's cases live (`player-limit.spec.ts` included): the ✓'s time-out cases changed; a swap's, a change's, the note's and Finish's read-first as built.
+- `workout-memory.spec.ts`: `unsettledSetIds` gone, the rest as built. `kept-on-this-phone.spec.ts`: `keep` answers false when the browser throws and true otherwise; `wipe` takes `sets-waiting` too; the queue's mark set at a kept sign-in of a coach's client and of a trainee, removed after an unticked one, at `wipe` and at `unmark`, and keeping `sets-waiting` alone in local storage, every other name staying where the trainee's mark puts it. `auth.store.spec.ts`: a kept sign-in of a coach's client sets the queue's mark and not the trainee's.
+
+Playwright, mocked: `workout-progress.e2e.ts`, the set's request aborted, then answered: the waiting line, the workout's line, Finish's words, then saved once; at 390 px, 360 px at 200% text and dark; axe on the waiting state; by keyboard.
+
+Live: `live/journey-gym-floor.e2e.ts`'s CX05a test changes: a held ✓ shows its waiting line at 8 seconds and, once the signal is back, is logged once with no tap; a set TB Gym logged whose answer never came back is replayed under its key and logged once. `live/workout-logging.e2e.ts`: a set logged offline, then a reload with the network back, logged once.
+
+### CX34b2 · Sets in chalk, everywhere: sent from any page, asked at sign-out
+
+**Fixes** the rest of the coachless review's L42: sets kept on the phone are sent from whatever page opens once there is a signal, and a sign-out never drops them without asking. It finishes Q13 (a)'s "wiped at sign-out" (the owner, 13 December 2026) with a question first. Web only, after CX34b1. A coach's client gets it too, in their coach's space, since the client's bar is theirs; coaches' own screens do not change. On Max the same.
+
+**Today.**
+
+- Since CX34b1 every ✓ waits in `SetsWaiting` (`features/training/sets-waiting.ts`), and on the phone under `sets-waiting`, until TB Gym answers it. The service lives on once loaded, but only the player imports it: after a reload, or a tab the phone closed, sets are sent only once the player opens.
+- App draws the client's bar (`ClientTabs`, `shell/client-tabs.ts:97-113`) for every client, from a file of its own fetched as the app starts (`shell/launch-shell.ts:16-25`). The coach's shell already loads a file only when needed (`import('./command-palette')`, `shell/coach-shell.ts:335`).
+- A sign-out from the account menu asks every registered holder first (`SessionActions.signOut`, `core/auth/session-actions.ts:33-34`; `UnsavedWork.confirmLeave`, `core/forms/unsaved-work.ts:33-39`; a holder registers with `register`, `:27-30`). Only the player registers, and its question names waiting sets since CX34b1. Off the player nothing asks, and `AuthStore.logout` wipes the phone first (`core/auth/auth.store.ts:144`), waiting sets included.
+- Sign out everywhere asks its own question ("Sign out everywhere?", `features/account/account-security.ts:170-198`) and wipes (`:188`); closing the account wipes (`features/account/close-account.ts:137`).
+- An ended session: a 401 marks it ended and holds a notice, "You were signed out. Copy anything you want to keep, then sign in again." with "Sign in" (`core/auth/session-expiry.ts:93-94`); `AuthStore.expire` then wipes (`auth.store.ts:166-178`).
+- Today (`features/dashboard/client-today.ts`, `.html`) knows nothing of waiting sets.
+
+**Builds.**
+
+1. The client's bar starts the queue (the lead's call L399). Once the session is known, and whenever the chosen space changes, `ClientTabs` asks `KeptOnThisPhone.read(account, 'sets-waiting')`. When something is kept it loads the queue's file (`import('../features/training/sets-waiting')`) and starts it, which reads the writes back and runs the sender (CX34b1's items 2 and 3). With nothing kept, nothing loads.
+2. A sign-out asks from any page (the lead's call L400). While anything waits, `SetsWaiting` registers with `UnsavedWork` and asks in the kit's dialog: "Sign out with sets not saved?", then "{n} sets you logged haven't reached TB Gym yet. If you sign out now, they're lost.", with "Sign out anyway" and "Stay" (the lead's call L402). "Stay" keeps everything, and the person stays signed in; "Sign out anyway" lets the sign-out go on and wipe them.
+   - With the player on screen, its own question (CX34b1) says the same and the queue asks nothing more: one question, never two in a row.
+   - The chat picks where the dialog's template lives: a small standalone part in the queue's file, or the client's bar.
+   - A space switch asks nothing for waiting sets (L393).
+3. An ended session says what it lost (the lead's call L401). When a session is found ended with sets waiting, the notice gains one sentence, "{n} sets you logged weren't saved.", counted before the wipe (by the queue's service when it is loaded, else from the stored object's count of writes, so `session-expiry.ts` in the first download stays a few lines larger at most); the wipe then takes them, as Q8 (a) says.
+4. Today names them. While writes of the chosen space wait, Today shows one line above its training card: "1 set is waiting for a signal. It's sent by itself." or "{n} sets are waiting for a signal. They're sent by themselves." (polite, read once). When they are saved the line goes, and "Set saved." or "{n} sets saved." is said once. A refusal for good that comes off the player (CX34b1's item 6) is said on that line, once. Today loading starts the queue too.
+
+**Small details.**
+
+- The bar's check reads one storage name, parses nothing and loads nothing when nothing is kept. The queue's file stays out of the first download, measured before and after (483.46 kB of 520 kB).
+- Staff never load it: the coach's shell has no queue.
+- Today names only the chosen space's waiting sets; a coach's client's are their coach's space's.
+- The question is dark over the player, as its others are, and light elsewhere.
+- The question asks only at a sign-out from the account menu; Sign out everywhere and closing the account keep their own words and wipe (left out).
+- The words go through `$localize`, each said in the singular for one.
+- The live pass, on a fresh throwaway demo of the chat's own: a trainee the chat signs up logs two sets offline, goes to Me and reloads there with the network back (sent with no player: the server's read shows each once); then logs one offline, goes to Me and signs out (asked; "Stay" keeps it; with the network back it is saved; signing out then asks nothing); Today's line with a set waiting. At 390 px, 360 px at 200% text and dark, and by keyboard; stills in `artifacts/trainee-plan/CX34b2/`.
+
+**Rules and docs.**
+
+- TRN-059: sent from any page once one loads (the client's bar); a sign-out asks while sets wait; an ended session's notice names them; Today's line.
+- CLI-019: a sign-out asks first while sets wait (TRN-059); Sign out everywhere and closing the account wipe them with the rest.
+- UI plan: §5 M1 (Today's line) and M2 (the sign-out question); the "No service worker" bullet's sentence on waiting sets gains "sent from any page once one loads".
+- ARCHITECTURE.md §6, the phone-rule bullet: the client's bar starts the queue from its own lazy file.
+
+**Tests.**
+
+- Vitest:
+  - `client-tabs.spec.ts`: the queue's file loaded when `sets-waiting` is kept for the account; not when nothing is, nor for another account's; checked again on a space change;
+  - `sets-waiting.spec.ts`: registered with `UnsavedWork` while anything waits, removed when empty; "Stay" answers false and keeps everything; "Sign out anyway" answers true; no question when the player has asked;
+  - `session-expiry.spec.ts`: the sentence with sets waiting, none without, counted before the wipe;
+  - `client-today.spec.ts`: the line with one and with three waiting; gone after saving, with "2 sets saved."; a refusal's words; another space's writes not named;
+  - `today-training.interaction.spec.ts`: with the player on screen, one question at a sign-out.
+- Playwright, mocked: `client-today.e2e.ts` (the line at 390 px, 360 px at 200% text and dark; axe); a sign-out from Me with sets waiting asks, and "Stay" keeps them.
+- Live: `live/journey-gym-floor.e2e.ts` gains the reload on Me (two sets sent with no player) and the sign-out question.
+
+### CX34b3 · Sets in chalk, a workout of one's own: Add set and Remove last set with no signal
+
+**Fixes** the second half of the coachless review's B15 (with no signal, "Add set" adds no row) and the rest of L42 for a workout of one's own: a set added and logged in a basement is kept and sent like any ✓. Web only, after CX34b1, on CX34a's `addedSetPerformanceId`. Add set and Remove last set exist only in a workout of one's own (TRN-033, the house alone), so only trainees' players change: a coach's client's player and coaches' screens do not. A Max trainee's workout of one's own the same.
+
+**Today.**
+
+- Add set (`features/training/today-training.ts:1076-1088`) goes through `changeOwn` (`:1272-1347`): queued behind the workout's writes, giving up behind one that ran out (`playerTimeoutWords.change`), reading the day first after a time-out, sending on the day's version and applying the answer (`applyOwnWorkout`, `:1359`). It guesses that the add landed when the exercise holds more sets than before; with no signal it says "The set couldn't be added. Try again." and adds no row (B15). `changeOwn` is "never sent twice by itself: adding is not idempotent" (`:1270`).
+- The button is switched off at 20 sets, with "An exercise holds at most 20 sets." (`features/training/today-training.html:845-870`).
+- Remove last set (`today-training.ts:1091-1128`) asks "Remove set {n}?" ("It's logged. Once it's removed, it's gone from this workout.", with "Remove set") for a logged set, sends the same way and says "Set removed."; only the last set can go (409 `own_workout_not_last_set`, TRN-033).
+- `OwnWorkoutApi.addSet` and `removeSet` (`features/training/own-workout-api.ts:89-108`) send `{ version }`.
+- Since CX34a both routes take an optional key in `OwnWorkoutSetRequest`, a replay answers the workout as it reads now, and an add's answer names the set it made (`addedSetPerformanceId`). Since CX34b1 every ✓ waits in `SetsWaiting`, in order within its workout; a ✓ on a set TB Gym does not hold yet has nothing to be sent to.
+
+**Builds.**
+
+1. Two more kinds in the queue: an add (the exercise performance, and a stand-in id made on the phone, `waiting-<key>`) and a removal (the set's id, TB Gym's or a stand-in's), each under a key of its own, sent through `OwnWorkoutApi.addSet` and `removeSet` with `OwnWorkoutSetRequest`. Their answers are the whole workout, applied as `applyOwnWorkout` applies one. Their refusals are sorted as CX34b1's item 4 sorts a write's, with `own_workout_limit`, `own_workout_not_last_set` and `own_workout_only` for good: each drops that add or removal and the writes behind it for its set. A 404 there may only mean the exercise or set named is gone (`ChangeOwnWorkoutAsync` answers 404 for one not in the workout, `Application/TrainingApplicationService.OwnWorkouts.cs:655-659`), so the sender reads the workout first: gone, its writes drop as CX34b1 says; still there, only that add or removal and its set's writes drop.
+2. Add set (the lead's call L403). It goes into the queue, never through `changeOwn`. The player draws the new empty set at once under its stand-in id and says "Set added." as today. Its boxes take numbers, and its ✓ queues a write that waits behind the add. The add's answer gives TB Gym's set (`addedSetPerformanceId`): the queue gives the waiting writes that id, and the player moves the set's typed numbers, unit and open options from the stand-in to it. The 20-set limit counts stand-ins, so the button switches off as it does today.
+3. Remove last set. A logged set still asks "Remove set {n}?" first. Then:
+   - a stand-in whose add was never sent goes with its add and its writes, and nothing is sent (the lead's call L404);
+   - a stand-in whose add was sent waits for that add's answer, and its removal follows under TB Gym's id;
+   - a set TB Gym holds is queued under a key and drawn gone at once, with "Set removed." as today.
+   Only the last set, as TB Gym checks.
+4. The other changes wait for the queue (the lead's call L405). Adding or removing an exercise and Discard run the sender for the workout first and go once nothing of it waits, within their 8 seconds, as CX34b1 made a swap and Finish wait. Still waiting, each says CX34b1's "Sets are still waiting for a signal. Try again once they're saved." and sends nothing. They carry no key and are still never sent twice by themselves.
+5. Drawn after a reload. CX34b1's item 7 draws stand-ins too: an add still waiting shows in its place, with its numbers when its ✓ waits as well; a set whose removal waits stays gone.
+6. A stand-in refused for good goes, with its writes, and the page says "Set {n} of {exercise} wasn't added. The workout changed on another phone or tab." once (the lead's call L406). A workout finished elsewhere drops its stand-ins with CX34b1's words.
+
+**Small details.**
+
+- A stand-in's id never leaves the phone: a write naming one waits for its add's answer, and none is ever sent with it.
+- A coach's workout (TRN-038, a session of TB Gym's program started as a workout of one's own) has the same buttons and gets the same.
+- The rest lengths kept per exercise (CLI-019's list, TRN-033) do not change.
+- Finish already waits for the queue (CX34b1), adds and removals included.
+- The words go through `$localize`.
+- The first download is measured before and after (483.46 kB of 520 kB); nothing of it should move.
+- The live pass, on a fresh throwaway demo of the chat's own: a trainee the chat signs up starts a workout of one's own with one exercise, cuts the network (Playwright's `context.setOffline(true)`), adds two sets (two rows at once), logs both, removes the last (no request goes), then restores the network: one set added and logged once, as the server's read shows. Then one set added offline and a reload with the network back: the stand-in drawn, then TB Gym's set. At 390 px, 360 px at 200% text and dark, and by keyboard; stills in `artifacts/trainee-plan/CX34b3/`.
+
+**Rules and docs.**
+
+- TRN-060 (new): Add set and Remove last set with no signal in a workout of one's own. Stand-ins and their pairing by `addedSetPerformanceId`; a stand-in never sent removed with nothing sent; the limit counting stand-ins; the other changes waiting for the queue.
+- TRN-059: its kinds gain the add and the removal. TRN-033: one sentence pointing to TRN-060.
+- UI plan §5 M2: one bullet, "Add set with no signal".
+- ADR 0050: checked against what was built.
+
+**Tests.**
+
+- Vitest:
+  - `sets-waiting.spec.ts`: the add and the removal kinds; a stand-in's waiting writes given TB Gym's id from `addedSetPerformanceId`; a stand-in never sent removed with its add and its writes, nothing sent; a sent add followed by its removal; each refusal for good dropping the stand-in and its writes; a 404 on a removal with the workout still there dropping that removal alone, and with the workout gone dropping all its writes; a replay's answer applied once;
+  - `today-training.own.spec.ts`: with no signal, Add set draws a set at once (the coachless review's B15); its ✓ waits behind the add; both go in order once the signal is back, and the set's numbers move to TB Gym's id; Remove last set on a stand-in never sent sends nothing; on a set TB Gym holds it is drawn gone and sent later; adding or removing an exercise and Discard wait with CX34b1's sentence while sets wait; the 20-set limit counting stand-ins; a reload drawing stand-ins.
+- Playwright, mocked: `workout-progress.e2e.ts` (Add set and a ✓ with the requests aborted, then answered; at 390 px, 360 px at 200% text and dark; axe; by keyboard).
+- Live: `live/journey-gym-floor.e2e.ts` gains B15's step: with the network cut, Add set adds a row and the set is logged; with the network back, one set is added and logged once (the server's read shows one more set, logged).
+
+### CX29a · Calendar file and install moment, the server: the weekly calendar file and the first finish
+
+**Fixes** the coachless review's L36 in part (nothing invites a return: no reminder), on the server. It builds the coachless plan's 3.9 "Chosen days" ("Training · TB Gym" events; on an iPhone a weekly .ics file with a 30-minute alarm) and the fact its "End of the first workout" needs. Server only, after CX14d and CX34. TB Gym sends nothing and keeps nothing: the trainee's own calendar keeps the events and rings the alarm, so NOT-035 and ADR 0036 (training notices stay in the app) do not change. Coaches' spaces do not change: the file answers 404 outside the house, and a coach's client's finish carries nothing new. On Max: no file, since a trainee Max coaches keeps no answers (CLI-032) and their coach plans their week; their finish carries `firstWorkout`, for CX29b2's install moment.
+
+**Today.**
+
+- The days live on the profile: `ClientProfile.TrainingDays`, seven bits with Sunday the lowest (`Modules/Clients/ClientProfile.cs:114-121`), read Monday first as `TraineeAnswersView.Days` (`Modules/Clients/TraineeAnswers.cs:52-58`, `:112-116`). A count alone or "Not sure yet" names no weekday (CLI-032). The first run asks "Which days suit you?" (`features/first-run/first-run.html:303-304`); a logger's finish asks a count (`features/training/finish-days.ts:76-93`). The starter (TRN-038) and a started program (TRN-044) are placed on them.
+- The answers' routes serve a current trainee of the house whom Max does not coach: 404 for any other client, 403 for staff (`Modules/Clients/ClientEndpoints.cs:291-325`).
+- The house's zone, week start and today come from `WorkspaceCalendarReader` (`Application/WorkspaceCalendar.cs:14-50`), the zone an IANA name.
+- A finish in the house adds what comes next in `WithWhatComesNextAsync` (`Application/TrainingApplicationService.WeekStanding.cs:211-270`) for the house's self-directed trainees, Max included (`TraineeTodayAsync`, `Application/TrainingApplicationService.StarterDay.cs:33-44`). `WorkoutFinishSummaryView` (`Modules/Training/TrainingContracts.cs:2323-2334`) says nothing of a first workout.
+- No calendar file, `text/calendar` answer or Google link exists anywhere in the code.
+
+**Builds.**
+
+1. `TrainingCalendarFile` 1.0, a named pure rule in a new `Modules/Clients/TrainingCalendarFile.cs` (`Key = "TrainingCalendarFile"`, `Version = "1.0"`), with fixed reference files. Its input: the weekdays, the time, the first day, the zone's IANA name, the profile's id and the instant it is made.
+   - One `VCALENDAR` (`VERSION:2.0`, a `PRODID`, `CALSCALE:GREGORIAN`, `METHOD:PUBLISH`) holding one `VEVENT`: `SUMMARY:Training · TB Gym`; `DTSTART` and `DTEND`, an hour apart, on the first day at the time, with `TZID` the house's zone; `RRULE:FREQ=WEEKLY;BYDAY=` the chosen days, Monday first, with no end (the lead's call L409); `DTSTAMP` the instant in UTC; `UID` the first 32 hex characters of the SHA-256 of the profile's id, the days and the time, which names nobody.
+   - In it, a `VALARM`: `ACTION:DISPLAY`, `TRIGGER:-PT30M`, `DESCRIPTION:Training · TB Gym`.
+   - A `VTIMEZONE` for the zone, as RFC 5545 asks for each `TZID`: the zone's changes of offset from the last one before the first day to 24 months after it, found with `TimeZoneInfo.GetUtcOffset` (day by day, then to the minute, so Windows and Linux agree), each an `RDATE` in a `STANDARD` part (the zone's usual offset) or a `DAYLIGHT` part (`IsDaylightSavingTime`); a zone that never changes gets one `STANDARD` part.
+   - Lines end with CRLF and fold at 75 octets, never inside a character; text is escaped as RFC 5545 says.
+2. The first day: the first chosen weekday after the house's today (the lead's call L410).
+3. The route, in the trainee's group (`/api/client-profile`, `AuthorizationPolicies.TenantClient`): `GET /api/client-profile/me/training-calendar?at=18:30` (`GetOwnTrainingCalendar`), through a new `ITrainingCalendarService` (`Application/TrainingCalendarService.cs`). It writes nothing.
+   - 200: the file, with `Content-Type: text/calendar; charset=utf-8`, `Content-Disposition: attachment; filename="training.ics"` and `Cache-Control: no-store`.
+   - Refusals, in this order: 401 signed out; 403 for staff and outside the trainee's space; 404 with no body for anyone but a current trainee of the house whom Max does not coach, as the answers' routes answer (a coach's client, a trainee Max coaches, a released trainee with no current profile, ADR 0027); 400 on `at` for a time missing or not `HH:mm` from 00:00 to 23:59, "Pick a time, such as 18:30."; 409 `training_days_needed`, "Choose your training days on Me first.", while the profile keeps no weekday (the lead's call L411).
+   - The days are read from the profile, never from the address: only the time travels in it, and nothing is kept (the lead's call L408).
+4. The first finish. `WorkoutFinishSummaryView` gains a last optional member, `bool? FirstWorkout` (null by default, so every other construction stands). `WithWhatComesNextAsync` sets it for the house's self-directed trainees, Max included: true when the trainee's current profile holds no other finished workout, this one aside, else false (the lead's call L412). One command, tagged `finish-first`, on a trainee's finish alone. A coach's client's finish, and the past workout's read, keep it null.
+
+**Small details.**
+
+- No feature check: the file is the trainee's own days, not coaching content, as the answers are.
+- A returning trainee (CLI-024) has a new profile: their new answers make the file, and their first finish there is a first again.
+- A finish sent again for a workout already finished answers the same `firstWorkout`, since it sets this workout aside.
+- Days changed later change the next file only. A file already added stays as it was in the trainee's calendar, where TB Gym cannot reach it.
+- The title comes from the one place the server writes the product's name, so the coming rename (the name is a placeholder) changes it with the rest.
+- Nothing is logged but ids. A time of day names nobody, and the address holds no day.
+- No antiforgery and no limiter: a GET that writes nothing, as the other reads of the group.
+
+**Rules and docs.**
+
+- NOT-037 (new): the calendar file. What it holds, the zone and its `VTIMEZONE`, the first day, the alarm, the route and its refusals. TB Gym sends nothing and keeps nothing, so the file is no notice and NOT-035 and ADR 0036 stand; a later change of days reaches the next file only.
+- NOT-038 (new): the moments after the first finish. `firstWorkout` on the finish; CX29b1 and CX29b2 add the screens' sentences.
+- CLI-032: one sentence, the chosen weekdays also make the calendar file (NOT-037).
+- ARCHITECTURE.md: the `finish-first` tag, and the Clients module's calendar route.
+
+**Tests.**
+
+Domain, a new `CX29TrainingCalendarDomainTests`, `TrainingCalendarFile` 1.0's reference files:
+- Asia/Beirut, Tuesday, Thursday and Saturday at 18:30, made on Thursday 17 December 2026: the event starts Saturday 19 December 2026 at 18:30 and ends at 19:30 in the zone, `BYDAY=TU,TH,SA`, the alarm 30 minutes before; the zone's parts name its changes from 25 October 2026 to 29 October 2028 (the last Sundays of March and October), as the platform's time zone data give them; the whole text equals the reference file;
+- Asia/Dubai, Monday and Wednesday at 07:00: one `STANDARD` part at +04:00;
+- a chosen day that is today: the first event on the next chosen day; all seven days: tomorrow;
+- Sunday chosen: written last, Monday first;
+- CRLF line ends; a line over 75 octets folded, never inside "·"; the escaper on a comma, a semicolon and a backslash;
+- the `UID` the same for the same profile, days and time, and different when any of them changes; `DTSTAMP` from the clock;
+- the key and version.
+
+Integration, a new `CX29TrainingCalendarTests` (in `Phase3TrainingWorkflowTests`, as the others):
+- A trainee who chose Tuesday, Thursday and Saturday: 200 with the content type, the disposition and `no-store`, and a body whose `DTSTART` is the first of those days after the house's today, in the house's zone; days changed on `PUT …/me/answers` change the next file; two trainees each read their own days;
+- `at` missing, "25:00", "18.30" and "6pm": 400 on `at` with its words;
+- days kept as a count, as "Not sure yet", and none: 409 `training_days_needed`;
+- access: anonymous 401; staff 403; a coach's client 404; a trainee Max coaches 404; a released trainee 404, and the same person back with a new profile reads their new days; a member of another space sending the house's `X-Tenant-Id` refused;
+- the read writes nothing: no row changes in any table (counted before and after);
+- `firstWorkout`: true on a trainee's first finished workout of their own, and on a first coach's workout of the starter; false on the second; true on the first of a trainee Max coaches; null for a coach's client and on the past workout's read; the same when the finish is sent again; one `finish-first` command on a trainee's finish and none on a coach's client's.
+
+Extended:
+- `CX14aStarterWeekTests` and `CX22ProgramEndTests`: unchanged, run to show the finish's other facts did not move.
+
+The architecture tests stay as they are: the rule lives in Clients and reads BCL types only.
+
+### CX29b1 · Calendar file and install moment, on screen: "Want a reminder before Saturday's session?" at the first finish
+
+**Fixes** the coachless review's L36 in part (nothing invites a return: no reminder), on screen. It builds the coachless plan's 3.4 "The first finish" ("Want a reminder before Saturday's session? **Add to my calendar**") and its 3.9 (asked once; on an iPhone the weekly file, on Android Google's "add event" link). Web only, after CX29a. Coaches' spaces do not change: a coach's client's finish carries no `firstWorkout` and shows nothing new. On Max: not asked, since their coach plans their week.
+
+**Today.**
+
+- The finish in TB Gym's own space (`features/training/today-training.html:90-203`): "Day A *done.*", the one line, the starting line, "Back at it.", "Next: {day} · {session}" (`:176-187`, `today-training.ts:557-562`), a logger's days question (`:188-192`; `asksDays`, `today-training.ts:2232-2242`; `finish-days.ts`), the share teaser, the routine and "Back to Today" (`:193-202`).
+- The player knows the house's zone (`upcoming().timeZoneId`, `today-training.ts:2781-2785`), the house's today (`day().localDate`) and the trainee's answers (`ClientSelfStore`, as `asksDays` reads them).
+- Your answers' days line: "Your days: Thu, Sat. Used for your week" (`features/answers/answers.models.ts:295`).
+- Since CX29a: `GET /api/client-profile/me/training-calendar?at=HH:mm` answers the weekly file, and a trainee's finish carries `firstWorkout`.
+
+**Builds.**
+
+1. `npm run api:generate`; `firstWorkout` mapped, a missing one read as false.
+2. Pure helpers in a new `features/training/finish-calendar.models.ts`:
+   - `calendarAsked(summary, voice, answers)`: true only at a finish whose `firstWorkout` is true, in TB Gym's own space, for `voice() === 'trainee'`, with chosen weekdays, and with no `next` session or one on a chosen weekday (the lead's call L419);
+   - `firstCalendarDay(days, today)`: the first chosen weekday after the house's today, as CX29a counts it;
+   - `sessionDayWords(day, today, locale)`: "tomorrow's" or "{Saturday}'s" (the lead's call L418);
+   - `defaultSessionTime(finishedAt, durationSeconds, zone)`: when the workout started, to the nearest half hour, in the zone, as `HH:mm` (the lead's call L415);
+   - `googleCalendarLink(days, time, firstDay, zone)`: `https://calendar.google.com/calendar/render?action=TEMPLATE` with `text` "Training · TB Gym", `dates` the first day's start and its end an hour later in local form, `ctz` the zone, and `recur` `RRULE:FREQ=WEEKLY;BYDAY=…` with the days Monday first, as CX29a's file has them;
+   - `calendarFileAddress(time)`: `/api/client-profile/me/training-calendar?at={time}`;
+   - `isAndroid(userAgent)`.
+3. The part, `app-finish-calendar` (`features/training/finish-calendar.ts`), a standalone component with inputs `days`, `today`, `zone` and `time`:
+   - the heading "Want a reminder before {Saturday}'s session?";
+   - a time box labelled "Session time", filled with `time`; an empty box falls back to the time it was filled with;
+   - "Add to my calendar", a filled button-link: on Android it opens Google's link in a new tab (`target="_blank"`, `rel="noopener noreferrer"`); everywhere else it is a plain link to the file, with no `download` attribute, so an iPhone hands it to Calendar (the lead's call L416). Its address follows the box;
+   - "Not now", a text button, closes the ask, and focus moves to "Back to Today";
+   - after "Add to my calendar" the ask becomes one line, "Save the events in your calendar.", which takes focus (the lead's call L417).
+4. The finish draws it under "Next:" when `calendarAsked` holds (the lead's call L414). It and the days question never meet, since the days question is for a trainee with no weekdays. Imported plainly, not deferred, as the days question is (`today-training.html:188-189`).
+5. Your answers: the days line reads "Used for your week and reminders" (the lead's call L420).
+
+**Small details.**
+
+- Asked once: only a first finish carries `firstWorkout` true, so the ask never shows again, answered or not. Nothing is kept on the phone.
+- The words promise only what is built: the question and the button are the plan's, and "30 minutes" is said nowhere, since Google's link cannot set an alarm and Google Calendar adds its own reminder.
+- The box is a native `type="time"` input. The time travels in the address; the days never do.
+- A file the server refuses (a 409 or a 400 the page never asks for) is the browser's to show; the page keeps its line.
+- Google's link carries the days and the time to Google by the trainee's own press, and nothing else: no name, program or session.
+- The part's files import from `core/` and `ui/` alone, so nothing of them reaches the first download. It is measured before and after (483.46 kB of 520 kB).
+- At 360 px with 200% text the heading wraps whole and the two buttons stack.
+- A live pass on a fresh demo in a throwaway database of the chat's own. A trainee the chat signs up answers the first run with Thursday and Saturday, follows the starter and finishes Day A: the ask names the next chosen day, the box filled. "Add to my calendar" in Chromium downloads the file, and the chat reads its text (the days, the time, the zone, the alarm); with an Android phone's user agent it opens Google's link in a new tab, and the chat reads its address. A second trainee presses "Not now". A logger who chose a count meets the days question and no ask; Mira (Max) meets none. Stills for the row's own check: 390 px, 360 px at 200% text, dark, and by keyboard. Real phones are the owner's, at the gate.
+
+**Rules and docs.** NOT-038: the ask's sentence (who is asked, once, the two ways, the line after). UI plan §5 M2 (the first finish): the ask; §6: "Want a reminder before {day}'s session?", "Session time", "Add to my calendar", "Save the events in your calendar.", "Used for your week and reminders". Section 3: the lead's calls; the Left out line "CX14d · the calendar line and the install moment after the first finish (CX29)" keeps only the install moment, for CX29b2; CX13b's Waiting line on "and reminders" marked built.
+
+**Tests.** Web only.
+
+- Vitest:
+  - `finish-calendar.models.spec.ts` (new): `calendarAsked` (a first finish, a second, Max, a coach's client, no weekdays, a count, a next session on a chosen day, one on another day, no next); `firstCalendarDay` (Thursday 17 December 2026 with Tuesday, Thursday and Saturday gives Saturday 19; a chosen today gives the next; seven days give tomorrow); `sessionDayWords`; `defaultSessionTime` (a start at 18:12 gives 18:00, at 18:16 gives 18:30, one near midnight); `googleCalendarLink`'s whole address for CX29a's Beirut reference case; `isAndroid` on an Android, an iPhone and a computer's agent;
+  - `finish-calendar.spec.ts` (new): the heading, the box filled, the link's address following the box, Android's link in a new tab, the line after the press with focus, "Not now" with focus on "Back to Today";
+  - `today-training.spec.ts`: the ask at a first finish in TB Gym's own space; none at a second; none for Max and in a coach's space; the days question and no ask for a logger with no weekdays;
+  - `answers.models.spec.ts` and `your-answers.spec.ts`: "Used for your week and reminders".
+- Playwright, mocked: `workout-progress.e2e.ts` (the first finish with the ask at 390 px, 360 px at 200% text and dark; axe; by keyboard to the box, the button and "Not now").
+
+### CX29b2 · Calendar file and install moment, the install moment: at the first finish, with the iOS 26 and 27 steps
+
+**Fixes** the coachless review's L36 in part (the install offer only at the foot of Today and on Me). It builds the coachless plan's 3.4 "The first finish" ("then once: 'Keep TB Gym on your home screen. It opens straight to your week.'") and its 3.9 ("After the first finish | install, with the iOS 26/27 steps | the built install card, moved"). Web only, after CX29b1. Coaches' spaces change in one thing: the install card's iPhone steps, on Me and at the foot of a coach's client's Today, become iOS 26 and 27's; where the card shows there does not change. On Max: the same as any trainee of the house, since the app is the same.
+
+**Today.**
+
+- `InstallPrompt` (`core/pwa/install-prompt.ts:32-98`) keeps the browser's install event for a press (`prompt`), offers the iPhone's Share-menu steps (`ios`, `:109-119`; none in an app's built-in browser) and nothing in the installed app; the banner stays away 30 days after "Not now" (`:50-56`, `:88-97`).
+- The card (`features/install/install-card.html:1-45`): "Add TB Gym to your home screen", then "Open it like any app: full screen, one tap from your home screen." with "Install app", or three steps: "Tap Share" (with the share mark), "Choose Add to Home Screen", "Tap Add". The banner adds "Not now".
+- Where it shows: on Me, always (`features/account/client-account.html:243`); on Today in TB Gym's own space, the one ask's last (`features/dashboard/client-today.html:961-976`); at the foot of Today in a coach's space (`:1012-1016`). Never on the finish.
+- Apple's iOS 27 guide puts Share under ⋯ (the Page Menu) unless the tabs sit at the Bottom or Top, and adds "Open as Web App"; most iPhones in Lebanon run iOS 26 or 27 (research-pwa-web-app, 1i and 3).
+- Since CX29b1: a first finish may show the calendar ask, which ends on "Not now" or on its line after the press.
+
+**Builds.**
+
+1. The iPhone steps, on every install card (the lead's calls L423 and L424): "Tap ⋯, then Share" (with the `more` mark and the `share` mark), "Choose Add to Home Screen", "Keep Open as Web App on", "Tap Add", and under the list, quieter, "If you see a Share button in the bar, tap it instead of ⋯."
+2. A third variant, `finish`: the heading "Keep TB Gym on your home screen"; the line "It opens straight to your week." where the browser installs on request, then "Install app"; or the steps; and "Not now", which sets the banner's 30 days.
+3. The finish shows `<app-install-card variant="finish" />` at a first finish (`firstWorkout`) in TB Gym's own space, Max included: once the calendar ask is answered, or at once where none is asked (the lead's call L421). Where the browser cannot install, or the app is installed, nothing shows, as built. After the calendar ask's "Not now", focus moves to the card's heading when it shows.
+4. Today in TB Gym's own space drops the install banner from the one ask (`client-today.html:973-975`): the fasting ask stays there as built (the lead's call L422). A coach's space keeps its banner at Today's foot, and Me its card.
+
+**Small details.**
+
+- "Once": only a first finish carries `firstWorkout` true. After it, Me's card is the way.
+- "It opens straight to your week." holds: the installed app starts at sign-in, which sends a signed-in trainee to Today (`signedOutGuard`), and a trainee stays signed in unless they untick it (CLI-019).
+- The card's manners stay: no service worker, nothing cached, the browser's event used once (R2.5c; the UI plan's "No service worker, on purpose").
+- The marks sit beside the words, never in their place, and the written ⋯ is heard as "More" (a visually hidden word beside it, the ⋯ itself hidden from screen readers), so the steps are heard whole.
+- The pinned words change on purpose: the three iPhone steps everywhere, and the house's Today, which no longer shows the banner.
+- At 360 px with 200% text the steps wrap whole. The card's stylesheet is measured against the 8 kB limit; the first download is measured before and after (483.46 kB of 520 kB).
+- A live pass on a fresh demo in a throwaway database of the chat's own. A trainee the chat signs up with an iPhone's user agent finishes a first workout: the calendar ask, "Not now", then the card with the four steps and its quiet line; Today shows no install banner; Me shows the card with the new steps. "Install app" is the mocked spec's (Playwright's browser is private, and Chrome offers no install there). A coach's client of Atlas Performance with an iPhone's user agent reads the new steps at Today's foot and on Me. Stills for the row's own check: 390 px, 360 px at 200% text, dark, and by keyboard.
+
+**Rules and docs.** NOT-038: the install moment's sentence. UI plan §4 "Installable app" (where the card shows now, the iOS 26 and 27 steps) and §5 M1 (Today's one ask without the install banner in TB Gym's own space) and M2 (the first finish); §6: "Keep TB Gym on your home screen", "It opens straight to your week.", the four steps and the quiet line. Section 3: the lead's calls; the Left out line "CX14d · the calendar line and the install moment after the first finish (CX29)" removed.
+
+**Tests.** Web only.
+
+- Vitest:
+  - `install-card.spec.ts`: the four iPhone steps and the quiet line on `card`, `banner` and `finish`; `finish`'s heading and line with "Install app"; "Not now" on `finish` dismissing as the banner does; nothing where nothing is offered;
+  - `today-training.spec.ts`: the card at a first finish after the calendar ask's "Not now", and at once where no ask shows; none at a second finish; none in a coach's space; shown for Max;
+  - `client-today.spec.ts`: no install banner in TB Gym's own space, the fasting ask as built; a coach's space's foot banner as built;
+  - `client-account.spec.ts`, where it pins the steps.
+- Playwright, mocked: `workout-progress.e2e.ts` (the first finish's card with an iPhone's agent and with the install event, at 390 px, 360 px at 200% text and dark; axe; by keyboard); `client-today.e2e.ts` (TB Gym's own Today without the banner; a coach's client's foot with the new steps); `me.e2e.ts` (the card's steps on Me).
+
+### CX48a · The walk, the demo learns phase G's states
+
+**Fixes** nothing new: it gives phase G's screens real history in the development demo, so CX48b1, CX48b2, CX48c and the owner's gate read a hold, a walk, a lift over time and the records' count on a person who lived them on the demo's clock, as CX46a did for phase C. It also lets the owner's demo carry the trainer partner's library in one command, and prepares the partner's one step that phase G adds. The development demo and one script only: no product rule, route or screen changes. Coaches' spaces do not change: Atlas Performance and Oakline Strength stay as they are. On Max nothing changes.
+
+**Today.**
+
+- The demo's house (T24a, CX46a). `PlanHouseTrainees` gives each person a story by `DemoHouseStory` (`Initialization/DemoWorkspaceGenerator.HouseTrainees.cs:43-77`; the stories, `Initialization/DemoWorkspaceCast.House.cs:361-425`; the people, `HouseTrainees`, `:296`): twenty-three people, nine of them CX46a's. Every step goes through the application services on the demo's clock.
+- The house's library is ten exercises "as setup.mjs made it" (`DemoWorkspaceCast.House.cs:54-99`): Back Squat, Bench Press, Deadlift, Overhead Press, Barbell Row, Pull-up, Romanian Deadlift, Walking Lunge, Dumbbell Curl and Plank. Since CX36a1 Plank is logged in seconds, and no demo workout logs it. Since CX35a an exercise can hold other names; none of the ten does.
+- The steps a story is told with: the door and the first run (`EndFirstRunAsync`, `DemoWorkspaceGenerator.HouseTrainees.cs:454`), an exercise of one's own (`AddOwnExerciseAsync(state, name)`, `:518`), a workout of one's own with a plan of sets by reps and a weight (`LogAndFinishAsync`, `:584`, whose plan is `(Sets, RepsMinimum, RepsMaximum, Load)`), and workouts of one's own on set days (`PlanStalled`, `Initialization/DemoWorkspaceGenerator.HouseRuns.cs:72-81`). No step logs a time.
+- Nobody holds a hold, a walk or more than twelve lifts with records: Wael logs three routines of three exercises (`HouseRoutines`, `DemoWorkspaceCast.House.cs:159-164`) and Jana three lifts. Marwan's eight sessions of Strength Base 1 on Pro (CX46a) give a lift's page its estimate.
+- The sign-ins are printed in three places: the command's summary (`Initialization/DemoWorkspaceCommand.cs`), `scripts/demo-day.ps1:255-281` and `ACCOUNTS` in `src/web/e2e/live/support.ts:32-54`.
+- `scripts/demo-day.ps1` takes `-Database`, `-ApiPort`, `-WebPort`, `-KeepDemo`, `-Configuration` and `-HeroName` (`:1-8`), builds the demo with the build's `demo-workspace` command (`:121-131`), asks Windows for a firewall rule only when node.exe has none (`:190-206`), then serves until Ctrl+C. A library sheet reaches a demo only through `artifacts/exercise-review/load-into-demo.ps1` (git-ignored) or, for the test copy, `scripts/test-copy-demo.ps1 -LibrarySheet` (`:4`, `:53-57`, `:101-116`), which reads the house's slug from `tenancy."Tenants"` and runs `house-library <slug> <sheet>`.
+- The trainer partner's sheet (`artifacts/exercise-review/tbgym-library-all.csv`, 1,307 exercises) and its tags file (`tbgym-library-all-tags.csv`: 120 lines tagged "Stretch: Static", 22 "Stretch: Dynamic") are git-ignored and live on this laptop only. Since CX36a1 the sheet takes an optional `logged` column, and since CX35a one for other names; neither is filled.
+- `DemoWorkspaceTests.OneCommandFillsAnEmptyDatabaseWithACoachingBusinessThatLooksReal` pins the house's people, its printed lines and each story read as its person; `DemoWorkspaceCastTests` pins that no first name repeats across the casts and the house.
+
+**Builds.**
+
+1. Layal Haddad (`GymFloor`), a first name nobody in either cast or the house uses (`Layal` is free at 2abd5c00). Layal signs up through the door in an earlier house week with room (no week past its ten sign-ups), ends the first run with "Just log my workouts" and stays on Free.
+   - Five exercises of Layal's own, within Free's seven (D4): "Incline Walk", logged in minutes (CX36a1), and four lifts logged in reps and a weight, sample names in the cast.
+   - Four workouts of one's own, 19, 12, 5 and 2 days ago in the evening. Each holds Plank three times (30, 40, 45 then 60 seconds; the last workout's holds with 5 kg added), the walk once (15, 20, 20 then 25 minutes), Back Squat three sets of eight a step heavier each workout (40, 42.5, 45 then 47.5 kg), and other lifts, so that across the four the library's nine lifts in reps and Layal's four are each logged at least once: thirteen lifts with records.
+   - So, today: Progress lists twelve lifts and says "Show all 13 lifts"; Back Squat's page draws four points by the heaviest weight, with no estimate (D10); Plank's page draws the longest hold; the walk's page its minutes; the logbook holds four workouts reading "45 s", "45 s · 5 kg" and "25 min".
+2. A step that logs a time: `LogAndFinishAsync`, or a sibling beside it, takes a set planned as seconds (with or without a weight) or as minutes, sent through the set route as CX36a2 built it. No other story changes.
+3. The sample other names (the lead's call L426), through the cast's helper and `BuildHouseLibraryAsync`: "skwat" and "سكوات" find Back Squat, "بلانك" finds Plank, and Plank's page says "Also called".
+4. `demo-day.ps1 -LibrarySheet <path>` (the lead's call L427): the path checked before anything is dropped; once the demo is built, or with `-KeepDemo` on the demo as it is, the house's slug read as `test-copy-demo.ps1` reads it and `house-library` run with the same build and connection; a sheet that does not load in full stops the script before it serves, with the command's own lines. The help lines gain the option, with the partner's sheet as the example. The script stays ASCII.
+5. The proposed `logged` column (the lead's call L428), made by a small script kept in the chat's own artifacts folder. `artifacts/exercise-review/tbgym-library-logged-proposed.csv` is the partner's sheet with the column filled by the rules and every other cell as it was; `tbgym-library-logged-proposed.md` beside it lists each rule, its count and the lines it marked, in plain words for the trainer partner. `tbgym-library-all.csv` is never changed. The proposed sheet is loaded once into the chat's own throwaway demo with `house-library`, and the counts of exercises in seconds and in minutes are read back.
+6. The lists: Layal's `Shows` line in a few words, which the command's summary prints by itself; `demo-day.ps1`'s list, ASCII; `ACCOUNTS.houseGymFloor` in `e2e/live/support.ts`.
+7. The pins. `DemoWorkspaceTests` reads Layal as Layal: thirteen lifts with records and `moreExercises` 1; Plank's sets in seconds and the walk's in minutes; Back Squat's four workouts; the two sample other names found by the search. `DemoWorkspaceCastTests`: the first name unique, and the sample cast keeping the story. A live spec that counted the house's people or read its Clients rows takes the new count.
+
+**Small details.**
+
+- The house's library keeps its ten exercises (L354): the walk is Layal's own.
+- Layal's workouts stay far under the ten workouts a house day, and Layal's week under its ten sign-ups.
+- The sample cast (`--cast sample`) names Layal by its own first-name rule, as it names CX46a's people.
+- The proposed sheet holds the partner's data: it stays in `artifacts/exercise-review/` (git-ignored), and the report names it for the owner. The scratch copy loaded into the chat's own demo goes with that demo.
+- `demo-day.ps1 -LibrarySheet` is proven once on a database of the chat's own with spare ports (never `tbgym`, `tbgym_demo`, 5134 or 4200; `-Configuration Scratch` when `bin/Release` is locked), the house's exercise count read through the API, then stopped. If the script would ask Windows for the firewall rule, the chat stops it and proves the loading step alone.
+- Every person, name, weight and other name is a sample, as T24a's are.
+
+**Rules and docs.** None of the domain's. The UI plan's §7 demo paragraph gains Layal and `-LibrarySheet`. Section 3: the lead's calls of this row; under "T24c1 · States the demo does not hold on the day it is built", one sentence on what phase G's demo now holds.
+
+**Tests.** `DemoWorkspaceTests` and `DemoWorkspaceCastTests` on PostgreSQL, the demo built twice by them; the backend build. `format:check` and `lint` for `support.ts`. The live specs whose pins changed, once on a fresh demo. `git diff --check`.
+
+### CX48b1 · The walk, phase G walked live: the gym floor
+
+**Fixes** nothing new: it proves CX34, CX36 and CX37 on real people at 360 × 800, as CX46b1 proved phase C's programs. Each journey becomes a live Playwright spec in `e2e/live/`, so it runs again. A defect found is fixed here when it is small and inside a built row's spec; otherwise it goes to section 3 with how to see it. A fix that would change a coach's screen is listed, not made. Coaches' own screens do not change; a coach's client's player is walked once, since the queue serves every coaching space. On Max nothing more is walked: a trainee Max coaches logs through the same player.
+
+**Today.**
+
+- The journeys of phases A to C live in `e2e/live/` on `journey-support.ts`: the phone at 360 × 800 (`PHONE`, `:16`), `newContext` (`:32`), `checkPage` (axe as the mocked suite reads it, nothing sideways, no word cut, no two words overlapping, stills when `TB_GYM_LIVE_STILLS` names a folder; `:52`), `biggerText` (`:261`), `newTrainee` through the real door's API (`:387`), `newProTrainee` (`:434`), workouts of one's own through the API and on screen (`ownWorkoutThroughApi`, `:638`; `startOwnWorkoutOnScreen`, `:720`; `addExerciseAndLog`, `:738`; `finishOnScreen`, `:768`; `putBackOwnWorkout`, `:781`).
+- `journey-gym-floor.e2e.ts` walks the player's own moments: CX05a's held ✓ (`:145`), CX05b's Back at 200% text (`:289`), the phone on its side (`:452`) and the rest (`:538`). Since CX34b1 its CX05a test reads the waiting line and a replay logged once. No live spec cuts the network (`setOffline` is used nowhere in `e2e/live/`).
+- Since CX34b1 to CX34b3 a ✓ with no answer waits on the phone and is sent by itself (TRN-059), Finish and a swap wait for it, a sign-out asks from any page while sets wait, Today says so, and Add set and Remove last set of a workout of one's own work with no signal.
+- Since CX36 a workout of one's own logs a hold in seconds and cardio in minutes by the way its exercise was added, says every set one way ("8 reps", "45 s", "25 min"), shows Plates only on a set of reps whose equipment takes plates, and corrects a time; the trainee's sheet says how an exercise of their own is logged.
+- Since CX37 a trainee of the house reads a lift's page under Progress (its records, its line, its workouts), opened from Progress's lifts, which say "Show all {n} lifts", and from the exercise's page's "Your history".
+- Since CX48a the demo holds Layal (Free: Plank in seconds, an incline walk of Layal's own in minutes, Back Squat over four workouts, thirteen lifts with records); Marwan (Pro, CX46a) holds Strength Base 1's eight sessions; Atlas's Maya has a program running.
+- What a run needs (T24b's split note, CX46b1): the house's sign-up allowance is 20 an hour per address, kept in the API process; the server's clock does not move.
+
+**Builds.** On a fresh demo (CX48a) in a throwaway database of the chat's own, with the stack CX46b1 used (the Worker running, email captured, the built app served as nginx serves it). At 360 × 800 unless said; `checkPage` on every page reached.
+
+1. A helper, `withNoSignal(context, act)` in `journey-support.ts` (the lead's call L429): `setOffline(true)`, the act, `setOffline(false)` in a `finally`.
+2. Journey 1, sets in chalk on a trainee of the house (CX34b1 to CX34b3), as a new trainee (`newTrainee`) signed in with "Keep me signed in" ticked:
+   - a workout of one's own started on screen, two exercises added, a set of each logged with the signal: "Set saved.", as today;
+   - no signal: three sets logged, each drawn logged in the muted colour with "Waiting for a signal. It's sent by itself.", the workout's line "3 sets are waiting for a signal. They're sent by themselves."; Add set draws a fourth set at once and it is logged; Remove last set takes a stand-in never sent; Finish says "3 sets are still waiting for a signal. Finish once they're saved." (or its count) and finishes nothing; × and the player opened again still show them; Today says its line (CX34b2);
+   - the signal back: each set saved once, one "{n} sets saved.", no moment and no buzz; the workout read through the API holds each set once, the added set under TB Gym's id;
+   - no signal again: one set logged, the page reloaded with the signal back: drawn waiting from local storage (`tb.me:<id>:sets-waiting`), then saved once;
+   - no signal: one set logged, then the account menu's Sign out: "Sign out with sets not saved?" and its sentence; "Stay" keeps everything; the signal back, the set is sent, and Sign out then asks nothing and leaves nothing under `tb.me:` in either storage;
+   - the workout finished, and removed after (`putBackOwnWorkout`).
+   The waiting state once at 200% text, once dark, and by keyboard alone (the ✓, the workout's line, Finish's words).
+3. Journey 2, a coach's client (the lead's call L430): Atlas's Maya, signed in with "Keep me signed in" ticked, in Maya's program's player in Atlas: a set logged with no signal waits with its line and lands in local storage under the queue's own mark (L392); the signal back, it is saved once; a second sign-in unticked keeps a waiting set in session storage. Maya's workout and sets are put back as they were, through the API, in a `finally`.
+4. Journey 3, a hold and a walk (CX36b1, CX36b2), as a new trainee on Free:
+   - the sheet for an exercise of one's own: "How you log it" with "Minutes (cardio)", saved as "Incline Walk";
+   - a workout of one's own with Plank, Back Squat, Dumbbell Curl and the walk: Plank's boxes "Added weight (kg)" with "Bodyweight" while empty and "Seconds", 45 logged, then 45 with 10 kg; the walk's one box "Minutes", 25 logged; Back Squat with Plates; Dumbbell Curl, Plank and the walk with none; each nudge when a box is empty ("Type the seconds first.", "Type the minutes first.");
+   - the finish, then the past workout's page: "45 s", "45 s · 10 kg", "25 min", "8 reps" where a set has reps alone; the correction sheet corrects the walk to 30 minutes, and the page reads "30 min";
+   - Plank's exercise page says "Logged in · Seconds"; the walk, an exercise of one's own, says it in its sheet;
+   - as the house's Owner at 1440 × 900, read only: the exercise editor's "How a trainee logs it" on Plank, closed with nothing saved; the trainee's page whose lift history writes "45 s".
+   The player's hold and walk once at 200% text and by keyboard alone.
+5. Journey 4, a lift over time (CX37b), read only:
+   - Layal: Progress's twelve lifts and "Show all 13 lifts", which lists the thirteenth; Back Squat's page: its records, its line of four points by the heaviest weight with no estimate (D10), its workouts newest first, a row opening that workout's page and Back returning to the lift; Back Squat's exercise page with "Your history", "Last time · {day}" and "See your history", whose page's Back reads "Exercise"; Plank's page, reached the same way from its exercise page (a hold sets no record, so Progress's lifts do not list it), drawing the longest hold; the walk's page, opened by its address (an exercise of one's own has no exercise page), drawing its minutes;
+   - Marwan, on Pro: Back Squat's page drawing the estimate, the PR's "about … estimated max" agreeing with the line's top;
+   - Atlas's Maya: the lift's address answers the not-found page, and Progress holds no lift links.
+   A lift's page once at 200% text and by keyboard alone.
+6. The report gives each journey its taps and names each defect found, fixed or listed.
+
+**Small details.**
+
+- Each spec makes what it changes (a new trainee, a workout, an exercise of one's own) and puts back what it touched of the demo's people (Maya's workout) in a `finally`. Layal and Marwan are read and never changed.
+- A set's numbers, a note and a key never reach the spec's own log lines or stills' names.
+- Journeys 1 and 3 sign up two trainees, under the allowance of 20 an hour per address.
+- Where a CX34, CX36 or CX37 row already added a step to `journey-gym-floor.e2e.ts`, `workout-logging.e2e.ts` or `own-workout-corrections.e2e.ts`, this row reads it there and walks only what is missing.
+- Stills are for the row's own check only.
+- If the chat runs short, it splits as section 1 allows: the helper and journeys 1 and 2, then journeys 3 and 4.
+
+**Rules and docs.** None, unless a journey finds the code breaking a rule; then the fix and that rule's line. Section 3: a line for each defect listed.
+
+**Tests.** The three new live specs on two fresh demos, and once more on the second, which proves what each put back. `journey-gym-floor.e2e.ts` and `workout-logging.e2e.ts` whole once on the same demo. `format:check` and `lint` for the new files. The Vitest, mocked Playwright and backend tests of any fix.
+
+### CX48b2 · The walk, phase G walked live: the library and the first finish
+
+**Fixes** nothing new: it proves CX35 and CX29 on real people at 360 × 800, and reads phase C's faults again on the demo's people once phase G is built over them. Each journey becomes a live Playwright spec in `e2e/live/`, so it runs again. A defect found is fixed here when it is small and inside a built row's spec; otherwise it goes to section 3 with how to see it. A fix that would change a coach's screen is listed, not made. Coaches' spaces do not change: Atlas's Maya is read once, to show the install banner stays on a coach's client's Today and no calendar ask reaches them. On Max the same first finish as on Free and Pro.
+
+**Today.**
+
+- Since CX35 the exercise library's search reads other names (`SearchFold` 1.0, Arabic spellings folded), the plain words of `PlainSearchWords` 1.0 in English, Arabic and Arabizi ("legs", "رجلين", "ijrein", "belly", "arms", "cardio" and the rest, matched to the main muscle) and a `part` filter; the library page's Muscle filter starts with "Legs" and "Arms"; both boxes say "Search" and take Arabic right to left; nothing matching says "Try a body part, like legs, or a move, like squat."; an exercise's page says "Also called {names}"; in the picker a link's demo plays from the one press that opens it and an uploaded clip opens its bigger view.
+- Since CX48a the demo's Back Squat is also called "Squat; سكوات; skwat" and Plank "بلانك", and `artifacts/exercise-review/tbgym-library-logged-proposed.csv` holds the partner's sheet with a proposed `logged` column (git-ignored, on this laptop only).
+- Since CX29 the first finish in TB Gym's own space asks once "Want a reminder before {day}'s session?" with "Session time", "Add to my calendar" (the weekly file from `GET /api/client-profile/me/training-calendar?at=`, or Google's "add event" link on Android) and "Not now"; then, once, "Keep TB Gym on your home screen. It opens straight to your week." with the iPhone's steps for iOS 26 and 27; Today's install banner has left TB Gym's own space; Your answers says "and reminders".
+- Since CX47 Today's bar letters a program's sessions by their program week, the reveal says "heavier" only where the program's weeks rise (the starter now reads "Then the same moves each week."), the house's staff read a stopped program ("{firstName} stopped it on {day}.") and a plan-closed one ("Plan closed"), words stay whole at 200% text in the kit's dialog and sheet titles and four headings, and a workout started on an earlier day shows no time.
+- The live journeys of phases A to C and their helpers: CX48b1's Today. No live spec reads a downloaded file: Playwright's `download` event gives its path.
+
+**Builds.** At 360 × 800 unless said; `checkPage` on every page reached.
+
+1. Journey 1, search in plain words (CX35b1, CX35b2), on the chat's own demo carrying the proposed sheet (the lead's call L431), as a new trainee on Free:
+   - the library page: "legs", "رجلين" and "ijrein" each list leg exercises by their main muscle, and the count of each is read; "belly" and "arms"; "cardio" lists the exercises the proposed sheet logs in minutes among others of that kind; a word that matches nothing says "Try a body part, like legs, or a move, like squat."; "Legs" in the Muscle filter keeps `part=Legs` in the address, and "Clear filters" clears it;
+   - Arabic typed sits right to left in the box; "سكوات" and "skwat" find Back Squat, whose page says "Also called Squat, سكوات, skwat" (as CX35b1 words the list);
+   - the picker in a workout of one's own: "Search", "belly" typed, a link's demo played from the one press that opens it, and an uploaded clip's bigger view where the demo holds one; the workout removed after;
+   - each search's answer timed from the browser's side and set beside what CX35a measured over 1,400 exercises.
+   The library page once at 200% text, with Arabic typed, and by keyboard alone (the box, the filter, a result).
+2. Journey 2, the calendar ask (CX29b1), on a fresh demo, as a new trainee whose first run answers Thursday and Saturday and follows the starter:
+   - Day A finished: "Want a reminder before {day}'s session?" names the next chosen day, "Session time" filled; "Add to my calendar" in Chromium downloads the file, and the spec reads its text: one weekly event "Training · TB Gym" on Thursdays and Saturdays at the time chosen, in the house's zone with its `VTIMEZONE`, and an alarm 30 minutes before (the lead's call L432);
+   - in a second context with an Android phone's user agent, a second new trainee: the ask's link is Google's "add event" address with the same days, time and zone, read and not followed; "Not now" closes it;
+   - a second finish asks nothing; Your answers on Me reads "and reminders".
+   The ask once at 200% text and by keyboard alone.
+3. Journey 3, the install moment (CX29b2), as journey 2's first trainee and as a new trainee with an iPhone's user agent: after the calendar ask, the card "Keep TB Gym on your home screen. It opens straight to your week." with the four steps and the quieter line; Today shows no install banner in TB Gym's own space; Me shows the card with the new steps; Atlas's Maya, read only, keeps the banner on Today where it was and meets no calendar ask. "Install app" stays the mocked spec's (Playwright's browser is private, CX29b2).
+4. Journey 4, phase C's faults read again on the demo's people, read only (CX47a to CX47c2):
+   - Today's bar on Mira, Ghadi and Sami: the letters by the program week, the coming week named on Ghadi's rest day, "1 of 2 done" counting what the bar draws;
+   - the first run's reveal on a new trainee answering "Get stronger": the starter's "Then the same moves each week.";
+   - as the house's Coach at 1440 × 900 and 390 × 844: Carla's card, "Carla stopped it on {day}."; Tony's, "Plan closed", its sessions closed and the maxes panel's sentence (added to `journey-staff`);
+   - at 360 px with 200% text: a kit dialog's title whole on Tony's player, Training's hero heading and a past workout's heading whole, the library's own tiles on Wael whole, and Tony's player with no time in its header.
+5. The report gives each journey its taps and names each defect found, fixed or listed, with the searches' counts and times.
+
+**Small details.**
+
+- The proposed sheet stays in `artifacts/exercise-review/`; the chat's demo that carries it goes with the chat's other throwaway databases, and no spec reads the sheet itself: the specs read what the app shows.
+- Each spec makes what it changes (new trainees, a workout, answers to the calendar ask) and puts back what it touched; the demo's people are read and never changed.
+- One run signs about four trainees up, under the allowance of 20 an hour per address.
+- A downloaded file is read from Playwright's download path and removed after; its text is never written to a log line beyond the fields the test checks.
+- Where a CX35, CX29 or CX47 row already added a step to a live spec, this row reads it there and walks only what is missing.
+- Stills are for the row's own check only.
+- If the chat runs short, it splits as section 1 allows: journey 1, then journeys 2 to 4.
+
+**Rules and docs.** None, unless a journey finds the code breaking a rule; then the fix and that rule's line. Section 3: a line for each defect listed.
+
+**Tests.** The two new live specs and `journey-staff` on two fresh demos (journey 1's demo carrying the proposed sheet), and once more on the second. `format:check` and `lint` for the new files. The Vitest, mocked Playwright and backend tests of any fix.
+
+### CX48c · The walk, the sweep and the mocked suite
+
+**Fixes** nothing new: it gives phase G's screens the look CX46c gave phase C's, every size in light and dark on real people, and runs the mocked suite whole once more. A defect found is fixed here when it is small and inside a built row's spec; otherwise it goes to section 3 with how to see it. A fix that would change a coach's screen is listed, not made. Coaches' spaces do not change; one coach's screen CX47c1 changed is swept, read only. On Max: Mira's screens as CX46c swept them, with the library's new filter.
+
+**Today.**
+
+- The trainee sweep (T24c1, CX46c) is `e2e/live/trainee-sweep.e2e.ts`: each page axe clean at WCAG 2.0 to 2.2 A and AA, nothing sideways, no card's words past its edge, no two words overlapping, nothing beside the dock, every dock place named, dark really dark; every check soft. Its sizes are 320 × 640, 360 × 800 at 100% and 200% text, 390 × 844 and 1440 × 900, each light and dark; the staff's 390 and 1440.
+- Its people since CX46c are fifteen (`PEOPLE`, `:677`), Fadi to Mira, each with fixed screens (`today`, `training`, `programs`, `progress`, `membership`, `me` and the rest, `:410-490`) and open sheets and dialogs (`start-sheet`, `run-again-sheet`, `stop-dialog`, `player-finish-only`, `:581-676`); a person's tests run in order in one worker, `--workers 4`. `expectTheDemosDay` checks each person's state softly.
+- Phase G's screens are in no sweep: a lift's page (CX37b), the player holding a hold and a walk (CX36b1), the library's "Legs" and "Also called" (CX35b1), the staff's "How a trainee logs it" and the lift history's timed set (CX36b2). Phase G's rows each swept their own screens in their own live pass and mocked specs.
+- CX47c1 changed the kit's dialog and sheet titles on a phone, coaches' too, and Plans you sell's price options (a coach's screen).
+- The mocked suite: `npm run e2e` runs `chromium`, `far-zone` and `built`; `npm run e2e:private` the private build's five. CX46c ran both and fixed or listed each failure.
+- The first download stood at 483.46 kB of 520 kB at phase C's end; each of phase G's screen rows measured it again.
+
+**Builds.**
+
+1. The people. `PEOPLE` gains `free-layal`: Today, Training, Progress with its twelve lifts and "Show all 13 lifts", Back Squat's lift page, Plank's lift page, and the library page with "Legs" chosen. Marwan gains Back Squat's lift page (the estimate's line, Pro). `expectTheDemosDay` gains one soft check: Layal's Progress says "Show all 13 lifts".
+2. The player with a hold and a walk (the lead's call L433): through Layal, a workout of one's own started through the API with Plank and the walk, Plank's set showing "Added weight (kg)", "Bodyweight" and "Seconds", the walk's "Minutes"; looked at in every variant, then removed (`removeOwnWorkout`).
+3. The exercise's page: Back Squat's for Layal, "Also called" and "Your history" in every variant.
+4. The staff, at 390 and 1440, light and dark: as the house's Owner, the exercise editor open on Plank with "How a trainee logs it", closed with nothing saved; Layal's trainee page with the lift history writing a timed set. As Atlas's Owner, read only: Plans you sell with a price option's sheet open, its title whole at 360 px with 200% text (CX47c1), closed with nothing saved.
+5. The mocked suite, run whole once: `npm run e2e` (its three projects) and `npm run e2e:private`. Each failure is fixed or listed, as CX46c did: a test pinning words a row of phase G changed on purpose takes that row's words; a baseline that changed on purpose is looked at before it is accepted; a real defect is fixed when small and inside a row's spec, else listed in section 3.
+6. The measures and the report: the first download and each of phase G's lazy chunks and stylesheets against their limits, read from the production build; the sweep's count of tests before and after; each defect found, fixed or listed.
+
+**Small details.**
+
+- The sweep changes no demo person for good: Layal's workout is removed once looked at; every sheet is closed with nothing saved.
+- A person's tests still run in order in one worker, the people side by side (`--workers 4`); the report gives the run's minutes before and after.
+- A defect in a coach's screen is listed, not fixed here.
+- Stills are for the row's own check only (`TB_GYM_LIVE_STILLS`).
+- If the chat runs short, it splits as section 1 allows: items 1 to 4, then items 5 and 6.
+
+**Rules and docs.** None, unless the sweep finds the code breaking a rule; then the fix and that rule's line. Section 3: a line for each defect listed.
+
+**Tests.** The sweep on two fresh demos with `--workers 4`, and once more on the second without rebuilding it. The mocked suite whole (`npm run e2e`) and `npm run e2e:private`. `format:check`, `lint`, the production build and the Vitest of every file changed; the backend's tests of any server fix.
+
+### CX48d · The walk, the docs and the gate's list
+
+**Fixes** nothing new: it reads the group's docs against the code, as CX46d did for phase C, so the rules the next phase builds on say what the code does, and it makes the owner's gate ready, with the look at phase C the owner left for later (12 December 2026). Docs only, unless the read finds code breaking a written rule. Coaches' spaces do not change, and nothing changes on Max.
+
+**Today.**
+
+- CX46d read phase C's docs against the code and brought CXC.g's list up to date, naming the demo's person beside each thing to look at. On 12 December 2026 the owner said go on the next group without that look ("im not gonna look now, start the next steps"); CXC.g reads Done with those words, and its list stands as CX46d left it.
+- Each row of the group changes the docs it touches, a few lines each. Its new rules and ADRs are the ones this row's "needs" names; before the group the last ids in use were TRN-051, LIB-008, MED-020, STR-024, CLI-032, NOT-036 and ADR 0047.
+- The UI plan's "No service worker, on purpose" said nothing is cached; CX34b1 rewrote it for the one thing the phone now keeps (the sets logged and not yet received, TRN-059, ADR 0050).
+- GO-LIVE names what to fill before strangers (`docs/GO-LIVE.md`); phase G adds things of that kind: the trainer partner's `logged` column and other names in the library sheet (CX36a1's and CX35a's steps), and the real-phone checks of the calendar file and the install steps (CX29).
+- ROADMAP's paragraph on the coachless plan says phase G "is open as rows CX47a to CXG.g" with what it builds; the UI plan's head names the screens phase G adds and changes. Both sentences were written when the group was registered, before any row was built.
+- Section 3 holds lines that wait for the group. Under Left out: "CX14d · the calendar line and the install moment after the first finish (CX29)" and the lines registered with the group (CX47a's, CX35a's and the others). Under Waiting for the owner: "T24c1 · States the demo does not hold on the day it is built", "CX14d · the one ask's place" (it names the install offer's place on Today), CX46a's to CX46c's lines that CX47 fixed, and the lines the group's chats add as they build.
+- CXG.g was registered with the group in the same form as CXC.g, before any row was built: it names each screen by its row and no demo person by name. Its small details give this row the list to bring up to date.
+
+**Builds.**
+
+1. The docs read against the code, each rule and paragraph the group's rows wrote or changed:
+   - DOMAIN-RULES: the new rules and every rule a row's "Rules and docs." says it amended, each against the class, route or constant it names;
+   - ADR 0049 and ADR 0050 against what was built (ADR 0050 with CX34b1's widening for a coach's client's kept sign-in), and the line CX36a2 added to ADR 0042;
+   - ARCHITECTURE.md: the routes, views and rules the group added to its Training, ExerciseLibrary, Strength and client paragraphs, and §6's phone-rule bullet (`sets-waiting`);
+   - GO-LIVE: what phase G needs before strangers (the partner's two columns in the sheet; the calendar file and the install steps checked on real phones), where a row did not already write it;
+   - LAUNCH-CHECKLIST, only where a row of the group named it;
+   - the UI plan's §5 and §6 for each screen the group changed, §7's demo paragraph (CX48a) and "No service worker, on purpose".
+   A doc that disagrees with a decided rule the code holds is fixed. Code that breaks a written rule is fixed when small and inside a row's spec, else listed in section 3.
+2. The ids. Every rule id the group added is in DOMAIN-RULES once, under the number its row took; no two rules share a number; each new ADR is linked from the rule that cites it. The ids kept free and unused are named in the report and stay free.
+3. Section 3's Waiting for the owner lines that name the walk or a row of the group each gain one sentence on what was built or seen, and stay the owner's: "T24c1 · States the demo does not hold on the day it is built" (what CX48a added); "CX14d · the one ask's place" (the install offer moved by CX29b2); CX46a's to CX46c's lines that CX47 fixed (each "Built:" read against the code); and the lines registered with the group and those its chats added: each "Built:" read against the code and corrected where the build differs; the other way and the recommendation stay as written.
+4. Section 3's Left out lines that named a row of the group are each rewritten to what is still left out once the row built its part: "CX14d · the calendar line and the install moment after the first finish (CX29)" goes once CX29b1 and CX29b2 built them, or keeps what they did not build.
+5. CXG.g's list (section 2), brought up to date against what was built, as CX46d did for CXC.g: a stale item struck, a missing screen added, and the demo's person named beside each thing to look at (the lead's call L434). After this row it holds, at least:
+   - the demo's command and its day, with `-LibrarySheet` and the partner's sheet (or the proposed one) named, and Layal with what Layal shows;
+   - phase C's look, as CXC.g's list stands after CX46d, each item with its person, and what CX47 changed in it (the reveal's line, the staff's cards, words whole at 200% text, no clock on a workout started on an earlier day);
+   - on the phone, who shows what in phase G: sets logged in airplane mode on a workout of one's own, then the signal back, and a sign-out with sets waiting (any new trainee, and Atlas's Maya for a coach's client); a hold and a walk (a new trainee, or Layal's logbook); a lift over time (Layal on Free, Marwan on Pro with the estimate); search in plain words in English, Arabic and Arabizi, "Legs", "Also called" (Back Squat), demos on a tap; the calendar ask and the install moment at a first finish (a new trainee), the file opened on the owner's iPhone from Safari and, if it does, from the home screen app, and the link on an Android phone;
+   - on the laptop, as the house's Owner: "How a trainee logs it" in the exercise editor, a trainee's lift history with a timed set; as Atlas's Owner, Plans you sell's price options at 200% text;
+   - what the demo does not hold;
+   - section 3's Waiting for the owner lines of the group, each with its recommendation, and the owner's own steps the group listed, as registered and as built.
+6. ROADMAP's sentence on phase G and the UI plan's head, read against what was built: a part named there and not built, or built and not named, is corrected in a clause. Neither says more of the phase's state than the status table does: ROADMAP keeps "is open" until the owner's go at the gate.
+7. The report: each doc changed and why, each rule found broken (fixed or listed), the free ids, and what the owner needs for the gate.
+
+**Small details.**
+
+- A line of section 3 is found by its bold title, not by its line number: the registration of the group moves every line after section 2.
+- A sentence added to a Waiting line says what was built or seen and no more; the recommendation and the choice stay as written, for the owner.
+- No row's status but this one's changes. The gate's row stays Open for the owner.
+- The scratch files of the group's chats (`artifacts/trainee-plan/CX47a/` and the like, the throwaway databases, the chat's copy of the proposed sheet) can go once this row is Done: the report tells the owner, and the chat deletes none of them. `artifacts/exercise-review/tbgym-library-logged-proposed.csv` stays for the trainer partner.
+- Where the read finds two rows that wrote the same rule two ways, the code decides, and the report names both rows.
+
+**Rules and docs.** As items 1 to 6 find. No new rule and no new ADR.
+
+**Tests.** `git diff --check`. No backend or web check is owed by docs alone. If the read fixes code: the focused tests of that file, and the side's full check before the report, as section 1 says.
+
+### CXG.g · The owner judges phase G, and phase C with it (a gate)
+
+**Fixes** nothing: the owner's look (D12), on a phone and a laptop, after CX48a to CX48d and before the next phase. The coachless plan's section 8 ends each phase at the owner's gate; on 12 December 2026 the owner passed CXC.g without its look ("im not gonna look now, start the next steps"), so phase C's look comes here, first.
+
+**Today.** After CX48d, the group is built and walked, each row reported. The runner stops at this row, as at every 🚦 row (`Get-RowProblem` in `scripts/plan-runner.ps1`: a gate needs the owner), and, having built rows in that run, runs its final check (the full backend suite and Vitest) into `artifacts/plan-runner/summary.md`.
+
+**Builds.** Nothing: the owner looks, in this order.
+
+1. After 09:00 on a day that is not the house week's first, `.\scripts\demo-day.ps1 -LibrarySheet .\artifacts\exercise-review\tbgym-library-all.csv` (or the proposed sheet CX48a wrote): it rebuilds the demo into `tbgym_demo` (never `tbgym`), loads the trainer partner's library into the house, serves the app on the laptop's addresses over HTTPS, and prints a QR code and the house's sign-ins, each with what they show. It starts no Worker, so a notice raised during the look waits for one.
+2. Phase C's look, as CXC.g's list stands (section 2), with what CX47 changed in it: the reveal's line, the staff's cards for a stopped and a plan-closed program, words whole at 200% text, and no clock on a workout started on an earlier day (CX47a to CX47c2).
+3. On the owner's phone (and an iPhone's Safari and a Samsung phone's Internet if at hand: every build chat checked Chromium alone):
+   - a workout of one's own in airplane mode: sets logged and each saying it waits for a signal, Add set, Finish waiting; the signal back and "{n} sets saved."; a sign-out asked while a set waits; the same on a coach's client's program (CX34b1 to CX34b3);
+   - a hold in seconds and a walk in minutes, "8 reps", "45 s" and "25 min" in the logbook, Plates only on a barbell lift, a time corrected (CX36b1, CX36b2);
+   - a lift's page under Progress with its line, from Progress's lifts and "Show all {n} lifts", and from an exercise's "Your history"; on Free with no estimate, on Pro with one (CX37b);
+   - the library's search in plain words, typed in English, Arabic and Arabizi, "Legs" in the filter, "Also called" on an exercise, a demo playing from one press in the picker, over the partner's 1,307 exercises (CX35b1, CX35b2);
+   - a new trainee's first finish: "Want a reminder before {day}'s session?" with "Add to my calendar", the file opened in Calendar on the owner's iPhone from Safari and, if it does, from the home screen app, and Google's link on an Android phone; then "Keep TB Gym on your home screen." with the iOS 26 and 27 steps followed on the iPhone (CX29b1, CX29b2).
+4. On the laptop, at 1440 px and 1024 px: as the house's Owner, "How a trainee logs it" in the exercise editor and a trainee's lift history with a timed set (CX36b2); as Atlas's Owner, Plans you sell's price options and a dialog's title at 200% text (CX47c1, a coach's screen).
+5. Section 3's Waiting for the owner lines added by the group's rows, each with its recommendation. Then the owner's own steps the group added: the trainer partner's check of the proposed `logged` column (CX48a, CX36a1) and the partner's other names in Arabic and Arabizi (CX35a), each loaded on the test copy with `scripts/test-copy-demo.ps1 -LibrarySheet` once checked; and the test copy itself brought to this build.
+
+**Small details.**
+
+- The owner says go, or names what to change; a change becomes a row of this plan before it is built, as at CXB.g.
+- CX48d brings this list up to date against what was built, as CX46d did for CXC.g.
+- The phases still closed wait for the owner's word: phase D, paying (with Q15), and Max with it; phase E, the week before the email; phase F's emails (CX31, with Q10).
 - The chat that records the owner's answer sets this row to "Done · {date} · the owner's go", with the owner's words, and builds nothing.
 
 **Rules and docs.** None.
@@ -9641,6 +11174,19 @@ recommendation. Phase C's rows were written into section 0 on 11 December 2026.
 | Go | When does phase C start? | 10 December 2026, after the look at phase B: "lets go next step". | CXB.g |
 | Q7 | A taste of paid programs? | (a), as recommended: "Try Day A free", once per program, as a workout of one's own with the coach's sets as guide text, after the health check. Free still never runs a paid session, and nothing changes in the ledger. | CX20a5, CX20b8 (CX11a2 built its server path and once-check) |
 | Runner | How are phase C's rows built? | "The plan runner on xhigh without ultra code": Opus 5.5 at extra-high effort, each chat working alone, with no workflows and no subagents, to save tokens. | every row of phase C |
+
+### The owner's, 12 and 13 December 2026
+
+The owner opened the next group without looking at phase C first: the look at CXC.g's list comes later, on the
+Render test copy or `scripts/demo-day.ps1`, and a change the owner names then becomes a row before it is built. Q13
+is the coachless plan's question for phase G (`plan-final.md` section 7), asked with a recommendation. The group's
+rows were written into section 0 on 13 December 2026.
+
+| # | Question | The owner's answer | Rows |
+| --- | --- | --- | --- |
+| Go | What comes after phase C? | 12 December 2026: "im not gonna look now, start the next steps", after the lead proposed phase C's leftover faults first, then phase G, then phase F's calendar file. Paying is skipped for now: "lets skip that for now, unless it has things to do with ui". Phase D's screens are the pay sheet and Membership's, which cannot open before the company's Whish account and the lawyer's price block, so phase D waits whole, and Max (phase H) with it, since Max needs the pay sheet. Phase E waits for a real web address, the final name and real visitor numbers; phase F's emails (CX31) wait for Q10 and for real email at go-live. | CXC.g; CX47a to CXG.g |
+| Q13 | Sets with no signal? | (a), 13 December 2026, as recommended: unsent sets are kept in the page and in the browser's storage until sent, resent with idempotency keys against the workout's version, and wiped at sign-out. It changes the UI plan's "nothing is cached", and the set routes it changes serve every coaching space. | CX34a to CX34b3 |
+| Runner | How are these rows built? | As phase C's: the plan runner on Opus 5.5 at extra-high effort, each chat working alone, with no workflows and no subagents, to save tokens (the owner's word of 10 December 2026, not changed since). | every row of the group |
 
 ### Numbers the admin enters
 
@@ -9980,6 +11526,128 @@ each is the owner's to overturn.
 | L310 | Open sheets and dialogs are swept as pages, in every variant: the start sheet, "Run {program} again", "Stop {program}?", "Your exercises" and the staff's offer sheet, each opened and closed with nothing saved. | Only pages with an address, as T24c1 swept, with the sheets left to their rows' mocked specs. | CX46c |
 | L311 | Tony's player is read finish-only and left unfinished, and Mira's player stays a workout of one's own started through the API beside Mira's program, so neither person's state is spent. | Both workouts are finished in the sweep, and the demo is built again for the owner. | CX46c |
 | L312 | This row adds to the gate's list what the walk found missing and strikes what is stale, as T24c2 did for CXB.g. | The gate's list stays as it was registered, and this row only names the gaps in its report. | CX46d |
+| L313 | A program's pair is lettered by its session's place among the sessions of its own program week, as a house program names them ("Day A" first) and as the starter's pairs are lettered (StarterWeek 2.0). | The session's own name, which needs a bar that draws a word where it chalks one letter. | CX47a |
+| L314 | The line names the program week of the named program's session planned today, else of its first session after today in this house week not yet done, else the week holding today by dates (TRN-007). | Always the week by dates, with only the letters fixed. | CX47a |
+| L315 | The target stays every session of this house week, so "1 of 2 done" counts what the bar draws. | Count only the program week the line names. | CX47a |
+| L316 | `laterWeeks` rides on the shelf's item, read from the version the shelf already loads, so the first run asks nothing more. | The first run reads the pick's page (`GET /api/training/me/house-programs/{listingId}`) for it. | CX47a |
+| L317 | A stop is read from the block's `Cancelled` event with the trainee's reason ("Stopped by the trainee.") written by the trainee's own account, so a staff cancel typed with the same words and a Start that closes a stranded block are not read as a stop. | The reason alone, or the author alone. | CX47a |
+| L318 | Under a closed plan a session never started reads no state from today on, and an earlier one keeps "Missed". | Every session never started reads no state, or the read finds the day the plan stopped granting and closes the sessions from then. | CX47a |
+| L319 | A plan-closed block's `currentWeekNumber` stays by dates. | None, as for a block past its last day. | CX47a |
+| L320 | Training's hero keeps reading the week by dates ("Week 1 of 4") on a rest day before a new program week, while the bar names the coming week (L314): the hero says where the calendar stands, the bar what comes next; the gate's list shows the two side by side. | The program read's current week follows the bar, in a later row. | CX47a |
+| L321 | Where a program's later weeks do not rise, the reveal reads "Then the same moves each week." for Get stronger with `SameLifts`, no line for Get stronger with `Changes` or no answer, and "Then every muscle twice a week." for Build muscle with any answer but `SameLiftsHeavier`. | No goal line at all unless the answer is `SameLiftsHeavier`. | CX47b |
+| L322 | A stopped program keeps its eyebrow and pill "Cancelled", with "{firstName} stopped it on {day}." as its first fact. | The eyebrow and the pill read "Stopped". | CX47b |
+| L323 | A plan-closed program reads "Plan closed" in its eyebrow and in a neutral pill, its first facts "{firstName}'s plan for this program isn't running now, so its sessions are closed." and, while a workout of it is open, "Only the workout left open can be finished.", and its sessions with no state read "Closed". | Keep "Week {n} of {m}" and add the two lines alone. | CX47b |
+| L324 | Under a closed plan the maxes panel says "Its plan isn't running now, so its maxes stay as they were." where "Update maxes for the coming weeks" stood. | Keep the button, since the server still takes a max for that block. | CX47b |
+| L325 | The free starter follows the same rule: its sets hold no numbers, so it answers `SameLifts` and its reveal reads "Then the same moves each week." for Get stronger and "Then every muscle twice a week." for Build muscle, as its page says "The same lifts."; its guide's weight lifted twice more, Today's "Week 2 is the same moves, a little heavier." and "Run it again, a little heavier" stay as built, a coach's nudge rather than the plan's promise; the gate's list shows the starter's reveal. | The start-here program keeps "a little heavier" on the reveal, since its guide asks the trainee to go heavier by feel. | CX47b |
+| L326 | On a narrow surface at large text the kit's title both shrinks (capped at a tenth of the surface's width) and takes the header's whole width under the close button, which keeps its own line at the end. | Only one of the two, which still breaks a long word such as "Foundations?" at 360 px. | CX47c1 |
+| L327 | On a narrow card an option keeps the price and its length on the first line, and the clients' count goes under them with the menu at that line's end. | The menu stays beside the price and only the count drops, which leaves the price a narrow column. | CX47c1 |
+| L328 | The two headings are capped by the screen's width, as CX14d capped "Workout done." (10vw for Training's hero, 13vw for the past workout, CX42b's own number), with `overflow-wrap: anywhere` kept as the last resort for a word wider than the screen. | Break only between words, which can push one long word past the hero's edge. | CX47c1 |
+| L329 | At large text an own tile's name and type take the tile's whole width, and the letters' square and the menu go under them on one line, the square at the start and the menu at the end. | The square goes away at large text and only the menu goes under the name. | CX47c2 |
+| L330 | The picker alone reads "Search"; the library page's own box keeps "Search by name" until CX35b1 changes it with the search in plain words. | Both boxes now. | CX47c2 |
+| L331 | When the card's top row wraps, the mark keeps the card's end edge on its own line. | The mark at the start, under the kicker. | CX47c2 |
+| L332 | A workout started on an earlier day shows no time in the header at all, once finished too ("Workout took" goes with "Workout time"), and its finish's summary leaves its time out (the house's one line starts at its sets, a coach's space's time tile is not drawn). | Hide only the running clock, so a finished one still reads "Workout took 2242:20" and its summary "37 h 22 min". | CX47c2 |
+| L333 | A body word finds an exercise by its main muscle only. | By any muscle it works, which puts most presses and rows under "arms" and most lifts under "legs". | CX35a |
+| L334 | The words of `PlainSearchWords` 1.0 as item 2 lists them, a start for the owner and the trainer partner to read and correct. | English words only until the trainer partner gives the Arabic and Arabizi ones. | CX35a |
+| L335 | "cardio" and "كارديو" find the Conditioning kind (two exercises today). | No kind words, so "cardio" finds nothing until CX36 or the trainer partner adds cardio exercises. | CX35a |
+| L336 | A few filler words are dropped from a search ("exercises", "workout", "for", "the", "تمارين", "عضلات" and the like, item 2), so "تمارين البطن" finds belly exercises. | Every word must match, so a phrase with "exercises" in it finds nothing. | CX35a |
+| L337 | An empty "other names" cell keeps the names an exercise has, as an empty instructions cell keeps its instructions (LIB-007). | When the column is present it is the truth for every line, and an empty cell clears. | CX35a |
+| L338 | Other names come from the sheet alone; the coach's exercise requests and views do not change. | Add them to the coach's API now, for a staff field later. | CX35a |
+| L339 | The fold changes no case and keeps Latin accents (`ILIKE` already ignores case; LIB-003 keeps accents); it joins Arabic letter forms, drops Arabic marks and the tatweel, and reads Arabic-Indic digits as 0 to 9. | Also strip Latin accents, which LIB-003 refuses. | CX35a |
+| L340 | Results stay in name order; a name match is not put above a body-word match. | Rank by how a word matched. | CX35a |
+| L341 | The `part` filter knows Legs and Arms only, the two parts that gather several muscles; Back, Chest, Shoulders and Abdominals are muscles the filter already has. | All six parts. | CX35a |
+| L342 | "Legs" and "Arms" lead the Muscle filter's list, before the muscles, and the chip then reads "Muscle: Legs". | A chip of their own, "Body part". | CX35b1 |
+| L343 | "Search" as the placeholder of both boxes, as CX46b2a recommends for the picker; their names stay "Search exercises". | "Search by name or body part", which 200% text cuts at 360 px. | CX35b1 |
+| L344 | When nothing matches, "Try a body part, like legs, or a move, like squat." in place of "Try another word, or clear the filters." | Keep the old line. | CX35b1 |
+| L345 | "Also called {names}" under an exercise's name on its page, each name in its own direction, joined by " · ". | No line, the names only for searching. | CX35b1 |
+| L346 | In the picker, the press that opens a demo's sheet counts as MED-016's press, so a link's frame is added at once and starts. | Keep TB Gym's tile in the sheet, two presses. | CX35b2 |
+| L347 | Only the picker plays on its opening press; the workout player, an exercise's page and coaches' demo sheets keep the tile. | Every demo sheet opened by a press. | CX35b2 |
+| L348 | An uploaded clip's looping thumbnail in the picker becomes the button to its bigger view. | Keep it decorative, the row's info button the only help. | CX35b2 |
+| L349 | An uploaded clip in the picker loops muted near the screen, as MED-018 plays it everywhere, and opens its bigger view on a tap; a link's demo plays only on a tap. | Clips in the picker wait for a tap too, as the concept's "never by themselves (USD 3.50 a GB)" said. | CX35b2 |
+| L350 | How an exercise is logged is a field of its own on the exercise (`ExerciseLogging`: reps and weight, seconds, minutes), set by the house's staff, by the library's sheet and by a trainee on an exercise of their own. | Worked out from the type (Mobility in seconds, Conditioning in minutes), which LIB-005 keeps for labels and filters, and which the trainer partner's holds would defeat, since they are typed Strength. | CX36a1 |
+| L351 | Only TB Gym's own library takes seconds or minutes: in a coach's space a staff route answers 400 `logging` to either, since no program writes a hold or a walk in this group. | Every library takes the field, and only the house's screens show it. | CX36a1 |
+| L352 | The library's sheet takes an optional `logged` column (reps, seconds or minutes); an empty cell, or no column, leaves an exercise's way as it is and gives a new one reps and weight. | A second sheet that sets only the way of logging. | CX36a1 |
+| L353 | An exercise of one's own changes its way only until a set is logged on it, as its type does (LIB-008), else 409 `own_exercise_logging_locked`, "Sets are logged on this exercise, so how it’s logged stays as it is." | Any time, since each workout keeps the way it was logged with (CX36a2). | CX36a1 |
+| L354 | The demo's Plank is logged in seconds, and the demo's library gains no exercise: a walk is an exercise of one's own in the live passes, as the coachless review's treadmill was. | The demo's house library gains a "Treadmill Walk" logged in minutes, an eleventh exercise beside the ten "as setup.mjs made it" (`Initialization/DemoWorkspaceCast.House.cs:54`), with every walk and picture of the house taken again. | CX36a1 |
+| L355 | The refusal outside the house reads "Only TB Gym’s own exercise library logs holds and cardio." | No words, since no screen sends it. | CX36a1 |
+| L356 | The trainer partner's sheet is not marked by a chat that builds code: CX48a writes a proposed `logged` column into a git-ignored copy of the sheet, from the tags file ("Stretch: Static" in seconds) and the names of holds and cardio, for the trainer partner to check, and the owner's step loads it once checked. | The owner marks 1,307 lines by hand. | CX36a1 |
+| L357 | A workout's exercise keeps the way of logging it had when it was added (`LoggedAs`, a snapshot as its name is), so a later change in the library never changes a set already logged. | The library's way read live, which would turn last week's "20 reps" plank into seconds. | CX36a2 |
+| L358 | A time travels as one field in whole seconds (`durationSeconds`) for a hold and for cardio; cardio's is whole minutes, so 25 minutes is 1500. | Two fields, seconds and minutes, each with its own limits. | CX36a2 |
+| L359 | A hold lasts 1 second to 60 minutes and may carry a weight with its unit and an effort, never reps; cardio lasts 1 to 600 minutes and carries nothing else. | Cardio with an effort (RPE 5 to 10), which is a lifter's scale and reads wrongly for a walk. | CX36a2 |
+| L360 | The refusals read "Type the seconds before logging this set.", "Type the minutes before logging this set.", "This exercise is logged in reps and weight.", "A hold is logged in seconds, not reps.", "Cardio is logged in minutes alone.", "A hold lasts 1 second to 60 minutes." and "Cardio lasts 1 to 600 minutes." | One sentence for every wrong shape. | CX36a2 |
+| L361 | A coach's workout (TRN-038) logs every exercise in reps, as its session writes it, whatever the library says now: its guide reads a reps range. | The library's way, with a guide that says "8 to 12 reps" beside a seconds box. | CX36a2 |
+| L362 | Last time reads only earlier workouts that logged the exercise the same way, and a timed exercise's best set is its longest. | Any earlier workout, which would show "20 reps" as last time for a plank now held in seconds. | CX36a2 |
+| L363 | A hold keeps the set's two boxes: the weight box (empty for none) and "Seconds" in the reps box's place; cardio shows "Minutes" alone. | A hold's weight under More options, a tap away on a farmer hold, where the weight is the point. | CX36b1 |
+| L364 | The seconds box steps by 5 and the minutes box by 1. | 1 second steps, twelve taps to add a minute. | CX36b1 |
+| L365 | On an exercise of a workout of one's own whose equipment is Bodyweight or None, the weight box reads "Added weight (kg)" with "Bodyweight" in it while empty. | "Weight (kg)", which reads as if a pull-up weighed nothing. | CX36b1 |
+| L366 | One way of writing a set everywhere the player writes one, through the past workout's page's words: "8 reps", "60 kg", "60 kg × 5", "45 s", "45 s · 10 kg", "1 min 30 s", "25 min", "1 h 10 min". | The time words on timed sets alone, with "— × 8" kept for reps on every other set. | CX36b1 |
+| L367 | Plates shows on a set of reps only: in a workout of one's own only for equipment Barbell, SpecialtyBar or Other (the server's `takesPlates`); a program's player keeps it as built. | Equipment on a program's exercise too, which needs the program read to carry it, a change to every coaching space. | CX36b1 |
+| L368 | The ✓ nudges read "Type the seconds first." and "Type the minutes first.", beside today's "Type your reps first." | The server's longer sentences. | CX36b1 |
+| L369 | The trainee's sheet asks "How you log it" with "Reps and weight", "Seconds (a hold)" and "Minutes (cardio)", reps and weight first. | The way read from the type the trainee picks, which LIB-005 keeps for labels. | CX36b2 |
+| L370 | Once a set is logged, one line says both locks: "Sets are logged on it, so its type and how it’s logged stay as they are." | Two lines, one under each. | CX36b2 |
+| L371 | The house's staff editor asks "How a trainee logs it", with the help line "Seconds for a hold such as a plank; minutes for cardio such as a walk."; no coaching space shows it. | Every library shows it, and a coach's choice of seconds is refused by the server. | CX36b2 |
+| L372 | The exercise's page says "Logged in" with "Seconds" or "Minutes" among its facts, and nothing for reps and weight. | "Logged in · Reps and weight" on every exercise, a fact that says nothing new. | CX36b2 |
+| L373 | The trainee's read is the coach's route turned to the caller (`GET /api/training/me/exercises/{exerciseId}/history`, the same handler and page of 1 to 100 sets), not a new per-workout rule. | A server rule that reduces each workout to one point, more code for a line the page can draw from the sets it lists. | CX37a |
+| L374 | A set counts under the exercise done, as records count it, so a swap is in the lift it was swapped to. | The coach's reading, the prescribed lift and the one done both, which would draw a goblet squat's 20 kg into a back squat's line. | CX37a |
+| L375 | The trainee's estimate is the records' `SetStrength` v1 (1 to 30 reps), so a lift's line and its PR's "about … estimated max" agree. | The coach's RTS chart and Epley (1 to 12 reps), which can put the line's top above the PR's estimate. | CX37a |
+| L376 | The read answers 404 outside TB Gym's own space, as the exercise's page does, and 200 with `isAllowed: false` while Training is closed. | `isAllowed: false` everywhere, which tells a coach's client a page exists that their space does not have. | CX37a |
+| L377 | The records list stays twelve lifts and says how many more there are (`moreExercises`); `all=true` gives every lift to the person's own read. | Every lift always, a long list on a phone's Progress. | CX37a |
+| L378 | Renaming a finished workout and sharing a record from the logbook (CX42b's leftovers) wait for a later phase, as Left out says, and the gate's list names them. | A row of their own in phase G. | CX37a |
+| L379 | A lift's page lives under Progress (`/progress/lifts/{exerciseId}`): Progress's lifts are its door, the Progress tab stays lit, and Back returns to Progress. | A sheet over Progress like the coach's "How they have done", with no address for the exercise's page to link to. | CX37b |
+| L380 | The line draws one point a workout, oldest first, in the newest set's unit: the estimate where the server sends one (Pro, Max, a client the house invited), else the heaviest weight; the most reps for a lift of reps alone; the longest hold; a walk's minutes added up. Two workouts at least; sets in the other unit stay in the list. | One point a set, as the coach's sheet draws, which zigzags with every warm-up. | CX37b |
+| L381 | The list is one row a workout ("Thu 3 Dec · 60 kg × 5 · 62.5 kg × 5 · 65 kg × 4"), each row the workout's page, with "Show more" for the next 100 sets. | One row a set, as the coach's sheet lists them. | CX37b |
+| L382 | Progress's lifts list keeps twelve and says "Show all {n} lifts" under them, which reads them all once. | "and {n} more" said with no way to them. | CX37b |
+| L383 | The exercise's page shows "Your history" only when the person has logged the exercise: "Last time · {day}", that workout's sets, and "See your history". | Always, with "You haven’t logged it yet." on every exercise of the library. | CX37b |
+| L384 | Opened from the exercise's page, Back reads "Exercise" and returns there; from anywhere else it reads "Progress". | Always "Progress". | CX37b |
+| L385 | Three routes take a key: the set's write in every coaching space, and Add set and Remove set of a workout of one's own. Starting, a swap, an exercise added or removed, the note, Finish, discard, remove and a correction take none, since the phone sends them only with a signal. | A key on every workout write, Finish and the note included. | CX34a |
+| L386 | Spent keys live in a table of their own, `training."WorkoutSetCommands"`, as CX17a's do, not on the set's row: a set is written many times, and a removed set's row is deleted. | A key column on the set's row, as CX20a4's max holds its key. | CX34a |
+| L387 | A replay answers the first command's set or workout as it reads now, with the version TB Gym holds now, as CX17a's replay answers the day as it now reads; a replay whose set was removed since answers 409 `concurrency_conflict`. | The first answer stored and sent back as it was. | CX34a |
+| L388 | A replay is answered after the 404s but before Training's 403, TRN-040's 409, `own_workout_only` and `workout_immutable`, as CX20a4 answers a retry, since the write it repeats is already done. | Every check first, so a replay after a plan stopped answers 409. | CX34a |
+| L389 | The fingerprint leaves the version out and reads a set as it is stored (RIR as its RPE, a load with no trailing zeros, the note trimmed), so a resend on a newer version is the same command. | The version in the fingerprint, so every resend after a read needs a fresh key. | CX34a |
+| L390 | `OwnWorkoutView` gains `AddedSetPerformanceId`, set on an add's answer and its replay, so the phone can pair the set it drew with the one TB Gym made. | The phone makes the new set's id and the route takes it. | CX34a |
+| L391 | Every ✓ goes through the queue, signal or none: kept on the phone before it is sent and taken off when TB Gym answers, so a tab the phone closes mid-send loses nothing. | Only a ✓ that failed or ran out goes into the queue. | CX34b1 |
+| L392 | Waiting sets stay past the browser for any sign-in kept 30 days ("Keep me signed in" ticked), a coach's client's too: the phone rule's mark keeps a trainee's, and a second mark, `tb.kept-sets` (holding "1" and nothing else), set at any kept sign-in and gone with the mark at every wipe and at `unmark`, keeps this one name in local storage, widening CX08b for it (Q13 (a): kept on the phone until sent, wiped at sign-out; Q8 (a): past the browser for a kept sign-in). An unticked sign-in keeps them in session storage, since it ends with the browser and could never send them afterwards (the coachless plan's 3.10 read as CX08b read it). | The phone rule as built, so a coach's client's waiting sets last only the browser session and a closed browser loses them. | CX34b1 |
+| L393 | A space switch keeps waiting sets; each space's are sent while that space is chosen, and its player alone shows them. | Ask at the switch and drop them, as typed numbers go (CX05b2). | CX34b1 |
+| L394 | Finish runs the queue first and waits for it within its 8 seconds; with sets still waiting it does not finish and says why. | Finish queued behind the sets and sent by itself when the signal returns. | CX34b1 |
+| L395 | A late answer marks its set and its record, says one line for the sets saved in one run, and plays no moment and no buzz. | Each late set with its own toast and moment, as a ✓ answered at once. | CX34b1 |
+| L396 | The words: "Waiting for a signal. It's sent by itself."; "{n} sets are waiting for a signal. They're sent by themselves."; "{n} sets saved."; "{n} sets are still waiting for a signal. Finish once they're saved."; "Sets are still waiting for a signal. Try again once they're saved."; the four refusals for good, each ending "so {n} sets waiting here weren't saved."; "This set wasn't saved. Check its numbers and log it again."; "{n} sets you logged haven't reached TB Gym yet. If you leave now, they're lost."; "Too many sets are waiting for a signal. Find a signal so they're saved, then log this one."; "This phone isn't keeping sets, so keep this page open until they're saved." | CX05a's words kept, with "Tap the tick to try again." changed to "It's sent once you have a signal." | CX34b1 |
+| L397 | Two `concurrency_conflict` answers in a row stop that workout's run until the next run. | The set dropped after the second, as TRN-017's one retry does today. | CX34b1 |
+| L398 | At most 500 writes wait on one phone, with no time limit, TB Gym judging each when it arrives; with storage refused they wait in the page alone. | Writes older than a day dropped. | CX34b1 |
+| L399 | The client's bar loads and starts the queue on any page when the phone holds waiting sets for the signed-in account. | Only Today and the player start it. | CX34b2 |
+| L400 | A sign-out from the account menu asks while sets wait, in one question from any page; Sign out everywhere and closing the account keep their own questions and wipe waiting sets with the rest. | One more sentence in each of those two questions. | CX34b2 |
+| L401 | An ended session wipes waiting sets as Q8 (a) says, and its notice says how many were not saved. | Keep them until the same account signs in again. | CX34b2 |
+| L402 | The words: "Sign out with sets not saved?", "{n} sets you logged haven't reached TB Gym yet. If you sign out now, they're lost.", "Sign out anyway" and "Stay"; the notice's sentence "{n} sets you logged weren't saved."; Today's line in the player's words (L396). | The player's leave question's words everywhere. | CX34b2 |
+| L403 | Add set and Remove last set of a workout of one's own go through the queue; the new set shows at once under a stand-in id and takes TB Gym's when the add is answered. | Add set waits for a signal and says so. | CX34b3 |
+| L404 | Removing a stand-in whose add was never sent takes it and its writes out of the queue and sends nothing. | The add and the removal both sent. | CX34b3 |
+| L405 | Adding or removing an exercise and Discard run the queue first and go once nothing of the workout waits; still waiting, CX34b1's sentence says why and nothing is sent. | Those queued too. | CX34b3 |
+| L406 | A stand-in refused for good says "Set {n} of {exercise} wasn't added. The workout changed on another phone or tab." | "The set couldn't be added. Try again.", as today. | CX34b3 |
+| L407 | The file is made on the server and Google's link on the page (CX29b1). An iPhone opens a served `text/calendar` link in Calendar itself, while a file a page makes is a blob that some iOS versions save to Files; .NET has the zone's rules for the `VTIMEZONE` that RFC 5545 asks for, which a browser cannot read; and the days are read from the profile, so they never sit in an address. | Both made in the browser, one row fewer, the file in floating local time with no zone. | CX29a |
+| L408 | The time comes in the address (`at`) and is kept nowhere. | A training time kept with the answers (CLI-032), a field and a migration more. | CX29a |
+| L409 | The event lasts one hour, repeats every week with no end, and holds the title alone (no address, program or session). | An end date, or TB Gym's address in its description. | CX29a |
+| L410 | The first event is the first chosen weekday after the house's today, so a trainee who has just trained is reminded of the next session. | Today when today is a chosen day. | CX29a |
+| L411 | The refusals' words: "Pick a time, such as 18:30." and "Choose your training days on Me first." | A bare 400 and 404, since the page never sends either. | CX29a |
+| L412 | `firstWorkout` counts every finished workout of the trainee's current profile. | Only workouts finished in the house since CX29. | CX29a |
+| L413 | The first version is proven from Safari: the calendar ask comes at the first finish, before the install moment, so most trainees are still in Safari then; whether the home screen app opens the signed-in file is checked on the owner's real iPhone at the gate, and a fault there becomes a row. | Hold the row until a real iPhone opens the file from the home screen app. | CX29a |
+| L414 | The ask comes at the first finish only, never on Today. | Today's day-one line too (the plan's 3.4), a second ask before the person has trained once. | CX29b1 |
+| L415 | A time box, "Session time", filled with when today's workout started, to the nearest half hour, in the house's zone. | No box, the event at that time and moved in the calendar. | CX29b1 |
+| L416 | Android gets Google's link; every other browser (an iPhone, an iPad, a computer) gets the file. | Both ways offered everywhere. | CX29b1 |
+| L417 | After the press the ask becomes one line, "Save the events in your calendar." | It closes with nothing said. | CX29b1 |
+| L418 | "tomorrow's" when the next chosen day is tomorrow ("Want a reminder before tomorrow's session?"), else the weekday's name. | The weekday's name always. | CX29b1 |
+| L419 | No ask while a program or the starter runs whose next session falls on a day the trainee did not choose (TRN-044 kept the program's own days). | Ask anyway, with events beside the sessions' days. | CX29b1 |
+| L420 | Your answers' days line reads "Used for your week and reminders", as CX13b's Waiting line said. | As built, since a file added earlier does not follow a change of days. | CX29b1 |
+| L421 | The card shows at the first finish only, once the calendar ask is answered or at once where none is asked. | At every finish until "Not now", as Today's banner did. | CX29b2 |
+| L422 | Today in TB Gym's own space no longer offers the install (moved to the first finish); Me keeps its card. | Today's banner back from the day after the first finish. | CX29b2 |
+| L423 | The iPhone steps on every install card: "Tap ⋯, then Share", "Choose Add to Home Screen", "Keep Open as Web App on", "Tap Add", and under them, quieter, "If you see a Share button in the bar, tap it instead of ⋯." | The three steps from "Tap Share", which miss iOS 26's ⋯ and the switch. | CX29b2 |
+| L424 | One set of steps for every iPhone, since a page cannot read the iOS version reliably (research: StatCounter's own warning). | Steps by version. | CX29b2 |
+| L425 | One new person holds phase G's history: Layal on Free, logging alone, so a lift's page draws a line with no estimate (D10), Plank its longest hold, the walk its minutes, and Progress says "Show all 13 lifts"; a Pro trainee's line with the estimate is Marwan's finished program, as CX46a built it. | Jana's five workouts gain holds and a walk, which moves the stall CX21a reads and the sweep pins. | CX48a |
+| L426 | Two of the house's ten exercises take sample other names, as the cast's other samples: Back Squat "Squat; سكوات; skwat" and Plank "بلانك", so "Also called" and an Arabic or Arabizi search show on the demo without the trainer partner's sheet. | No other names on the demo, and "Also called" seen only once the partner fills the sheet. | CX48a |
+| L427 | `demo-day.ps1 -LibrarySheet <sheet.csv>` loads a sheet into the house once the demo is built (with `-KeepDemo`, into the demo as it is), through the build's `house-library` command as `test-copy-demo.ps1` does. | The owner keeps running `artifacts/exercise-review/load-into-demo.ps1` after each rebuild. | CX48a |
+| L428 | The proposed `logged` column marks by rule, never by guess: lines tagged "Stretch: Static" in the tags file, and names that are holds (plank, hold, hang, wall sit, isometric, hollow), in seconds; names that are cardio on their own (treadmill, bike or cycling, rowing machine, elliptical, stair climber, a walk or a jog), never a lunge, a carry or a farmer's walk, in minutes; every other line empty, which keeps reps and a weight; each rule's count and every line it marked listed for the trainer partner. | Every line left empty for the partner to mark by hand. | CX48a |
+| L429 | The network is cut with Playwright's `context.setOffline(true)`, which the browser reads as no signal (`navigator.onLine` false, every request failing), and given back with `setOffline(false)`. | Each set's request aborted by a route, which tests a failed request but never the browser's offline state that the sender waits on. | CX48b1 |
+| L430 | The coach's client is Atlas's Maya, whose program runs: a set logged with no signal in Maya's player, sent once the signal is back, then Maya's workout put back as it was. | A coach's client the journey makes, which takes an invitation and a program assigned first. | CX48b1 |
+| L431 | The search journey runs on a demo of the chat's own carrying CX48a's proposed sheet (the partner's 1,307 exercises with the `logged` column filled), loaded with `house-library`, so the plain words are read over a real library and its holds over real names; the other journeys run on a fresh demo without it. | Every journey on the ten exercises alone, which proves the words but not what a trainee finds among 1,317. | CX48b2 |
+| L432 | The file the calendar ask gives is read as text by the spec (its days, its time, its zone and its alarm) and the Android link's address is read, not followed: a real calendar is the owner's at the gate. | A calendar program on the laptop opening the file, which proves Windows, not a phone. | CX48b2 |
+| L433 | The player with a hold and a walk is swept through Layal, started through the API with Plank and the walk and removed once looked at, as Wael's player is. | A new trainee in the sweep, which signs up every run and leaves people behind. | CX48c |
+| L434 | CXG.g's list holds phase C's look first, as CXC.g's list stands after CX46d, then phase G's, so the owner looks once at both. | Two gates' lists side by side, phase C's look still read from CXC.g's spec. | CX48d |
 
 ### The owner's own steps, no code
 
@@ -10025,6 +11693,30 @@ each is the owner's to overturn.
 - **CX21a** · put the coachless plan's lawyer's question 6 to the lawyer for in-app offers ("Reminder emails and
   in-app offers: are they service or marketing (Law 81 art. 32)?"). The offers are built before the answer, as the
   owner's word of 2 December 2026 has it for features that wait on the lawyer; the answer may narrow them.
+- **CX47a** · ask the trainer partner which pair a trainee should read at a program's end when its last week is
+  lighter (Strength Base 1's week 4 at 65% of the max against week 1's 70%): day 1 against the best set, day 1 against
+  the heaviest week's set, or a read that passes over a lighter week, which needs a program to mark one. CX46a's
+  Waiting line holds the case and its still (`artifacts/trainee-plan/CX46a/stills/marwan-training-390-light.png`).
+- **CX35a** · have the trainer partner write each exercise's Arabic and Arabizi names in the sheet's new "other names"
+  column, several spellings separated by semicolons, then load the sheet with `house-library` as on 12 December 2026.
+- **CX35a** · read the body words and filler words (the lead's calls L334 and L336) with the trainer partner, and send
+  the words to add or remove.
+- **CX35b2** · at the gate, on a real iPhone, tap a link's demo in the picker: YouTube may still ask for its own press
+  there, as iOS asks for one before sound.
+- **CX36a1** · send the trainer partner CX48a's proposed sheet (the library with its new `logged` column filled:
+  seconds for a hold or a stretch held, minutes for cardio) to check, then run the checked sheet again on the test
+  copy (`scripts/test-copy-demo.ps1 -LibrarySheet`). Until then every exercise of the partner's library is logged in
+  reps and weight, as today.
+- **CX29a** · at the gate, add the file on a real iPhone, from Safari and once from the home screen app, and Google's
+  link on a real Android; see the iPhone's alarm ring 30 minutes before a session (plan-final's risk 7) before the
+  words reach strangers.
+- **CX29b1** · at the gate, on a real iPhone and a real Android, finish a first workout, press "Add to my calendar"
+  and keep the events; see the iPhone's alarm 30 minutes before, and Google Calendar's own reminder on the Android.
+- **CX29b2** · at the gate, on a real iPhone with iOS 26 or 27, follow the card's steps from Safari and open TB Gym
+  from the home screen; on a real Android, press "Install app".
+- **CX48a** · send the trainer partner `artifacts/exercise-review/tbgym-library-logged-proposed.csv` with its list
+  (`tbgym-library-logged-proposed.md` beside it) to check, as CX36a1's step says; once checked, load it on the test
+  copy with `scripts/test-copy-demo.ps1 -LibrarySheet`.
 
 ### Left out, and why
 
@@ -10341,6 +12033,136 @@ Phase C's specs leave these out (registered on 11 December 2026):
 - **CX46d · the owner's answers:** The gate's: this row writes no decision and sets no row to Done but its own.
 - **CX46d · scratch files and throwaway databases:** The stills, scripts and demo databases of phase C's chats are the
   owner's to remove: the report names them, and the chat deletes none.
+
+Phase G's specs leave these out (registered on 13 December 2026):
+
+- **CX47a · a coach's client's program card:** T16c changes that card in every coaching space and waits for the owner;
+  CX47a sets `stoppedOn` and `planClosed` in the house alone.
+- **CX47a · a lighter last week's last numbers:** CX22a's pair at a program's end stands until the trainer partner
+  says which pair a trainee should read (the owner's step below).
+- **CX47a · the day a plan stopped granting:** the staff's read says a plan is closed, not since when; a later row, or
+  T16c, may add it.
+- **CX47b · a coach's client's card when their plan ends:** T16c, the owner's to open, changes the same card in every
+  coaching space.
+- **CX47b · why a plan closed, on the card:** paused, cancelled and ended by its date all read "Plan closed"; the
+  staff read the plan itself on the trainee's page.
+- **CX47c1 · coaches' other screens at 200% text:** the row fixes the two coach screens the walk saw (the kit's
+  dialogs and sheets, and Plans you sell); no row of this group sweeps coaches' screens at large text.
+- **CX47c2 · the library page's own search box:** CX35b1 changes it to "Search" with the search in plain words; this
+  row changes the picker's alone (the lead's call L330).
+- **CX35a · a staff field for other names:** the names come from the trainer partner's sheet through `house-library`;
+  a field on the house's exercise sheet waits for a staff row.
+- **CX35a · other names in a coach's search:** coaches' spaces do not change; `GET /api/exercises` keeps LIB-003's
+  names and tags.
+- **CX35a · Arabic and Arabizi food search:** CX17a's Left out line names CX35 for it, but food is the Nutrition
+  module's and needs its own row.
+- **CX35a · goal words such as "lose weight":** a goal is the first run's answer, not a move; the search says nothing
+  matches, in CX35b1's words.
+- **CX35a · treadmill and bike exercises:** none is among the trainer partner's 1,307; adding them is the partner's
+  content, and logging time is CX36's.
+- **CX35a · ranking and fuzzy spelling:** results stay in name order and a word must appear as typed; Arabizi
+  spellings go in as other names instead.
+- **CX35b1 · the matched other name on a row:** a row shows TB Gym's name; the exercise's page says "Also called";
+  Arabic screens come later (default 15).
+- **CX35b1 · a Muscle filter in the picker:** the picker is a search over a workout in progress; its search now takes
+  body words.
+- **CX35b1 · Arabic screens:** default 15: Arabic and Arabizi typing work everywhere first.
+- **CX35b2 · demos on a tap on the library's cards:** a card opens the exercise's page, whose demo plays on one press
+  of its tile; two things to press on one card would confuse.
+- **CX35b2 · clips in TB Gym's library:** none exists yet (the owner's clip library choice, 14 November 2026); the
+  clip's path is built and tested on mocked clips.
+- **CX35b2 · stopping clips that loop by themselves:** plan-final keeps MED-018's looping in the picker; reduced
+  motion and less data already get a first frame with a play mark.
+- **CX36a1 · holds and walks in a coach's program:** A coach writing seconds or minutes into a program's set (the
+  builder, templates, assigned snapshots) needs its own row and the coaches' say; every program's set stays reps and a
+  weight in this group.
+- **CX36a1 · a coach's own library logging time:** A coach's space has no workout of one's own, so its library keeps
+  reps and weight alone until programs can write a time.
+- **CX36a1 · distance for a walk or a ride:** Kilometres or miles would be a units decision like kg and lb (TRN-016);
+  later, if testers ask.
+- **CX36a2 · a program's set holding a time:** No coach writes a hold or a walk into a program in this group: a
+  program's set refuses a time (400 and a database check), and a program's exercise always logs reps.
+- **CX36a2 · longest hold as a record:** A time ranks nothing here; a "Longest hold" or a cardio record would be
+  records v3, a business decision for the owner after testers use holds.
+- **CX36a2 · a hold's own timer:** The player's box takes the seconds typed; a clock counting a hold down, beside the
+  rest timer, would be its own row.
+- **CX36b1 · a hold's own timer:** A clock counting a hold, beside the rest timer, is its own row; the box takes what
+  the person timed.
+- **CX36b1 · plates by equipment on a program:** A program's player keeps Plates on every exercise with a set to log;
+  reading equipment there needs the program's read to carry it, in every coaching space.
+- **CX36b1 · distance for cardio:** Minutes alone; kilometres or miles wait for testers.
+- **CX36b2 · the way in the picker's rows:** The picker names an exercise; its boxes in the player say how it is
+  logged once it is added.
+- **CX36b2 · a list filter by way of logging:** The library's filters stay type, equipment and muscles; a "Holds" or
+  "Cardio" filter would be its own row once the trainer partner's sheet marks them.
+- **CX37a · a coach's client's own lift history:** CX42c's L100 keeps the person's own Progress in TB Gym's own space
+  only, and a coach's client's waits for the owner; the route answers 404 there.
+- **CX37a · renaming and sharing from the logbook:** CX42b left them for CX37 or a later row; they change a finished
+  workout and the share card, not a lift's history, and fit a row of their own.
+- **CX37a · same-day last time:** "Last time —" through a same-day sitting is TRN-029's earlier-day rule, kept on
+  purpose.
+- **CX37b · a past workout's exercises as links:** The past workout's page would open each lift's page; it is the way
+  in for an exercise of one's own, which has no exercise page, and fits a later row.
+- **CX37b · a lift's page for a coach's client:** CX42c's L100 keeps the person's own Progress in TB Gym's own space
+  only; CX37a answers 404 elsewhere.
+- **CX37b · marks on the page's rows:** A row says what was lifted; its PR or Heaviest weight stays on the records
+  above and the workout's page.
+- **CX34a · a key on other workout writes:** Starting (already one workout per session), a swap, an exercise added or
+  removed, the note, Finish, discard, remove and a correction carry no key: the phone sends them only with a signal
+  (CX34b1, CX34b3), so nothing resends them by itself.
+- **CX34a · sweeping spent keys:** Spent keys are kept for good in an append-only table, as CX17a's are; a sweep waits
+  until its size matters.
+- **CX34b1 · a service worker and opening offline:** The app still needs a signal to open: a service worker is a
+  decision of its own (the coachless plan's section 10), and storage helps only once a page loads again.
+- **CX34b1 · finish, the note and a swap queued:** Each needs a signal: Finish waits for the sets (the lead's call
+  L394), and the note and a swap say they did not go, as CX05a built.
+- **CX34b1 · starting a workout with no signal:** TB Gym makes a workout's sets and their ids, so a start needs a
+  signal.
+- **CX34b2 · a question at Sign out everywhere:** It already asks its own question, and with a signal the phone has
+  most likely sent the sets; anything left goes with the rest (the lead's call L400).
+- **CX34b3 · an exercise added with no signal:** The picker reads the exercise library from TB Gym, and TB Gym makes
+  the exercise's row; adding or removing an exercise and Discard need a signal (the lead's call L405).
+- **CX29a · a calendar feed that follows changes:** a subscription needs a secret address a calendar can read with no
+  sign-in, and Google subscribes only on a computer; the file is a copy the trainee keeps.
+- **CX29a · a training time kept with the answers:** the time is asked in the moment and written in the file only
+  (L408).
+- **CX29a · emails and push reminders:** Q10 and CX31 wait for real email at go-live; web push needs a service worker
+  the app does not have, on purpose.
+- **CX29b1 · Today's day-one calendar line:** the plan asks once, and an ask after something done succeeds better
+  (research: 12% cold, 30% after an action).
+- **CX29b1 · picking weekdays inside the ask:** a logger with a count or "Not sure yet" is not asked; their days are
+  chosen on Your answers.
+- **CX29b1 · a lasting calendar link on Me:** the plan asks once; a later row may put one beside the days on Your
+  answers.
+- **CX29b2 · pictures of the iPhone steps:** the research asks for real screenshots; they need a real iPhone and a
+  yearly check.
+- **CX29b2 · the installed app starting at Today:** the start address stays sign-in, which sends a signed-in trainee
+  to Today (`signedOutGuard`).
+- **CX29b2 · a second install offer later:** the plan says once; Me's card is always there.
+- **CX48a · a set waiting on a phone:** The phone keeps unsent sets, not the server, so no demo person holds one;
+  CX48b1's journeys make them.
+- **CX48a · a first finish:** The calendar ask and the install moment come once, at a trainee's first finish; CX48b2's
+  journeys sign new trainees up for them.
+- **CX48a · the trainer partner's other names:** The two samples stand until the partner fills the sheet's column
+  (CX35a's step).
+- **CX48a · a hold on a paid plan:** A time ranks nothing and draws no estimate (STR-025), so a hold reads the same on
+  every plan.
+- **CX48b1 · a closed browser:** Playwright cannot close a phone's browser and open it again with its session storage;
+  the journey reads where the waiting sets are kept (local storage after a kept sign-in, session storage after an
+  unticked one) and reopens the page in the same context.
+- **CX48b1 · a real phone in a basement:** The owner's look at the gate (CXG.g) takes a phone into airplane mode; this
+  row proves the browser's side.
+- **CX48b2 · a real iPhone and a real Android:** The owner's, at the gate: the file opened in Calendar from Safari
+  (and, if it does, from the home screen app) and the install steps followed on iOS 26 or 27 (CX29a's lead's call,
+  CX29b2's owner's step).
+- **CX48b2 · Arabic screens:** The search reads Arabic and Arabizi typed; the screens stay English (default 15).
+- **CX48c · the waiting state live:** A set waiting for a signal needs the network cut; CX48b1's journey walks it at
+  360 × 800, and CX34b1's mocked spec sweeps it at every size.
+- **CX48c · the first finish's ask and card:** They show once a trainee; CX48b2's journeys make the trainees and check
+  each page.
+- **CX48d · the owner's answers:** The gate's: this row writes no decision and sets no row to Done but its own.
+- **CX48d · scratch files and throwaway databases:** The stills, scripts and demo databases of the group's chats are
+  the owner's to remove: the report names them, and the chat deletes none.
 
 ### Waiting for the owner
 

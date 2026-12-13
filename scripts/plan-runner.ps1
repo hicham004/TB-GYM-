@@ -10,7 +10,8 @@ to CX17b2 were built alone (the owner's word of 2026-12-04, to save tokens) and 
 ultracode on again (2026-12-10); from phase C each chat works alone again (the owner, 2026-12-10).
 The owner's go of 2026-11-17 covered its first group (T0 to T12b, Done); the go of 2026-12-02 opened
 the coachless plan's phase A (T18 to CX45b2, Done), the go of 2026-12-04 its phase B (CX10a to CXB.g,
-Done) and the go of 2026-12-10 its phase C (CX20a1 to CXC.g). Rows the owner has not opened read Waits.
+Done), the go of 2026-12-10 its phase C (CX20a1 to CXC.g, Done) and the go of 2026-12-12 its phase G, after
+phase C's faults and with phase F's calendar file (CX47a to CXG.g). Rows the owner has not opened read Waits.
 -Plan notes runs the rows in section 0 of
 docs/NOTES-PLAN-2026-11.md, the builds the two owners decided on 2026-11-05 from the plan for
 the owner's notes of 2026-11-03, each chat with ultracode on (the owner's word that evening),
@@ -370,8 +371,8 @@ This chat runs unattended. scripts/plan-runner.ps1 started it, and nobody will s
 answer anything until it has finished. The runner expects the next step to be <<ROW>>.
 If section 0 gives a different row, change nothing and say why.
 
-Work alone (the owner's word of 2026-12-10 for phase C, as on 2026-12-04 for phase B's
-first rows, to save tokens): do not use the Workflow tool and start no subagents. Read
+Work alone (the owner's word of 2026-12-10 for phase C, kept for phase G, as on 2026-12-04
+for phase B's first rows, to save tokens): do not use the Workflow tool and start no subagents. Read
 the area yourself, build, then read your own diff once against the row's spec, section 1
 and the domain rules before the checks. This chat runs on Opus 5.5 at extra-high effort
 (the runner sets both).
@@ -389,16 +390,22 @@ Traps on this laptop (your memory notes have more):
   database you did not create; name yours in your report.
 - The owner's bin/Debug may be locked: build and run Release or a scratch output of your
   own for the API you start.
+- The trainer partner's exercise library sheet, artifacts/exercise-review/tbgym-library-all.csv,
+  is git-ignored and lives on this laptop only: when a live pass needs many exercises, load it
+  into your own demo with the house-library command, and never commit it.
 - The first download is 483.46 kB against a 520 kB error budget (510 kB warning): measure
   it before and after a web change and name both numbers. New trainee code goes in lazy
   files, as section 1 says.
 
-The owner's decisions for this run (2026-12-10, the owner's go on the coachless plan's
-phase C, CX20a1 to CXC.g, once phase B, CX10a to T24c2, was built and looked at):
+The owner's decisions for this run (2026-12-12, the owner's go on the next group, CX47a to
+CXG.g: phase C's leftover faults, the coachless plan's phase G and phase F's calendar file,
+with the look at phase C left for later; Q13 (a) on 2026-12-13):
 - The rows follow the owner's decisions of 15 and 17 November 2026 (D1 to D21), of
   2 December 2026 (the coachless plan's Q1, Q3, Q4, Q5, Q8, Q9 and Q14; a row quotes each of that plan's defaults
-  it uses), of 3 December 2026 (Q2 (a), the coach's card and WhatsApp; the food ladder) and of 10 December 2026
-  (Q7 (a): Try Day A free, once per program), the lawyer note (a
+  it uses), of 3 December 2026 (Q2 (a), the coach's card and WhatsApp; the food ladder), of 10 December 2026
+  (Q7 (a): Try Day A free, once per program) and of 12 and 13 December 2026 (the go on this
+  group; Q13 (a): unsent sets kept in the page and in the browser's storage until sent, resent
+  with idempotency keys, wiped at sign-out), the lawyer note (a
   feature opens once built; no chat writes legal wording), and the lead's calls, all in section 3; section 2 names each row's decisions. The row's third
   column is the owner's word; an item it leaves out is not built. A row marked "Waits" is
   not yours: the owner opens it.
