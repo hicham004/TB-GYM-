@@ -28,13 +28,18 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-
 /** Where the stills go (TB_GYM_LIVE_STILLS); none are taken when it is not set. */
 const STILLS = process.env['TB_GYM_LIVE_STILLS'];
 
-/** A new context at the live origin, in the house's time zone, with motion reduced as the suite's default. */
+/**
+ * A new context at the live origin, in the house's time zone, with motion reduced as the suite's default. `userAgent`
+ * stands in for a phone's browser where the app reads it (an iPhone's install steps, Android's calendar link).
+ */
 export async function newContext(
   browser: Browser,
   size: typeof PHONE | typeof LAPTOP = PHONE,
+  userAgent?: string,
 ): Promise<BrowserContext> {
   return browser.newContext({
     ...size,
+    ...(userAgent ? { userAgent } : {}),
     baseURL: LIVE_URL,
     locale: 'en-US',
     timezoneId: 'Asia/Beirut',
@@ -419,13 +424,13 @@ export interface NewTrainee {
  * more this week, the form's stamp read and its three seconds waited out, the 202's development link opened by the
  * confirm request with a password and "Keep me signed in" ticked, and the legal documents in force accepted. They
  * come back signed in on a phone, on Today: the first run ended with nothing (as "Just log my workouts" ends it)
- * unless `endFirstRun` is false, when Today hands them to /start.
+ * unless `endFirstRun` is false, when Today hands them to /start. `userAgent` names the phone's browser.
  */
 export async function newTrainee(
   browser: Browser,
-  options: { firstName?: string; endFirstRun?: boolean } = {},
+  options: { firstName?: string; endFirstRun?: boolean; userAgent?: string } = {},
 ): Promise<NewTrainee> {
-  const context = await newContext(browser);
+  const context = await newContext(browser, PHONE, options.userAgent);
   const page = await context.newPage();
   const email = uniqueEmail((options.firstName ?? 'journey').toLowerCase());
   const stored = await roomForSignUps(browser);

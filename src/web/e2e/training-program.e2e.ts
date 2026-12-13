@@ -1658,7 +1658,7 @@ for (const [width, height, dark] of [
   });
 }
 
-test('at 360px with 200% text a past workout’s page keeps the limit and its price apart, nothing sideways (CX21b2)', async ({
+test('at 360px with 200% text a past workout’s page keeps the limit and its price apart and each set’s menu in its row, nothing sideways (CX21b2, CX48b2b)', async ({
   page,
 }) => {
   await openTraineeTraining(page, 360, 800, {
@@ -1684,6 +1684,20 @@ test('at 360px with 200% text a past workout’s page keeps the limit and its pr
   expect(linkBox.y).toBeGreaterThanOrEqual(priceBox.y + priceBox.height - 1);
   expect(linkBox.height).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);
+  // Each set's menu keeps its square inside its line's row, so inside the screen (CX48b2b: shrunk with the line,
+  // its button ran past the card and, with a longer line, the screen's edge).
+  const menus = page.locator('.set button[aria-label^="More for set"]');
+  await expect(menus).toHaveCount(3);
+  const edges = await menus.evaluateAll((items) =>
+    items.map((item) => ({
+      button: item.getBoundingClientRect().right,
+      row: item.closest('.set-row')!.getBoundingClientRect().right,
+    })),
+  );
+  for (const { button, row } of edges) {
+    expect(button).toBeLessThanOrEqual(row + 0.5);
+    expect(button).toBeLessThanOrEqual(360);
+  }
   await axe(page);
   await page.screenshot({
     path: test.info().outputPath('cx21b2-past-limit-360-200.png'),

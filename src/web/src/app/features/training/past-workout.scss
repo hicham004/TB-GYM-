@@ -169,6 +169,11 @@ h1:focus {
   justify-content: space-between;
   min-block-size: 2.75rem;
 }
+// The menu keeps its 44 px square (twice that at 200% text) and the line wraps beside it: shrunk like the rest of the
+// page, its button ran past the card and the screen's edge (the trainee fix plan's CX48b2b).
+.set-row app-menu {
+  flex: none;
+}
 .set-line {
   align-items: center;
   column-gap: var(--space-8);

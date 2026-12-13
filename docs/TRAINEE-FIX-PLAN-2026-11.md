@@ -11361,6 +11361,37 @@ Enter, then Shift+Tab and Enter back to the list with both kept. Taps: a search,
 playing, and Close, 1. Seen and listed: "cardio" finds the Conditioning kind, not what is logged in minutes (one Waiting
 line). A link's card on the library page shows TB Gym's tile with a play mark and no picture, as MED-016 has it.
 
+**As built, CX48b2b** (14 December 2026). Journeys 2 to 4 are `e2e/live/journey-first-finish.e2e.ts`, nine tests on
+three sign-ups (L443), the demo's people read only; the staff's side is `journey-staff`'s part 12, which CX47b had
+added, run as it stood. `journey-support.ts`'s `newContext` and `newTrainee` take a phone's user agent. Journey 2: the
+first run on screen (follow, never trained, Thursday and Saturday, "Get stronger") reveals Full Body Starter with "Then
+the same moves each week." and "Day A · Thursday"; Today's card opens Day A on the walk's day (a Monday), past the
+health self-check, one set, Finish; "Want a reminder before Thursday's session?" with "Session time" at the start's
+half hour; 18:30 typed, the file `training.ics` read and deleted: one event, `SUMMARY:Training · TB Gym`,
+`DTSTART;TZID=Asia/Beirut:20261217T183000` to `T193000`, `RRULE:FREQ=WEEKLY;BYDAY=TH,SA`, a `VTIMEZONE` for Beirut, an
+alarm `TRIGGER:-PT30M`, no name or email. The line "Save the events in your calendar." takes the focus, then the card
+"Keep TB Gym on your home screen" with the four iPhone steps and the quieter line; its "Not now" hands the focus to Back
+to Today; Today "Day A done." with no install banner; a second finish (a workout of one's own) asks nothing and shows
+no card; Your answers reads "Used for your week and reminders"; Me's card has the new steps. The Android trainee's
+link: `https://calendar.google.com/calendar/render` with `action=TEMPLATE`, the title, `dates` 18:30 to 19:30 on the
+Thursday, `ctz=Asia/Beirut` and `recur=RRULE:FREQ=WEEKLY;BYDAY=TH,SA`, opening a new tab (`noopener noreferrer`), read
+and not followed; "Not now" closes the ask, and no card follows on Android. Journey 3 at 200% text by keyboard alone:
+"7pm" typed makes the link `at=19:00`, Tab to the link and to "Not now", Enter, the card's heading focused, its words
+whole, its "Not now" to Back to Today and Today. Atlas's Maya keeps the banner with the new steps at Today's foot and
+Me's card, meets no ask, and the file answers 404 for Maya. Journey 4, each bar read against the trainee's program:
+Mira (Max) "Week 2 of Strength Base 1 · 0 of 2 done", A on Monday and B on Thursday, "today's session"; Ghadi (Pro,
+a rest day) the same line, A on Tuesday and B on Friday, the week of the next session; Sami (Pro) the same line, B on
+Monday and A on Friday (Friday opens program week 3). The demo is built on the week's first day, so "1 of 2" cannot
+show; the spec counts what the bar draws either way. At 360 px with 200% text: Tony's player "Started for {day}" with
+no time and "Finish workout?" whole, "Keep training"; Sami's Training hero and a past workout's heading whole; Wael's
+seven own exercises whole on the library page, and a past workout of Wael's own. Taps: journey 2's first run to the
+reveal 6, Day A finished 12, the file added 2, back on Today 2; on Android the time typed, the link read and Not now
+2; journey 3 by keyboard 4 (the time typed and three Enters). Fixed: a past workout's set menu ran past the card and, with
+"80 kg × 10 · RPE 7.5" at 360 px and 200% text, 4 px past the screen (Wael): the menu shrank with its line, so
+`past-workout.scss` keeps it its square (`flex: none`), and the mocked 360 px test checks each menu inside its row.
+Listed: the ask names a chosen day the finish's Next passes over (one Waiting line). The first download stays 484.83
+kB.
+
 ### CX48c · The walk, the sweep and the mocked suite
 
 **Fixes** nothing new: it gives phase G's screens the look CX46c gave phase C's, every size in light and dark on real people, and runs the mocked suite whole once more. A defect found is fixed here when it is small and inside a built row's spec; otherwise it goes to section 3 with how to see it. A fix that would change a coach's screen is listed, not made. Coaches' spaces do not change; one coach's screen CX47c1 changed is swept, read only. On Max: Mira's screens as CX46c swept them, with the library's new filter.
@@ -12025,6 +12056,7 @@ each is the owner's to overturn.
 | L440 | Where the demo leaves Maya's workout of the day unbegun (it does on a demo built in the evening), journey 2 begins it with the player's own Start, and the `finally` puts back each set it logged, unlogged with the numbers TB Gym held before; the workout stays begun, since no route takes a coach's workout back to unbegun (discard and remove are a workout of one's own). `workout-logging.e2e.ts` takes a begun workout as it takes an unbegun one. | A coach's client the journey makes, a program assigned first (L430's other way), or the database put back by hand, which is not through the API. | CX48b1a |
 | L441 | Journey 3 reads the trainee's lift history as the coach the house named for them (Joelle), and the Owner reads Plank's editor and the trainee's page: N9d1a opens a client's training to their own coach alone, the Owner included, and the house names its coach for a new trainee, so the Owner's page says who reads what they log and keeps the plan and payments. Nothing is written. | The Owner named the trainee's coach through the API first, then reading the lift history: a write the step's "read only" does not ask for, and a reassignment the trainee never chose. | CX48b1b |
 | L442 | The picker's demo link is proven by the frame's address, asked at once with `autoplay=1` by the one press that opens the sheet, with a stand-in page answering for YouTube's player, so the spec runs again without YouTube and reaches no outside site; YouTube playing on a real phone is the owner's at the gate. | The real YouTube player loaded in the spec, which proves YouTube's side and fails when the laptop is offline or YouTube changes its page. | CX48b2a |
+| L443 | Journey 2's first trainee signs up with an iPhone's user agent, so the install card follows the answered ask as on the phone CX29b2 offers it to, while Chromium still downloads the file. The Android trainee and the keyboard walk at 200% are trainees of their own whose first-run answers go through the first-run API (the answers alone) and whose first finish is a workout of their own, since the ask reads the answers and the first finish, not the way to them; journey 2's second finish is a workout of one's own too. | Every trainee walking the first run on screen and the starter's Day A: journey 2's taps three times over, for nothing the ask reads. | CX48b2b |
 
 ### The owner's own steps, no code
 
@@ -14776,6 +14808,14 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   no code; when the partner checks the proposed column, every line they log in minutes takes Conditioning as its kind
   in the same sheet, so the search, the type an exercise's page shows and the minutes agree. To see it:
   `artifacts/trainee-plan/CX48b2a/stills/final/search-05-cardio.png`.
+- **CX48b2b · The calendar ask names a chosen day the finish's Next passes over (seen, inside L410).** A new trainee
+  who answers Thursday and Saturday and does Day A at once, on a Monday, from Today's card finishes to "Next: Saturday ·
+  Day B" and, under it, "Want a reminder before Thursday's session?"; the file's first event is that Thursday, a chosen
+  day with no session left that week, since L410 starts the file at the first chosen weekday after the house's today.
+  From the second week the weekly reminder is right. Built: nothing (L410 as written). The other way: when the finish
+  names its Next, the ask names that day and the file starts from it (the server's first event and the screen's words
+  both). Recommendation: the other way, a small row of its own, server and screen. To see it:
+  `artifacts/trainee-plan/CX48b2b/stills/final/j2-02-ask.png`.
 
 ## 4. Where each finding went
 
