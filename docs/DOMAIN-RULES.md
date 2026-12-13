@@ -1543,7 +1543,9 @@ the workouts finished before it started, through the same rule, and since CX42a 
 as its finish names them, from the same grouped reads). The records list gives, for each exercise and unit, the
 standing PR (the strongest set so far, the starting line's included, the first to reach it), the standing heaviest
 weight when its load is above the PR's, and with no weight the most reps, for the twelve exercises whose newest standing
-record is newest. Since CX42a it also says whether every set behind it is one workout's (`startingLineOnly`): true while
+record is newest. Since CX37a it says how many exercises with a standing record it leaves out (`moreExercises`, the
+lead's call L377), to the person and their coach alike, and the person's own read gives every exercise in the same
+order with `?all=true` (`moreExercises: 0`); the coach's read takes no `all`. Since CX42a it also says whether every set behind it is one workout's (`startingLineOnly`): true while
 every set the rule counts for the client belongs to one finished workout, so after the first and again once a second is
 removed; false with none and from a second finished one, weighted or not; a discarded or unfinished workout never
 counts. Staff read the same answer, and it is asked of a list with an item alone (the lead's call L99: only then does
@@ -2698,6 +2700,8 @@ chart %, to three decimals, the same reading STR-011 makes of week 1's weight. A
 reps with a weight is read by Epley v1. A set with no weight or more than 12 reps has no estimate;
 nothing is extrapolated. The sheet names the formula on each row. Since CX36a2 it lists a set holding a time too, with
 its `durationSeconds` and the way its exercise was logged (`loggedAs`), with no estimate and no volume (STR-025).
+Since CX37a the trainee's own read of a lift shares its query and keeps none of the rest: the coach's read still lists a
+set under the lift prescribed and the one done, by the chart or Epley; the trainee's is STR-028.
 
 **STR-017** A max from a set they did (critique B7b, built 2026-10-30; the owner's choice of 2026-10-27,
 ADR 0036). Record a max takes a set's weight × reps, 1 to 10 reps (Epley v1 reads 12, STR-005, but an
@@ -2851,6 +2855,25 @@ a weight or a cardio set, sets no PR, Heaviest weight or Most reps, no starting 
 untouched), no max, no stalled lift, no routine's best and no program's progress, and adds no volume: every record reads
 sets of at least one rep (`CountedSets`, `StrengthRecords.LineOf`), and no record rule weighs seconds against reps. It
 counts as a set done in its workout, and its workout as a workout done (TRN-033).
+
+**STR-028** A trainee's own lift over time (the trainee fix plan's CX37a, the lead's calls L373 to L377).
+`GET /api/training/me/exercises/{exerciseId}/history?skip&take` is the coach's lift history (STR-016) turned to the
+caller: the same page of 1 to 100 sets (50 when none is asked), newest first by the day each workout was done, the
+latest started first on a day. It answers in TB Gym's own space alone, to its current client (`CurrentFor`: a trainee
+who came back reads their new record alone), on Free, Pro, Max and for a client the house invited: signed out 401;
+staff and a trainee who left 403 (the client policy, ADR 0027); outside the house, with no current client there, or for
+an exercise that is neither the library's (in use or archived) nor one of the caller's own (removed ones too) 404, so
+another trainee's exercise of their own and another space's answer as missing ones. While Training is closed it answers
+200 with `isAllowed: false`, its reason and the lift's name, and no records or sets. A set counts under the lift done
+(`actualExerciseId`), as records count it, so a swapped set is in the lift it was swapped to; a set holding a time is
+listed with no estimate (STR-025). A weighted set of at least one rep carries `SetStrength` v1 (TRN-019) as its
+estimate, `estimateMethodKey: "SetStrength"`, so a lift's line and its PR's estimate agree; volume is load × reps as
+STR-016 writes it. Its `records` are the lift's standing records, every unit and kind, built as the records list
+builds them (TRN-019). Both estimates follow D10: sent to Pro, Max and a client the house invited, never on Free, the
+plan asked once a read and only when something holds one. A workout of one's own and a program's count alike; a
+discarded, removed or unfinished one never, and a corrected set reads with its new numbers at once. It names the lift
+(`exerciseName`) and whether it is the trainee's own (`isOwnExercise`: no exercise page, LIB-008), converts no unit,
+writes nothing and logs nothing but ids.
 
 ## 6. Nutrition, recipes, and calorie targets
 

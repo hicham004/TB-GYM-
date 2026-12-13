@@ -13,6 +13,7 @@ internal sealed partial class TrainingApplicationService
     private const int PersonalRecordExercises = 12;
 
     public async Task<ClientPersonalRecordsResult> GetMyPersonalRecordsAsync(
+        bool all,
         CancellationToken cancellationToken)
     {
         var client = await FindSelfClientAsync(cancellationToken);
@@ -22,7 +23,7 @@ internal sealed partial class TrainingApplicationService
         }
 
         var access = await GetTrainingAccessAsync(client.Id, cancellationToken);
-        return await ReadPersonalRecordsAsync(client.Id, access, new RecordReader(client, access), cancellationToken);
+        return await ReadPersonalRecordsAsync(client.Id, access, new RecordReader(client, access), all, cancellationToken);
     }
 
     public async Task<ClientPersonalRecordsResult?> GetClientPersonalRecordsAsync(
@@ -34,13 +35,15 @@ internal sealed partial class TrainingApplicationService
                 clientProfileId,
                 await GetCoachTrainingAccessAsync(clientProfileId, cancellationToken),
                 clientReader: null,
+                all: false,
                 cancellationToken)
             : null;
 
     /// <summary>
     /// The client's standing records (TRN-019, `StrengthRecords` v2) while their plan includes training: for each
     /// exercise and unit the PR and, when it is another set, the heaviest weight, or with no weight the most reps, each
-    /// dated by the day its workout was done (`WorkoutDay` v1, T8); the twelve exercises with the newest, newest first.
+    /// dated by the day its workout was done (`WorkoutDay` v1, T8); the twelve exercises with the newest, newest first,
+    /// and how many it leaves out (CX37a), or every one when the person asks for them all (<paramref name="all"/>).
     /// The client and their coach read the same list by the same rule, so a record on one screen is on the other; a PR's
     /// estimate reaches the client only when they may see it (<paramref name="clientReader"/>; null for staff). Both are
     /// told when every set behind the list is one workout's, its starting line (CX42a), asked only of a list with an item.
@@ -49,6 +52,7 @@ internal sealed partial class TrainingApplicationService
         Guid clientProfileId,
         FeatureAccessDecision access,
         RecordReader? clientReader,
+        bool all,
         CancellationToken cancellationToken)
     {
         if (!access.IsAllowed)
@@ -57,37 +61,70 @@ internal sealed partial class TrainingApplicationService
         }
 
         var standing = await WorkoutRecordsReader.ReadStandingAsync(dbContext, clientProfileId, cancellationToken);
-        var place = standing
+        var newestFirst = standing
             .GroupBy(item => item.Line.ExerciseId)
             .Select(group => new { ExerciseId = group.Key, Newest = group.Max(item => item.On) })
             .OrderByDescending(item => item.Newest).ThenBy(item => item.ExerciseId)
-            .Take(PersonalRecordExercises)
+            .ToArray();
+        var place = newestFirst
+            .Take(all ? newestFirst.Length : PersonalRecordExercises)
             .Select((item, index) => (item.ExerciseId, Index: index))
             .ToDictionary(item => item.ExerciseId, item => item.Index);
-        var shown = standing
-            .Where(item => place.ContainsKey(item.Line.ExerciseId))
+        var shown = RecordsInListOrder(standing.Where(item => place.ContainsKey(item.Line.ExerciseId)), place);
+        var items = await RecordViewsAsync(clientProfileId, shown, clientReader, cancellationToken);
+        var startingLineOnly = items.Count > 0 &&
+                               await WorkoutRecordsReader.OneWorkoutBehindAsync(dbContext, clientProfileId, cancellationToken);
+        return new ClientPersonalRecordsResult(
+            true, access.Reason.ToString(), items, startingLineOnly, newestFirst.Length - place.Count);
+    }
+
+    /// <summary>
+    /// Standing records in the records list's order (TRN-019): by the exercise's place, then each unit with no weight
+    /// last, then by kind, so a lift's page lists them as Progress does (STR-028).
+    /// </summary>
+    private static StandingRecord[] RecordsInListOrder(
+        IEnumerable<StandingRecord> standing,
+        Dictionary<Guid, int> place) =>
+        standing
             .OrderBy(item => place[item.Line.ExerciseId])
             .ThenBy(item => item.Line.Unit is null).ThenBy(item => item.Line.Unit).ThenBy(item => item.Kind)
             .ToArray();
-        var exerciseIds = place.Keys.ToArray();
-        // The library's name, or the client's own for an exercise of theirs (LIB-008), removed ones too: the records are
-        // the client's, so their own exercises are named for them and for TB Gym's coach alike (D6).
+
+    /// <summary>
+    /// Records as the records lists send them: each named by the library or as the client's own exercise, removed ones
+    /// too (LIB-008), the records being the client's, so their own exercises are named for them and for TB Gym's coach
+    /// alike (D6). A PR's estimate reaches a client only when they may see it, asked once and only of records holding
+    /// one; staff (no reader) always read it.
+    /// </summary>
+    private async Task<IReadOnlyList<ClientPersonalRecordView>> RecordViewsAsync(
+        Guid clientProfileId,
+        StandingRecord[] records,
+        RecordReader? clientReader,
+        CancellationToken cancellationToken)
+    {
+        if (records.Length == 0)
+        {
+            return [];
+        }
+
+        var exerciseIds = records.Select(item => item.Line.ExerciseId).Distinct().ToArray();
         var names = await HousePool.LibraryAndOwnOf(dbContext, clientProfileId)
             .Where(item => exerciseIds.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
-        var showEstimate = clientReader is null || shown.All(item => item.Strength is null) ||
-                           await ShowsRecordEstimateAsync(clientReader, cancellationToken);
-        var items = shown
-            .Select(item => new ClientPersonalRecordView(
-                item.Line.ExerciseId, names.GetValueOrDefault(item.Line.ExerciseId, "Exercise"),
-                item.Kind, item.On, item.Repetitions, item.Load, item.Line.Unit,
-                showEstimate ? item.Strength : null,
-                StrengthRecords.Key, StrengthRecords.Version))
+        var shows = clientReader is null || records.All(item => item.Strength is null) ||
+                    await ShowsRecordEstimateAsync(clientReader, cancellationToken);
+        return records
+            .Select(item => RecordView(item, names.GetValueOrDefault(item.Line.ExerciseId, "Exercise"), shows))
             .ToArray();
-        var startingLineOnly = items.Length > 0 &&
-                               await WorkoutRecordsReader.OneWorkoutBehindAsync(dbContext, clientProfileId, cancellationToken);
-        return new ClientPersonalRecordsResult(true, access.Reason.ToString(), items, startingLineOnly);
     }
+
+    /// <summary>One standing record as the records lists and a lift's history send it, with its PR's estimate or not.</summary>
+    private static ClientPersonalRecordView RecordView(StandingRecord item, string exerciseName, bool showEstimate) =>
+        new(
+            item.Line.ExerciseId, exerciseName,
+            item.Kind, item.On, item.Repetitions, item.Load, item.Line.Unit,
+            showEstimate ? item.Strength : null,
+            StrengthRecords.Key, StrengthRecords.Version);
 
     /// <summary>The signed-in client a read or a write answers, with their Training access: whom a PR's estimate may reach.</summary>
     private sealed record RecordReader(ClientProfile Client, FeatureAccessDecision Access);
@@ -818,6 +855,33 @@ internal sealed partial class TrainingApplicationService
             return null;
         }
 
+        // The coach's reading (STR-016): a set under the lift prescribed or the one done, estimated by the RTS chart or
+        // Epley. The trainee's own read counts it under the lift done alone (STR-028).
+        var (total, rows) = await ReadExerciseSetsAsync(
+            clientProfileId, exerciseId, underLiftDoneOnly: false, skip, take, cancellationToken);
+        var epley = new EpleyOneRepMaxEstimator();
+        var items = rows.Select(item =>
+        {
+            var (estimate, method) = EstimateLoggedMax(item.Set, epley);
+            return HistoryItem(item, estimate, method);
+        }).ToArray();
+        return new ExerciseHistoryPage(total, skip, take, items);
+    }
+
+    /// <summary>
+    /// One lift's sets of a client's finished workouts, as both lift histories list them: completed, holding reps, a
+    /// weight or a time (a discarded or removed workout is never finished), under the lift prescribed or the one done,
+    /// or, for <paramref name="underLiftDoneOnly"/>, under the lift done alone as records count it; how many, then a page
+    /// newest first by the day each workout was done (`WorkoutDay` v1, T8), the latest started first on one day.
+    /// </summary>
+    private async Task<(int Total, List<ExerciseSetRow> Rows)> ReadExerciseSetsAsync(
+        Guid clientProfileId,
+        Guid exerciseId,
+        bool underLiftDoneOnly,
+        int skip,
+        int take,
+        CancellationToken cancellationToken)
+    {
         var query =
             from set in dbContext.WorkoutSetPerformances.AsNoTracking()
             join performance in dbContext.WorkoutExercisePerformances.AsNoTracking()
@@ -828,12 +892,14 @@ internal sealed partial class TrainingApplicationService
                 equals new { execution.TenantId, execution.Id }
             where execution.ClientProfileId == clientProfileId &&
                   execution.Status == WorkoutExecutionStatus.Completed &&
-                  (performance.PrescribedExerciseId == exerciseId || performance.ActualExerciseId == exerciseId) &&
                   set.IsCompleted &&
                   (set.ActualLoad != null || set.ActualRepetitions != null || set.ActualDurationSeconds != null)
-            select new { Execution = execution, Performance = performance, Set = set };
+            select new ExerciseSetRow { Execution = execution, Performance = performance, Set = set };
+        query = underLiftDoneOnly
+            ? query.Where(item => item.Performance.ActualExerciseId == exerciseId)
+            : query.Where(item =>
+                item.Performance.PrescribedExerciseId == exerciseId || item.Performance.ActualExerciseId == exerciseId);
         var total = await query.CountAsync(cancellationToken);
-        // By the day each workout was done (`WorkoutDay` v1, T8), the latest started first on one day.
         var rows = await query
             .OrderByDescending(item => item.Execution.StartedOn)
             .ThenByDescending(item => item.Execution.StartedAtUtc)
@@ -843,32 +909,40 @@ internal sealed partial class TrainingApplicationService
             .Skip(skip)
             .Take(take)
             .ToListAsync(cancellationToken);
-        var epley = new EpleyOneRepMaxEstimator();
-        var items = rows.Select(item =>
-        {
-            var (estimate, method) = EstimateLoggedMax(item.Set, epley);
-            return new ExerciseHistoryItem(
-                item.Execution.Id,
-                item.Execution.StartedOn,
-                item.Performance.PrescribedExerciseId,
-                item.Performance.ActualExerciseId,
-                item.Performance.WasSubstituted,
-                item.Set.ActualRepetitions,
-                item.Set.ActualLoad,
-                item.Set.ActualLoadUnit,
-                item.Set.ActualRpe,
-                item.Set.ActualRpe is null ? null : TrainingExertion.RirFromRpe(item.Set.ActualRpe.Value),
-                estimate,
-                method,
-                item.Set.ActualLoad is not null && item.Set.ActualRepetitions is not null
-                    ? item.Set.ActualLoad * item.Set.ActualRepetitions
-                    : null,
-                item.Set.ClientNote,
-                // A hold's or cardio's time, which has no estimate and no volume (TRN-055, STR-016): it holds no reps.
-                item.Set.ActualDurationSeconds,
-                item.Performance.LoggedAs);
-        }).ToArray();
-        return new ExerciseHistoryPage(total, skip, take, items);
+        return (total, rows);
+    }
+
+    /// <summary>A listed set with its estimate and the formula behind it, as both lift histories send one.</summary>
+    private static ExerciseHistoryItem HistoryItem(ExerciseSetRow item, decimal? estimate, string? method) =>
+        new(
+            item.Execution.Id,
+            item.Execution.StartedOn,
+            item.Performance.PrescribedExerciseId,
+            item.Performance.ActualExerciseId,
+            item.Performance.WasSubstituted,
+            item.Set.ActualRepetitions,
+            item.Set.ActualLoad,
+            item.Set.ActualLoadUnit,
+            item.Set.ActualRpe,
+            item.Set.ActualRpe is null ? null : TrainingExertion.RirFromRpe(item.Set.ActualRpe.Value),
+            estimate,
+            method,
+            item.Set.ActualLoad is not null && item.Set.ActualRepetitions is not null
+                ? item.Set.ActualLoad * item.Set.ActualRepetitions
+                : null,
+            item.Set.ClientNote,
+            // A hold's or cardio's time, which has no estimate and no volume (TRN-055, STR-016): it holds no reps.
+            item.Set.ActualDurationSeconds,
+            item.Performance.LoggedAs);
+
+    /// <summary>One set of a lift history with its exercise in the workout and the workout.</summary>
+    private sealed class ExerciseSetRow
+    {
+        public required WorkoutExecution Execution { get; init; }
+
+        public required WorkoutExercisePerformance Performance { get; init; }
+
+        public required WorkoutSetPerformance Set { get; init; }
     }
 
     /// <summary>

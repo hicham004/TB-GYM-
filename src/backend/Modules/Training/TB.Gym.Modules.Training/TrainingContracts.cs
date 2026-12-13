@@ -181,11 +181,26 @@ public interface ITrainingApplicationService
         int take,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The signed-in trainee's own sets of one lift over time, with that lift's standing records (STR-028, the trainee
+    /// fix plan's CX37a). Null outside TB Gym's own space, for no current client there, and for an exercise that is
+    /// neither the library's nor one of the caller's own.
+    /// </summary>
+    Task<MyExerciseHistoryResult?> GetMyExerciseHistoryAsync(
+        Guid exerciseId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken);
+
     Task<ClientTrainingDayResult> GetTodayAsync(CancellationToken cancellationToken);
 
     Task<ClientTrainingWeekView> GetMyWeekAsync(CancellationToken cancellationToken);
 
-    Task<ClientPersonalRecordsResult> GetMyPersonalRecordsAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// The signed-in client's records list (TRN-019): the twelve exercises with the newest records, or every one when
+    /// <paramref name="all"/> is true (the trainee fix plan's CX37a).
+    /// </summary>
+    Task<ClientPersonalRecordsResult> GetMyPersonalRecordsAsync(bool all, CancellationToken cancellationToken);
 
     /// <summary>
     /// A client's personal records for their coach (R3.3b), by the same rule as their own read
@@ -2115,11 +2130,16 @@ public sealed record ClientPersonalRecordView(
 /// workout's starting line, nothing on it beaten yet. False with no record and from the second workout holding a
 /// counted set.
 /// </param>
+/// <param name="MoreExercises">
+/// How many exercises with a standing record the list leaves out (the trainee fix plan's CX37a, TRN-019): 0 when it
+/// holds every one, as it does when the person asks for them all.
+/// </param>
 public sealed record ClientPersonalRecordsResult(
     bool IsAllowed,
     string AccessReason,
     IReadOnlyList<ClientPersonalRecordView> Items,
-    bool StartingLineOnly);
+    bool StartingLineOnly,
+    int MoreExercises = 0);
 
 /// <summary>
 /// The client's Training page (R2.5b): the program it describes (the one covering today, else the
@@ -2800,7 +2820,8 @@ public sealed record WorkoutNoteView(
 
 /// <param name="EstimateMethodKey">
 /// The formula behind <paramref name="EstimatedOneRepMax"/>: <c>RpeChart</c> for a set with an RPE the RTS chart
-/// covers, <c>Epley</c> for any other set of 1 to 12 reps with a weight; null with no estimate.
+/// covers, <c>Epley</c> for any other set of 1 to 12 reps with a weight; null with no estimate. A trainee's own read
+/// (STR-028) sends <c>SetStrength</c> for a weighted set of reps instead, or null where D10 keeps the estimate back.
 /// </param>
 /// <param name="DurationSeconds">
 /// A hold's or a cardio set's time in whole seconds (TRN-055, STR-016): such a set has no estimate and no volume.
@@ -2829,6 +2850,24 @@ public sealed record ExerciseHistoryPage(
     int Skip,
     int Take,
     IReadOnlyList<ExerciseHistoryItem> Items);
+
+/// <summary>
+/// A trainee of TB Gym's own sets of one lift over time (STR-028, the trainee fix plan's CX37a): every set counted under
+/// the lift done, newest first, a page of 1 to 100, and the lift's standing records as the records list gives them. A
+/// set's estimate is `SetStrength` v1's, sent only to a reader D10 lets see it.
+/// </summary>
+/// <param name="ExerciseName">The library's name, or the trainee's own for an exercise of theirs.</param>
+/// <param name="IsOwnExercise">True for an exercise of the trainee's own, which has no exercise page (LIB-008).</param>
+/// <param name="Records">The lift's standing records, every unit and kind; empty while Training is closed.</param>
+/// <param name="History">The lift's sets; an empty page while Training is closed.</param>
+public sealed record MyExerciseHistoryResult(
+    bool IsAllowed,
+    string AccessReason,
+    Guid ExerciseId,
+    string ExerciseName,
+    bool IsOwnExercise,
+    IReadOnlyList<ClientPersonalRecordView> Records,
+    ExerciseHistoryPage History);
 
 public sealed record TrainingCommandResult(
     TrainingCommandStatus Status,

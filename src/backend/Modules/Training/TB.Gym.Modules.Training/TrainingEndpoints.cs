@@ -871,12 +871,31 @@ public static class TrainingEndpoints
             .WithName("GetMyTrainingWeek")
              .Produces<ClientTrainingWeekView>();
 
+        // The twelve exercises with the newest records and how many more there are, or every one with all=true (CX37a).
         client.MapGet("/personal-records", async (
+            bool? all,
             ITrainingApplicationService service,
             CancellationToken cancellationToken) =>
-            Results.Ok(await service.GetMyPersonalRecordsAsync(cancellationToken)))
+            Results.Ok(await service.GetMyPersonalRecordsAsync(all ?? false, cancellationToken)))
             .WithName("GetMyTrainingPersonalRecords")
             .Produces<ClientPersonalRecordsResult>();
+
+        // A trainee of TB Gym's own sets of one lift over time, with its records (STR-028, CX37a): the coach's lift
+        // history turned to the caller, the same page of 1 to 100 sets.
+        client.MapGet("/exercises/{exerciseId:guid}/history", async (
+            Guid exerciseId,
+            int? skip,
+            int? take,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            var page = NormalizePage(skip, take, 50);
+            var history = await service.GetMyExerciseHistoryAsync(exerciseId, page.Skip, page.Take, cancellationToken);
+            return history is null ? Results.NotFound() : Results.Ok(history);
+        })
+        .WithName("GetMyExerciseHistory")
+        .Produces<MyExerciseHistoryResult>()
+        .Produces(StatusCodes.Status404NotFound);
 
         client.MapGet("/program", async (
             ITrainingApplicationService service,

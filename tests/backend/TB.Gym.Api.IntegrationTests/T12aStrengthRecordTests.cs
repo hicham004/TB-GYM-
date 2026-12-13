@@ -51,6 +51,13 @@ public sealed partial class Phase3TrainingWorkflowTests
         // also reads the PR's estimate.
         var squatList = $"StrongestSet 15x110 Kilogram - {N9a1Day(dayOne)} | HeaviestWeight 5x120 Kilogram - {N9a1Day(dayOne)}";
         Assert.AreEqual(squatList, T12aList(await T9bRecordsAsync(client), squat));
+
+        // Two lifts are fewer than the twelve the list keeps: none more to say (CX37a), for Dalia and her coach.
+        Assert.AreEqual(0, (await ReadSliceAsync<ClientPersonalRecordsResult>(client, "/api/training/me/personal-records")).MoreExercises);
+        Assert.AreEqual(
+            0,
+            (await ReadSliceAsync<ClientPersonalRecordsResult>(
+                house.Coach!, $"/api/training/clients/{dalia.ProfileId}/personal-records")).MoreExercises);
         Assert.AreEqual($"MostReps 10x- - - {N9a1Day(dayOne)}", T12aList(await T9bRecordsAsync(client), hold));
         Assert.AreEqual(
             $"StrongestSet 15x110 Kilogram 165.000 {N9a1Day(dayOne)} | HeaviestWeight 5x120 Kilogram - {N9a1Day(dayOne)}",

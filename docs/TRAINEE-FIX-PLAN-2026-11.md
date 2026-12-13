@@ -10480,6 +10480,19 @@ Integration, a new `CX37LiftHistoryTests` (the house, Jana on Free with five ben
 
 Extended: `T12aStrengthRecordTests` (the twelve kept with the count); `A3TrainingRecordTests` (the coach's history unchanged after the query moved); `CX42StartingLineReadTests` (`startingLineOnly` unchanged with `all`). The architecture tests stay as they are.
 
+**As built, CX37a** (13 December 2026), for CX37b. Server only. `GetMyExerciseHistory` sits in the client group
+(`/api/training/me`), not beside the coach's route in the file, and answers 50 sets when no `take` is sent (the page
+asks 100). Its 404 has no body; while Training is closed `records` is empty and `history` an empty page (total 0), so
+the page reads `isAllowed` first. An item's `date` is its workout's `startedOn`, as the coach's read sends it; a timed
+set carries `durationSeconds` and `loggedAs` with no estimate. The new file `TrainingApplicationService.LiftHistory.cs`
+holds the read; the set query, a listed set's shape and a record's shape (`ReadExerciseSetsAsync`, `HistoryItem`,
+`RecordView`) are shared with the coach's read and the records list in `.Client.cs`, and `ReadStandingAsync` takes an
+exercise so the lift's records are kept to it by the database. The records list carries `moreExercises` to the coach's
+read too; the generated client marks it optional (`number | string`), so a screen reads a missing one as 0. A lift's
+Heaviest weight is dated the first day its load was lifted (TRN-019's `Standing`: after 3 × 65 kg on one day and
+4 × 65 kg the next, the first). The rule is STR-028, as the spec names it (STR-026 and STR-027 were never used). The
+client is regenerated; no screen reads it. No lines added to section 3.
+
 ### CX37b · Lift history, on screen: a lift's page
 
 **Fixes** on screen the coachless review's L33, "no lift over time; records cut at twelve unsaid" (`artifacts/coachless-review/shots/sami-week/165-exercise-page-bench.png`, `127-progress-scroll-s2.png`), on CX37a's read. A trainee of TB Gym opens a lift from Progress and sees its records, its line drawn and every workout that holds it. D10 holds on screen: on Free the page shows weights, reps, PR, Heaviest weight and Most reps, never an estimate, since the server sends none. Coaches' screens do not change: the coach's "How they have done" sheet stays as it is, and Progress's lifts become links only in the person's own Progress in TB Gym's own space (`house()`), never in a coach's read or a coach's client's own Progress. L38's four parts were built by CX14c, CX42c and CX42d; this row's live pass reads them again.

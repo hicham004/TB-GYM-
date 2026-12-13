@@ -1004,6 +1004,7 @@ export type ClientPersonalRecordsResult = {
   accessReason: string;
   items: Array<ClientPersonalRecordView>;
   startingLineOnly: boolean;
+  moreExercises?: number | string;
 };
 
 export type ClientPersonalRecordView = {
@@ -3959,6 +3960,16 @@ export type MuscleGroup =
   | 'Other';
 
 export type MuscleRole = 'Primary' | 'Secondary';
+
+export type MyExerciseHistoryResult = {
+  isAllowed: boolean;
+  accessReason: string;
+  exerciseId: string;
+  exerciseName: string;
+  isOwnExercise: boolean;
+  records: Array<ClientPersonalRecordView>;
+  history: ExerciseHistoryPage;
+};
 
 export type NotificationChannel = 'InApp' | 'Email';
 
@@ -12169,7 +12180,9 @@ export type GetMyTrainingWeekResponse =
 export type GetMyTrainingPersonalRecordsData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    all?: boolean;
+  };
   url: '/api/training/me/personal-records';
 };
 
@@ -12182,6 +12195,35 @@ export type GetMyTrainingPersonalRecordsResponses = {
 
 export type GetMyTrainingPersonalRecordsResponse =
   GetMyTrainingPersonalRecordsResponses[keyof GetMyTrainingPersonalRecordsResponses];
+
+export type GetMyExerciseHistoryData = {
+  body?: never;
+  path: {
+    exerciseId: string;
+  };
+  query?: {
+    skip?: number | string;
+    take?: number | string;
+  };
+  url: '/api/training/me/exercises/{exerciseId}/history';
+};
+
+export type GetMyExerciseHistoryErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetMyExerciseHistoryResponses = {
+  /**
+   * OK
+   */
+  200: MyExerciseHistoryResult;
+};
+
+export type GetMyExerciseHistoryResponse =
+  GetMyExerciseHistoryResponses[keyof GetMyExerciseHistoryResponses];
 
 export type GetMyTrainingProgramData = {
   body?: never;

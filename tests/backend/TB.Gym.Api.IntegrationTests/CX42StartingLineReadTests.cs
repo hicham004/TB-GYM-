@@ -48,6 +48,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         var first = await CX42aRecordsAsync(client);
         Assert.AreEqual(1, RequiredTodayQueryCounter.ReadsTagged(WorkoutRecordsReader.StartingLineTag).Commands);
         Assert.IsTrue(first.StartingLineOnly, "Every counted set is the first workout's.");
+        var firstAll = await CX42aRecordsAsync(client, all: true);
+        Assert.AreEqual((true, 0), (firstAll.StartingLineOnly, firstAll.MoreExercises), "Asked for every lift (CX37a), the same answer.");
+        CollectionAssert.AreEqual(first.Items.ToArray(), firstAll.Items.ToArray());
         var day = N9a1Day(dayZero);
         Assert.AreEqual(
             $"StrongestSet 8x60 Kilogram - {day} | HeaviestWeight 6x62.5 Kilogram - {day}",
@@ -73,6 +76,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         RequiredTestClock.Advance(TimeSpan.FromHours(1));
         await T9bFinishedOwnAsync(client, new N9b2ALift(squat, [new N9b2ADone(8, 65m)]));
         Assert.IsFalse((await CX42aRecordsAsync(client)).StartingLineOnly);
+        Assert.IsFalse((await CX42aRecordsAsync(client, all: true)).StartingLineOnly);
         Assert.IsFalse((await CX42aCoachRecordsAsync(house.Coach!, dalia.ProfileId)).StartingLineOnly);
 
         // Removed, it leaves every count (T9b): the list is the first workout's again.
@@ -140,8 +144,8 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     // ---------- helpers ----------
 
-    private static Task<ClientPersonalRecordsResult> CX42aRecordsAsync(HttpClient client) =>
-        ReadSliceAsync<ClientPersonalRecordsResult>(client, "/api/training/me/personal-records");
+    private static Task<ClientPersonalRecordsResult> CX42aRecordsAsync(HttpClient client, bool all = false) =>
+        ReadSliceAsync<ClientPersonalRecordsResult>(client, $"/api/training/me/personal-records{(all ? "?all=true" : string.Empty)}");
 
     private static Task<ClientPersonalRecordsResult> CX42aCoachRecordsAsync(HttpClient coach, Guid clientId) =>
         ReadSliceAsync<ClientPersonalRecordsResult>(coach, $"/api/training/clients/{clientId}/personal-records");

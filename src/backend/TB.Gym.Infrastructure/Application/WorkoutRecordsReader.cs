@@ -199,12 +199,24 @@ internal static class WorkoutRecordsReader
     /// One client's standing records (TRN-019): for each lift in each unit the strongest set and, when it is above the
     /// PR's load, the heaviest weight; with no weight the most reps; each with the day its workout was first done.
     /// </summary>
+    internal static Task<IReadOnlyList<StandingRecord>> ReadStandingAsync(
+        GymDbContext dbContext,
+        Guid clientProfileId,
+        CancellationToken cancellationToken) =>
+        ReadStandingAsync(dbContext, clientProfileId, exerciseId: null, cancellationToken);
+
+    /// <summary>The same, kept by the database to one lift when <paramref name="exerciseId"/> is given (a lift's history, STR-028).</summary>
     internal static async Task<IReadOnlyList<StandingRecord>> ReadStandingAsync(
         GymDbContext dbContext,
         Guid clientProfileId,
+        Guid? exerciseId,
         CancellationToken cancellationToken)
     {
         var counted = CountedSets(dbContext).Where(item => item.ClientProfileId == clientProfileId);
+        if (exerciseId is { } onlyExerciseId)
+        {
+            counted = counted.Where(item => item.ExerciseId == onlyExerciseId);
+        }
         var weighted = counted.Where(item => item.Weighted)
             .Select(item => new
             {

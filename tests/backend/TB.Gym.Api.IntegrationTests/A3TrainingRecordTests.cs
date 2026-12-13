@@ -121,6 +121,19 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(
             (resources.Alternative.Id, "Scenario alternative", WorkoutRecordKind.StrongestSet, (decimal?)10m),
             (record.ExerciseId, record.ExerciseName, record.Kind, record.Load));
+
+        // The coach's "How they have done" keeps its reading after the trainee's lift history shared its query (CX37a,
+        // STR-016): the swapped set under the lift prescribed and under the one done, read on the RTS chart.
+        foreach (var lift in new[] { resources.Exercise.Id, resources.Alternative.Id })
+        {
+            var history = await ReadSliceAsync<ExerciseHistoryPage>(
+                coach, $"/api/training/clients/{clientId}/exercises/{lift}/history");
+            var set = history.Items.Single();
+            Assert.AreEqual(
+                (1, resources.Exercise.Id, resources.Alternative.Id, true, 8, (decimal?)10m, "RpeChart"),
+                (history.Total, set.PrescribedExerciseId, set.ActualExerciseId, set.WasSubstituted, set.Repetitions, set.Load,
+                    set.EstimateMethodKey));
+        }
     }
 
     [TestMethod]
