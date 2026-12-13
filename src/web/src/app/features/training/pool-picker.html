@@ -166,8 +166,9 @@
               }
             </div>
           }
-          <!-- Beside the row's button, never inside it: an upload loops there as a square thumbnail
-               (notes plan N9b4), a link keeps its button, which opens it on its site. The place is
+          <!-- Beside the row's button, never inside it: a link keeps its button, whose press plays it in
+               a sheet at once, and an upload loops as a square thumbnail (notes plan N9b4) that is that
+               same button, opening it bigger with the browser's controls (CX35b2, MED-021). The place is
                kept only while some listed exercise has a demo (T6, V1). -->
           @if (hasDemos()) {
             <div class="demo-slot">
@@ -178,14 +179,27 @@
                   compact
                   touch
                   stayOnBack
+                  playOnOpen
                 />
               } @else if (row.shown) {
-                <app-demo-clip
-                  decorative
-                  class="row-clip"
-                  [demos]="row.demos"
+                <app-exercise-demo
+                  class="row-demo"
+                  [assetIds]="row.ids"
                   [exerciseName]="row.exercise.name"
-                />
+                  [startAt]="row.start"
+                  compact
+                  touch
+                  thumbnail
+                  stayOnBack
+                  playOnOpen
+                >
+                  <app-demo-clip
+                    decorative
+                    class="row-clip"
+                    [demos]="row.demos"
+                    [exerciseName]="row.exercise.name"
+                  />
+                </app-exercise-demo>
               }
             </div>
           }

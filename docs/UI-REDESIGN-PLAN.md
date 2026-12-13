@@ -3441,6 +3441,12 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   An exercise's page says "Also called {names}" in the muted colour close under its name when TB Gym gave it other
   names, each in its own direction, joined by " · " (L345). The picker gains no Muscle filter; a list's row does not
   name the other name that matched.
+- **Demos on a tap in the picker** (the trainee fix plan's CX35b2, MED-021): a link's play button beside a row opens
+  its sheet with YouTube's or Vimeo's player already playing, no tile first, and "Demo 2" there plays the next at once
+  (L346); an upload's or a picture's looping thumbnail is that same button, heard "Watch the {exercise} demo", and its
+  sheet shows that demo bigger with the browser's controls (L348, L349). The focus stays in the sheet, Escape or Back
+  closes it, the frame goes with it and focus returns to the button. The workout player, an exercise's page and coaches'
+  demo sheets keep TB Gym's tile first (L347); the library's cards are unchanged.
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).

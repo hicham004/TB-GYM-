@@ -578,17 +578,23 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
       }
       for (const name of ['Goblet squat', 'Kettlebell swing', 'Push-up']) {
         const clip = query<HTMLElement>(slotOf(host, name), 'app-demo-clip.row-clip');
-        // A thumbnail in a list: the row's button names the exercise, and the clip has no control.
+        // A thumbnail in a list has no control of its own: it is its demo's button (CX35b2), which
+        // names it, beside the row's button and never inside it.
         expect(clip.getAttribute('aria-hidden')).toBe('true');
         expect(clip.querySelector('button, a')).toBeNull();
         expect(clip.closest('button.pick')).toBeNull();
-        expect(slotOf(host, name).querySelector('app-exercise-demo')).toBeNull();
+        const demo = query<HTMLButtonElement>(slotOf(host, name), 'app-exercise-demo button.demo');
+        expect(clip.parentElement).toBe(demo);
+        expect(demo.getAttribute('aria-label')).toBe(`Watch the ${name} demo`);
+        expect(demo.classList).toContain('thumbnail');
+        expect(demo.querySelector('app-icon')).toBeNull();
       }
-      // No demo, nothing drawn; the old demo button stays for the link alone.
+      // No demo, nothing drawn; a link keeps its play mark.
       expect(slotOf(host, 'Bench press').children).toHaveLength(0);
       expect(slotOf(host, 'Plank').children).toHaveLength(0);
       expect(slotOf(host, 'Romanian deadlift').querySelector('app-demo-clip')).toBeNull();
-      expect(host.querySelectorAll('app-exercise-demo')).toHaveLength(1);
+      expect(query(slotOf(host, 'Romanian deadlift'), 'button.demo app-icon')).toBeTruthy();
+      expect(host.querySelectorAll('app-exercise-demo')).toHaveLength(4);
       // jsdom never sees a clip come into view, so none asks for its grant.
       expect(batch).not.toHaveBeenCalled();
       expect(grant).not.toHaveBeenCalled();
@@ -634,7 +640,7 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
       expect(host.querySelector('.demo-slot')).toBeNull();
     });
 
-    it('keeps the demo button for a YouTube or Vimeo link, at a thumb’s size, which opens it without adding', async () => {
+    it('keeps the demo button for a YouTube or Vimeo link, at a thumb’s size, whose press plays it at once without adding (CX35b2)', async () => {
       const { fixture, host, grant, batch, chosen } = await render({
         search: () => of(poolPage(EVERY_DEMO)),
       });
@@ -645,6 +651,7 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
       expect(demo.getAttribute('aria-label')).toBe('Watch the Romanian deadlift demo');
       expect(demo.classList.contains('compact')).toBe(true);
       expect(demo.classList.contains('touch')).toBe(true);
+      expect(demo.classList.contains('thumbnail')).toBe(false);
       // Beside the row's button, never inside it.
       expect(demo.closest('button.pick')).toBeNull();
 
@@ -655,10 +662,66 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
       expect(batch).not.toHaveBeenCalled();
       const sheet = query<HTMLElement>(document, '[role="dialog"]');
       expect(textOf(sheet.querySelector('h2'))).toBe('Romanian deadlift');
+      // The press that opened the sheet was the press (MED-021): YouTube's player at once, no tile first.
+      expect(sheet.querySelector('button[data-player-press]')).toBeNull();
+      expect(query<HTMLIFrameElement>(sheet, 'iframe[data-player-frame]').getAttribute('src')).toBe(
+        'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0',
+      );
       expect(query<HTMLAnchorElement>(sheet, '[data-watch-external]').getAttribute('href')).toBe(
         'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       );
       expect(chosen).not.toHaveBeenCalled();
+
+      // Closed, the player goes with the sheet, and the picker stays.
+      query<HTMLButtonElement>(sheet, 'button[aria-label="Close"]').click();
+      await settle(fixture);
+      expect(document.querySelector('iframe')).toBeNull();
+      expect(pick(host, 'Add Romanian deadlift')).toBeTruthy();
+    });
+
+    it('opens an upload’s or a picture’s sheet from a tap on its thumbnail, the demo the row shows, bigger and with the browser’s controls (CX35b2)', async () => {
+      const intersections = stubIntersections();
+      stubVideo();
+      const { fixture, host, grant, chosen } = await render({
+        search: () => of(poolPage(EVERY_DEMO)),
+      });
+      for (const clip of host.querySelectorAll('app-demo-clip')) intersections.seen(clip);
+      await settle(fixture);
+
+      // The swing's row loops its video, its second demo after a picture: the tap opens that video.
+      const swing = query<HTMLButtonElement>(slotOf(host, 'Kettlebell swing'), 'button.demo');
+      expect(query(swing, 'app-demo-clip video')).toBeTruthy();
+      swing.click();
+      await settle(fixture);
+      expect(grant).toHaveBeenLastCalledWith('m-swing-video');
+      let sheet = query<HTMLElement>(document, '[role="dialog"]');
+      expect(textOf(sheet.querySelector('h2'))).toBe('Kettlebell swing');
+      const video = query<HTMLVideoElement>(sheet, 'video');
+      expect(video.getAttribute('src')).toBe('/api/media/m-swing-video/content');
+      expect(video.controls).toBe(true);
+      expect(video.muted).toBe(true);
+      expect(video.loop).toBe(true);
+      expect(
+        Array.from(sheet.querySelectorAll('.pick-one')).map((item) =>
+          item.getAttribute('aria-pressed'),
+        ),
+      ).toEqual(['false', 'true']);
+      query<HTMLButtonElement>(sheet, 'button[aria-label="Close"]').click();
+      await settle(fixture);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+      // A picture opens the same way, as a picture.
+      query<HTMLButtonElement>(slotOf(host, 'Push-up'), 'button.demo').click();
+      await settle(fixture);
+      expect(grant).toHaveBeenLastCalledWith('m-push-up-photo');
+      sheet = query<HTMLElement>(document, '[role="dialog"]');
+      expect(query<HTMLImageElement>(sheet, 'img').getAttribute('alt')).toBe('How to do Push-up');
+      expect(chosen).not.toHaveBeenCalled();
+      // The row's own button still adds the exercise.
+      query<HTMLButtonElement>(sheet, 'button[aria-label="Close"]').click();
+      await settle(fixture);
+      pick(host, 'Add Push-up').click();
+      expect(chosen).toHaveBeenCalledExactlyOnceWith(POOL_PUSH_UP);
     });
 
     it('offers one pause for the looping thumbnails, beside the search, while a video is listed', async () => {

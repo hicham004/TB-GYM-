@@ -1,5 +1,7 @@
 import {
   afterNextRender,
+  afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -27,6 +29,9 @@ import { type DemoVideo, isPlayerAddress } from './external-video';
  * as the frame, so nothing moves on the press: as tall as its room allows and centred, its room the
  * height `--video-player-room` gives (60% of the screen, as a sheet's own clips; the workout
  * player's overlay gives what its title bar and link leave). Any other is wide, 16:9.
+ *
+ * `playing` is for a page whose own press opened the player (the trainee's picker, MED-021): that
+ * press is the press, so the frame is there from the start, with no tile.
  */
 @Component({
   selector: 'app-video-player',
@@ -238,11 +243,19 @@ export class VideoPlayer {
   readonly exerciseName = input.required<string>();
   /** The fallback link's size: a client's thumb, or a coach's pointer. */
   readonly size = input<ButtonSize>('touch');
+  /** The press that opened this player was the person's ask (MED-021): the frame is added at once, with no tile. */
+  readonly playing = input(false, { transform: booleanAttribute });
 
   /** The player's address: a fresh grant for the same video changes nothing. */
   private readonly player = computed(() => this.video().player);
-  /** Pressed for this video only: another video (a demo picked, an exercise changed) waits again. */
-  protected readonly pressed = linkedSignal({ source: this.player, computation: () => false });
+  /**
+   * Pressed for this video only: another video (a demo picked, an exercise changed) waits again, unless
+   * the player was opened playing.
+   */
+  protected readonly pressed = linkedSignal({
+    source: () => ({ player: this.player(), playing: this.playing() }),
+    computation: ({ playing }) => playing,
+  });
 
   /** The demo's name: the video's own title, else the exercise's. */
   protected readonly name = computed(() => this.video().title ?? this.exerciseName());
@@ -260,23 +273,28 @@ export class VideoPlayer {
     () => $localize`${this.name()}:demo: on ${this.video().provider}:provider:`,
   );
 
+  constructor() {
+    // The frame, once drawn, gets its address, and a new one when the video changes under a frame that
+    // stays (a player opened playing). The address is given here, not bound: a bound frame address goes
+    // through Angular's sanitizer, whose code would join the app's first download (1.6 kB, measured in
+    // R8.1a), and the address is already one `isPlayerAddress` accepts. The frame's referrer rule is on
+    // it from the start.
+    afterRenderEffect({
+      write: () => {
+        const frame = this.frame()?.nativeElement;
+        const address = this.source();
+        if (frame && address && frame.getAttribute('src') !== address) frame.src = address;
+      },
+    });
+  }
+
   /**
-   * The person's press: the frame takes the tile's place, then its address, and the focus the tile
-   * held. The address is given here, not bound: a bound frame address goes through Angular's
-   * sanitizer, whose code would join the app's first download (1.6 kB, measured in R8.1a), and the
-   * address is already one `isPlayerAddress` accepts. The frame's referrer rule is on it from the start.
+   * The person's press on the tile: the frame takes its place, with the focus the tile held. A player
+   * opened playing moves no focus: the press was on the page's own button, and its sheet keeps the focus
+   * it gave, where Escape still closes it (a key pressed inside the provider's frame never reaches us).
    */
   protected play(): void {
     this.pressed.set(true);
-    afterNextRender(
-      () => {
-        const frame = this.frame()?.nativeElement;
-        const address = this.source();
-        if (!frame || !address) return;
-        frame.src = address;
-        frame.focus();
-      },
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.frame()?.nativeElement.focus(), { injector: this.injector });
   }
 }

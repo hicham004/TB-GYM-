@@ -187,7 +187,16 @@
 }
 
 // An uploaded video loops there like a GIF and a picture stays a picture (notes plan N9b4): square, and
-// as tall as the row's button at ordinary text sizes.
+// as tall as the row's button at ordinary text sizes. It is its demo's button (CX35b2), as wide as the
+// place; a clip with nothing to show takes its button away, as it took itself away before.
+.row-demo {
+  inline-size: 100%;
+}
+
+.row-demo:has(.row-clip.is-none) {
+  display: none;
+}
+
 .row-clip {
   --demo-clip-ratio: 1;
   inline-size: 100%;

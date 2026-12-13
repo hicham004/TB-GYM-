@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { query, settle } from '../../../testing/dom';
 import type { DemoVideo } from './external-video';
 import { VideoPlayer } from './video-player';
@@ -34,20 +34,22 @@ const VIMEO: DemoVideo = {
 @Component({
   imports: [VideoPlayer],
   template: `@if (shown()) {
-    <app-video-player [video]="video" exerciseName="Bench press" />
+    <app-video-player [video]="video" exerciseName="Bench press" [playing]="playing()" />
   }`,
 })
 class PlayerPage {
   readonly shown = signal(true);
+  readonly playing = signal(false);
   readonly video = YOUTUBE;
 }
 
-async function render(video: DemoVideo, size?: 'touch' | 'pointer') {
+async function render(video: DemoVideo, size?: 'touch' | 'pointer', playing?: boolean) {
   await TestBed.configureTestingModule({ imports: [VideoPlayer] }).compileComponents();
   const fixture = TestBed.createComponent(VideoPlayer);
   fixture.componentRef.setInput('video', video);
   fixture.componentRef.setInput('exerciseName', 'Bench press');
   if (size) fixture.componentRef.setInput('size', size);
+  if (playing !== undefined) fixture.componentRef.setInput('playing', playing);
   await settle(fixture);
   return { fixture, host: fixture.nativeElement as HTMLElement };
 }
@@ -217,6 +219,99 @@ describe('VideoPlayer', () => {
 
     expect(frame.isConnected).toBe(false);
     expect(host.querySelector('iframe')).toBeNull();
+  });
+
+  describe('opened playing, by the press that opened it (the trainee’s picker, MED-021)', () => {
+    it('adds the provider’s player at once with TB Gym’s fixed settings, and draws no tile', async () => {
+      const outside = document.body.appendChild(document.createElement('button'));
+      outside.focus();
+      onTestFinished(() => outside.remove());
+      const { host } = await render(YOUTUBE, 'touch', true);
+
+      expect(host.querySelector('button[data-player-press]')).toBeNull();
+      const frame = query<HTMLIFrameElement>(host, '[data-player-box] > iframe[data-player-frame]');
+      // It starts, inline on a phone, YouTube's suggestions from the same channel (MED-016's settings).
+      expect(frame.getAttribute('src')).toBe(YOUTUBE.player);
+      expect(frame.getAttribute('src')).toContain('autoplay=1&playsinline=1&rel=0');
+      expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+      expect(frame.getAttribute('allow')).toBe(
+        'autoplay; encrypted-media; fullscreen; picture-in-picture',
+      );
+      expect(frame.title).toBe('How to Bench Press | Starting Strength on YouTube');
+      // The press was on the page's own button, whose sheet keeps the focus it gave.
+      expect(document.activeElement).toBe(outside);
+      // Watch on YouTube stays beside it.
+      expect(words(query(host, 'a[data-watch-external]'))).toBe(
+        'Watch on YouTube (opens in a new tab)',
+      );
+    });
+
+    it('plays a Vimeo demo with its own settings, and an upright one in its upright box', async () => {
+      const vimeo = await render(VIMEO, 'pointer', true);
+      expect(query<HTMLIFrameElement>(vimeo.host, 'iframe').getAttribute('src')).toBe(
+        'https://player.vimeo.com/video/76979871?autoplay=1&dnt=1',
+      );
+      TestBed.resetTestingModule();
+
+      const short = await render(SHORT, 'touch', true);
+      expect(query<HTMLElement>(short.host, '[data-player-box]').dataset['shape']).toBe('upright');
+      expect(query<HTMLIFrameElement>(short.host, 'iframe').getAttribute('src')).toBe(SHORT.player);
+    });
+
+    it('gives a frame that stays the next video’s address, and a fresh grant for the same one changes nothing', async () => {
+      const { fixture, host } = await render(YOUTUBE, 'touch', true);
+      const frame = query<HTMLIFrameElement>(host, 'iframe');
+
+      fixture.componentRef.setInput('video', VIMEO);
+      await settle(fixture);
+      expect(query<HTMLIFrameElement>(host, 'iframe')).toBe(frame);
+      expect(frame.getAttribute('src')).toBe(VIMEO.player);
+      expect(host.querySelector('button[data-player-press]')).toBeNull();
+
+      const loads = vi.spyOn(frame, 'src', 'set');
+      fixture.componentRef.setInput('video', { ...VIMEO });
+      await settle(fixture);
+      expect(query<HTMLIFrameElement>(host, 'iframe')).toBe(frame);
+      expect(frame.getAttribute('src')).toBe(VIMEO.player);
+      expect(loads).not.toHaveBeenCalled();
+    });
+
+    it('still never trusts a player address it did not build, and keeps a link with none a link', async () => {
+      const odd = await render(
+        {
+          ...YOUTUBE,
+          player: 'https://evil.example/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0',
+        },
+        'touch',
+        true,
+      );
+      expect(odd.host.querySelector('iframe, button[data-player-press]')).toBeNull();
+      expect(query(odd.host, 'a[data-watch-external]').getAttribute('href')).toBe(YOUTUBE.url);
+      TestBed.resetTestingModule();
+
+      const none = await render({ ...YOUTUBE, player: null }, 'touch', true);
+      expect(none.host.querySelector('iframe')).toBeNull();
+      expect(words(none.host.querySelector('p'))).toBe(
+        'This demo is a video on YouTube. It opens there, in a new tab.',
+      );
+    });
+
+    it('takes the frame off the page when it goes, which stops the sound', async () => {
+      await TestBed.configureTestingModule({ imports: [PlayerPage] }).compileComponents();
+      const fixture = TestBed.createComponent(PlayerPage);
+      fixture.componentInstance.playing.set(true);
+      await settle(fixture);
+      const host = fixture.nativeElement as HTMLElement;
+      const frame = query<HTMLIFrameElement>(host, 'iframe');
+      expect(frame.getAttribute('src')).toBe(YOUTUBE.player);
+
+      // The sheet closed.
+      fixture.componentInstance.shown.set(false);
+      await settle(fixture);
+
+      expect(frame.isConnected).toBe(false);
+      expect(host.querySelector('iframe')).toBeNull();
+    });
   });
 
   it('stays a link to the video’s page where the grant names no player', async () => {

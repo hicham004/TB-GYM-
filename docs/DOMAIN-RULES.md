@@ -4363,6 +4363,7 @@ such player shows. A list's card keeps its play tile (MED-015). The grant also n
 an upright video, as a Short, is drawn 9:16, tile and frame alike, at least 200 by 200 px and no taller than its
 place leaves room for (60% of the screen in a sheet or a pool exercise's page, what the title bar and link leave
 in the workout player's overlay), in the middle; any other, an unknown shape included, is drawn wide (R8.1b).
+In the trainee's picker the press that opens a demo's sheet is this press (MED-021).
 
 **MED-017** A demo of the house's pool (notes plan N9b1, LIB-006). A current client of the house with Training
 access opens an exercise's media that is ready and linked to one of the house's exercises in use, with no program
@@ -4394,6 +4395,15 @@ per-client progress-photo allowance stays the platform's.
 the person, and anything they uploaded that never became one, with no recoverable window: the bytes and thumbnails
 fall due for the next purge sweep, a photo removed earlier falls due at once too, and the file name their device
 gave it is forgotten. The asset rows stay, as every purged asset's do.
+
+**MED-021** Demos on a tap in the trainee's picker (trainee fix plan CX35b2, 2026-12-13). The press on a row's demo
+button opens its sheet. For a YouTube or Vimeo link that press is MED-016's press: the provider's frame is added at
+once with MED-016's fixed settings and starts, with no tile first, and a press on "Demo 2" in the sheet plays that
+link at once too; the focus stays in the sheet, so Escape still closes it, and closing it removes the frame, which
+stops the sound. An upload's or a picture's looping thumbnail (MED-018) is that same button, named "Watch the
+{exercise} demo", and its sheet shows the demo the thumbnail shows, bigger, as MED-018's bigger view: muted and
+looping with the browser's controls. The sheet asks its own grant on the press, as every demo sheet does. Elsewhere
+(the workout player, an exercise's page, coaches' demo sheets) MED-016's tile and press stand.
 
 **LIB-001** Recipe and exercise/video libraries are separate tenant-owned catalogs. Public or
 provider-sourced records, if later added, are copied/referenced under explicit licensing and

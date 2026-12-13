@@ -10070,6 +10070,29 @@ joined that day, stood in for a new sign-up. First download 483.46 kB before and
   - `pool-picker.spec.ts`: a link's button and an upload's thumbnail both open the sheet; the thumbnail inside the button, named "Watch the {exercise} demo"; the row's add button unchanged.
 - Playwright, mocked: `workout-progress.e2e.ts` (the picker: a link opening with its frame at 390 px, 360 px at 200% text and dark; an upload opening bigger; axe; by keyboard), with the media grant mocked as the demo specs mock it (`e2e/demo-clip-support.ts`).
 
+**As built, CX35b2** (13 December 2026). Web only. `app-video-player` takes `playing`: the frame is drawn from the
+start, and an after-render step gives it its address (still never bound, so no sanitizer joins the first download),
+and a new one when the video changes under a frame that stays. A player opened playing moves no focus: the sheet
+keeps it, so Escape still closes the sheet (a key pressed inside the provider's frame never reaches the page).
+`app-exercise-demo` takes `playOnOpen`, `thumbnail` (the page's picture as the whole button, edge to edge, its ring
+outside) and `startAt` (the demo the button opens: a row that loops its second demo, a video after a picture, opens
+that one with "Demo 2" pressed). `compact` now names a button "Watch the {exercise} demo" before `tile` or `inline`
+would; no page combines them. The thumbnail's button rule lives in the demo's own styles, which the picker's
+stylesheet cannot reach. The picker's stylesheet holds the button's width, and hides the button when its clip has
+nothing to show, as the clip hid itself before. The picker's Back test (CX05b) now answers the player's host, since
+the frame loads on the opening press. The live pass ran on `tbgym_cx35b2` with the trainer partner's library, plus a
+second link on Barbell High-Bar Back Squat and a short WebM on Goblet Squat, both added through the staff's routes in
+that database alone. It ran as Lara (Free) at 390 px, at 360 px with 200% text and dark, and as Mira (Max). Mira's
+workout of her own was started through the route, since her coached day leaves her no button for one. What it found:
+- "squat" listed 50 rows with four link buttons.
+- YouTube's video played with sound from the one press, no tile first, and "Demo 2" played at once.
+- Closing left no frame, with focus back on the button.
+- By keyboard, Tab went to "How to do", then the demo; Enter opened it playing and Escape closed it.
+- The thumbnail (56 px, 88 px at 200%) opened the clip bigger with controls, muted and looping: playing, or still
+  under reduced motion.
+
+The week was full at 3, so Lara stood in for a new sign-up, as in CX35b1. First download 483.46 kB before and after.
+
 ### CX36a1 · Holds and cardio, the server: how an exercise is logged
 
 **Fixes** the server's first half of the coachless review's L30 (a plank, a treadmill walk or a bike asks "Load (kg)" and "Reps") and of its B19: nothing says that an exercise is held for seconds or done for minutes. It builds the coachless plan's CX36 ("seconds and minutes") as the exercise's own fact, which CX36a2 snapshots onto a workout's exercise and its sets. Server only, after CX35's rows: no screen changes. Only trainees log a hold or a walk, in workouts of their own, which only the house holds (TRN-033); no coach writes one into a program in this group. A hold or a walk sets no record of any kind (CX36a2's STR-025): it counts as a set done and a workout done, nothing more. Coaches' spaces do not change: a coach's library answers 400 `logging` to seconds or minutes (the lead's call L351), its screens send no `logging`, and its reads carry `logging: "Reps"` beside what they carry now. On Max nothing new: a trainee Max coaches adds an exercise of their own with a way as LIB-008 lets them.
@@ -14304,6 +14327,14 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   square goes under it), and in the picker the info and demo places under the name at 200% text. Recommendation: both,
   in the sweep (CX48c), which reads the library with "Legs" at every size. To see it:
   `artifacts/trainee-plan/CX35b1/stills/look-long-name-360-200.png` and `wael-picker-arabic-360-200-dark.png`.
+- **CX35b2 · At 200% text the picker's search covers half its list, so a control reached by Tab can sit half under
+  it (seen, outside the row).** At 360 × 800 with 200% text the search and "Play demos", which stay above the list,
+  take about half the sheet's body; a row's button reached by Tab (seen with a demo's button after "How to do") can
+  scroll in half under them. It stays partly in view, so WCAG 2.4.11's minimum holds, and every control of a row was
+  so before this row, which changes no layout. Built: nothing. The other way: the sheet's body keeps the search's
+  height as its scroll padding (or the rows' scroll margin always carries it, as CX09 sets it only when instructions
+  open), so a focused row stops under the search. Recommendation: that padding, in the sweep (CX48c). To see it:
+  `artifacts/trainee-plan/CX35b2/stills/lara-360-200-keyboard-demo-focused.png`.
 
 ## 4. Where each finding went
 

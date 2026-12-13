@@ -335,6 +335,140 @@ describe('ExerciseDemo', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  describe('playing on the press that opens it (the trainee’s picker, MED-021)', () => {
+    /** A YouTube link, a clip and a Vimeo link, as the server grants each one asked for alone. */
+    const grants = () =>
+      vi.fn((id: string) =>
+        of(
+          id === 'squat-link'
+            ? access(id, {
+                source: 'ExternalEmbed',
+                contentType: null,
+                url: 'https://www.youtube-nocookie.com/embed/aclHkVaku9U',
+                externalProvider: 'YouTube',
+                watchUrl: 'https://www.youtube.com/watch?v=aclHkVaku9U',
+                externalTitle: 'How to Squat',
+              })
+            : id === 'squat-vimeo'
+              ? access(id, {
+                  source: 'ExternalEmbed',
+                  contentType: null,
+                  url: 'https://player.vimeo.com/video/76979871',
+                  externalProvider: 'Vimeo',
+                  watchUrl: 'https://vimeo.com/76979871',
+                })
+              : access(id),
+        ),
+      );
+
+    it('opens a link playing: its player at once, no tile, its site beside it, and gone with the sheet', async () => {
+      const { fixture, host, grant } = await render(['squat-link'], true, grants());
+      // Bare attributes, as the picker writes them: `compact touch stayOnBack playOnOpen`.
+      fixture.componentRef.setInput('playOnOpen', '');
+      fixture.componentRef.setInput('touch', '');
+      await settle(fixture);
+      const button = query<HTMLButtonElement>(host, 'button.demo');
+      expect(button.getAttribute('aria-label')).toBe('Watch the Back squat demo');
+
+      button.focus();
+      button.click();
+      await settle(fixture);
+
+      expect(grant).toHaveBeenCalledExactlyOnceWith('squat-link');
+      expect(sheet().querySelector('button[data-player-press]')).toBeNull();
+      const frame = query<HTMLIFrameElement>(sheet(), 'iframe[data-player-frame]');
+      expect(frame.getAttribute('src')).toBe(
+        'https://www.youtube-nocookie.com/embed/aclHkVaku9U?autoplay=1&playsinline=1&rel=0',
+      );
+      expect(frame.title).toBe('How to Squat on YouTube');
+      expect(query(sheet(), 'a[data-watch-external]').getAttribute('href')).toBe(
+        'https://www.youtube.com/watch?v=aclHkVaku9U',
+      );
+      // The focus stays in the sheet, never inside the provider's frame, so Escape still closes it.
+      expect(document.activeElement).not.toBe(frame);
+
+      query<HTMLButtonElement>(sheet(), 'button[aria-label="Close"]').click();
+      await settle(fixture);
+      expect(frame.isConnected).toBe(false);
+      expect(document.querySelector('iframe')).toBeNull();
+    });
+
+    it('plays the next link at once on Demo 2, and an upload there as the sheet always shows it', async () => {
+      const { fixture, host, grant } = await render(
+        ['squat-video', 'squat-link', 'squat-vimeo'],
+        false,
+        grants(),
+        fakeMotion({ allowed: true }),
+      );
+      fixture.componentRef.setInput('playOnOpen', true);
+      await settle(fixture);
+
+      host.querySelector<HTMLButtonElement>('button.demo')!.click();
+      await settle(fixture);
+      // An upload: muted, looping and inline with the browser's controls, as built (MED-018).
+      const video = query<HTMLVideoElement>(sheet(), 'video');
+      expect(video.controls).toBe(true);
+      expect(video.muted).toBe(true);
+      expect(video.loop).toBe(true);
+      expect(video.autoplay).toBe(true);
+      expect(sheet().querySelector('iframe')).toBeNull();
+
+      const picks = () => Array.from(sheet().querySelectorAll<HTMLButtonElement>('.pick-one'));
+      picks()[1].click();
+      await settle(fixture);
+      expect(grant).toHaveBeenLastCalledWith('squat-link');
+      expect(sheet().querySelector('button[data-player-press]')).toBeNull();
+      expect(query<HTMLIFrameElement>(sheet(), 'iframe').getAttribute('src')).toBe(
+        'https://www.youtube-nocookie.com/embed/aclHkVaku9U?autoplay=1&playsinline=1&rel=0',
+      );
+      expect(picks()[1].getAttribute('aria-pressed')).toBe('true');
+
+      // Demo 3: the YouTube frame goes with its demo, and Vimeo's plays at once in its place.
+      const youtube = query<HTMLIFrameElement>(sheet(), 'iframe');
+      picks()[2].click();
+      await settle(fixture);
+      expect(youtube.isConnected).toBe(false);
+      expect(query<HTMLIFrameElement>(sheet(), 'iframe').getAttribute('src')).toBe(
+        'https://player.vimeo.com/video/76979871?autoplay=1&dnt=1',
+      );
+      expect(sheet().querySelectorAll('iframe')).toHaveLength(1);
+    });
+
+    it('keeps TB Gym’s tile first where it is not asked, as on every other demo sheet (MED-016)', async () => {
+      const { fixture, host } = await render(['squat-link'], true, grants());
+      fixture.componentRef.setInput('touch', '');
+      await settle(fixture);
+
+      host.querySelector<HTMLButtonElement>('button.demo')!.click();
+      await settle(fixture);
+
+      expect(query(sheet(), 'button[data-player-press]').getAttribute('aria-label')).toBe(
+        'Play How to Squat, plays from YouTube',
+      );
+      expect(sheet().querySelector('iframe')).toBeNull();
+    });
+
+    it('opens the demo its thumbnail shows, the page’s picture filling the button, named as an icon alone', async () => {
+      const { fixture, host, grant } = await render(['squat-link', 'squat-video'], true, grants());
+      fixture.componentRef.setInput('thumbnail', '');
+      fixture.componentRef.setInput('playOnOpen', '');
+      fixture.componentRef.setInput('startAt', 1);
+      await settle(fixture);
+      const button = query<HTMLButtonElement>(host, 'button.demo');
+      expect(button.classList).toContain('thumbnail');
+      expect(button.getAttribute('aria-label')).toBe('Watch the Back squat demo');
+      expect(getComputedStyle(button).paddingTop).toBe('0px');
+
+      button.click();
+      await settle(fixture);
+
+      expect(grant).toHaveBeenCalledExactlyOnceWith('squat-video');
+      const picks = Array.from(sheet().querySelectorAll<HTMLButtonElement>('.pick-one'));
+      expect(picks.map((pick) => pick.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+      expect(query<HTMLVideoElement>(sheet(), 'video').controls).toBe(true);
+    });
+  });
+
   it('opens nothing when a demo link is not a YouTube or Vimeo page', async () => {
     const grant = vi.fn((id: string) =>
       of(access(id, { source: 'ExternalEmbed', watchUrl: 'https://example.test/watch' })),

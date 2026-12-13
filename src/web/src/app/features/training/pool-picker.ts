@@ -48,8 +48,9 @@ export interface PickedExercise {
  * The exercise picker of a workout of one's own (notes plan N9b3): TB Gym's exercise pool in name order
  * (LIB-006), searched as the coach's library is, a page at a time, each exercise with its demo (MED-017).
  * An uploaded video loops beside its row like a GIF and a picture stays a picture (notes plan N9b4), as
- * thumbnails the list's one pause holds; a YouTube or Vimeo link keeps its button, which opens it on
- * its site. An exercise with instructions has an info button beside it that opens them under its row
+ * thumbnails the list's one pause holds, and a tap opens it bigger, with the browser's controls; a YouTube
+ * or Vimeo link keeps its button, whose press plays it in a sheet at once (CX35b2, MED-021). An exercise
+ * with instructions has an info button beside it that opens them under its row
  * (trainee fix plan T7). A press adds the exercise; the picker stays open for the next. While the house keeps
  * exercises of one's own on, the trainee's own are listed above TB Gym's under "Your exercises", searched by
  * the same words, and "Can't find it? Add your own exercise" opens a sheet over the picker, dark as the player,
@@ -128,7 +129,8 @@ export class PoolPicker {
   protected readonly poolEmpty = computed(() => !this.list.answered() && this.first()?.total === 0);
   /**
    * Each exercise with its demos as the pool names them, kinds kept, and the kind of the one its row
-   * shows (the first video, else picture, else link): a clip for an upload, the button for a link.
+   * shows (the first video, else picture, else link): a looping thumbnail for an upload, a play mark for a
+   * link, either one the button that opens that demo's sheet (MED-021).
    */
   protected readonly rows = computed(() =>
     this.list.items().map((exercise) => {
@@ -136,12 +138,14 @@ export class PoolPicker {
         id: demo.mediaAssetId,
         kind: demo.kind,
       }));
+      const shown = chosenDemo(demos);
       return {
         exercise,
         detail: poolExerciseDetail(exercise),
         demos,
         ids: demos.map((demo) => demo.id),
-        shown: chosenDemo(demos)?.kind ?? null,
+        shown: shown?.kind ?? null,
+        start: shown ? demos.indexOf(shown) : 0,
         how: exercise.instructions?.trim() || null,
       };
     }),

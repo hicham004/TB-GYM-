@@ -2239,6 +2239,8 @@ test.describe('The phone’s Back over the player (CX05b)', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    // The picker's demo plays from its opening press (CX35b2): the player is answered here, never YouTube.
+    await answerPlayers(page);
     const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1, true)])], 2));
     await traineeSession(page, { ...server.handlers, ...traineeToday });
     const writes: string[] = [];
@@ -4939,6 +4941,173 @@ test.describe('Demo clips in a workout of one’s own (N9b4)', () => {
     await playAll.click();
     await expectPlaying(video);
     await expect(playAll).toHaveText('Pause demos');
+  });
+});
+
+// The trainee fix plan's CX35b2 (MED-021): in the picker, the press on a row's demo is the press. A link's sheet
+// opens with its provider's player already playing, no tile first; an upload's looping thumbnail is that button,
+// and its sheet shows it bigger with the browser's controls. Coaches' demo sheets keep MED-016's tile.
+test.describe('Demos on a tap in the picker (the trainee fix plan’s CX35b2)', () => {
+  test.beforeAll(async ({ browser }) => {
+    clip ??= await recordClip(browser);
+  });
+
+  /** The picker over an empty workout of one's own, with a picture, a YouTube link and a clip among TB Gym's. */
+  async function openPicker(page: Page, { large = false } = {}) {
+    const players = await answerPlayers(page);
+    const server = ownServer(ownWorkout(), { pool: CLIP_POOL, clip });
+    await traineeSession(page, server.handlers);
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto(`/training/today?sessionId=${OWN}`);
+    await expect(page.getByRole('heading', { name: 'No exercises yet' })).toBeVisible();
+    if (large) {
+      await waitForFonts(page);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    }
+    await page.getByRole('button', { name: 'Add an exercise' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add an exercise' });
+    await expect(sheet.locator('button.pick')).toHaveCount(CLIP_POOL.length);
+    return { players, server, sheet };
+  }
+
+  const PARTS =
+    '[role="dialog"], .tb-modal__header, .tb-modal__body, .tb-modal__footer, app-video-player, [data-player-box], iframe, a[data-watch-external], video';
+
+  for (const look of [
+    { name: '390px', width: 390, height: 844, large: false, dark: false },
+    { name: '360px with 200% text', width: 360, height: 800, large: true, dark: false },
+    { name: '390px, dark', width: 390, height: 844, large: false, dark: true },
+  ]) {
+    test(`at ${look.name} a link’s demo plays from the press that opens it, and a clip’s thumbnail opens it bigger with controls`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: look.width, height: look.height });
+      await page.emulateMedia({
+        colorScheme: look.dark ? 'dark' : 'light',
+        reducedMotion: look.large ? 'reduce' : 'no-preference',
+      });
+      const { players, server, sheet } = await openPicker(page, { large: look.large });
+      const shot = (name: string) =>
+        page.screenshot({ path: test.info().outputPath(`cx35b2-${name}-${look.width}.png`) });
+
+      // A link: one press, and its sheet opens with YouTube's player in it, no tile first.
+      const watch = pickerRow(sheet, 'Goblet squat').getByRole('button', {
+        name: 'Watch the Goblet squat demo',
+      });
+      expect(players).toEqual([]);
+      await watch.click();
+      const demo = page.getByRole('dialog', { name: 'Goblet squat' });
+      const frame = demo.locator('iframe[data-player-frame]');
+      await expect(frame).toHaveAttribute('src', YOUTUBE_FRAME);
+      await expect(demo.locator('button[data-player-press]')).toHaveCount(0);
+      await expect(frame).toHaveAccessibleName('Goblet squat on YouTube');
+      await expect(frame.contentFrame().getByText('A stand-in player')).toBeVisible();
+      expect(players).toEqual([{ url: YOUTUBE_FRAME, referer: `${new URL(page.url()).origin}/` }]);
+      const size = await frame.boundingBox();
+      expect(size?.width ?? 0).toBeGreaterThanOrEqual(200);
+      expect(size?.height ?? 0).toBeGreaterThanOrEqual(200);
+      await expect(demo.locator('a[data-watch-external]')).toHaveAttribute('href', YOUTUBE_WATCH);
+      expect.soft(await pastTheEdge(page, PARTS)).toEqual([]);
+      await accessible(page);
+      await shot(`link${look.dark ? '-dark' : ''}${look.large ? '-200' : ''}`);
+
+      // Closing it takes the player away, which stops the sound; the picker stays, focus on the button.
+      await demo.getByRole('button', { name: 'Close' }).click();
+      await expect(page.locator('iframe')).toHaveCount(0);
+      await expect(demo).toHaveCount(0);
+      await expect(sheet).toBeVisible();
+      await expect(watch).toBeFocused();
+
+      // An upload: its looping thumbnail is the button, named for its exercise, beside the row's own.
+      const row = pickerRow(sheet, 'Walking lunge');
+      const thumbnail = row.getByRole('button', { name: 'Watch the Walking lunge demo' });
+      // At the list's foot, clear of the search that stays above it (at 200% text it fills half the sheet).
+      await thumbnail.evaluate((element) => element.scrollIntoView({ block: 'end' }));
+      const looping = thumbnail.locator('app-demo-clip.row-clip');
+      await expect(looping).toHaveAttribute('data-clip-state', 'ready');
+      await expect(looping).toHaveAttribute('aria-hidden', 'true');
+      const box = await thumbnail.boundingBox();
+      expect(box, 'the thumbnail is drawn').not.toBeNull();
+      expect(Math.abs(box!.width - box!.height), 'the button is the square').toBeLessThanOrEqual(1);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      if (look.large) await expectStill(looping.locator('video'));
+      else await expectPlaying(looping.locator('video'));
+      await expect(
+        row.getByRole('button', { name: 'Add Walking lunge', exact: true }),
+      ).toBeVisible();
+      await shot(`thumbnail${look.dark ? '-dark' : ''}${look.large ? '-200' : ''}`);
+
+      await thumbnail.click();
+      const bigger = page.getByRole('dialog', { name: 'Walking lunge' });
+      const video = bigger.locator('video');
+      await expect(video).toHaveAttribute('src', `/api/media/${LUNGE_CLIP}/content`);
+      await expect(video).toHaveJSProperty('controls', true);
+      await expect(video).toHaveJSProperty('muted', true);
+      await expect(video).toHaveJSProperty('loop', true);
+      await expect(video).toHaveAccessibleName('How to do Walking lunge');
+      // Reduced motion keeps it still until its play control (MED-018); otherwise it plays.
+      if (look.large) await expect(video).toHaveJSProperty('autoplay', false);
+      else await expectPlaying(video);
+      expect.soft(await pastTheEdge(page, PARTS)).toEqual([]);
+      await accessible(page);
+      await shot(`bigger${look.dark ? '-dark' : ''}${look.large ? '-200' : ''}`);
+      await bigger.getByRole('button', { name: 'Close' }).click();
+      await expect(bigger).toHaveCount(0);
+      await expect(thumbnail).toBeFocused();
+
+      // A picture opens the same way, as a picture; nothing was added by any of it.
+      await pickerRow(sheet, 'Dumbbell bench press')
+        .getByRole('button', { name: 'Watch the Dumbbell bench press demo' })
+        .click();
+      const picture = page.getByRole('dialog', { name: 'Dumbbell bench press' }).locator('img');
+      await expect(picture).toHaveAttribute('src', `/api/media/${BENCH_PICTURE}/content`);
+      await expect(picture).toHaveAttribute('alt', 'How to do Dumbbell bench press');
+      expect(server.writes).toEqual([]);
+    });
+  }
+
+  test('by keyboard: Tab to the demo’s button, Enter opens it playing, Escape closes it with focus back on the button', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { players, sheet } = await openPicker(page);
+    const add = sheet.getByRole('button', { name: 'Add Goblet squat', exact: true });
+    const watch = pickerRow(sheet, 'Goblet squat').getByRole('button', {
+      name: 'Watch the Goblet squat demo',
+    });
+    await add.focus();
+    await page.keyboard.press('Tab');
+    await expect(watch).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    const demo = page.getByRole('dialog', { name: 'Goblet squat' });
+    await expect(demo.locator('iframe[data-player-frame]')).toHaveAttribute('src', YOUTUBE_FRAME);
+    expect(players).toHaveLength(1);
+    // The focus stays in the sheet, never inside the provider's frame, where Escape would not reach us.
+    expect(
+      await page.evaluate(() => document.activeElement?.closest('[role="dialog"]')?.textContent),
+    ).toContain('Goblet squat');
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('IFRAME');
+
+    await page.keyboard.press('Escape');
+    await expect(demo).toHaveCount(0);
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    await expect(watch).toBeFocused();
+
+    // The clip's thumbnail is reached the same way, after its row's button.
+    const thumbnail = pickerRow(sheet, 'Walking lunge').getByRole('button', {
+      name: 'Watch the Walking lunge demo',
+    });
+    await sheet.getByRole('button', { name: 'Add Walking lunge', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(thumbnail).toBeFocused();
+    await page.keyboard.press('Enter');
+    const bigger = page.getByRole('dialog', { name: 'Walking lunge' });
+    await expect(bigger.locator('video')).toHaveJSProperty('controls', true);
+    await page.keyboard.press('Escape');
+    await expect(bigger).toHaveCount(0);
+    await expect(thumbnail).toBeFocused();
   });
 });
 

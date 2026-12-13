@@ -31,7 +31,9 @@ import { VideoPlayer } from './video-player';
  * unless the demo clips are paused (reduced motion, less data, or the person's own pause), with the
  * browser's controls kept so a coach can turn the sound on. A YouTube or Vimeo demo plays in the sheet
  * after a press, as in the client's workout player (R8.1); its site, in a new tab, stays the fallback.
- * The sheet closes with the button that opened it, so a video never plays on past its screen.
+ * The sheet closes with the button that opened it, so a video never plays on past its screen. In the
+ * trainee's picker (`playOnOpen`, MED-021) the press that opens the sheet, or picks Demo 2 in it, is
+ * that press: a link plays at once, and an upload's looping thumbnail is the button itself.
  */
 @Component({
   selector: 'app-exercise-demo',
@@ -46,9 +48,10 @@ import { VideoPlayer } from './video-player';
         [class.touch]="touch()"
         [class.tile]="tile()"
         [class.inline]="inline()"
+        [class.thumbnail]="thumbnail()"
         [attr.aria-label]="label()"
         [disabled]="opening()"
-        (click)="open()"
+        (click)="open(startAt())"
       >
         <ng-content>
           <app-icon name="play" />
@@ -87,6 +90,7 @@ import { VideoPlayer } from './video-player';
                 [video]="video"
                 [exerciseName]="exerciseName()"
                 [size]="touch() ? 'touch' : 'pointer'"
+                [playing]="playOnOpen()"
               />
             } @else {
               <p class="failure" role="alert" i18n>This demo can’t be opened.</p>
@@ -172,6 +176,14 @@ import { VideoPlayer } from './video-player';
     .demo.tile:focus-visible {
       outline-offset: -3px;
       outline-width: 3px;
+    }
+
+    // A picture the page draws as the button, edge to edge (the picker's looping thumbnail, MED-021): its
+    // ring stays outside it, where nothing the picture draws covers it.
+    .demo.thumbnail {
+      border-radius: var(--tb-radius-card-small);
+      flex: 1;
+      padding: 0;
     }
 
     .demo:focus-visible,
@@ -270,6 +282,15 @@ export class ExerciseDemo {
    * player, whose picker shows this (CX05b). Elsewhere Back closes it as the page goes.
    */
   readonly stayOnBack = input(false, { transform: booleanAttribute });
+  /**
+   * The press that opens the sheet, or picks another demo in it, plays a link at once (MED-021): the
+   * trainee's picker. Elsewhere the sheet shows TB Gym's tile first, and the tile's press plays it (MED-016).
+   */
+  readonly playOnOpen = input(false, { transform: booleanAttribute });
+  /** A picture the page draws as the whole button, edge to edge, named as an icon alone is (`compact`). */
+  readonly thumbnail = input(false, { transform: booleanAttribute });
+  /** The demo the button opens, by its place in `assetIds`: the one its thumbnail shows. */
+  readonly startAt = input(0);
 
   protected readonly opening = signal(false);
   protected readonly shown = signal(0);
@@ -277,11 +298,15 @@ export class ExerciseDemo {
   protected readonly externalVideo = externalVideo;
   protected readonly failure = signal<string | null>(null);
 
-  /** Its name where its words are not enough; a tile's starts with the words it shows (WCAG 2.5.3). */
+  /**
+   * Its name where its words are not enough: an icon or a picture alone says whose demo it opens, and a
+   * tile's starts with the words it shows (WCAG 2.5.3).
+   */
   protected readonly label = computed(() => {
+    if (this.compact()) return $localize`Watch the ${this.exerciseName()}:exercise: demo`;
     if (this.tile() || this.inline())
       return $localize`Watch demo: ${this.exerciseName()}:exercise:`;
-    return this.compact() ? $localize`Watch the ${this.exerciseName()}:exercise: demo` : null;
+    return null;
   });
   protected readonly altText = computed(
     () => $localize`How to do ${this.exerciseName()}:exercise:`,
