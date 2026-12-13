@@ -313,6 +313,9 @@ The SPA uses ASP.NET Core Identity with a same-origin server cookie:
   and closing the account. The chosen workspace and display settings keep their own keys. "I'm fasting" (the trainee
   fix plan's CX38a, `features/fasting/`) is kept this way alone and never sent: the house day it was turned on and
   its offer's put-aways, read by a root store in a lazy file that Me, Today, the player and the first run import.
+  The sets waiting for a signal (`features/training/sets-waiting.ts`, TRN-059, CX34b1) are kept this way too, under a
+  second nameless mark (`tb.kept-sets`) that any kept sign-in sets, so a coach's client's outlast the browser as well;
+  the root queue is imported by the player alone and reads only `core/` and the own-workout API.
 - State-changing requests validate ASP.NET Core antiforgery tokens. The framework cookie
   (`tb-gym-antiforgery`) is HTTP-only; `/api/auth/csrf` publishes the paired request token
   in the readable `XSRF-TOKEN` cookie, which Angular sends as `X-XSRF-TOKEN`. A missing or invalid
@@ -568,7 +571,8 @@ key held on its own row (`strength."MaxHistory"."IdempotencyKey"`, `UX_StrengthM
 set, `CK_StrengthMaxHistory_Key`), so a retry reads the first record. Since CX34a (TRN-058, ADR 0050) the set's write in
 every space and Add set and Remove set of a workout of one's own take an optional key, spent in Training's own
 `training."WorkoutSetCommands"` (`UX_WorkoutSetCommands_OneCommandPerKey` per tenant, append-only by trigger), read under
-a row lock on the workout tagged `workout-set-key` that moves no version, in one transaction with the write. Following TB Gym's starter (TRN-038, CX11a1) is Training's too: its record
+a row lock on the workout tagged `workout-set-key` that moves no version, in one transaction with the write. Since
+CX34b1 every ✓ of the player sends one, through the phone's queue (TRN-059). Following TB Gym's starter (TRN-038, CX11a1) is Training's too: its record
 (`StarterFollow`, `training."StarterFollows"`, beside the listings), its rule (`StarterFollowRule`) and its routes
 (`/api/training/me/starter`, `.../{followId}/stop`), under the same row lock as Start. A follow names no enrollment and
 no mesocycle, so `TrainingCoveragePolicy` never weighs it. Its table carries `tenancy.assert_house_row()` and a guard
@@ -1104,7 +1108,8 @@ unit as the domain does (TRN-016). CX42a adds `identity."Users"."HidesWeightLine
 migration's way back stops while any account holds it) and `PUT /api/auth/me/weight-line`, answering with the same
 account shape (`hidesWeightLine`, PRG-016). The installable app is static files plus one service: `public/manifest.webmanifest`, the
 icons, a launch screen in `index.html`, and `InstallPrompt`, created at start-up to keep Chrome's
-one-time install event. There is no service worker, so nothing is cached offline. nginx's default
+one-time install event. There is no service worker, so nothing is cached offline but the sets waiting to be sent,
+kept under the phone rule until TB Gym has them (TRN-059). nginx's default
 type table has no `.webmanifest`, so `nginx.conf` names the manifest's type itself; the built app
 behind that image and its existing CSP reports no installability errors in Chromium.
 

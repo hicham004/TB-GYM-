@@ -1,8 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { EmptyError, type Observable, type Subscription } from 'rxjs';
-import type { ClientSetView, ClientWorkoutView, SetLogging } from '../../core/api/generated';
-import { nullableNumeric } from './training-builder.models';
-import { toRecordSetRequest, type WorkoutSetDraftSnapshot } from './workout-set-drafts';
+import type { ClientWorkoutView } from '../../core/api/generated';
 
 /**
  * How long the player waits on TB Gym for anything it waits on (TRN-017, the trainee fix plan's CX05a): a ✓,
@@ -115,11 +113,11 @@ export function withinLimit<T>(request: Observable<T>): Promise<T> {
   return new PlayerDeadline().answer(request);
 }
 
-/** The words a wait that ran out says, true whether or not the request landed: "may", never "not saved". */
+/**
+ * The words a wait that ran out says, true whether or not the request landed: "may", never "not saved". A ✓ has none
+ * since CX34b1: it waits on the phone and is sent by itself (TRN-059).
+ */
 export const playerTimeoutWords = {
-  /** A ✓, on its set's line and the page's. */
-  set: () =>
-    $localize`TB Gym didn’t answer in time, so this set may not be saved. Your entries are still on this page. Tap the tick to try again.`,
   /** A change, a discard or a swap. */
   change: () =>
     $localize`TB Gym didn’t answer in time, so this may not have gone through. Check your connection and try again.`,
@@ -137,34 +135,6 @@ export const playerTimeoutWords = {
       : $localize`TB Gym didn’t answer in time, so your note may not be saved and the workout isn’t finished yet. The note is still in the box.`,
   finish: () => $localize`TB Gym didn’t answer in time, so your workout may not be finished.`,
 };
-
-/**
- * Whether TB Gym holds a set logged as this ✓ would send it, so a ✓ whose wait ran out had landed and nothing
- * is sent again for it (CX05a). Compared as the server stores it: numbers by value, effort as RPE or as reps left
- * (STR-003), a unit only with a load, a time by the exercise's way (CX36b1), a note trimmed.
- */
-export function loggedAsTicked(
-  snapshot: WorkoutSetDraftSnapshot,
-  set: ClientSetView,
-  prescribedLoadUnit: ClientSetView['prescribedLoadUnit'],
-  loggedAs: SetLogging = 'Reps',
-): boolean {
-  const sent = toRecordSetRequest(snapshot, prescribedLoadUnit, 0, loggedAs);
-  if (!set.isCompleted || !sent.isCompleted) return false;
-  const load = nullableNumeric(set.actualLoad);
-  return (
-    sent.repetitions === nullableNumeric(set.actualRepetitions) &&
-    (sent.durationSeconds ?? null) === nullableNumeric(set.actualDurationSeconds ?? null) &&
-    sent.load === load &&
-    (load === null || sent.loadUnit === set.actualLoadUnit) &&
-    (sent.rpe !== null
-      ? sent.rpe === nullableNumeric(set.actualRpe)
-      : sent.rir !== null
-        ? sent.rir === nullableNumeric(set.actualRir)
-        : nullableNumeric(set.actualRpe) === null && nullableNumeric(set.actualRir) === null) &&
-    (sent.clientNote ?? null) === (set.clientNote?.trim() || null)
-  );
-}
 
 /**
  * The words of the newest note the person left on the workout as a whole (not on an exercise), or null: a note

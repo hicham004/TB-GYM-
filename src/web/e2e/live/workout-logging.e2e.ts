@@ -480,6 +480,62 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     expect(logged.isCompleted).toBe(true);
   });
 
+  await test.step('A set logged with no signal waits on the phone, and after a reload it is sent by itself, once (CX34b1)', async () => {
+    await openPlayer();
+    const current = await readWorkout(page, tenantId, workout.sessionId);
+    const index = current.exercises.findIndex((item) => item.sets.some((set) => !set.isCompleted));
+    if (index < 0) {
+      test.info().annotations.push({
+        type: 'note',
+        description: 'No set was left to log, so the waiting step was not run.',
+      });
+      return;
+    }
+    for (let i = 0; i < index; i++) {
+      await page.getByRole('button', { name: /Next exercise/ }).click();
+    }
+    const setIndex = current.exercises[index].sets.findIndex((set) => !set.isCompleted);
+    const performanceId = current.exercises[index].sets[setIndex].performanceId;
+    const isThisSet = (url: URL) =>
+      url.pathname.endsWith(`/sets/${performanceId}`) && url.pathname.includes('/api/training/me/');
+    const card = setCard(setIndex);
+    // No signal on the gym floor: the set's write never leaves the phone.
+    await page.route(isThisSet, (route) =>
+      route.request().method() === 'PUT' ? route.abort('internetdisconnected') : route.fallback(),
+    );
+    await card.getByRole('button', { name: 'Log set' }).click();
+    await expect(card.locator('[data-set-waiting]')).toHaveText(
+      'Waiting for a signal. It’s sent by itself.',
+    );
+    await expect(page.locator('[data-waiting-line]')).toHaveText(
+      '1 set is waiting for a signal. It’s sent by itself.',
+    );
+    await page
+      .getByRole('timer')
+      .getByRole('button', { name: 'Skip' })
+      .click()
+      .catch(() => undefined);
+    expect(
+      (await readWorkout(page, tenantId, workout.sessionId)).exercises[index].sets[setIndex]
+        .isCompleted,
+    ).toBe(false);
+
+    // The signal back and the page reloaded: the copy kept in this tab is sent by itself, once.
+    await page.unroute(isThisSet);
+    const saves: number[] = [];
+    page.on('response', (response) => {
+      if (response.request().method() === 'PUT' && isThisSet(new URL(response.url())))
+        saves.push(response.status());
+    });
+    await page.reload();
+    await expect.poll(() => saves).toEqual([200]);
+    await expect(page.locator('[data-waiting-line]')).toHaveCount(0);
+    const after = await readWorkout(page, tenantId, workout.sessionId);
+    expect(after.exercises[index].sets[setIndex].isCompleted).toBe(true);
+    await page.waitForTimeout(1_000);
+    expect(saves).toEqual([200]);
+  });
+
   await test.step('Leaving with a typed load asks nothing, and the load waits for the way back (CX05b2)', async () => {
     await openPlayer();
     const current = await readWorkout(page, tenantId, workout.sessionId);

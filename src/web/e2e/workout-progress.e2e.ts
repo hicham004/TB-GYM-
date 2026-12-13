@@ -1549,62 +1549,115 @@ test.describe('Workout player', () => {
     });
   }
 
-  // Trainee fix plan CX05a: a set's save TB Gym never answers says "Saving…" on its own line after a second
-  // and, at the player's eight-second limit, that the set may not be saved, with the tick back and the numbers
-  // kept; Finish meanwhile says a set is still saving.
-  test('a set whose save is never answered says Saving…, then that it may not be saved, at 390px', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    let puts = 0;
-    await session(page, {
-      'GET /api/training/me/today': (route) =>
-        json(route, 200, {
-          isAllowed: true,
-          accessReason: 'Granted',
-          localDate: '2026-09-30',
-          workouts: [workout],
-        }),
-      'GET /api/training/me/upcoming': (route) => json(route, 200, nothingUnfinished),
-      // The gym floor's signal is gone: the save is held, and never answered.
-      'PUT /api/training/me/workouts/workout-1/sets/set-squat': () => {
-        puts += 1;
-        return new Promise<void>(() => undefined);
-      },
+  // Trainee fix plan CX34b1 (TRN-059): a ✓ that meets no signal is drawn logged with "Waiting for a signal." and a
+  // line under the workout's heading; Finish says it waits for it; the signal back, it is sent by itself under the same
+  // key, saved once, with one polite line. By keyboard, at 390 px, at 360 px with 200% text and dark.
+  test.describe('a set with no signal (CX34b1)', () => {
+    // The browser logs each refused send itself; anything else still fails through the guard.
+    test.use({
+      allowedConsoleErrors: { patterns: [/ERR_INTERNET_DISCONNECTED .*\/sets\/set-squat$/] },
     });
-    await page.clock.install({ time: new Date('2026-09-30T08:30:00Z') });
-    await page.goto('/training/today');
-    await expect(page.getByRole('heading', { name: 'Back squat' })).toBeVisible();
-    const card = page.locator('.set-card').first();
-    const log = page.getByRole('button', { name: 'Log set' });
-    await log.click();
-    await expect.poll(() => puts).toBe(1);
-    await page.clock.fastForward(1_000);
-    await expect(card.locator('.set-saving')).toHaveText('Saving…');
-    await expect(log).toBeDisabled();
-    await page.getByRole('button', { name: 'Finish workout' }).click();
-    await expect(page.locator('#training-error-summary')).toHaveText(
-      'A set is still saving. Finish once it has saved.',
-    );
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await accessible(page);
+    for (const { name, width, height, dark, large } of [
+      { name: '390', width: 390, height: 844, dark: false, large: false },
+      { name: '360-200', width: 360, height: 800, dark: false, large: true },
+      { name: '390-dark', width: 390, height: 844, dark: true, large: false },
+    ]) {
+      test(`at ${name} a set with no signal waits on the phone, Finish waits for it, and it is saved once the signal is back`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+        let signal = false;
+        const keys: string[] = [];
+        let saved = 0;
+        await session(page, {
+          'GET /api/training/me/today': (route) =>
+            json(route, 200, {
+              isAllowed: true,
+              accessReason: 'Granted',
+              localDate: '2026-09-30',
+              workouts: [workout],
+            }),
+          'GET /api/training/me/upcoming': (route) => json(route, 200, nothingUnfinished),
+          // Before a write sent with no answer goes again, the workout is read by its address.
+          'GET /api/training/me/workouts/workout-1': (route) =>
+            json(route, 200, {
+              isAllowed: true,
+              accessReason: 'Granted',
+              program: workout,
+              own: null,
+              programName: 'Strength block',
+              startedOn: '2026-09-30',
+              plannedOn: '2026-09-30',
+              summary: null,
+              actions: {
+                canLog: true,
+                canFinish: true,
+                canDiscard: false,
+                canRemove: false,
+                canCorrect: false,
+              },
+              nextNotesSkip: null,
+            }),
+          'PUT /api/training/me/workouts/workout-1/sets/set-squat': (route) => {
+            keys.push(
+              (route.request().postDataJSON() as { idempotencyKey: string }).idempotencyKey,
+            );
+            if (!signal) return route.abort('internetdisconnected');
+            saved += 1;
+            return json(route, 200, {
+              workoutExecutionId: 'workout-1',
+              executionVersion: 2,
+              setPerformanceId: 'set-squat',
+              actualRepetitions: 5,
+              actualLoad: 100,
+              actualLoadUnit: 'Kilogram',
+              actualRpe: 8,
+              actualRir: null,
+              isCompleted: true,
+              clientNote: null,
+              isPersonalRecord: false,
+            });
+          },
+        });
+        await page.goto('/training/today');
+        await expect(page.getByRole('heading', { name: 'Back squat' })).toBeVisible();
+        if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+        const card = page.locator('.set-card').first();
+        const log = page.getByRole('button', { name: 'Log set' });
+        await log.focus();
+        await page.keyboard.press('Enter');
 
-    await page.clock.fastForward(7_000);
-    const words =
-      'TB Gym didn’t answer in time, so this set may not be saved. Your entries are still on this page. Tap the tick to try again.';
-    await expect(card.locator('.player-error')).toHaveText(words);
-    await expect(page.locator('#training-error-summary')).toHaveText(words);
-    await expect(card.locator('.set-saving')).toHaveCount(0);
-    await expect(log).toBeEnabled();
-    await expect(page.getByRole('spinbutton', { name: 'Actual load', exact: true })).toHaveValue(
-      '100',
-    );
-    await expect(
-      page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }),
-    ).toHaveValue('5');
-    // Nothing is sent again by itself.
-    expect(puts).toBe(1);
-    await accessible(page);
+        await expect(card.locator('[data-set-waiting]')).toHaveText(
+          'Waiting for a signal. It’s sent by itself.',
+        );
+        await expect(page.locator('[data-waiting-line]')).toHaveText(
+          '1 set is waiting for a signal. It’s sent by itself.',
+        );
+        await expect(card.locator('.logged-set')).toHaveText('100 kg × 5');
+        await expect(page.getByText('Tap the tick')).toHaveCount(0);
+        await expect(page.locator('#training-error-summary')).toHaveText('');
+        await accessible(page);
+
+        await page.getByRole('button', { name: 'Finish workout' }).click();
+        await expect(page.locator('#training-error-summary')).toHaveText(
+          'A set is still waiting for a signal. Finish once it’s saved.',
+        );
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await page.screenshot({ path: test.info().outputPath(`cx34b1-waiting-${name}.png`) });
+
+        signal = true;
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        await expect(page.locator('[data-waiting-line]')).toHaveCount(0);
+        await expect(card.locator('[data-set-waiting]')).toHaveCount(0);
+        await expect(card.locator('.logged-set')).toHaveText('100 kg × 5');
+        expect(saved).toBe(1);
+        // Every attempt carried the ✓'s one key, so TB Gym writes it once.
+        expect(new Set(keys).size).toBe(1);
+        expect(keys.length).toBeGreaterThanOrEqual(3);
+        await accessible(page);
+      });
+    }
   });
 
   // Notes plan N6a, TRN-029 v2: a last time + step set counts only with the reps the client did, so

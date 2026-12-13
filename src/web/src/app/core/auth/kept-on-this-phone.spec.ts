@@ -1,7 +1,7 @@
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KEPT_SIGNED_IN, KeptOnThisPhone } from './kept-on-this-phone';
+import { KEPT_SETS, KEPT_SIGNED_IN, KeptOnThisPhone } from './kept-on-this-phone';
 
 const RANA = 'user-rana';
 const OMAR = 'user-omar';
@@ -61,6 +61,7 @@ describe('KeptOnThisPhone (trainee fix plan CX08b, the phone rule)', () => {
 
     expect(kept.read(RANA, 'food-check')).toBeNull();
     expect(storedKeys(localStorage)).toEqual([
+      KEPT_SETS,
       KEPT_SIGNED_IN,
       'tb.me:user-omar:food-check',
       'tb.me:user-rana:first-run.not-now',
@@ -83,7 +84,11 @@ describe('KeptOnThisPhone (trainee fix plan CX08b, the phone rule)', () => {
     kept.keep(RANA, 'first-run.not-now', 'closed');
 
     kept.signedIn(RANA, true);
-    expect(storedKeys(localStorage)).toEqual([KEPT_SIGNED_IN, 'tb.me:user-rana:first-run.not-now']);
+    expect(storedKeys(localStorage)).toEqual([
+      KEPT_SETS,
+      KEPT_SIGNED_IN,
+      'tb.me:user-rana:first-run.not-now',
+    ]);
     expect(sessionStorage.length).toBe(0);
 
     kept.signedIn(RANA, false);
@@ -155,6 +160,52 @@ describe('KeptOnThisPhone (trainee fix plan CX08b, the phone rule)', () => {
     expect(storedKeys(localStorage)).toEqual(['tb-gym.active-tenant']);
     expect(sessionStorage.getItem('tb.me:user-rana:first-run.not-now')).toBe('closed');
     expect(kept.read(RANA, 'first-run.not-now')).toBe('closed');
+  });
+
+  // The trainee fix plan's CX34b1 (L392): sets waiting for a signal outlive the browser at any kept sign-in, a coach's
+  // client's too, and nothing else of theirs does unless the browser holds the trainee's mark.
+  it('keeps sets waiting in local storage at any kept sign-in, and everything else in session storage', () => {
+    const kept = TestBed.inject(KeptOnThisPhone);
+    kept.signedIn(RANA, false, true);
+
+    expect(kept.keep(RANA, 'sets-waiting', '{"v":1,"writes":[]}')).toBe(true);
+    expect(kept.keep(RANA, 'first-run.not-now', 'closed')).toBe(true);
+
+    expect(storedKeys(localStorage)).toEqual([KEPT_SETS, 'tb.me:user-rana:sets-waiting']);
+    expect(storedKeys(sessionStorage)).toEqual(['tb.me:user-rana:first-run.not-now']);
+    expect(kept.marked()).toBe(false);
+    expect(kept.keepsLocally('sets-waiting')).toBe(true);
+    expect(kept.keepsLocally('first-run.not-now')).toBe(false);
+    expect(kept.read(RANA, 'sets-waiting')).toBe('{"v":1,"writes":[]}');
+  });
+
+  it('moves sets waiting to session storage when a sign-in is not kept, and the wipe and the unmark take the sets mark', () => {
+    const kept = TestBed.inject(KeptOnThisPhone);
+    kept.signedIn(RANA, false, true);
+    kept.keep(RANA, 'sets-waiting', 'w');
+
+    kept.signedIn(RANA, false, false);
+    expect(localStorage.length).toBe(0);
+    expect(storedKeys(sessionStorage)).toEqual(['tb.me:user-rana:sets-waiting']);
+
+    kept.signedIn(RANA, false, true);
+    expect(storedKeys(localStorage)).toEqual([KEPT_SETS, 'tb.me:user-rana:sets-waiting']);
+    kept.unmark();
+    expect(localStorage.getItem(KEPT_SETS)).toBeNull();
+    expect(storedKeys(sessionStorage)).toEqual(['tb.me:user-rana:sets-waiting']);
+
+    kept.signedIn(RANA, true);
+    kept.wipe();
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it('says when nothing could be kept: no account, or storage refused', () => {
+    const kept = TestBed.inject(KeptOnThisPhone);
+    expect(kept.keep(null, 'sets-waiting', 'w')).toBe(false);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota', 'QuotaExceededError');
+    });
+    expect(kept.keep(RANA, 'sets-waiting', 'w')).toBe(false);
   });
 
   it('removes the first run’s old keys once, at start, and nothing else', () => {

@@ -45,6 +45,16 @@
       }
     }
   </header>
+  <!-- Sets logged with no signal wait on this phone and are sent by themselves (CX34b1): one quiet line under the
+       heading while any of the workout shown waits, heard once on the status line, never a live region of its own. -->
+  @if (waitingLine(); as line) {
+    <p class="waiting-line" data-waiting-line>
+      {{ line }}
+      @if (unkeptLine(); as unkept) {
+        <span class="waiting-unkept" data-unkept-line>{{ unkept }}</span>
+      }
+    </p>
+  }
   <p
     #errorSummary
     id="training-error-summary"
@@ -504,6 +514,9 @@
                         <section
                           class="set-card"
                           [class.done]="collapsed(set)"
+                          [class.waiting]="
+                            set.performanceId !== null && waitingSetIds().has(set.performanceId)
+                          "
                           [attr.aria-label]="setLabel(setIndex)"
                           [attr.data-set-id]="set.performanceId"
                         >
@@ -904,6 +917,11 @@
                           <!-- A ✓ out for a second says so on its own line, muted; it is heard on the page's status line (CX05a). -->
                           @if (set.performanceId && slowSetIds().has(set.performanceId)) {
                             <p class="set-saving">{{ savingWords }}</p>
+                          } @else if (set.performanceId && waitingSetIds().has(set.performanceId)) {
+                            <!-- Logged on this phone, not yet at TB Gym: sent by itself once there is a signal (CX34b1). -->
+                            <p class="set-saving set-waiting" data-set-waiting>
+                              {{ waitingWords }}
+                            </p>
                           } @else if (
                             set.performanceId && setErrors()[set.performanceId];
                             as setError

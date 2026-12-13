@@ -30,10 +30,6 @@ requireLive();
 
 test.use(PHONE);
 
-/** CX05a's words for a ✓ whose wait ran out (player-limit.ts, playerTimeoutWords.set). */
-const SET_TIMED_OUT =
-  'TB Gym didn’t answer in time, so this set may not be saved. Your entries are still on this page. Tap the tick to try again.';
-
 interface OwnSet {
   readonly performanceId: string;
   readonly isCompleted: boolean;
@@ -142,7 +138,7 @@ async function skipRest(page: Page): Promise<void> {
   await expect(restTimer(page)).toHaveCount(0);
 }
 
-test('a ✓ whose save is held says Saving…, then at eight seconds that it may not be saved, the tick usable and the numbers kept; the signal back, it logs once, and one that had landed is sent no more (CX05a)', async ({
+test('a ✓ whose save is held says Saving…, then at eight seconds waits on the phone, drawn logged, with Finish waiting for it; the signal back, it is sent by itself and logged once, an answer lost on its way back too (CX05a, CX34b1)', async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -178,62 +174,54 @@ test('a ✓ whose save is held says Saving…, then at eight seconds that it may
       // "Saving…" on the set's own line from a second, never at once.
       await expect(card.locator('.set-saving')).toHaveText('Saving…');
       expect(Date.now() - tappedAt).toBeGreaterThanOrEqual(900);
-      await expect(tick).toBeDisabled();
-      // Finish meanwhile says why it waits, and blames no edit (L43).
+
+      // At eight seconds from the tap: drawn logged, waiting, with the workout's line; nothing asks for a tap.
+      await expect(card.locator('[data-set-waiting]')).toHaveText(
+        'Waiting for a signal. It’s sent by itself.',
+      );
+      expect(Date.now() - tappedAt).toBeGreaterThanOrEqual(7_500);
+      await expect(page.locator('[data-waiting-line]')).toHaveText(
+        '1 set is waiting for a signal. It’s sent by itself.',
+      );
+      await expect(card.locator('.logged-set')).toHaveText('40 kg × 5');
+      await expect(page.getByText('Tap the tick')).toHaveCount(0);
+      // Finish sends it first and, with no signal, says it waits for it.
       await page.getByRole('button', { name: 'Finish workout' }).click();
       await expect(page.locator('#training-error-summary')).toHaveText(
-        'A set is still saving. Finish once it has saved.',
+        'A set is still waiting for a signal. Finish once it’s saved.',
       );
       await expect(page.getByRole('dialog')).toHaveCount(0);
-
-      // At eight seconds from the tap: the words, on the set's line and the page's; the tick back; the numbers kept.
-      await expect(card.locator('.player-error')).toHaveText(SET_TIMED_OUT);
-      expect(Date.now() - tappedAt).toBeGreaterThanOrEqual(7_500);
-      await expect(page.locator('#training-error-summary')).toHaveText(SET_TIMED_OUT);
-      await expect(card.locator('.set-saving')).toHaveCount(0);
-      await expect(tick).toBeEnabled();
-      await expect(weightOf(card)).toHaveValue('40');
-      await expect(repsOf(card)).toHaveValue('5');
-      await expect(card.locator('.logged-set')).toHaveCount(0);
-      await expect(restTimer(page)).toHaveCount(0);
-      // Nothing is sent again by itself, and TB Gym holds no set: "may not be saved" is the truth here.
-      await page.waitForTimeout(2_000);
-      expect(held).toHaveLength(1);
       expect((await ownWorkout(page, tenantId)).exercises[0].sets[0].isCompleted).toBe(false);
-      await checkPage(page, 'j3-cx05a-held-save-words');
+      await checkPage(page, 'j3-cx34b1-waiting');
     } finally {
       release();
       await page.unroute(isSetSave);
     }
 
-    // The signal back: the tick reads the workout first (it shows the set not logged) and sends it once.
-    const puts: string[] = [];
-    page.on('request', (request) => {
-      if (request.method() === 'PUT' && isSetSave(new URL(request.url()))) puts.push(request.url());
-    });
+    // The signal back: the queue reads the workout and sends the set once, by itself, under its key.
     const saved = page.waitForResponse(
-      (response) => response.request().method() === 'PUT' && isSetSave(new URL(response.url())),
+      (response) =>
+        response.request().method() === 'PUT' &&
+        isSetSave(new URL(response.url())) &&
+        response.status() === 200,
     );
-    await tickOf(card).click();
-    expect((await saved).status()).toBe(200);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await saved;
+    await expect(page.locator('[data-waiting-line]')).toHaveCount(0);
+    await expect(card.locator('[data-set-waiting]')).toHaveCount(0);
     await expect(card.locator('.logged-set')).toHaveText('40 kg × 5');
-    await expect(page.locator('#training-error-summary')).toHaveText('');
-    await expect(card.locator('.player-error')).toHaveCount(0);
-    // Heard, not drawn (CX45a).
     await expect(page.locator('.save-status')).toContainText('Set saved.');
-    await expect(page.locator('.save-status .save-status-text')).toHaveCount(0);
-    expect(puts).toHaveLength(1);
     const set = (await ownWorkout(page, tenantId)).exercises[0].sets[0];
     expect(set.isCompleted).toBe(true);
     expect(Number(set.actualLoad)).toBe(40);
     expect(Number(set.actualRepetitions)).toBe(5);
     expect(set.actualLoadUnit).toBe('Kilogram');
-    // A set of one's own rests too (CX12); a refused or timed-out ✓ started none above.
+    // A set waiting on the phone was logged by the person, so its rest started (CX12).
     await expect(restTimer(page)).toBeVisible();
     await skipRest(page);
 
-    // The answer lost on its way back: TB Gym logs set 2, the phone never hears it. At the limit the same words; the
-    // next tap reads the workout first, finds the set logged, shows it so and sends nothing again (CX05a item 6).
+    // The answer lost on its way back: TB Gym logs set 2, the phone never hears it. It waits; the signal back, the
+    // queue sends it again under the same key, which TB Gym answers as the first time, so it is logged once (TRN-058).
     const added = page.waitForResponse(
       (response) => response.request().method() === 'POST' && isSetAdd(new URL(response.url())),
     );
@@ -242,12 +230,13 @@ test('a ✓ whose save is held says Saving…, then at eight seconds that it may
     const second = setCards(page).nth(1);
     await expect(weightOf(second)).toHaveValue('40');
     await expect(repsOf(second)).toHaveValue('5');
-    const secondId = (await second.getAttribute('data-set-id'))!;
     const reached: number[] = [];
+    const keys: string[] = [];
     let answer = (): void => undefined;
     const answered = new Promise<void>((resolve) => (answer = resolve));
     await page.route(isSetSave, async (route) => {
       if (route.request().method() !== 'PUT') return route.fallback();
+      keys.push((route.request().postDataJSON() as { idempotencyKey: string }).idempotencyKey);
       // Sent on to TB Gym with the page's cookies and headers; only its answer is held.
       const response = await route.fetch();
       reached.push(response.status());
@@ -256,29 +245,30 @@ test('a ✓ whose save is held says Saving…, then at eight seconds that it may
     });
     try {
       await tickOf(second).click();
-      await expect(second.locator('.set-saving')).toHaveText('Saving…');
-      await expect(second.locator('.player-error')).toHaveText(SET_TIMED_OUT);
-      await expect(tickOf(second)).toBeEnabled();
+      await expect(second.locator('[data-set-waiting]')).toBeVisible({ timeout: 12_000 });
       expect(reached).toEqual([200]);
-      const held2 = (await ownWorkout(page, tenantId)).exercises[0].sets.find(
-        (set) => set.performanceId === secondId,
-      )!;
-      expect(held2.isCompleted, 'TB Gym logged it though the phone never heard').toBe(true);
+      expect(
+        (await ownWorkout(page, tenantId)).exercises[0].sets.map((one) => one.isCompleted),
+        'TB Gym logged it though the phone never heard',
+      ).toEqual([true, true]);
     } finally {
       answer();
       await page.unroute(isSetSave);
     }
-    const putsBefore = puts.length;
-    await tickOf(second).click();
+    const replay = page.waitForResponse(
+      (response) => response.request().method() === 'PUT' && isSetSave(new URL(response.url())),
+    );
+    const sentAgain = page.waitForRequest(
+      (request) => request.method() === 'PUT' && isSetSave(new URL(request.url())),
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    expect((await replay).status()).toBe(200);
+    expect((await sentAgain).postDataJSON()).toMatchObject({ idempotencyKey: keys[0] });
+    await expect(second.locator('[data-set-waiting]')).toHaveCount(0);
     await expect(second.locator('.logged-set')).toHaveText('40 kg × 5');
-    await expect(page.locator('#training-error-summary')).toHaveText('');
-    await expect(page.locator('.save-status')).toContainText('Set saved.');
-    // No "another phone or tab" sentence for the page's own write, and no second PUT.
     await expect(page.getByText('another phone or tab')).toHaveCount(0);
-    await page.waitForTimeout(1_000);
-    expect(puts.slice(putsBefore)).toEqual([]);
     const logged = (await ownWorkout(page, tenantId)).exercises[0].sets;
-    expect(logged.map((set) => set.isCompleted)).toEqual([true, true]);
+    expect(logged.map((one) => one.isCompleted)).toEqual([true, true]);
     await skipRest(page);
     expect(crashes).toEqual([]);
   } finally {

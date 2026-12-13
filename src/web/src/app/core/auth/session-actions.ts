@@ -25,13 +25,13 @@ export class SessionActions {
    * its work can still be saved to the workspace it belongs to.
    */
   async switchWorkspace(tenantId: string | null): Promise<void> {
-    if (!(await this.unsavedWork.confirmLeave())) return;
+    if (!(await this.unsavedWork.confirmLeave('switch'))) return;
     this.tenants.select(tenantId);
     void this.router.navigateByUrl('/');
   }
 
   async signOut(): Promise<void> {
-    if (!(await this.unsavedWork.confirmLeave())) return;
+    if (!(await this.unsavedWork.confirmLeave('sign-out'))) return;
     // Cleared here as well as by the stores' own effects on the signed-in user, so no badge outlives
     // the sign-out request. The two counts have separate sources, so each is cleared separately.
     this.notifications.clear();

@@ -19,8 +19,6 @@ export interface KeptWorkout {
   readonly unit: TrainingLoadUnit | null;
   /** Kept sets whose More options was open. */
   readonly optionsOpen: readonly string[];
-  /** Kept sets whose ✓ was out or ran out of time: the next read shows whether each landed (CX05a). */
-  readonly unsettledSetIds: readonly string[];
   /** The note's words when a write was out or the note's ran out of time: the next read shows whether it landed. */
   readonly unsettledNote: string | null;
 }

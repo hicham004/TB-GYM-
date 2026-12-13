@@ -1,0 +1,21 @@
+// Sets logged with no signal (the trainee fix plan's CX34b1): kept on this phone and sent by themselves. A waiting set
+// is drawn logged in the muted colour, its tick outlined rather than filled, so a glance tells it from one TB Gym holds.
+.set-card.waiting .logged-set {
+  color: #a5b8aa;
+}
+.set-card.waiting .done-tick {
+  color: #a5b8aa;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+// The workout's line under its heading while any of it waits: quiet words, never a box over the page.
+.waiting-line {
+  margin-block: 0.25rem 0.5rem;
+  color: #a5b8aa;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.waiting-unkept {
+  display: block;
+  margin-block-start: 0.25rem;
+}

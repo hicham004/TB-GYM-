@@ -10760,6 +10760,25 @@ Playwright, mocked: `workout-progress.e2e.ts`, the set's request aborted, then a
 
 Live: `live/journey-gym-floor.e2e.ts`'s CX05a test changes: a held ✓ shows its waiting line at 8 seconds and, once the signal is back, is logged once with no tap; a set TB Gym logged whose answer never came back is replayed under its key and logged once. `live/workout-logging.e2e.ts`: a set logged offline, then a reload with the network back, logged once.
 
+**As built, CX34b1** (13 December 2026), for CX34b2 and CX34b3. The queue is `SetsWaiting` in
+`features/training/sets-waiting.ts` (root, imported by the player alone, reading only `core/` and `OwnWorkoutApi`),
+with its drawing and words in `waiting-sets.models.ts` and its look in `today-training-waiting.scss`. Public:
+`enqueue` (null at the cap; a never-sent write of the same set replaced, settled `replaced`), `waitingIn(tenantId)`,
+`setsWaiting(workoutId)`, `setsWaitingAnywhere()`, `keptPastBrowser()`, `saw`/`version` (the newest version heard,
+never moved back), `listen` (events `saved`, `dropped`, `read`, `ended`), `takeDrops(tenantId)`, `hold(workoutId,
+work)` (a swap, Finish, a change or a discard of one's own wait for the request out and hold the workout), `flush`
+and `run`. A run stops at the first passing failure and does not repeat at once; the 15-second timer, `online`, a page
+shown again, a ✓, a space chosen and the player's read start the next. The player draws the day through `drawWaiting`
+over `heldDay` (a ✓ within its 8 seconds is drawn as TB Gym holds it); a refusal of a set alone puts its last numbers
+back unticked; a stopped plan turns the workout finish-only with no read (CX20b3); a conflict's read that shows the
+workout moved reads the day again once the run ends, once a version. `KeptOnThisPhone.keep` answers whether the browser
+took it; `keepsLocally(name)` and the queue's mark `tb.kept-sets` (`signedIn(account, keptByTrainee, kept)`, set from
+the sign-in's tick) keep `sets-waiting` alone in local storage; `wipe` and `unmark` take the mark. `UnsavedWork.confirmLeave`
+takes why (`'sign-out'` or `'switch'`, `LeaveReason`), passed to the page's `canLeave`. Not built here: sending after a
+reload before the player opens, and the sign-out question off the player (CX34b2). A failure CX36b2 left (the picker's
+`add` asserted with two arguments in `today-training.own.spec.ts`) is fixed in its own commit. With no signal, × and
+back shows "Your workout couldn’t be loaded" (the day's read needs a signal; section 3). Four lines added to section 3.
+
 ### CX34b2 · Sets in chalk, everywhere: sent from any page, asked at sign-out
 
 **Fixes** the rest of the coachless review's L42: sets kept on the phone are sent from whatever page opens once there is a signal, and a sign-out never drops them without asking. It finishes Q13 (a)'s "wiped at sign-out" (the owner, 13 December 2026) with a question first. Web only, after CX34b1. A coach's client gets it too, in their coach's space, since the client's bar is theirs; coaches' own screens do not change. On Max the same.
@@ -14467,6 +14486,25 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   failures as one "Try again" line for the page; a span within one day said once ("Your last 2 workouts · Sun 13 Dec").
   Recommendation: keep the words, and say a one-day span once, in the sweep (CX48c). To see it:
   `artifacts/trainee-plan/CX37b/stills/sami-lift-bench-390.png` and `jana-lift-bench-390.png`.
+- **CX34b1 · Where focus goes after a ✓ that waits.** The row says focus stays on the ✓, but a waiting set is drawn
+  logged, so its ✓ gives way to Edit set, as for a saved set. Built: focus on Edit set, as after a saved ✓. The other
+  way: keep the ✓ in place, switched off, with focus on it, while the set waits. Recommendation: keep Edit set, since the set reads as logged and Edit set is what a person can do with it.
+- **CX34b1 · The rest clock for a set that waits.** The row lets the next set be logged at once and does not say whether
+  the rest starts. Built: the rest starts at the ✓, signal or none, since the person did the set. The other way: no
+  rest until TB Gym has the set. Recommendation: keep it; on a gym floor the rest matters more than the signal.
+- **CX34b1 · A stopped plan's refusal of a ✓ just tapped.** The row's words for a waiting set ("{n} sets waiting here
+  weren’t saved.") now follow CX20b3's sentence even for a ✓ refused within its 8 seconds, on the page's line alone;
+  CX20b3 also put the sentence on the set's own line. Built: the page's line, "This program came with a plan that isn’t
+  running now, so its sessions are closed. What you logged stays yours. 1 set waiting here wasn’t saved.", with focus.
+  The other way: for a ✓ within its 8 seconds, CX20b3's sentence alone, on the set's line and the page's.
+  Recommendation: the other way in the sweep (CX48c), since "waiting" is wrong for a set that never waited.
+- **CX34b1 · × and back with no signal.** The row's live pass has the player, left with × and opened again with no
+  signal, still showing the waiting sets; but the player reads the day from TB Gym each time it opens, and with no
+  service worker that read needs a signal. Built: "Your workout couldn’t be loaded" with "Nothing you logged is lost."
+  and Try again; the sets stay waiting and are sent, and drawn again, once the signal is back. The other way: keep the
+  last read of a running workout in the page's memory (not on the phone) so the player can draw it and its waiting sets
+  with no signal. Recommendation: the other way, in CX34b2, which already starts the queue off the player. To see it:
+  `artifacts/trainee-plan/CX34b1/stills/jana-again-back-offline.png`.
 
 ## 4. Where each finding went
 

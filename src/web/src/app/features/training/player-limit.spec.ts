@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { EMPTY, EmptyError, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ClientSetView, WorkoutNoteView } from '../../core/api/generated';
+import type { WorkoutNoteView } from '../../core/api/generated';
 import { failureKind } from '../../core/api/api-error';
 import {
   ownExerciseView,
@@ -13,7 +13,6 @@ import { ownWorkoutAsPlayed } from './own-workout.models';
 import {
   holdsSet,
   isPlayerTimeout,
-  loggedAsTicked,
   newestOwnNote,
   PLAYER_WAIT_MS,
   PlayerDeadline,
@@ -22,50 +21,6 @@ import {
   setsOf,
   withinLimit,
 } from './player-limit';
-import type { WorkoutSetDraftSnapshot } from './workout-set-drafts';
-
-function loggedSet(overrides: Partial<ClientSetView> = {}): ClientSetView {
-  return {
-    prescriptionId: 'prescription-1',
-    performanceId: 'set-1',
-    position: 1,
-    setType: 'Normal',
-    prescribedRepetitionsMinimum: 5,
-    prescribedRepetitionsMaximum: 5,
-    prescribedLoad: 100,
-    prescribedLoadUnit: 'Kilogram',
-    loadStrategy: 'Direct',
-    loadStep: null,
-    prescribedTargetRpe: 8,
-    prescribedTargetRir: null,
-    restSeconds: 60,
-    tempo: null,
-    coachNotes: null,
-    actualRepetitions: 5,
-    actualLoad: '100.0',
-    actualLoadUnit: 'Kilogram',
-    actualRpe: 8,
-    actualRir: 2,
-    isCompleted: true,
-    clientNote: null,
-    ...overrides,
-  };
-}
-
-function ticked(overrides: Partial<WorkoutSetDraftSnapshot> = {}): WorkoutSetDraftSnapshot {
-  return {
-    revision: 3,
-    actualRepetitions: '5',
-    actualLoad: 100,
-    actualLoadUnit: 'Kilogram',
-    actualDurationSeconds: null,
-    actualRpe: 8,
-    actualRir: null,
-    isCompleted: true,
-    clientNote: '',
-    ...overrides,
-  };
-}
 
 describe('the player’s limit (trainee fix plan CX05a, TRN-017)', () => {
   afterEach(() => {
@@ -157,66 +112,7 @@ describe('the player’s limit (trainee fix plan CX05a, TRN-017)', () => {
   });
 });
 
-describe('what a read shows of a write whose wait ran out (CX05a)', () => {
-  it('finds a ✓ landed when TB Gym holds the set as it would be sent', () => {
-    expect(loggedAsTicked(ticked(), loggedSet(), 'Kilogram')).toBe(true);
-    // Reps left sent alone is compared alone; RPE wins when both are there (STR-003).
-    expect(
-      loggedAsTicked(
-        ticked({ actualRpe: null, actualRir: 2 }),
-        loggedSet({ actualRpe: 8, actualRir: 2 }),
-        'Kilogram',
-      ),
-    ).toBe(true);
-    expect(
-      loggedAsTicked(
-        ticked({ actualRpe: null, actualLoad: null, clientNote: ' felt easy ' }),
-        loggedSet({ actualRpe: null, actualRir: null, actualLoad: null, clientNote: 'felt easy' }),
-        'Kilogram',
-      ),
-    ).toBe(true);
-  });
-
-  it('finds it not landed when the set is not logged, or logged with other numbers', () => {
-    expect(loggedAsTicked(ticked(), loggedSet({ isCompleted: false }), 'Kilogram')).toBe(false);
-    expect(loggedAsTicked(ticked({ actualRepetitions: 6 }), loggedSet(), 'Kilogram')).toBe(false);
-    expect(loggedAsTicked(ticked({ actualLoad: 102.5 }), loggedSet(), 'Kilogram')).toBe(false);
-    expect(loggedAsTicked(ticked({ actualLoadUnit: 'Pound' }), loggedSet(), 'Kilogram')).toBe(
-      false,
-    );
-    expect(loggedAsTicked(ticked({ actualRpe: 9 }), loggedSet(), 'Kilogram')).toBe(false);
-    expect(loggedAsTicked(ticked({ clientNote: 'sore' }), loggedSet(), 'Kilogram')).toBe(false);
-  });
-
-  it('compares a hold’s and a walk’s time by the exercise’s way (CX36b1)', () => {
-    const hold = ticked({ actualRepetitions: null, actualDurationSeconds: 45 });
-    const heldSet = loggedSet({ actualRepetitions: null, actualDurationSeconds: 45 });
-    expect(loggedAsTicked(hold, heldSet, 'Kilogram', 'Seconds')).toBe(true);
-    expect(
-      loggedAsTicked(
-        hold,
-        loggedSet({ actualRepetitions: null, actualDurationSeconds: 50 }),
-        'Kilogram',
-        'Seconds',
-      ),
-    ).toBe(false);
-    // Cardio is its minutes alone: whatever else a draft holds is not sent, so not compared.
-    const walk = ticked({ actualDurationSeconds: 1500 });
-    const walked = loggedSet({
-      actualRepetitions: null,
-      actualLoad: null,
-      actualLoadUnit: null,
-      actualRpe: null,
-      actualRir: null,
-      actualDurationSeconds: 1500,
-    });
-    expect(loggedAsTicked(walk, walked, null, 'Minutes')).toBe(true);
-    // A set of reps sends no time, so one TB Gym holds is not this tick.
-    expect(loggedAsTicked(ticked(), loggedSet({ actualDurationSeconds: 45 }), 'Kilogram')).toBe(
-      false,
-    );
-  });
-
+describe('what a read shows of a note whose wait ran out (CX05a)', () => {
   it('reads the newest note the person left on the whole workout', () => {
     const at = (note: WorkoutNoteView, createdAtUtc: string, authorRole = note.authorRole) => ({
       ...note,

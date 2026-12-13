@@ -25,7 +25,9 @@ phone and when it goes.
   correction are sent only with a signal.
 - **The phone keeps unsent set writes** (CX34b1 to CX34b3): under the phone rule, until TB Gym answers them, sent again
   by itself when the signal returns, dropped at sign-out. Still no service worker, so the app does not open with no
-  signal, and nothing else is queued.
+  signal, and nothing else is queued. As built in CX34b1 (TRN-059): every ✓ goes through one root queue
+  (`SetsWaiting`), answered or not; it outlives the browser at any kept sign-in under its own nameless mark,
+  `tb.kept-sets`, a coach's client's included (L392), and a space switch keeps it (L393).
 
 The other ways were a key column on the set's row, as CX20a4's max holds its key, which a set written many times and a
 removed set's deleted row cannot carry, and the version in the fingerprint, which would make every resend after a read

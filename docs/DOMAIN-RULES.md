@@ -322,7 +322,10 @@ CX17b1, and the plate guide's palm ticks, CX17c (`food-palms`: the house day fro
 so a new house day starts at none), are the only such things; that "Not now" is
 T4b's card's, a Max trainee's alone since CX13c1, and the first run at `/start` keeps nothing on the phone). A page
 drops one name of its own with `forget(accountId, name)`, which removes it for that account from both storages and
-nothing else: Food's "One applies" drops the check's answer as it turns numbers off (NUT-016).
+nothing else: Food's "One applies" drops the check's answer as it turns numbers off (NUT-016). Sets waiting for a
+signal (`sets-waiting`, TRN-059) are kept the same way, but outlive the browser at any kept sign-in, a coach's client's
+too: a second mark, `tb.kept-sets` ("1", no name), is set at every sign-in with the box ticked and removed by any other,
+and with the first mark at a wipe and at Hide; it moves only `sets-waiting` to local storage (the lead's call L392).
 "I'm fasting" keeps the house day it was turned on (or "off"), the Hijri year Today's offer was put away and the
 `since` its end question kept on for; none of it is ever sent, logged, counted or put in a notice, since whether a
 person fasts can tell their faith, and it shows in TB Gym's own space alone. It is wiped, with the mark, at
@@ -1469,13 +1472,14 @@ set's save is refused because another tab or phone saved to the workout first (4
 reads the workout again, keeping every draft, and tries that save once more on the version it has
 now; if the workout was finished there, it says so and sends nothing more (audit A4, CLIENT-3).
 Since CX34a a ✓ may carry an idempotency key (TRN-058), so the same set sent again is answered with what the first send
-did, on whatever version it carries; what the phone does with it is CX34b1's.
+did, on whatever version it carries. Since CX34b1 every ✓ carries one and goes through the phone's queue (TRN-059): a
+409 there reads the workout by its address and sends the same key again, the day read again once the queue's run ends.
 Leaving the player for another page of TB Gym (×, Back, a link) asks nothing: sets changed and not logged, and the
 note box's words, wait in memory while the app is open, for that workout, account and space, and nothing is written to
 the phone's storage (`WorkoutMemory`). When the player shows that workout again, still running, they are back in their
 boxes, unticked, with the note's fold open, and the player opens on the first exercise holding them (after one the
-address names). A ✓ or a note still out when the person left is settled by that read as after a time-out, so neither
-is sent twice; a kept draft over a set a read shows logged elsewhere stays over it. What is kept goes when its set is
+address names). A note still out when the person left is settled by that read as after a time-out, so it is never
+sent twice; a ✓ still out is the queue's, drawn from it, not kept twice (TRN-059); a kept draft over a set a read shows logged elsewhere stays over it. What is kept goes when its set is
 logged, when its workout is finished or discarded (here, or as a read shows it: one of one's own today's read no
 longer carries), and with a space switch, a sign-out (everywhere included), an ended session or another account's
 sign-in (Q8 (a)). A sign-out or a space switch with the player on screen, and an ended session's way to sign-in, ask
@@ -1491,14 +1495,13 @@ Finish saves a workout note typed and not yet saved before it finishes, through 
 TRN-034's refusal and a released client's refusal unchanged), and its question says where the note goes; when the note
 is refused or does not go, nothing is finished, the box keeps its words and the page says why (the trainee fix plan's
 CX04, the coachless review's B3).
-A request the player waits on gives up after 8 seconds (a ✓'s counted from its tap, its time in the queue, its token
-and its set together; a start, a change, a swap, the note, Finish, the reads and a demo's grant each); a write still
-out after 1 second says "Saving…". At the limit the typed numbers stay, the words say the write may not have landed,
-and a ✓ queued behind it gives up with it. The next write, start or Finish first reads the workout again, and any
-read that shows a timed-out set or note in shows it done: neither is sent twice. Finish says why it waits (a ✓ still
-saving; the set holding numbers not logged, named), and a Finish that ran out reads the workout by its own address;
-Try again after a read that ran out asks again rather than waiting on it. Nothing is resent by itself or kept on the phone; that is CX34 (the trainee fix plan's
-CX05a, the coachless review's B4, L42, L43).
+A request the player waits on gives up after 8 seconds (a ✓'s counted from its tap; a start, a change, a swap, the
+note, Finish, the reads and a demo's grant each); a write still out after 1 second says "Saving…". At the limit the
+typed numbers stay and the words say the write may not have landed; a ✓ unanswered by then waits on the phone instead
+(TRN-059). The next write, start or Finish first reads the workout again, and any read that shows a timed-out note in
+shows it done: it is never sent twice. Finish says why it waits (sets waiting for a signal; the set holding numbers not
+logged, named), and a Finish that ran out reads the workout by its own address; Try again after a read that ran out
+asks again rather than waiting on it (the trainee fix plan's CX05a, the coachless review's B4, L42, L43).
 The phone's Back with a sheet, a question, a menu or the demo open over the player closes the top one alone, as its ×
 does (a question's safe answer; a sheet holding typed words asks "Discard what you typed?" first), and the player
 stays at its address; a link followed from a sheet is an ordinary navigation. After any Back a page refuses, the
@@ -2270,7 +2273,8 @@ with `finishOnly` true and its program's name (`programName`, set on these alone
 the plan checked in it; the rest follow as those are finished. The ordinary list does not change: it still drops a
 closed block's workouts, so none is listed twice, and `nextSkip` counts it alone; a later page lists none. Nothing is
 stored: each read asks the plan again, so a paused plan resumed clears it. A keyed set written before the plan stopped
-replays 200 after it (TRN-058); a new set is refused as before and keeps no key.
+replays 200 after it (TRN-058); a new set is refused as before and keeps no key. A set waiting on the phone that meets
+this refusal is dropped with the workout's others, said once, and the workout turns finish-only with no read (TRN-059).
 Outside the house nothing is asked or added.
 On Max one path serves all: a coach's program whose Max plan stopped is listed the same way. No notice is raised.
 The player (CX20b3) draws such a workout, or one whose write was just refused `program_plan_closed`, with its boxes,
@@ -2556,6 +2560,29 @@ it. A key not spent runs the route's own checks and write, its key saved in the 
 so the same key is judged afresh. Spent keys live in `training."WorkoutSetCommands"`, one per key a workspace, written
 once and kept for good (append-only), read by these routes alone; no key, fingerprint or value is logged. An add's answer
 names the set it made (`addedSetPerformanceId`) with or without a key; every other answer and read leaves it null.
+
+**TRN-059** Sets in chalk (the trainee fix plan's CX34b1; the owner's Q13 (a) of 13 December 2026; the lead's calls
+L391 to L398; ADR 0050). Every ✓ in the player, in every coaching space, goes through one queue on the phone
+(`SetsWaiting`) under a fresh idempotency key (TRN-058). Answered within its 8 seconds it reads as before; otherwise the
+set is drawn logged with its numbers, "Waiting for a signal. It's sent by itself." on its line and "{n} sets are waiting
+for a signal. They're sent by themselves." under the workout's heading, its rest started, and it is sent by itself: at
+a ✓, when the signal comes back, when the page shows again, every 15 seconds while the page is in view and online with
+something waiting, and at a player's read. One write at a time a workout, in the order queued, oldest workout first,
+the security token fetched again before a run's first write; a write sent with no answer, or read back from the phone,
+goes after one read of its workout by its address, whose version it takes. A 200 saves it (sets saved late are said
+once, "{n} sets saved.", with no moment or buzz); no signal, a server fault, a 429 (after its Retry-After) or a 401
+keep it; a 409 `concurrency_conflict` reads and sends again, twice in a row resting the workout until the next run;
+`workout_immutable`, `program_plan_closed`, 403 and 404 drop every waiting set of the workout, and a 400, a key clash or
+any other refusal drops that set, its numbers back in its boxes, each said once in its own words. A ✓ on a set whose
+write was never sent replaces it (a fresh key); one already sent is followed. At most 500 writes wait; past that the ✓
+logs nothing and says so. They are kept for the signed-in account under CLI-019's phone rule (`sets-waiting`,
+`{ "v": 1, "writes": [...] }`), in local storage at a kept sign-in; where the browser refuses, they wait in the page
+alone and the line says so. A space switch keeps them (only the chosen space's are sent and shown); a sign-out, an
+ended session or another account's sign-in drops them, the player asking first with how many would be lost, and a
+reload asks the browser's question unless they outlive it. Finish and a swap run the queue first and, with sets still
+waiting, finish or swap nothing and say why; a change to a workout of one's own waits for the request out and goes on
+the newest version heard. No time limit; nothing of a write is logged, counted or put in a notice. Sending from any
+page after a reload, and Add set and Remove set offline, are CX34b2 and CX34b3.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

@@ -28,7 +28,6 @@ function typed(workoutId = 'execution-1', overrides: Partial<KeptWorkout> = {}):
     note: 'Knee felt fine today.',
     unit: null,
     optionsOpen: [],
-    unsettledSetIds: [],
     unsettledNote: null,
     ...overrides,
   };

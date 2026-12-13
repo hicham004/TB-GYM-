@@ -9,6 +9,7 @@ import { ApiClient } from '../../core/api/api-client';
 import type { TenantMembership } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KEPT_SETS } from '../../core/auth/kept-on-this-phone';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
 import type {
   ClientExerciseView,
@@ -16,7 +17,6 @@ import type {
   ClientTrainingDayResult,
   ClientWorkoutDetailResult,
   ClientWorkoutView,
-  RecordSetActualRequest,
   WorkoutFinishSummaryView,
   WorkoutExecutionView,
   WorkoutSetSaveView,
@@ -275,6 +275,8 @@ describe('TodayTraining interactions', () => {
       clientNote: 'Felt heavy.',
       // The workout version the row was rendered at, so a stale save conflicts.
       version: 3,
+      // Every ✓ carries a key of its own, so a retry is written once (CX34b1).
+      idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
     expect(host.textContent).toContain('Set saved.');
   });
@@ -1009,25 +1011,28 @@ describe('TodayTraining interactions', () => {
     expect(host.textContent).not.toContain('Training is not available');
   });
 
-  it('reports a rejected save and keeps the typed values to retry', async () => {
+  it('says a set TB Gym refused in its words and puts its numbers back, unticked, to log again (CX34b1)', async () => {
     const refused = new HttpErrorResponse({
       status: 400,
       error: { message: 'The set could not be recorded.' },
     });
-    const { fixture, host } = await render({
-      recordMyTrainingSet: vi.fn(() => throwError(() => refused)),
-    });
+    const record = vi.fn(() => throwError(() => refused));
+    const { fixture, host } = await render({ recordMyTrainingSet: record });
 
     fill(host, 'Actual repetitions', '8');
     await settle(fixture);
     press(host, 'Log set');
     await settle(fixture);
 
-    expect(query(host, '[role="alert"]').textContent).toContain(
-      'Couldn’t save this set. Your entries are still on this page. Retry. The set could not be recorded.',
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(query(host, '[role="alert"]').textContent?.trim()).toBe(
+      'This set wasn’t saved. Check its numbers and log it again.',
     );
+    expect(host.textContent).not.toContain('The set could not be recorded.');
     expect(field(host, 'Actual repetitions').value).toBe('8');
+    expect(button(host, 'Log set').disabled).toBe(false);
     expect(host.textContent).not.toContain('Set saved.');
+    expect(host.querySelector('[data-waiting-line]')).toBeNull();
   });
 
   it('reports a failed load instead of rendering a day with no workouts', async () => {
@@ -1068,7 +1073,7 @@ describe('TodayTraining interactions', () => {
     expect(host.querySelectorAll('.set-card').length).toBeGreaterThan(0);
   });
 
-  it('says a lost connection once, and a server fault without its title, when a set cannot be saved', async () => {
+  it('draws a set that met no signal or a server fault as waiting, never asking for another tap (CX34b1)', async () => {
     const record = vi
       .fn()
       .mockReturnValueOnce(
@@ -1076,69 +1081,60 @@ describe('TodayTraining interactions', () => {
           () => new HttpErrorResponse({ status: 0, error: new TypeError('Failed to fetch') }),
         ),
       )
-      .mockReturnValueOnce(
+      .mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 500, error: { title: 'boom' } })),
       );
-    const { fixture, host } = await render({ recordMyTrainingSet: record });
+    const { fixture, host } = await render({ recordMyTrainingSet: record }, twoSetDay(false, 3));
+    const [first, second] = host.querySelectorAll<HTMLElement>('.set-card');
 
-    fill(host, 'Actual repetitions', '8');
+    fill(first, 'Actual repetitions', '8');
     await settle(fixture);
-    press(host, 'Log set');
+    press(first, 'Log set');
     await settle(fixture);
-    expect(query(host, '[role="alert"]').textContent?.trim()).toBe(
-      'Couldn’t save this set: the app couldn’t connect. Your entries are still on this page. Tap the tick to try again once you have a signal.',
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(textOf(query(first, '[data-set-waiting]'))).toBe(
+      'Waiting for a signal. It’s sent by itself.',
     );
+    expect(first.classList).toContain('waiting');
+    expect(textOf(query(host, '[data-waiting-line]'))).toBe(
+      '1 set is waiting for a signal. It’s sent by itself.',
+    );
+    expect(textOf(query(host, '#training-error-summary'))).toBe('');
 
-    press(host, 'Log set');
+    fill(second, 'Actual repetitions', '6');
     await settle(fixture);
-    expect(query(host, '[role="alert"]').textContent?.trim()).toBe(
-      'Couldn’t save this set. Your entries are still on this page. Retry.',
+    press(second, 'Log set');
+    await settle(fixture);
+    expect(textOf(query(host, '[data-waiting-line]'))).toBe(
+      '2 sets are waiting for a signal. They’re sent by themselves.',
     );
+    expect(host.querySelectorAll('[data-set-waiting]')).toHaveLength(2);
+    expect(host.textContent).not.toContain('Tap the tick');
     expect(host.textContent).not.toContain('boom');
     expect(host.textContent).not.toContain('Failed to fetch');
   });
 
-  it('preserves both drafts when one set fails, and retries without changing the other set', async () => {
-    const twoSets = day({
-      workouts: [
-        workout({
-          exercises: [
-            exercise({
-              sets: [
-                set(),
-                set({
-                  prescriptionId: 'prescription-2',
-                  performanceId: 'performance-2',
-                  position: 2,
-                }),
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
-    const record = vi
-      .fn()
-      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
-      .mockReturnValueOnce(of(saved({ actualRepetitions: 7 })));
-    const { fixture, host } = await render({ recordMyTrainingSet: record }, twoSets);
+  it('keeps the other set’s typed numbers while one waits, and Finish waits for both (CX34b1)', async () => {
+    const record = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 })));
+    const { fixture, host, api } = await render(
+      { recordMyTrainingSet: record },
+      twoSetDay(false, 3),
+    );
     const cards = host.querySelectorAll<HTMLElement>('.set-card');
     fill(cards[0], 'Actual repetitions', '7');
     fill(cards[1], 'Actual repetitions', '9');
     await settle(fixture);
     press(cards[0], 'Log set');
     await settle(fixture);
-    expect(cards[0].textContent).toContain('Your entries are still on this page. Retry.');
-    expect(field(cards[0], 'Actual repetitions').value).toBe('7');
-    expect(field(cards[1], 'Actual repetitions').value).toBe('9');
-    press(cards[0], 'Log set');
-    await settle(fixture);
+    expect(cards[0].textContent).toContain('Waiting for a signal.');
     expect(field(cards[1], 'Actual repetitions').value).toBe('9');
     press(host, 'Finish workout');
     await settle(fixture);
-    expect(host.textContent).toContain(
-      'Set 2 of Back squat has numbers you haven’t logged. Log it with its tick, then finish.',
+    expect(dialog()).toBeNull();
+    expect(textOf(query(host, '#training-error-summary'))).toBe(
+      'A set is still waiting for a signal. Finish once it’s saved.',
     );
+    expect(api.completeMyWorkout).not.toHaveBeenCalled();
   });
 
   it('serializes clicks on two sets using the version returned by the first save', async () => {
@@ -2019,58 +2015,116 @@ describe('TodayTraining, the audit’s player fixes', () => {
       },
     });
 
-    it('reads the workout again, keeps what is typed and logs it on the version it has now', async () => {
+    /** The workout's read by its address, as the queue reads it before a resend (CX34b1). */
+    const readAt = (version: number) =>
+      vi.fn(() =>
+        of({ ...readByAddress('InProgress'), program: workout({ executionVersion: version }) }),
+      );
+
+    it('reads the workout by its address and sends the set again on the version it has now', async () => {
       const getMyTrainingToday = vi
         .fn()
         .mockReturnValueOnce(of(twoSetDay(false, 3)))
-        .mockReturnValue(of(twoSetDay(true, 6)));
+        // Read after the run: the other phone's set 2, and this one's set 1, at the version the answer gave.
+        .mockReturnValue(
+          of({
+            ...twoSetDay(true, 7),
+            workouts: twoSetDay(true, 7).workouts.map((item) => ({
+              ...item,
+              exercises: item.exercises.map((one) => ({
+                ...one,
+                sets: one.sets.map((row, index) =>
+                  index === 0
+                    ? {
+                        ...row,
+                        actualRepetitions: 8,
+                        actualLoad: 62.5,
+                        actualLoadUnit: 'Kilogram' as const,
+                        isCompleted: true,
+                      }
+                    : row,
+                ),
+              })),
+            })),
+          }),
+        );
       const record = vi
         .fn()
         .mockReturnValueOnce(throwError(() => conflict))
         .mockReturnValueOnce(of(saved({ executionVersion: 7, actualRepetitions: 8 })));
-      const { fixture, host } = await render({ getMyTrainingToday, recordMyTrainingSet: record });
+      const get = readAt(6);
+      const { fixture, host, api } = await render(
+        { getMyTrainingToday, recordMyTrainingSet: record },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        [{ provide: OwnWorkoutApi, useValue: { get } }],
+      );
       const first = host.querySelectorAll<HTMLElement>('.set-card')[0];
       fill(first, 'Actual repetitions', '8');
       await settle(fixture);
       press(first, 'Log set');
       await settle(fixture);
 
-      expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
+      expect(get).toHaveBeenCalledExactlyOnceWith('execution-1');
       expect(record).toHaveBeenNthCalledWith(
         1,
         'execution-1',
         'performance-1',
         expect.objectContaining({ repetitions: 8, version: 3 }),
       );
+      // The same key the second time, so TB Gym writes it once whatever happened to the first.
+      const key = record.mock.calls[0][2].idempotencyKey;
       expect(record).toHaveBeenNthCalledWith(
         2,
         'execution-1',
         'performance-1',
-        expect.objectContaining({ repetitions: 8, version: 6 }),
+        expect.objectContaining({ repetitions: 8, version: 6, idempotencyKey: key }),
       );
       expect(host.textContent).toContain('Set saved.');
       expect(textOf(query(host, '#training-error-summary'))).toBe('');
-      // The set the other phone logged is on this one too.
+      expect(host.querySelector('[data-waiting-line]')).toBeNull();
+      // The set the other phone logged is on this one too: the day was read again.
+      expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
       expect(host.querySelectorAll('.set-card .logged-set')).toHaveLength(2);
+      // Finish carries the version the answer gave.
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(api.completeMyWorkout).toHaveBeenCalledWith('execution-1', { version: 7 });
     });
 
-    it('says so in a person’s words when it keeps changing, keeping the entries', async () => {
+    it('rests a workout that keeps changing until the next run, its set still waiting with no words of a fault (L397)', async () => {
       const record = vi.fn(() => throwError(() => conflict));
-      const { fixture, host } = await render({ recordMyTrainingSet: record });
+      const get = readAt(6);
+      const { fixture, host } = await render(
+        { recordMyTrainingSet: record },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        [{ provide: OwnWorkoutApi, useValue: { get } }],
+      );
       fill(host, 'Actual repetitions', '8');
       await settle(fixture);
       press(host, 'Log set');
       await settle(fixture);
 
-      expect(record).toHaveBeenCalledTimes(2);
-      expect(textOf(query(host, '#training-error-summary'))).toBe(
-        'This workout changed on another phone or tab, so this set wasn’t saved. Your entries are still on this page. Log the set again.',
+      // Two in a row, then the day read again (it moved on another phone), which runs the queue once more: two more,
+      // and it rests until the next run.
+      expect(record).toHaveBeenCalledTimes(4);
+      await settle(fixture);
+      expect(record).toHaveBeenCalledTimes(4);
+      expect(textOf(query(host, '[data-set-waiting]'))).toBe(
+        'Waiting for a signal. It’s sent by itself.',
       );
+      expect(textOf(query(host, '#training-error-summary'))).toBe('');
       expect(host.textContent).not.toContain('Training data was changed by another request.');
-      expect(field(host, 'Actual repetitions').value).toBe('8');
     });
 
-    it('does not try again once the workout was finished there', async () => {
+    it('drops the waiting set once the workout was finished there, says so once and shows it finished', async () => {
       const getMyTrainingToday = vi
         .fn()
         .mockReturnValueOnce(of(day()))
@@ -2097,9 +2151,10 @@ describe('TodayTraining, the audit’s player fixes', () => {
 
       expect(record).toHaveBeenCalledTimes(1);
       expect(textOf(query(host, '#training-error-summary'))).toBe(
-        'This workout was finished on another phone or tab, so this set wasn’t saved.',
+        'This workout was finished on another phone or tab, so 1 set waiting here wasn’t saved.',
       );
       expect(textOf(host.querySelector('app-status-label'))).toContain('Completed · read only');
+      expect(host.querySelector('[data-waiting-line]')).toBeNull();
       // A finished workout takes nothing more, so leaving has nothing to ask about.
       expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
     });
@@ -2188,10 +2243,9 @@ describe('TodayTraining, the audit’s player fixes', () => {
       expect(record).toHaveBeenCalledTimes(1);
       expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
       expect(textOf(banner(host))).toBe(BANNER);
-      // The refused set says the server's sentence, which the page's line says aloud and takes focus with, the tick
-      // pressed being off now.
-      expect(textOf(query(host, '#set-error-performance-1'))).toBe(words);
-      expect(textOf(summary())).toBe(words);
+      // The page's line says TB Gym's sentence and the set it could not save, aloud and with focus, the tick pressed
+      // being off now (CX34b1: a ✓ goes through the queue, which drops the workout's waiting sets).
+      expect(textOf(summary())).toBe(`${words} 1 set waiting here wasn’t saved.`);
       expect(document.activeElement).toBe(summary());
       expect(host.textContent).not.toContain('Server wording');
       // The numbers typed stay where they were typed, switched off (L195).
@@ -2334,10 +2388,10 @@ describe('TodayTraining, the audit’s player fixes', () => {
       await settle(fixture);
       expect(textOf(banner(host))).toBe(BANNER);
 
+      // Finish runs the queue first and waits for the set on its way (L394).
       press(host, 'Finish workout');
       await settle(fixture);
       expect(dialog()).toBeNull();
-      expect(textOf(summary())).toBe('A set is still saving. Finish once it has saved.');
 
       pending.error(
         new HttpErrorResponse({
@@ -2347,8 +2401,6 @@ describe('TodayTraining, the audit’s player fixes', () => {
       );
       await settle(fixture);
       // Set 2's typed reps never hold it back (CX20b3).
-      press(host, 'Finish workout');
-      await settle(fixture);
       press(dialog()!, 'Confirm finish');
       await settle(fixture);
       expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 3 });
@@ -2661,28 +2713,31 @@ describe('TodayTraining, the audit’s player fixes', () => {
       );
     });
 
-    it('shows a ✓ that was still out when the person left logged, once the read shows it landed', async () => {
+    it('keeps a ✓ still on its way when the person leaves: the next player draws it waiting, and it is saved once (CX34b1)', async () => {
       const out = new Subject<WorkoutSetSaveView>();
       const record = vi.fn(() => out);
-      let sent: RecordSetActualRequest | null = null;
-      const read = vi.fn(() => of(sent ? heldDay(heldAsSent(sent), 4) : heldDay({}, 3)));
-      const { fixture, host, api } = await render({
-        recordMyTrainingSet: record,
-        getMyTrainingToday: read,
-      });
+      const { fixture, host, api } = await render({ recordMyTrainingSet: record });
       const cards = host.querySelectorAll<HTMLElement>('.set-card');
       fill(cards[0], 'Actual repetitions', '8');
       await settle(fixture);
       press(cards[0], 'Log set');
       await settle(fixture);
       expect(record).toHaveBeenCalledTimes(1);
-      sent = (record.mock.calls[0] as unknown[])[2] as RecordSetActualRequest;
 
       const back = await leaveAndReturn(fixture);
-      const set1 = back.host.querySelectorAll<HTMLElement>('.set-card')[0];
-      expect(set1.querySelector('.logged-set')).not.toBeNull();
-      expect(api.recordMyTrainingSet).toHaveBeenCalledTimes(1);
+      const set1 = () => back.host.querySelectorAll<HTMLElement>('.set-card')[0];
+      expect(set1().querySelector('.logged-set')).not.toBeNull();
+      expect(set1().querySelector('[data-set-waiting]')).not.toBeNull();
+      // Its numbers are the queue's, not kept twice as typed ones.
       expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+
+      out.next(saved({ actualRepetitions: 8 }));
+      out.complete();
+      await settle(back.fixture);
+      expect(api.recordMyTrainingSet).toHaveBeenCalledTimes(1);
+      expect(set1().querySelector('[data-set-waiting]')).toBeNull();
+      expect(back.host.querySelector('[data-waiting-line]')).toBeNull();
+      expect(back.host.textContent).toContain('Set saved.');
       expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
     });
 
@@ -5059,42 +5114,6 @@ async function pass(fixture: { detectChanges(): void }, ms: number): Promise<voi
   fixture.detectChanges();
 }
 
-/** A set as TB Gym holds it once a ✓ that was never answered had landed: what was sent, logged. */
-function heldAsSent(sent: RecordSetActualRequest): Partial<ClientSetView> {
-  return {
-    actualRepetitions: sent.repetitions,
-    actualLoad: sent.load,
-    actualLoadUnit: sent.loadUnit,
-    actualRpe: sent.rpe,
-    actualRir: sent.rir,
-    clientNote: sent.clientNote,
-    isCompleted: true,
-  };
-}
-
-/** Back squat's two sets, the first as given, at the version given. */
-function heldDay(first: Partial<ClientSetView>, version: number): ClientTrainingDayResult {
-  return day({
-    workouts: [
-      workout({
-        executionVersion: version,
-        exercises: [
-          exercise({
-            sets: [
-              set(first),
-              set({
-                prescriptionId: 'prescription-2',
-                performanceId: 'performance-2',
-                position: 2,
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-}
-
 /** The workout's own read by its address (T9a), finished with its summary or still running. */
 function readByAddress(status: 'Completed' | 'InProgress'): ClientWorkoutDetailResult {
   const finished = status === 'Completed';
@@ -5127,177 +5146,88 @@ function readByAddress(status: 'Completed' | 'InProgress'): ClientWorkoutDetailR
   };
 }
 
-const SET_TIMED_OUT =
-  'TB Gym didn’t answer in time, so this set may not be saved. Your entries are still on this page. Tap the tick to try again.';
+const WAITING = 'Waiting for a signal. It’s sent by itself.';
 const errorLine = (host: HTMLElement) => textOf(query(host, '#training-error-summary'));
+/** The workout's read by its address as the queue reads it before sending again (CX34b1): Back squat's two sets. */
+const readsBy = (version = 3): Provider[] => [
+  {
+    provide: OwnWorkoutApi,
+    useValue: {
+      get: vi.fn(() =>
+        of({ ...readByAddress('InProgress'), program: twoSetDay(false, version).workouts[0] }),
+      ),
+    },
+  },
+];
+const offline = () =>
+  throwError(() => new HttpErrorResponse({ status: 0, error: new TypeError('Failed to fetch') }));
 
 /**
- * A save that hangs on a gym floor (the trainee fix plan's CX05a, TRN-017): eight seconds for every wait, "Saving…"
- * after one, words that say "may", a read before writing again, and an honest Finish. A coach's client here; the
- * player is shared, so a trainee's workout of their own has the same (today-training.own.spec.ts).
+ * Sets in chalk (the trainee fix plan's CX34b1, TRN-059): a ✓ answered within eight seconds reads as before; one that
+ * is not is drawn logged with "Waiting for a signal." and sent by itself under its key, once, in order, with one line
+ * for the sets saved late. A coach's client here; the player is shared, so a trainee's workout of their own has the
+ * same (today-training.own.spec.ts). The CX05a waits for a note, a Finish and a read stay below.
  */
-describe('TodayTraining, a save that hangs (trainee fix plan CX05a)', () => {
+describe('TodayTraining, sets waiting for a signal (trainee fix plan CX34b1)', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.body.replaceChildren();
     TestBed.resetTestingModule();
   });
 
-  it('says Saving… on the set after a second, and at eight seconds drops the ✓ and says it may not be saved', async () => {
+  it('says Saving… after a second, at eight seconds draws the set waiting with the workout’s line, and sends it again under its key once there is a signal', async () => {
     const hung = new Subject<WorkoutSetSaveView>();
     const record = vi
       .fn<ApiClient['recordMyTrainingSet']>()
       .mockReturnValueOnce(hung)
       .mockReturnValue(of(saved({ actualRepetitions: 8 })));
-    const { fixture, host, api } = await render({ recordMyTrainingSet: record });
+    const { fixture, host, api } = await render(
+      { recordMyTrainingSet: record },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      readsBy(),
+    );
     fill(host, 'Actual repetitions', '8');
     await settle(fixture);
 
     fakeClocks();
-    press(host, 'Log set');
-    await pass(fixture, SAVING_SHOWN_AFTER_MS - 1);
-    expect(host.querySelector('.set-saving')).toBeNull();
-    await pass(fixture, 1);
-    // Seen on the set's own line, heard once on the page's polite line.
-    expect(textOf(query(host, '.set-card .set-saving'))).toBe('Saving…');
-    expect(textOf(query(host, '.save-status .tb-visually-hidden'))).toBe('Saving…');
-    expect(button(host, 'Log set').disabled).toBe(true);
-    // Finish says why it waits, and asks nothing.
-    press(host, 'Finish workout');
-    await pass(fixture, 0);
-    expect(errorLine(host)).toBe('A set is still saving. Finish once it has saved.');
-    expect(dialog()).toBeNull();
-    await pass(fixture, PLAYER_WAIT_MS - SAVING_SHOWN_AFTER_MS - 1);
-    expect(hung.observed).toBe(true);
-    await pass(fixture, 1);
-    vi.useRealTimers();
-    await settle(fixture);
-
-    // Dropped, which aborts the request: an answer coming later is never read.
-    expect(hung.observed).toBe(false);
-    expect(textOf(query(host, '#set-error-performance-1'))).toBe(SET_TIMED_OUT);
-    expect(errorLine(host)).toBe(SET_TIMED_OUT);
-    expect(host.querySelector('.set-saving')).toBeNull();
-    expect(textOf(query(host, '.save-status'))).toBe('');
-    expect(field(host, 'Actual repetitions').value).toBe('8');
-    expect(button(host, 'Log set').disabled).toBe(false);
-    // Nothing goes again by itself, and nothing is read yet.
-    expect(record).toHaveBeenCalledTimes(1);
-    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(1);
-
-    // The tick again reads first: TB Gym holds the set not logged, so it goes out on the version read.
-    press(host, 'Log set');
-    await settle(fixture);
-    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
-    expect(record).toHaveBeenCalledTimes(2);
-    expect(record.mock.calls[1]).toEqual([
-      'execution-1',
-      'performance-1',
-      expect.objectContaining({ repetitions: 8, isCompleted: true, version: 3 }),
-    ]);
-    expect(host.textContent).toContain('Set saved.');
-    expect(host.textContent).not.toContain('another phone or tab');
-    expect(host.querySelector('#set-error-performance-1')).toBeNull();
-  });
-
-  it('gives focus back to the ✓ at the time-out, by keyboard, where the words say to tap it again', async () => {
-    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() => new Subject<WorkoutSetSaveView>());
-    const { fixture, host } = await render({ recordMyTrainingSet: record });
-    fill(host, 'Actual repetitions', '8');
-    await settle(fixture);
-
-    fakeClocks();
-    const tick = button(host, 'Log set');
-    tick.focus();
     press(host, 'Log set');
     await pass(fixture, SAVING_SHOWN_AFTER_MS);
-    expect(tick.disabled).toBe(true);
-    // A browser moves focus off a disabled button, to the page (jsdom blurs only an enabled one).
-    tick.disabled = false;
-    tick.blur();
-    tick.disabled = true;
-    expect(document.activeElement).toBe(document.body);
+    expect(textOf(query(host, '.set-card .set-saving'))).toBe('Saving…');
     await pass(fixture, PLAYER_WAIT_MS - SAVING_SHOWN_AFTER_MS);
     vi.useRealTimers();
     await settle(fixture);
 
-    expect(errorLine(host)).toBe(SET_TIMED_OUT);
-    expect(document.activeElement).toBe(button(host, 'Log set'));
-  });
-
-  it('gives up a ✓ queued behind one TB Gym never answered, in the same words, sending nothing for it', async () => {
-    const hung = new Subject<WorkoutSetSaveView>();
-    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() => hung);
-    const { fixture, host } = await render({ recordMyTrainingSet: record }, twoSetDay());
-    const cards = host.querySelectorAll<HTMLElement>('.set-card');
-    fill(cards[0], 'Actual repetitions', '7');
-    fill(cards[1], 'Actual repetitions', '9');
-    await settle(fixture);
-
-    fakeClocks();
-    press(cards[0], 'Log set');
-    press(cards[1], 'Log set');
-    await pass(fixture, PLAYER_WAIT_MS);
-    vi.useRealTimers();
-    await settle(fixture);
-
-    expect(record).toHaveBeenCalledTimes(1);
-    expect(textOf(query(host, '#set-error-performance-1'))).toBe(SET_TIMED_OUT);
-    expect(textOf(query(host, '#set-error-performance-2'))).toBe(SET_TIMED_OUT);
-    expect(field(cards[0], 'Actual repetitions').value).toBe('7');
-    expect(field(cards[1], 'Actual repetitions').value).toBe('9');
-    expect(button(cards[0], 'Log set').disabled).toBe(false);
-    expect(button(cards[1], 'Log set').disabled).toBe(false);
-  });
-
-  it('shows a ✓ that had landed as logged on the read before the tick again, and sends it no more', async () => {
-    const hung = new Subject<WorkoutSetSaveView>();
-    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() => hung);
-    const { fixture, host, api } = await render({ recordMyTrainingSet: record });
-    fill(host, 'Actual repetitions', '8');
-    await settle(fixture);
-    fakeClocks();
-    press(host, 'Log set');
-    await pass(fixture, PLAYER_WAIT_MS);
-    vi.useRealTimers();
-    await settle(fixture);
-    expect(errorLine(host)).toBe(SET_TIMED_OUT);
-
-    // TB Gym had logged it as sent, which moved the workout to version 4.
-    vi.mocked(api.getMyTrainingToday).mockReturnValue(
-      of(
-        day({
-          workouts: [
-            workout({
-              executionVersion: 4,
-              exercises: [exercise({ sets: [set(heldAsSent(record.mock.calls[0][2]))] })],
-            }),
-          ],
-        }),
-      ),
+    expect(textOf(query(host, '[data-set-waiting]'))).toBe(WAITING);
+    expect(textOf(query(host, '[data-waiting-line]'))).toBe(
+      '1 set is waiting for a signal. It’s sent by itself.',
     );
-    press(host, 'Log set');
-    await settle(fixture);
-
-    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
-    expect(record).toHaveBeenCalledTimes(1);
-    expect(host.textContent).toContain('Set saved.');
-    expect(host.textContent).not.toContain('another phone or tab');
-    expect(host.querySelector('#set-error-performance-1')).toBeNull();
-    expect(errorLine(host)).toBe('');
+    expect(host.querySelector('.set-card .logged-set')).not.toBeNull();
     expect(button(host, 'Edit set')).toBeTruthy();
-    // Nothing is left to log: Finish asks its question.
-    press(host, 'Finish workout');
+    expect(errorLine(host)).toBe('');
+    expect(host.textContent).not.toContain('Tap the tick');
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event('online'));
     await settle(fixture);
-    expect(textOf(dialog())).toContain('1 of 1 sets logged');
+    expect(record).toHaveBeenCalledTimes(2);
+    expect(record.mock.calls[1][2].idempotencyKey).toBe(record.mock.calls[0][2].idempotencyKey);
+    expect(host.querySelector('[data-set-waiting]')).toBeNull();
+    expect(host.querySelector('[data-waiting-line]')).toBeNull();
+    expect(host.textContent).toContain('Set saved.');
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(1);
   });
 
-  it('after a ✓ that landed unanswered, sends the next set on the version TB Gym holds, with no word of another phone', async () => {
-    const hung = new Subject<WorkoutSetSaveView>();
+  it('logs the next set while one waits, and saves both in order, on the version each answer gives, with one line for both', async () => {
     const record = vi
       .fn<ApiClient['recordMyTrainingSet']>()
-      .mockReturnValueOnce(hung)
-      .mockReturnValue(
+      .mockReturnValueOnce(offline())
+      .mockReturnValueOnce(offline())
+      .mockReturnValueOnce(of(saved({ executionVersion: 4, actualRepetitions: 7 })))
+      .mockReturnValueOnce(
         of(
           saved({
             executionVersion: 5,
@@ -5307,59 +5237,235 @@ describe('TodayTraining, a save that hangs (trainee fix plan CX05a)', () => {
           }),
         ),
       );
-    const { fixture, host, api } = await render({ recordMyTrainingSet: record }, twoSetDay());
+    const { fixture, host, api } = await render(
+      { recordMyTrainingSet: record },
+      twoSetDay(),
+      undefined,
+      undefined,
+      undefined,
+      readsBy(),
+    );
     const cards = () => host.querySelectorAll<HTMLElement>('.set-card');
     fill(cards()[0], 'Actual repetitions', '7');
-    await settle(fixture);
-    fakeClocks();
-    press(cards()[0], 'Log set');
-    await pass(fixture, PLAYER_WAIT_MS);
-    vi.useRealTimers();
-    await settle(fixture);
-
-    vi.mocked(api.getMyTrainingToday).mockReturnValue(
-      of(heldDay(heldAsSent(record.mock.calls[0][2]), 4)),
-    );
     fill(cards()[1], 'Actual repetitions', '9');
+    await settle(fixture);
+    press(cards()[0], 'Log set');
     await settle(fixture);
     press(cards()[1], 'Log set');
     await settle(fixture);
+    expect(textOf(query(host, '[data-waiting-line]'))).toBe(
+      '2 sets are waiting for a signal. They’re sent by themselves.',
+    );
+    expect(host.querySelectorAll('[data-set-waiting]')).toHaveLength(2);
 
-    // Read first, then sent once on the version read: no conflict, no other phone or tab.
-    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
-    expect(record).toHaveBeenCalledTimes(2);
-    expect(record.mock.calls[1]).toEqual([
+    window.dispatchEvent(new Event('online'));
+    await settle(fixture);
+    expect(record).toHaveBeenCalledTimes(4);
+    expect(record.mock.calls[2][1]).toBe('performance-1');
+    expect(record.mock.calls[3]).toEqual([
       'execution-1',
       'performance-2',
       expect.objectContaining({ repetitions: 9, version: 4 }),
     ]);
-    expect(host.textContent).toContain('Set saved.');
-    expect(host.textContent).not.toContain('another phone or tab');
-    // The first set shows logged too, its words gone, so nothing is left to log.
-    expect(host.querySelector('#set-error-performance-1')).toBeNull();
+    expect(host.textContent).toContain('2 sets saved.');
+    expect(host.querySelector('[data-waiting-line]')).toBeNull();
     press(host, 'Finish workout');
     await settle(fixture);
     expect(textOf(dialog())).toContain('2 of 2 sets logged');
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+    expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 5 });
   });
 
-  it('says a refused connection at once, in its own words, apart from a time-out', async () => {
-    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() =>
-      throwError(
-        () => new HttpErrorResponse({ status: 0, error: new TypeError('Failed to fetch') }),
-      ),
+  it('Finish sends the waiting sets first and asks its question once they are saved', async () => {
+    const record = vi
+      .fn<ApiClient['recordMyTrainingSet']>()
+      .mockReturnValueOnce(offline())
+      .mockReturnValue(of(saved({ actualRepetitions: 8 })));
+    const { fixture, host, api } = await render(
+      { recordMyTrainingSet: record },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      readsBy(),
     );
-    const { fixture, host } = await render({ recordMyTrainingSet: record });
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(host.querySelector('[data-set-waiting]')).not.toBeNull();
+
+    press(host, 'Finish workout');
+    await settle(fixture);
+    expect(record).toHaveBeenCalledTimes(2);
+    expect(textOf(dialog())).toContain('1 of 1 sets logged');
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+    expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 4 });
+  });
+
+  it('a swap waits for the sets waiting and says so when they are still waiting; a note does not wait', async () => {
+    const swappable = day({
+      workouts: [
+        workout({
+          exercises: [
+            exercise(),
+            exercise({
+              prescriptionId: 'prescription-row',
+              performanceId: 'exercise-performance-2',
+              prescribedExerciseId: 'exercise-3',
+              prescribedExerciseName: 'Row',
+              actualExerciseId: 'exercise-3',
+              actualExerciseName: 'Row',
+              modificationPolicy: 'CoachApprovedSwap',
+              alternatives: [{ exerciseId: 'exercise-2', name: 'Hack squat' }],
+              sets: [
+                set({ prescriptionId: 'prescription-row-1', performanceId: 'performance-row-1' }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    const record = vi.fn<ApiClient['recordMyTrainingSet']>(offline);
+    const { fixture, host, api } = await render(
+      { recordMyTrainingSet: record },
+      swappable,
+      undefined,
+      undefined,
+      undefined,
+      readsBy(),
+    );
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    press(host, 'Log set');
+    await settle(fixture);
+    press(host, 'Next exercise →');
+    await settle(fixture);
+
+    // The Row's swap waits for Back squat's set, waiting in the same workout.
+    press(host, 'Swap exercise');
+    await settle(fixture);
+    press(menuList(), 'Hack squat');
+    await settle(fixture);
+    expect(errorLine(host)).toBe(
+      'Sets are still waiting for a signal. Try again once they’re saved.',
+    );
+    expect(api.substituteMyTrainingExercise).not.toHaveBeenCalled();
+
+    await toggleFold(fixture, host, 'Note for your coach');
+    fill(host, 'Workout note', 'Knee felt fine today.');
+    await settle(fixture);
+    press(host, 'Send note');
+    await settle(fixture);
+    expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
+  });
+
+  it('a workout removed elsewhere drops its waiting sets, said once in its words', async () => {
+    const getMyTrainingToday = vi
+      .fn()
+      .mockReturnValueOnce(of(day()))
+      .mockReturnValue(of(day({ workouts: [] })));
+    const record = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 })));
+    const { fixture, host } = await render({ getMyTrainingToday, recordMyTrainingSet: record });
     fill(host, 'Actual repetitions', '8');
     await settle(fixture);
     press(host, 'Log set');
     await settle(fixture);
 
-    expect(textOf(query(host, '#set-error-performance-1'))).toBe(
-      'Couldn’t save this set: the app couldn’t connect. Your entries are still on this page. Tap the tick to try again once you have a signal.',
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(errorLine(host)).toBe('This workout was removed, so 1 set waiting here wasn’t saved.');
+    expect(host.querySelector('[data-waiting-line]')).toBeNull();
+  });
+
+  it('a sign-out or an ended session asks with the waiting sentence; a space switch keeps them and asks nothing; the browser asks before a reload', async () => {
+    const record = vi.fn<ApiClient['recordMyTrainingSet']>(offline);
+    const { fixture, host } = await render(
+      { recordMyTrainingSet: record },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      readsBy(),
     );
-    expect(host.textContent).not.toContain('didn’t answer in time');
-    expect(field(host, 'Actual repetitions').value).toBe('8');
-    expect(button(host, 'Log set').disabled).toBe(false);
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(host.querySelector('[data-set-waiting]')).not.toBeNull();
+    const work = TestBed.inject(UnsavedWork);
+
+    // The space switch keeps them (L393): nothing typed is lost, so nothing asks.
+    expect(await work.confirmLeave('switch')).toBe(true);
+    expect(dialog()).toBeNull();
+
+    const signOut = work.confirmLeave('sign-out');
+    await settle(fixture);
+    expect(textOf(dialog())).toContain(
+      '1 set you logged hasn’t reached TB Gym yet. If you leave now, it’s lost.',
+    );
+    press(dialog()!, 'Stay');
+    expect(await signOut).toBe(false);
+
+    vi.spyOn(TestBed.inject(AuthStore), 'ended').mockReturnValue(true);
+    const ended = fixture.componentInstance.canLeave();
+    await settle(fixture);
+    expect(textOf(dialog())).toContain('1 set you logged hasn’t reached TB Gym yet.');
+    press(dialog()!, 'Stay');
+    expect(await ended).toBe(false);
+
+    // With no account the phone keeps them in this page alone, so a reload would lose them.
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+  });
+
+  it('keeps a coach’s client’s waiting set in local storage after a kept sign-in, so a reload asks nothing for it (L392)', async () => {
+    localStorage.setItem(KEPT_SETS, '1');
+    try {
+      const record = vi.fn<ApiClient['recordMyTrainingSet']>(offline);
+      const { fixture, host } = await render(
+        { recordMyTrainingSet: record },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        [
+          ...readsBy(),
+          {
+            provide: AuthStore,
+            useValue: { user: signal({ id: 'account-maya' }), ended: () => false },
+          },
+        ],
+      );
+      fill(host, 'Actual repetitions', '8');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+      expect(host.querySelector('[data-set-waiting]')).not.toBeNull();
+      expect(localStorage.getItem('tb.me:account-maya:sets-waiting')).toContain('"v":1');
+      expect(sessionStorage.getItem('tb.me:account-maya:sets-waiting')).toBeNull();
+
+      const unload = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(unload);
+      expect(unload.defaultPrevented).toBe(false);
+    } finally {
+      localStorage.clear();
+    }
+  });
+});
+
+/**
+ * A save that hangs on a gym floor (the trainee fix plan's CX05a, TRN-017): eight seconds for every wait but a ✓'s
+ * (which goes through the queue since CX34b1), "Saving…" after one, words that say "may", a read before writing again,
+ * and an honest Finish.
+ */
+describe('TodayTraining, a save that hangs (trainee fix plan CX05a)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
   });
 
   it('names a set holding numbers not logged at Finish, and opens the player on its exercise', async () => {
@@ -5578,73 +5684,6 @@ describe('TodayTraining, a save that hangs (trainee fix plan CX05a)', () => {
     expect(textOf(host.querySelector('h2'))).toContain('Back squat');
   });
 
-  it('counts a queued ✓’s eight seconds from its tap, its time behind another included', async () => {
-    const ahead = new Subject<WorkoutSetSaveView>();
-    const hung = new Subject<WorkoutSetSaveView>();
-    const record = vi
-      .fn<ApiClient['recordMyTrainingSet']>()
-      .mockReturnValueOnce(ahead)
-      .mockReturnValueOnce(hung);
-    const { fixture, host } = await render({ recordMyTrainingSet: record }, twoSetDay());
-    const cards = host.querySelectorAll<HTMLElement>('.set-card');
-    fill(cards[0], 'Actual repetitions', '7');
-    fill(cards[1], 'Actual repetitions', '9');
-    await settle(fixture);
-
-    fakeClocks();
-    press(cards[0], 'Log set');
-    await pass(fixture, 500);
-    press(cards[1], 'Log set');
-    // The first is answered at 7 s; the second goes then, with what is left of its own eight seconds.
-    await pass(fixture, 6_500);
-    ahead.next(saved({ actualRepetitions: 7 }));
-    ahead.complete();
-    await pass(fixture, 0);
-    expect(record).toHaveBeenCalledTimes(2);
-    await pass(fixture, 1_499);
-    expect(host.querySelector('#set-error-performance-2')).toBeNull();
-    await pass(fixture, 1);
-    vi.useRealTimers();
-    await settle(fixture);
-
-    expect(hung.observed).toBe(false);
-    expect(textOf(query(host, '#set-error-performance-2'))).toBe(SET_TIMED_OUT);
-    expect(host.querySelector('#set-error-performance-1')).toBeNull();
-  });
-
-  it('reads first when Finish follows a ✓ that ran out of time, and asks its question once TB Gym holds the set', async () => {
-    const hung = new Subject<WorkoutSetSaveView>();
-    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() => hung);
-    const { fixture, host, api } = await render({ recordMyTrainingSet: record });
-    fill(host, 'Actual repetitions', '8');
-    await settle(fixture);
-    fakeClocks();
-    press(host, 'Log set');
-    await pass(fixture, PLAYER_WAIT_MS);
-    vi.useRealTimers();
-    await settle(fixture);
-
-    vi.mocked(api.getMyTrainingToday).mockReturnValue(
-      of(
-        day({
-          workouts: [
-            workout({
-              executionVersion: 4,
-              exercises: [exercise({ sets: [set(heldAsSent(record.mock.calls[0][2]))] })],
-            }),
-          ],
-        }),
-      ),
-    );
-    press(host, 'Finish workout');
-    await settle(fixture);
-
-    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
-    expect(host.textContent).not.toContain('haven’t logged');
-    expect(textOf(dialog())).toContain('1 of 1 sets logged');
-    expect(record).toHaveBeenCalledTimes(1);
-  });
-
   it('empties the note box once any read shows a note that ran out of time had landed, so it is never sent twice', async () => {
     const hung = new Subject<never>();
     const addWorkoutNote = vi.fn<ApiClient['addWorkoutNote']>().mockReturnValueOnce(hung);
@@ -5662,7 +5701,8 @@ describe('TodayTraining, a save that hangs (trainee fix plan CX05a)', () => {
     );
     expect(field(host, 'Workout note').value).toBe('Knee felt fine today.');
 
-    // A ✓ next: its read first shows the note in, so the box empties as after Send note.
+    // Finish next: its read first shows the note in, so the box empties as after Send note and the note is not sent
+    // again (a ✓ reads nothing since CX34b1).
     vi.mocked(api.getMyTrainingToday).mockReturnValue(
       of(
         day({
@@ -5683,18 +5723,11 @@ describe('TodayTraining, a save that hangs (trainee fix plan CX05a)', () => {
         }),
       ),
     );
-    fill(host, 'Actual repetitions', '8');
-    await settle(fixture);
-    press(host, 'Log set');
-    await settle(fixture);
-    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
-    expect(field(host, 'Workout note').value).toBe('');
-
     press(host, 'Finish workout');
     await settle(fixture);
-    expect(textOf(dialog())).not.toContain('Your note is sent to your coach.');
     press(dialog()!, 'Confirm finish');
     await settle(fixture);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
     expect(addWorkoutNote).toHaveBeenCalledTimes(1);
     expect(api.completeMyWorkout).toHaveBeenCalledTimes(1);
   });

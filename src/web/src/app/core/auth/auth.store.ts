@@ -120,14 +120,15 @@ export class AuthStore {
       this.userState.set(user);
       this.theme.setMode(isThemeMode(user.preferredThemeMode) ? user.preferredThemeMode : 'system');
       // The mark is set only for a sign-in kept on this phone by someone who trains with TB Gym (CX08b), which the
-      // account's memberships say; any other sign-in removes it, and another account's things go either way.
+      // account's memberships say; any other sign-in removes it, and another account's things go either way. The
+      // queue's own mark follows the tick alone, so a coach's client's waiting sets outlast the browser too (CX34b1).
       let keptByTrainee = false;
       try {
         await this.tenants.load();
         keptByTrainee =
           rememberMe && houseClientMembership(this.tenants.memberships()) !== undefined;
       } finally {
-        if (request === this.sessionRequest) this.kept.signedIn(user.id, keptByTrainee);
+        if (request === this.sessionRequest) this.kept.signedIn(user.id, keptByTrainee, rememberMe);
       }
     } finally {
       if (request === this.sessionRequest) this.loadingState.set(false);

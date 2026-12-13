@@ -1611,6 +1611,7 @@ export type {
   OwnTargetWorkingView,
   OwnWorkoutChangeRequest,
   OwnWorkoutExerciseView,
+  OwnWorkoutSetRequest,
   OwnWorkoutSetView,
   OwnWorkoutView,
   PauseClientEnrollmentData,

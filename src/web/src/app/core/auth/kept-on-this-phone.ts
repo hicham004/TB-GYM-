@@ -6,6 +6,14 @@ import { inject, Injectable, PLATFORM_ID } from '@angular/core';
  * TB Gym. It holds "1" and nothing else: no name, id or email.
  */
 export const KEPT_SIGNED_IN = 'tb.kept-signed-in';
+/**
+ * The queue's own mark (the trainee fix plan's CX34b1, the lead's call L392): any sign-in kept 30 days ("Keep me signed
+ * in" ticked), a coach's client's too. It holds "1" and nothing else, and keeps one name alone in local storage, the sets
+ * logged and not yet sent; every other name stays where the mark above puts it.
+ */
+export const KEPT_SETS = 'tb.kept-sets';
+/** The one name the queue's mark keeps past the browser (TRN-059). */
+const SETS_WAITING = 'sets-waiting';
 /** Everything kept about a person: `tb.me:<account id>:<name>`. */
 const PERSON = 'tb.me:';
 /** What earlier builds kept about a person outside this helper, never wiped: removed once (CX08b). */
@@ -14,7 +22,8 @@ const RETIRED = ['tb.first-run.not-now:'];
 /**
  * The only way a page keeps something about a person in the browser (CLI-019, CX08b). It is kept under the account's
  * id, in local storage while this browser holds the mark, else in session storage, so an unticked sign-in keeps
- * nothing past the browser. Everything goes, with the mark, at sign-out, at Sign out everywhere, when the account
+ * nothing past the browser. The sets waiting to be sent alone are kept in local storage under the queue's own mark too
+ * (CX34b1). Everything goes, with the mark, at sign-out, at Sign out everywhere, when the account
  * closes and when a session is found ended; another account's things go when someone else signs in. Display settings
  * that hold nothing about the person (the chosen workspace, the launch frame, folds, tips, motion) keep their own keys.
  *
@@ -41,15 +50,29 @@ export class KeptOnThisPhone {
     return null;
   }
 
-  /** Keeps `value` for this account under `name`, where this browser keeps things now. */
-  keep(accountId: string | null | undefined, name: string, value: string): void {
-    if (!accountId) return;
+  /**
+   * Keeps `value` for this account under `name`, where this browser keeps things now; whether the browser took it (a
+   * private window or a full store refuses), which only the queue of waiting sets reads (CX34b1).
+   */
+  keep(accountId: string | null | undefined, name: string, value: string): boolean {
+    if (!accountId) return false;
     const key = personKey(accountId, name);
-    const [here, there] = this.marked()
+    const [here, there] = this.keepsLocally(name)
       ? [this.local(), this.session()]
       : [this.session(), this.local()];
-    if (here) guarded(() => here.setItem(key, value), undefined);
+    const took =
+      here !== null &&
+      guarded(() => {
+        here.setItem(key, value);
+        return true;
+      }, false);
     if (there) guarded(() => there.removeItem(key), undefined);
+    return took;
+  }
+
+  /** Whether `name` is kept past the browser here: everything with the mark, the waiting sets under their own too. */
+  keepsLocally(name: string): boolean {
+    return this.marked() || (name === SETS_WAITING && this.setsMarked());
   }
 
   /** Drops what was kept for this account under `name`, from both storages; nothing else (CX17b1's food check). */
@@ -67,10 +90,11 @@ export class KeptOnThisPhone {
 
   /**
    * Someone signed in to this account. Another account's things go. The mark is set when the sign-in is kept on this
-   * phone by someone who trains with TB Gym, and removed after any other sign-in; this account's own things move
-   * to the storage that now holds them.
+   * phone by someone who trains with TB Gym, and removed after any other sign-in; the queue's own mark is set for any
+   * kept sign-in (`kept`, CX34b1) and removed after an unticked one. This account's own things move to the storage
+   * that now holds them.
    */
-  signedIn(accountId: string, keptByTrainee: boolean): void {
+  signedIn(accountId: string, keptByTrainee: boolean, kept = keptByTrainee): void {
     this.forgetOthers(accountId);
     const local = this.local();
     const session = this.session();
@@ -80,14 +104,24 @@ export class KeptOnThisPhone {
           keptByTrainee ? local.setItem(KEPT_SIGNED_IN, '1') : local.removeItem(KEPT_SIGNED_IN),
         undefined,
       );
+      guarded(
+        () => (kept ? local.setItem(KEPT_SETS, '1') : local.removeItem(KEPT_SETS)),
+        undefined,
+      );
     }
-    const [from, to] = keptByTrainee ? [session, local] : [local, session];
-    if (!from) return;
     const own = `${PERSON}${accountId}:`;
-    for (const key of keysOf(from).filter((key) => key.startsWith(own))) {
-      const value = guarded(() => from.getItem(key), null);
-      if (value !== null && to) guarded(() => to.setItem(key, value), undefined);
-      guarded(() => from.removeItem(key), undefined);
+    for (const [from, to] of [
+      [session, local],
+      [local, session],
+    ] as const) {
+      if (!from) continue;
+      for (const key of keysOf(from).filter((key) => key.startsWith(own))) {
+        const there = this.keepsLocally(key.slice(own.length)) ? local : session;
+        if (there === from) continue;
+        const value = guarded(() => from.getItem(key), null);
+        if (value !== null && to) guarded(() => to.setItem(key, value), undefined);
+        guarded(() => from.removeItem(key), undefined);
+      }
     }
   }
 
@@ -99,6 +133,7 @@ export class KeptOnThisPhone {
     const local = this.local();
     if (!local) return;
     guarded(() => local.removeItem(KEPT_SIGNED_IN), undefined);
+    guarded(() => local.removeItem(KEPT_SETS), undefined);
     const session = this.session();
     for (const key of keysOf(local).filter((key) => key.startsWith(PERSON))) {
       const value = guarded(() => local.getItem(key), null);
@@ -115,11 +150,17 @@ export class KeptOnThisPhone {
     }
   }
 
-  /** Removes everything kept about a person, and the mark. */
+  /** Removes everything kept about a person, and both marks. */
   wipe(): void {
     for (const store of this.stores()) removeWhere(store, (key) => key.startsWith(PERSON));
     const local = this.local();
     if (local) guarded(() => local.removeItem(KEPT_SIGNED_IN), undefined);
+    if (local) guarded(() => local.removeItem(KEPT_SETS), undefined);
+  }
+
+  private setsMarked(): boolean {
+    const local = this.local();
+    return local !== null && guarded(() => local.getItem(KEPT_SETS), null) === '1';
   }
 
   private stores(): Storage[] {

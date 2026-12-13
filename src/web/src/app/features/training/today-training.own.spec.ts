@@ -1062,6 +1062,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         isCompleted: true,
         clientNote: 'Felt easy.',
         version: 6,
+        idempotencyKey: expect.any(String),
       });
       expect(saidLine(host)).toBe('Set saved.');
     });
@@ -1316,6 +1317,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         isCompleted: true,
         clientNote: null,
         version: 7,
+        idempotencyKey: expect.any(String),
       });
       expect(errorLine(host)).toBe('');
       expect(host.textContent).not.toContain('Select kg or lb before saving a load.');
@@ -1382,6 +1384,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         isCompleted: true,
         clientNote: null,
         version: 5,
+        idempotencyKey: expect.any(String),
       });
       expect(errorLine(host)).toBe('');
     });
@@ -1427,6 +1430,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         isCompleted: true,
         clientNote: null,
         version: 5,
+        idempotencyKey: expect.any(String),
       });
       expect(units.adopt).not.toHaveBeenCalled();
     });
@@ -2460,7 +2464,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       );
       press(dialog()!, 'Keep training');
       await settle(fixture);
-      fixture.componentInstance['day'].update((day) =>
+      fixture.componentInstance['heldDay'].update((day) =>
         day
           ? {
               ...day,
@@ -3339,6 +3343,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
           isCompleted: true,
           clientNote: null,
           version: 5,
+          idempotencyKey: expect.any(String),
         });
         expect(saidLine(host)).toBe('Set saved.');
 
@@ -3994,9 +3999,10 @@ describe('TodayTraining, a rest after each set of one’s own (the trainee fix p
   });
 
   it('starts no rest after a refused save, and one after Enter as after ✓', async () => {
+    // Refused for good: a set waiting for a signal is logged on the phone, so its rest starts (CX34b1).
     const recordMyTrainingSet = vi
       .fn()
-      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })))
       .mockReturnValueOnce(of(saved()));
     const { fixture, host } = await render({ api: { recordMyTrainingSet } });
     const rests = TestBed.inject(RestClock);

@@ -784,6 +784,8 @@ describe('AuthStore and what stays on this phone', () => {
       expect(localStorage.getItem(MARK)).toBeNull();
       expect(localStorage.getItem(MAYA_KEPT)).toBeNull();
       expect(sessionStorage.getItem(MAYA_KEPT)).toBe('closed');
+      // Sets waiting for a signal outlive the browser at any kept sign-in alone (CX34b1, L392).
+      expect(localStorage.getItem('tb.kept-sets')).toBe(rememberMe ? '1' : null);
       localStorage.clear();
       sessionStorage.clear();
     }

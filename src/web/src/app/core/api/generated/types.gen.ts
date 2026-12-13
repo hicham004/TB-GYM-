@@ -4382,6 +4382,11 @@ export type OwnWorkoutExerciseView = {
   bodyweight?: boolean;
 };
 
+export type OwnWorkoutSetRequest = {
+  version: number | string;
+  idempotencyKey?: null | string;
+};
+
 export type OwnWorkoutSetView = {
   performanceId: string;
   position: number | string;
@@ -4408,6 +4413,7 @@ export type OwnWorkoutView = {
   notes: Array<WorkoutNoteView>;
   sourceRoutineId?: null | string;
   source?: null | CoachWorkoutSourceView;
+  addedSetPerformanceId?: null | string;
 };
 
 export type PaymentInstructionsView = {
@@ -5245,6 +5251,7 @@ export type RecordSetActualRequest = {
   clientNote: null | string;
   version: number | string;
   durationSeconds?: null | number | string;
+  idempotencyKey?: null | string;
 };
 
 export type RecordStrengthMaxRequest = {
@@ -12369,7 +12376,7 @@ export type StartMyWorkoutResponses = {
 export type StartMyWorkoutResponse = StartMyWorkoutResponses[keyof StartMyWorkoutResponses];
 
 export type RemoveMyOwnWorkoutSetData = {
-  body: OwnWorkoutChangeRequest;
+  body: OwnWorkoutSetRequest;
   path: {
     workoutExecutionId: string;
     setPerformanceId: string;
@@ -12619,7 +12626,7 @@ export type RemoveMyOwnWorkoutExerciseResponse =
   RemoveMyOwnWorkoutExerciseResponses[keyof RemoveMyOwnWorkoutExerciseResponses];
 
 export type AddMyOwnWorkoutSetData = {
-  body: OwnWorkoutChangeRequest;
+  body: OwnWorkoutSetRequest;
   path: {
     workoutExecutionId: string;
     exercisePerformanceId: string;

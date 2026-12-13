@@ -1931,12 +1931,14 @@ Tokens are theme-ready from R1, so this costs little later.
   its own installability errors), and nothing is cached, so a client's health data and a coach's
   client list never sit in an offline cache. Nothing about a person is kept in browser storage either but by the phone
   rule (CLI-019, trainee fix plan CX08b): kept under the account, past the browser only for a trainee who stays signed
-  in, and wiped at sign-out. A trainee's password page offers "Keep me signed in on this phone", ticked, with "Not your
+  in (and the sets waiting for a signal, for anyone who stays signed in, CX34b1), and wiped at sign-out. A trainee's password page offers "Keep me signed in on this phone", ticked, with "Not your
   phone? Untick this." under it; sign-in's "Keep me signed in" starts ticked, with the same line, on a phone that holds
   the mark, and its button reads "Getting ready…" until the app is live. At `/` such a phone, with nobody signed in, is
   greeted once the app is live by a "Welcome back." bar floating over the window's foot ("Open my week →" to sign-in, since CX14b,
   Hide), and the reset page reads its link ("Checking your link…") before it asks a password. Not built: iPhone startup images (iOS shows its own
-  launch screen until the page paints; not tested without a device), push and offline use.
+  launch screen until the page paints; not tested without a device), push and opening the app with no signal. Pages and
+  reads are still never cached; the one thing the phone keeps until TB Gym has it is the sets logged and not yet received
+  (TRN-059, ADR 0050, CX34b1).
 
 ---
 
@@ -3410,10 +3412,14 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   {Coach}'s sentence; the records and the program's card stay as built (M9).
 - **A save that hangs** (the trainee fix plan's CX05a): every request the player waits on gives up after 8 seconds. A ✓
   out for a second says "Saving…" on its set's own line in the muted colour (other writes on the page's line, held
-  still, or the picker's own line while it is open); at the limit "TB Gym didn’t answer in time, so this set may not
-  be saved. … Tap the tick to try again." with the numbers kept and focus back on the ✓, and the next write reads the
-  workout first. Finish names why it waits ("A set is still saving." or "Set 2 of Bench Press has numbers you haven’t
-  logged.", opening that exercise).
+  still, or the picker's own line while it is open). Finish names why it waits ("Set 2 of Bench Press has numbers you
+  haven’t logged.", opening that exercise).
+- **Sets in chalk** (the trainee fix plan's CX34b1, TRN-059): a ✓ unanswered at 8 seconds, or met by no signal, is drawn
+  logged in the muted colour with a hollow tick and "Waiting for a signal. It’s sent by itself." on its line; one line
+  under the header, "{n} sets are waiting for a signal. They’re sent by themselves.", heard once, with "This phone isn’t
+  keeping sets, so keep this page open until they’re saved." where the browser refuses to keep them. Its rest starts
+  and the next set can be logged. Sent by itself, saved late with one polite "{n} sets saved." and no moment; Finish
+  and a swap wait for them and say so; a sign-out and an ended session ask with how many would be lost.
 - **Back closes the top one; typed numbers wait** (the trainee fix plan's CX05b1 and CX05b2): the phone's Back with
   the picker, Plates, a sheet, a question, a menu or the demo open closes that one alone, as its × does, focus going
   where the × sends it, and the player stays: each Back closes one (a demo over the picker, then the picker). With
@@ -4052,6 +4058,7 @@ trainee keeps a coach's client's words where a coach is meant. Staff keep their 
 | The answers {name} gave when setting up. *(the intake's lede)* | The details and answers {name} gave TB Gym. *(off Max, CX13b1)* |
 | *(no coded answers)* | Their answers: Trained, Trains, Days, Wants; "Only {first name} changes these." *(CX13b1)* |
 | *(no such tile)* | Asked for a home program: "Trainees who tapped I want one" *(the House page, CX13b1)* |
+| Couldn’t save this set … Retry; TB Gym didn’t answer in time, so this set may not be saved … Tap the tick to try again. | Waiting for a signal. It’s sent by itself. · {n} sets are waiting for a signal. They’re sent by themselves. · {n} sets saved. *(the player, CX34b1)* |
 
 **The answers' words** (trainee fix plan CX13b1, 5 Dec 2026). A trainee's coded answers (CLI-032) read, from
 `features/answers/answers.models.ts`: "Never, or not for years", "Under a year", "One to three years", "More than

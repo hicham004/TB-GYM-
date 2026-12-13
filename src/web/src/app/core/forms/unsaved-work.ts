@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import type { HoldsUnsavedWork } from './leave-guard';
+import type { HoldsUnsavedWork, LeaveReason } from './leave-guard';
 
 /**
  * The editors open right now, asked before a workspace switch or a sign-out. Both change the
@@ -30,10 +30,10 @@ export class UnsavedWork {
   }
 
   /** True when every open editor has saved its work or the person chose to leave it. */
-  async confirmLeave(): Promise<boolean> {
+  async confirmLeave(why?: LeaveReason): Promise<boolean> {
     if (!(await this.confirmSheets())) return false;
     for (const page of [...this.pages]) {
-      if (!(await page.canLeave())) return false;
+      if (!(await page.canLeave(why))) return false;
     }
     return true;
   }
