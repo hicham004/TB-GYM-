@@ -3353,6 +3353,11 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   first exercise with work left, or the one the exercise page added, and the picker lands on the first it added.
   Since CX05b2 a workout opened again while the app is open opens first on the exercise holding typed numbers;
   since CX45a, else, coming back while the app is open, on the exercise last shown, for every workout.
+  Since CX36b1 (TRN-055) a set follows its exercise's way: a hold has the weight box and a Seconds box (steps of 5),
+  a bodyweight one's weight box reading "Added weight" over a "Bodyweight" placeholder; cardio has one Minutes box
+  (steps of 1) and no effort; Plates shows only on a set of reps whose equipment takes plates. Every player and the
+  correction sheet write a set one way ("8 reps", "60 kg", "60 kg × 5", "45 s · 10 kg", "1 min 30 s", "25 min",
+  "1 h 10 min"); a coach's client's player changes only there.
 - The exercise ends on **one accent button** (trainee fix plan T5a): Next exercise, with Finish grey before it, or
   Finish on the last exercise; an empty workout of one's own gives the accent to Add an exercise.
 - A **rest timer ring** starts automatically, keeps time while the phone is locked, and keeps the

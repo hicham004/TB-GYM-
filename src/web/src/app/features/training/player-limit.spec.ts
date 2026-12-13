@@ -58,6 +58,7 @@ function ticked(overrides: Partial<WorkoutSetDraftSnapshot> = {}): WorkoutSetDra
     actualRepetitions: '5',
     actualLoad: 100,
     actualLoadUnit: 'Kilogram',
+    actualDurationSeconds: null,
     actualRpe: 8,
     actualRir: null,
     isCompleted: true,
@@ -185,6 +186,35 @@ describe('what a read shows of a write whose wait ran out (CX05a)', () => {
     );
     expect(loggedAsTicked(ticked({ actualRpe: 9 }), loggedSet(), 'Kilogram')).toBe(false);
     expect(loggedAsTicked(ticked({ clientNote: 'sore' }), loggedSet(), 'Kilogram')).toBe(false);
+  });
+
+  it('compares a hold’s and a walk’s time by the exercise’s way (CX36b1)', () => {
+    const hold = ticked({ actualRepetitions: null, actualDurationSeconds: 45 });
+    const heldSet = loggedSet({ actualRepetitions: null, actualDurationSeconds: 45 });
+    expect(loggedAsTicked(hold, heldSet, 'Kilogram', 'Seconds')).toBe(true);
+    expect(
+      loggedAsTicked(
+        hold,
+        loggedSet({ actualRepetitions: null, actualDurationSeconds: 50 }),
+        'Kilogram',
+        'Seconds',
+      ),
+    ).toBe(false);
+    // Cardio is its minutes alone: whatever else a draft holds is not sent, so not compared.
+    const walk = ticked({ actualDurationSeconds: 1500 });
+    const walked = loggedSet({
+      actualRepetitions: null,
+      actualLoad: null,
+      actualLoadUnit: null,
+      actualRpe: null,
+      actualRir: null,
+      actualDurationSeconds: 1500,
+    });
+    expect(loggedAsTicked(walk, walked, null, 'Minutes')).toBe(true);
+    // A set of reps sends no time, so one TB Gym holds is not this tick.
+    expect(loggedAsTicked(ticked(), loggedSet({ actualDurationSeconds: 45 }), 'Kilogram')).toBe(
+      false,
+    );
   });
 
   it('reads the newest note the person left on the whole workout', () => {

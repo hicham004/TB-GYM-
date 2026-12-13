@@ -16,6 +16,7 @@ function typed(workoutId = 'execution-1', overrides: Partial<KeptWorkout> = {}):
         actualRepetitions: 8,
         actualLoad: 60,
         actualLoadUnit: 'Kilogram',
+        actualDurationSeconds: null,
         actualRpe: null,
         actualRir: null,
         isCompleted: false,
@@ -62,6 +63,29 @@ describe('WorkoutMemory (trainee fix plan CX05b2)', () => {
     // Taken, the player holds it: a second take finds nothing, and the other workout stays.
     expect(memory.take('execution-1')).toBeNull();
     expect(memory.kept().map((work) => work.workoutExecutionId)).toEqual(['own-1']);
+  });
+
+  it('keeps a hold’s typed time and a weight on it, in seconds, and hands them back (CX36b1)', () => {
+    const hold = typed('own-1', {
+      own: true,
+      sessionId: 'own-1',
+      drafts: {
+        'own-plank-1': {
+          ...typed().drafts['performance-2'],
+          actualRepetitions: null,
+          actualLoad: 10,
+          actualDurationSeconds: 45,
+        },
+      },
+    });
+    memory.keep('own-1', hold);
+
+    expect(memory.take('own-1')?.drafts['own-plank-1']).toMatchObject({
+      actualDurationSeconds: 45,
+      actualLoad: 10,
+      actualRepetitions: null,
+      dirty: true,
+    });
   });
 
   it('keeps the newest of a workout, and forgets it when told nothing is typed', () => {

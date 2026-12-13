@@ -22,6 +22,7 @@ import {
   landingExerciseIndex,
   OWN_EXERCISE_LIMIT,
   OWN_SET_LIMIT,
+  ownExerciseEquipment,
   ownRefusal,
   ownTrainingClosedWords,
   ownWorkoutAsPlayed,
@@ -32,6 +33,7 @@ import {
   startRefusalWords,
 } from './own-workout.models';
 import { trainingReadAccessLabel } from './training-read.models';
+import { setLoggingOf } from './workout-set-drafts';
 
 /** A refusal of N9b2's routes as the API sends it: a 409 carries its code and the server's sentence. */
 function refused(status: number, code?: string, message?: string): HttpErrorResponse {
@@ -78,6 +80,8 @@ describe('a workout of one’s own in the player (notes plan N9b3, TRN-033)', ()
       // No session behind it, so no guide (CX11b2).
       source: null,
       guides: {},
+      // A read from before CX36a2 says nothing of the equipment: no plates, no added weight.
+      equipment: { 'own-exercise-1': { takesPlates: false, bodyweight: false } },
       sessionId: 'own-1',
       mesocycleId: '',
       workoutExecutionId: 'own-1',
@@ -104,6 +108,7 @@ describe('a workout of one’s own in the player (notes plan N9b3, TRN-033)', ()
           previousPerformance: lastTime,
           weightNote: null,
           instructions: 'Hold the bell at the chest.\nSit between the heels.',
+          loggedAs: 'Reps',
           sets: [
             {
               prescriptionId: 'own-set-1',
@@ -128,11 +133,74 @@ describe('a workout of one’s own in the player (notes plan N9b3, TRN-033)', ()
               actualRir: 2,
               isCompleted: true,
               clientNote: 'Felt easy.',
+              actualDurationSeconds: null,
             },
           ],
         },
       ],
     });
+  });
+
+  it('carries how each exercise is logged, its equipment by the exercise, and each set’s time (CX36b1)', () => {
+    const view = ownWorkoutView({
+      exercises: [
+        ownExerciseView({
+          performanceId: 'own-plank',
+          exerciseName: 'Plank',
+          loggedAs: 'Seconds',
+          takesPlates: false,
+          bodyweight: true,
+          sets: [loggedOwnSetView({ actualRepetitions: null, actualDurationSeconds: 45 })],
+        }),
+        ownExerciseView({
+          performanceId: 'own-walk',
+          exerciseName: 'Treadmill walk',
+          position: 2,
+          loggedAs: 'Minutes',
+          takesPlates: true,
+          bodyweight: false,
+          sets: [ownSetView({ performanceId: 'own-walk-set', actualDurationSeconds: '1500' })],
+        }),
+        ownExerciseView({
+          performanceId: 'own-squat',
+          exerciseName: 'Back squat',
+          position: 3,
+          loggedAs: 'Reps',
+          takesPlates: true,
+          bodyweight: false,
+        }),
+      ],
+    });
+
+    const played = ownWorkoutAsPlayed(view);
+
+    expect(played.exercises.map((exercise) => exercise.loggedAs)).toEqual([
+      'Seconds',
+      'Minutes',
+      'Reps',
+    ]);
+    expect(played.exercises.map((exercise) => exercise.sets[0].actualDurationSeconds)).toEqual([
+      45,
+      '1500',
+      null,
+    ]);
+    expect(played.equipment).toEqual({
+      'own-plank': { takesPlates: false, bodyweight: true },
+      'own-walk': { takesPlates: true, bodyweight: false },
+      'own-squat': { takesPlates: true, bodyweight: false },
+    });
+    expect(ownExerciseEquipment(played, played.exercises[0])).toEqual({
+      takesPlates: false,
+      bodyweight: true,
+    });
+    // A program's workout carries no equipment, and its exercises are logged in reps.
+    const program = {
+      ...played,
+      own: undefined,
+      exercises: [{ ...played.exercises[2], loggedAs: undefined }],
+    } as unknown as ClientWorkoutView;
+    expect(ownExerciseEquipment(program, program.exercises[0])).toBeNull();
+    expect(setLoggingOf(program.exercises[0])).toBe('Reps');
   });
 
   it('orders its exercises and their sets by position, as numbers, leaving the server’s answer as it was', () => {

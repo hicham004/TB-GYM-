@@ -2,6 +2,7 @@ import type {
   ClientSetView,
   ClientWorkoutDetailResult,
   OwnWorkoutSetView,
+  SetLogging,
   TrainingLoadUnit,
   WorkoutNoteView,
 } from '../../core/api/generated';
@@ -24,7 +25,7 @@ export interface PastSet {
   /** Its number in the exercise, from 1. */
   readonly number: number;
   readonly logged: boolean;
-  /** "80 kg × 5 · RPE 8", "12 reps", "80 kg" or "Done"; null while it is not logged. */
+  /** "80 kg × 5 · RPE 8", "12 reps", "80 kg", "45 s · 10 kg", "25 min" or "Done"; null while it is not logged. */
   readonly line: string | null;
   /** What a program's set asked for; null on one's own workout or a program kept back (TRN-031). */
   readonly target: string | null;
@@ -38,6 +39,10 @@ export interface PastSet {
   readonly unit: TrainingLoadUnit | null;
   /** The effort logged, sent back with a correction so it stays (T9b replaces all four values). */
   readonly rpe: number | null;
+  /** A hold's or cardio's time in seconds (TRN-055, CX36b1); null on a set of reps. */
+  readonly durationSeconds: number | null;
+  /** How its exercise is logged (TRN-055): what a correction asks for. A program's sets are always reps. */
+  readonly loggedAs: SetLogging;
 }
 
 export interface PastExercise {
@@ -97,18 +102,49 @@ export function pastWorkoutIdFrom(value: string | null): string | null {
   return value && /^[\w-]{1,64}$/.test(value) ? value : null;
 }
 
-/** "80 kg × 5", "12 reps", "80 kg", or "Done" for a set ticked with nothing typed; no effort. */
+/**
+ * One way of writing a set (the lead's call L366, CX36b1), wherever the player or this page writes one: "80 kg × 5",
+ * "12 reps", "80 kg", a time ("45 s", "1 min 30 s", "25 min", "1 h 10 min"), a weighted hold ("45 s · 10 kg"), or
+ * "Done" for a set ticked with nothing typed; no effort.
+ */
 export function setFigures(
   reps: number | null,
   load: number | null,
   unit: TrainingLoadUnit | null,
   locale: string,
+  durationSeconds: number | null = null,
 ): string {
   const lifted = load === null ? null : weight(load, unit, locale);
+  if (durationSeconds !== null) {
+    const time = timeFigures(durationSeconds, locale);
+    return lifted === null ? time : `${time} · ${lifted}`;
+  }
   const count = reps === null ? null : amount(reps, locale);
   if (lifted !== null && count !== null) return `${lifted} × ${count}`;
   if (count !== null) return reps === 1 ? $localize`1 rep` : $localize`${count}:reps: reps`;
   return lifted ?? $localize`Done`;
+}
+
+/**
+ * A time as a set says it (CX36b1): under a minute "45 s"; under an hour "1 min 30 s", or "25 min" on the minute; from
+ * an hour "1 h 10 min", or "1 h" on the hour. Each number in the locale's digits.
+ */
+export function timeFigures(seconds: number, locale: string): string {
+  const whole = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = whole % 60;
+  if (hours > 0) {
+    return minutes > 0
+      ? $localize`:a set's time|An hour and minutes:${amount(hours, locale)}:hours: h ${amount(minutes, locale)}:minutes: min`
+      : $localize`:a set's time|Whole hours:${amount(hours, locale)}:hours: h`;
+  }
+  if (minutes > 0) {
+    return rest > 0
+      ? $localize`:a set's time|Minutes and seconds:${amount(minutes, locale)}:minutes: min ${amount(rest, locale)}:seconds: s`
+      : $localize`:a set's time|Whole minutes:${amount(minutes, locale)}:minutes: min`;
+  }
+  return $localize`:a set's time|Seconds:${amount(rest, locale)}:seconds: s`;
 }
 
 function effort(rpe: number | null, rir: number | null, locale: string): string | null {
@@ -123,9 +159,10 @@ function loggedLine(
   rpe: number | null,
   rir: number | null,
   locale: string,
+  durationSeconds: number | null,
 ): string {
   const effortWords = effort(rpe, rir, locale);
-  const figures = setFigures(reps, load, unit, locale);
+  const figures = setFigures(reps, load, unit, locale, durationSeconds);
   return effortWords ? `${figures} · ${effortWords}` : figures;
 }
 
@@ -135,18 +172,20 @@ function pastSet(
   records: ReadonlyMap<string, RecordKind>,
   target: string | null,
   locale: string,
+  loggedAs: SetLogging = 'Reps',
 ): PastSet {
   const reps = numberOrNull(set.actualRepetitions);
   const load = numberOrNull(set.actualLoad);
   const unit = set.actualLoadUnit ?? null;
   const rpe = numberOrNull(set.actualRpe);
   const rir = numberOrNull(set.actualRir);
+  const durationSeconds = numberOrNull(set.actualDurationSeconds);
   const id = set.performanceId ?? null;
   return {
     id,
     number: index + 1,
     logged: set.isCompleted,
-    line: set.isCompleted ? loggedLine(reps, load, unit, rpe, rir, locale) : null,
+    line: set.isCompleted ? loggedLine(reps, load, unit, rpe, rir, locale, durationSeconds) : null,
     target,
     note: set.clientNote?.trim() || null,
     record: (id === null ? undefined : records.get(id)) ?? null,
@@ -155,6 +194,8 @@ function pastSet(
     load,
     unit,
     rpe,
+    durationSeconds,
+    loggedAs,
   };
 }
 
@@ -206,7 +247,9 @@ export function mapPastWorkout(
         exercises: own.exercises.map((exercise) => ({
           id: exercise.performanceId,
           name: exercise.exerciseName,
-          sets: exercise.sets.map((set, index) => pastSet(set, index, records, null, locale)),
+          sets: exercise.sets.map((set, index) =>
+            pastSet(set, index, records, null, locale, exercise.loggedAs ?? 'Reps'),
+          ),
         })),
         startingLines,
         notes: pastNotes(own.notes),

@@ -857,6 +857,150 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       // With nothing typed the way out asks nothing.
       expect(await page.canLeave()).toBe(true);
     });
+
+    describe('a hold and a walk (the trainee fix plan’s CX36b1, TRN-055)', () => {
+      /** A finished workout of one's own: Plank held 45 s with 10 kg at RPE 8, then a 25-minute incline walk. */
+      const timedDetail = () =>
+        ownDetail({
+          own: ownWorkoutView({
+            status: 'Completed',
+            completedAtUtc: '2026-11-13T07:15:00Z',
+            version: 7,
+            exercises: [
+              ownExerciseView({
+                exerciseName: 'Plank',
+                loggedAs: 'Seconds',
+                sets: [
+                  loggedOwnSetView({
+                    actualRepetitions: null,
+                    actualLoad: 10,
+                    actualRpe: 8,
+                    actualDurationSeconds: 45,
+                  }),
+                ],
+              }),
+              ownExerciseView({
+                performanceId: 'own-exercise-2',
+                exerciseName: 'Incline walk',
+                position: 2,
+                loggedAs: 'Minutes',
+                sets: [
+                  loggedOwnSetView({
+                    performanceId: 'own-set-2',
+                    actualRepetitions: null,
+                    actualLoad: null,
+                    actualLoadUnit: null,
+                    actualDurationSeconds: 1500,
+                  }),
+                ],
+              }),
+            ],
+            notes: [],
+          }),
+          summary: { ...ownDetail().summary!, personalRecords: [] },
+        });
+      async function correct(host: HTMLElement, exercise: string, done: () => Promise<void>) {
+        const more = query<HTMLButtonElement>(
+          host,
+          `.set button[aria-label="More for set 1 of ${exercise}"]`,
+        );
+        more.click();
+        await done();
+        menuChoices(more)[0].click();
+        await done();
+        return dialog()!;
+      }
+
+      it('lists them in the player’s words', async () => {
+        const { host } = await render({ get: () => of(timedDetail()) });
+        expect(setsSeen(host)).toEqual(['1 · 45 s · 10 kg · RPE 8', '1 · 25 min']);
+      });
+
+      it('corrects a hold: its seconds, weight and how hard, the five values sent, no seconds said and not sent', async () => {
+        const { host, ownApi, settle: done } = await render({ get: () => of(timedDetail()) });
+        const sheet = await correct(host, 'Plank', done);
+
+        expect(textOf(query(sheet, '[data-was]'))).toBe('Was 45 s · 10 kg.');
+        expect(field(sheet, 'Seconds').value).toBe('45');
+        expect(field(sheet, 'Weight').value).toBe('10');
+        expect(field(sheet, 'How hard (optional)').value).toBe('8');
+        expect(sheet.querySelector('input[name="reps"]')).toBeNull();
+
+        fill(sheet, 'Seconds', '');
+        await done();
+        press(sheet, 'Save');
+        await done();
+        expect(textOf(sheet)).toContain('Type the seconds first.');
+        fill(sheet, 'Seconds', '3601');
+        await done();
+        press(sheet, 'Save');
+        await done();
+        expect(textOf(sheet)).toContain('Type whole seconds from 1 to 3,600.');
+        fill(sheet, 'How hard (optional)', '11');
+        await done();
+        press(sheet, 'Save');
+        await done();
+        expect(textOf(sheet)).toContain('How hard is a number from 5 to 10 in half steps');
+        expect(ownApi.correctSet).not.toHaveBeenCalled();
+
+        fill(sheet, 'Seconds', '60');
+        fill(sheet, 'Weight', '12.5');
+        fill(sheet, 'How hard (optional)', '8.5');
+        await done();
+        press(sheet, 'Save');
+        await done();
+        expect(ownApi.correctSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-1', {
+          repetitions: null,
+          load: 12.5,
+          loadUnit: 'Kilogram',
+          rpe: 8.5,
+          rir: null,
+          version: 7,
+          durationSeconds: 60,
+        });
+      });
+
+      it('corrects a walk: its minutes alone, within 1 to 600', async () => {
+        const { host, ownApi, settle: done } = await render({ get: () => of(timedDetail()) });
+        const sheet = await correct(host, 'Incline walk', done);
+
+        expect(textOf(query(sheet, '[data-was]'))).toBe('Was 25 min.');
+        expect(field(sheet, 'Minutes').value).toBe('25');
+        expect(sheet.querySelector('input[name="load"]')).toBeNull();
+        expect(sheet.querySelector('input[name="rpe"]')).toBeNull();
+
+        press(sheet, 'Save');
+        await done();
+        expect(textOf(query(sheet, 'app-form-summary'))).toBe(
+          'Those are the numbers already logged. Change one, or cancel.',
+        );
+        fill(sheet, 'Minutes', '601');
+        await done();
+        press(sheet, 'Save');
+        await done();
+        expect(textOf(sheet)).toContain('Type whole minutes from 1 to 600.');
+        fill(sheet, 'Minutes', '');
+        await done();
+        press(sheet, 'Save');
+        await done();
+        expect(textOf(sheet)).toContain('Type the minutes first.');
+        expect(ownApi.correctSet).not.toHaveBeenCalled();
+
+        fill(sheet, 'Minutes', '30');
+        await done();
+        press(sheet, 'Save');
+        await done();
+        expect(ownApi.correctSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-2', {
+          repetitions: null,
+          load: null,
+          loadUnit: null,
+          rpe: null,
+          rir: null,
+          version: 7,
+          durationSeconds: 1800,
+        });
+      });
+    });
   });
 
   describe('saving it as a routine (the trainee fix plan’s T10b, D9)', () => {

@@ -33,7 +33,20 @@ export type OwnPlayedWorkout = ClientWorkoutView & {
    * order; an exercise added later has none. Read live from the session each time, never stored (ADR 0007).
    */
   readonly guides: Readonly<Record<string, SessionGuideExerciseView>>;
+  /**
+   * What each exercise's equipment says to the player (CX36a2, read live from the library), by the exercise's
+   * performance id: whether its weight goes on as plates, and whether its weight is the body's own.
+   */
+  readonly equipment: Readonly<Record<string, OwnExerciseEquipment>>;
 };
+
+/** An exercise's equipment as the player reads it (the server's `takesPlates` and `bodyweight`, CX36a2). */
+export interface OwnExerciseEquipment {
+  /** Barbell, a specialty bar or Other (an exercise of one's own is Other): Plates belongs (L367). */
+  readonly takesPlates: boolean;
+  /** Bodyweight or none: the weight box asks for an added weight (L365). */
+  readonly bodyweight: boolean;
+}
 
 /** The server's limits (TRN-024, TRN-033), so the buttons say so before the server refuses. */
 export const OWN_EXERCISE_LIMIT = 40;
@@ -81,6 +94,13 @@ export function poolMuscleLabel(value: MuscleGroup): string {
 export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
   const source = view.source ?? null;
   const guides: Record<string, SessionGuideExerciseView> = {};
+  const equipment: Record<string, OwnExerciseEquipment> = {};
+  for (const exercise of view.exercises) {
+    equipment[exercise.performanceId] = {
+      takesPlates: exercise.takesPlates === true,
+      bodyweight: exercise.bodyweight === true,
+    };
+  }
   if (source) {
     for (const exercise of view.exercises) {
       if (exercise.guide) {
@@ -96,6 +116,7 @@ export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
     sourceRoutineId: view.sourceRoutineId ?? null,
     source,
     guides,
+    equipment,
     sessionId: view.workoutExecutionId,
     mesocycleId: '',
     workoutExecutionId: view.workoutExecutionId,
@@ -127,6 +148,8 @@ export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
           weightNote: null,
           // How to do it, as the pool reads it now (TRN-012, trainee fix plan T7).
           instructions: exercise.instructions ?? null,
+          // How its sets are logged, as it was added (TRN-055, CX36b1): reps, seconds or minutes.
+          loggedAs: exercise.loggedAs ?? ('Reps' as const),
           sets: [...exercise.sets]
             .sort((a, b) => Number(a.position) - Number(b.position))
             .map((set, index) => ({
@@ -153,6 +176,7 @@ export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
               actualRir: set.actualRir,
               isCompleted: set.isCompleted,
               clientNote: set.clientNote,
+              actualDurationSeconds: set.actualDurationSeconds ?? null,
             })),
         };
       }),
@@ -163,6 +187,18 @@ export function isOwnWorkout(
   workout: ClientWorkoutView | null | undefined,
 ): workout is OwnPlayedWorkout {
   return (workout as Partial<OwnPlayedWorkout> | null | undefined)?.own === true;
+}
+
+/**
+ * An exercise's equipment in a workout of one's own (CX36b1); null on a program's workout, whose player keeps Plates
+ * and its box's words as built (L365, L367), and on an exercise the read did not carry.
+ */
+export function ownExerciseEquipment(
+  workout: ClientWorkoutView | null | undefined,
+  exercise: ClientExerciseView,
+): OwnExerciseEquipment | null {
+  if (!isOwnWorkout(workout) || !exercise.performanceId) return null;
+  return workout.equipment?.[exercise.performanceId] ?? null;
 }
 
 /** A coach's workout's session (CX11b2): set on a workout of one's own started from a house session alone. */

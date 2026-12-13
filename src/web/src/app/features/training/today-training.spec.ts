@@ -788,3 +788,75 @@ describe('TodayTraining, the finish that completes a program (the trainee fix pl
     expect(textOf(query(summary, 'app-share-teaser .kicker'))).toBe('Program complete');
   });
 });
+
+describe('TodayTraining, one way of writing a set in a coach’s client’s player (the trainee fix plan’s CX36b1, L366)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  it('writes reps alone “8 reps” and a weight alone “60 kg”, logged and last time; a weighted set, the boxes and Plates as before', async () => {
+    const lifted = bench({
+      previousPerformance: {
+        date: '2026-12-04',
+        bestLoad: null,
+        unit: null,
+        repetitions: 8,
+        rpe: null,
+        sets: [
+          { position: 1, repetitions: 8, load: null, loadUnit: null, rpe: null },
+          { position: 2, repetitions: null, load: 60, loadUnit: 'Kilogram', rpe: null },
+        ],
+      },
+      sets: [
+        benchSet({ actualRepetitions: 8, isCompleted: true }),
+        benchSet({
+          prescriptionId: 'prescription-bench-2',
+          performanceId: 'performance-bench-2',
+          position: 2,
+          actualLoad: 60,
+          actualLoadUnit: 'Kilogram',
+          isCompleted: true,
+        }),
+        benchSet({
+          prescriptionId: 'prescription-bench-3',
+          performanceId: 'performance-bench-3',
+          position: 3,
+          actualRepetitions: 5,
+          actualLoad: 60,
+          actualLoadUnit: 'Kilogram',
+          isCompleted: true,
+        }),
+        benchSet({
+          prescriptionId: 'prescription-bench-4',
+          performanceId: 'performance-bench-4',
+          position: 4,
+        }),
+      ],
+    });
+    const { host } = await renderDayB({
+      workout: dayB({ exercises: [lifted] }),
+      membership: COACHS_SPACE,
+    });
+
+    expect(Array.from(host.querySelectorAll('.logged-set'), (line) => textOf(line))).toEqual([
+      '8 reps',
+      '60 kg',
+      '60 kg × 5',
+    ]);
+    expect(textOf(query(host, '.previous-performance strong'))).toBe('8 reps');
+    const cards = host.querySelectorAll<HTMLElement>('.set-card');
+    expect(textOf(query(cards[0], '.set-previous'))).toBe('Last time 8 reps');
+    expect(textOf(query(cards[1], '.set-previous'))).toBe('Last time 60 kg');
+    // The set still to log keeps a coach's boxes and the head, Plates and the target weight's tap.
+    expect(field(cards[3], 'Actual load')).toBeTruthy();
+    expect(field(cards[3], 'Actual repetitions')).toBeTruthy();
+    expect(
+      Array.from(query(host, '.set-head').querySelectorAll('span'), (span) => textOf(span)),
+    ).toEqual(['Set', 'Last time', 'Load', 'Reps', '']);
+    expect(button(host, 'Plates').disabled).toBe(false);
+    expect(button(cards[3], '97.5 kg').disabled).toBe(false);
+    expect(host.textContent).not.toContain('Seconds');
+    expect(host.textContent).not.toContain('Added weight');
+  });
+});

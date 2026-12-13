@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { EmptyError, type Observable, type Subscription } from 'rxjs';
-import type { ClientSetView, ClientWorkoutView } from '../../core/api/generated';
+import type { ClientSetView, ClientWorkoutView, SetLogging } from '../../core/api/generated';
 import { nullableNumeric } from './training-builder.models';
 import { toRecordSetRequest, type WorkoutSetDraftSnapshot } from './workout-set-drafts';
 
@@ -141,18 +141,20 @@ export const playerTimeoutWords = {
 /**
  * Whether TB Gym holds a set logged as this ✓ would send it, so a ✓ whose wait ran out had landed and nothing
  * is sent again for it (CX05a). Compared as the server stores it: numbers by value, effort as RPE or as reps left
- * (STR-003), a unit only with a load, a note trimmed.
+ * (STR-003), a unit only with a load, a time by the exercise's way (CX36b1), a note trimmed.
  */
 export function loggedAsTicked(
   snapshot: WorkoutSetDraftSnapshot,
   set: ClientSetView,
   prescribedLoadUnit: ClientSetView['prescribedLoadUnit'],
+  loggedAs: SetLogging = 'Reps',
 ): boolean {
-  const sent = toRecordSetRequest(snapshot, prescribedLoadUnit, 0);
+  const sent = toRecordSetRequest(snapshot, prescribedLoadUnit, 0, loggedAs);
   if (!set.isCompleted || !sent.isCompleted) return false;
   const load = nullableNumeric(set.actualLoad);
   return (
     sent.repetitions === nullableNumeric(set.actualRepetitions) &&
+    (sent.durationSeconds ?? null) === nullableNumeric(set.actualDurationSeconds ?? null) &&
     sent.load === load &&
     (load === null || sent.loadUnit === set.actualLoadUnit) &&
     (sent.rpe !== null

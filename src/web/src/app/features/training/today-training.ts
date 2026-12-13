@@ -44,7 +44,9 @@ import type {
   ClientWorkoutView,
   MediaAccessView,
   OwnWorkoutView,
+  PreviousExercisePerformanceView,
   PreviousSetPerformanceView,
+  SetLogging,
   TrainingLoadUnit,
   WorkoutExecutionView,
   WorkoutFinishSummaryView,
@@ -86,6 +88,7 @@ import {
   OWN_SET_LIMIT,
   OWN_WORKOUT_NAME,
   discardRefusalWords,
+  ownExerciseEquipment,
   ownRefusal,
   ownWorkoutAsPlayed,
   setGuide,
@@ -122,6 +125,7 @@ import { ProgramEndPart } from './program-end';
 import { mapProgramEnd, type ProgramEnd } from './program-end.models';
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
+import { setFigures } from './past-workout.models';
 import { RestClock } from './rest-clock';
 import { startedOnEarlierDay } from './workout-clock';
 import { REST_CHOICES, RestLengths } from './rest-lengths';
@@ -142,18 +146,22 @@ import {
 import {
   applyWorkoutSetSave,
   applyWorkoutSetSaveToDay,
+  CARDIO_MINUTES_MAX,
   copiedSetNumber,
   effortOutOfRange,
   farAboveLastTime,
   hasLoadUnitForActualLoad,
+  HOLD_SECONDS_MAX,
   keepsLoggedUnit,
   nothingTyped,
   previousSetFor,
   reconcileWorkoutSetDrafts,
   repsMissing,
+  setLoggingOf,
   snapshotWorkoutSetDraft,
   startingWorkoutUnit,
   startsWithoutReps,
+  timeOutOfRange,
   toRecordSetRequest,
   updateWorkoutSetDraft,
   wantsLoadUnit,
@@ -208,6 +216,14 @@ interface SetWords {
   readonly rirCaption: string;
   readonly rirName: string;
   readonly rirRefusal: string;
+}
+
+/** A hold's or cardio's box (CX36b1): its caption, which is its name too, its steppers' names and its most. */
+interface TimeBoxWords {
+  readonly caption: string;
+  readonly fewer: string;
+  readonly more: string;
+  readonly max: number;
 }
 
 /** The server kept the lift because a set is already logged under it (CLIENT-2). */
@@ -698,6 +714,9 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly startsWithoutReps = startsWithoutReps;
   /** What ✓ says on a last time + step set whose reps box is empty (TRN-029 v2). */
   private readonly repsFirst = $localize`Type your reps first.`;
+  /** What ✓ says on a hold or cardio with no time typed (L368). */
+  private readonly secondsFirst = $localize`Type the seconds first.`;
+  private readonly minutesFirst = $localize`Type the minutes first.`;
   protected readonly leaveMessage = signal('');
   protected readonly leaveConfirm = $localize`Leave without saving`;
   protected readonly leaveCancel = $localize`Stay`;
@@ -709,9 +728,24 @@ export class TodayTraining implements HoldsUnsavedWork {
     return keepsLoggedUnit(set) ? set.actualLoadUnit : this.workoutUnit();
   }
 
-  /** The unit sits far above the sets, so each load says which one it is in: its own when logged. */
-  protected loadCaption(set: ClientSetView): string {
+  /**
+   * The unit sits far above the sets, so each load says which one it is in: its own when logged. On an exercise of a
+   * workout of one's own done with the body's own weight, logged in reps or seconds, the box asks for an added weight
+   * (L365): "Added weight (kg)", "Bodyweight" showing while it is empty. A program's box keeps its words.
+   */
+  protected loadCaption(
+    set: ClientSetView,
+    workout?: ClientWorkoutView,
+    exercise?: ClientExerciseView,
+  ): string {
     const unit = this.loadUnitOf(set);
+    if (workout && exercise && this.addsWeight(workout, exercise)) {
+      return unit === 'Kilogram'
+        ? $localize`Added weight (kg)`
+        : unit === 'Pound'
+          ? $localize`Added weight (lb)`
+          : $localize`Added weight`;
+    }
     if (this.plainWords()) {
       return unit === 'Kilogram'
         ? $localize`Weight (kg)`
@@ -724,6 +758,102 @@ export class TodayTraining implements HoldsUnsavedWork {
       : unit === 'Pound'
         ? $localize`Load (lb)`
         : $localize`Load`;
+  }
+
+  /** How an exercise's sets are logged (TRN-055): reps, seconds or minutes; a program's are always reps. */
+  protected wayOf(exercise: ClientExerciseView): SetLogging {
+    return setLoggingOf(exercise);
+  }
+
+  /** An exercise of one's own done with the body's weight, whose box takes a weight on top (L365). */
+  protected addsWeight(workout: ClientWorkoutView, exercise: ClientExerciseView): boolean {
+    return (
+      ownExerciseEquipment(workout, exercise)?.bodyweight === true &&
+      setLoggingOf(exercise) !== 'Minutes'
+    );
+  }
+
+  /** The weight box's name for a screen reader: "Added weight" there (L365), else the box's usual name. */
+  protected loadName(workout: ClientWorkoutView, exercise: ClientExerciseView): string {
+    return this.addsWeight(workout, exercise) ? $localize`Added weight` : this.setWords().loadName;
+  }
+
+  /** What the weight box shows while empty: "Bodyweight" where it takes an added weight, else nothing. */
+  protected loadPlaceholder(
+    workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
+  ): string | null {
+    return this.addsWeight(workout, exercise) ? $localize`Bodyweight` : null;
+  }
+
+  /**
+   * A hold's box and cardio's (CX36b1, L363, L364): "Seconds" in the reps box's place, stepping by 5 up to 3,600;
+   * "Minutes" alone, stepping by 1 up to 600. Their names follow the words beside them, as the house's boxes do.
+   */
+  protected timeWords(way: SetLogging): TimeBoxWords {
+    return way === 'Minutes' ? this.minutesBox : this.secondsBox;
+  }
+  private readonly secondsBox: TimeBoxWords = {
+    caption: $localize`Seconds`,
+    fewer: $localize`Fewer seconds`,
+    more: $localize`More seconds`,
+    max: HOLD_SECONDS_MAX,
+  };
+  private readonly minutesBox: TimeBoxWords = {
+    caption: $localize`Minutes`,
+    fewer: $localize`Fewer minutes`,
+    more: $localize`More minutes`,
+    max: CARDIO_MINUTES_MAX,
+  };
+
+  /** The time box's number: seconds as they are, or minutes from the seconds the draft keeps. */
+  protected timeShown(draft: WorkoutSetDraft | null, way: SetLogging): number | null {
+    const seconds = draft?.actualDurationSeconds;
+    if (seconds === null || seconds === undefined || seconds === '') return null;
+    return way === 'Minutes' ? Number(seconds) / 60 : Number(seconds);
+  }
+
+  /** A number typed in the time box, kept in seconds; an empty box keeps none. */
+  protected typeTime(set: ClientSetView, way: SetLogging, value: number | string | null): void {
+    const typed = value === null || value === '' ? null : Number(value);
+    this.updateSetDraft(set, {
+      actualDurationSeconds:
+        typed === null || !Number.isFinite(typed) ? null : way === 'Minutes' ? typed * 60 : typed,
+    });
+  }
+
+  /**
+   * Plates (W11) belongs on a set of reps alone (L367): a program's player keeps it as built; in a workout of one's
+   * own only where the equipment takes plates, so not on a dumbbell, a pull-up, a plank or a walk.
+   */
+  protected platesShown(workout: ClientWorkoutView, exercise: ClientExerciseView): boolean {
+    if (setLoggingOf(exercise) !== 'Reps') return false;
+    return isOwnWorkout(workout)
+      ? ownExerciseEquipment(workout, exercise)?.takesPlates === true
+      : true;
+  }
+
+  /**
+   * A set as the player writes it (L366, CX36b1), in the past workout's page's words: "60 kg × 5", "8 reps", "60 kg",
+   * "45 s · 10 kg", "25 min", "Done" for a set ticked with nothing typed; a dash for one never logged.
+   */
+  protected loggedFigures(set: ClientSetView): string {
+    const reps = nullableNumeric(set.actualRepetitions);
+    const load = nullableNumeric(set.actualLoad);
+    const time = nullableNumeric(set.actualDurationSeconds ?? null);
+    if (!set.isCompleted && reps === null && load === null && time === null) return '—';
+    return setFigures(reps, load, set.actualLoadUnit, this.locale, time);
+  }
+
+  /** The exercise's "Last time · {date}" line, its best set in the same words. */
+  protected previousFigures(previous: PreviousExercisePerformanceView): string {
+    return setFigures(
+      nullableNumeric(previous.repetitions),
+      nullableNumeric(previous.bestLoad),
+      previous.unit,
+      this.locale,
+      nullableNumeric(previous.durationSeconds ?? null),
+    );
   }
   /**
    * Why loads are empty after choosing the other unit than the coach's: nothing is converted, so the
@@ -1428,7 +1558,11 @@ export class TodayTraining implements HoldsUnsavedWork {
     }
   }
 
-  protected async saveSet(workout: ClientWorkoutView, set: ClientSetView): Promise<boolean> {
+  protected async saveSet(
+    workout: ClientWorkoutView,
+    set: ClientSetView,
+    way: SetLogging = 'Reps',
+  ): Promise<boolean> {
     return this.scope.run(
       `set:${set.performanceId}`,
       async (owner) => {
@@ -1447,12 +1581,23 @@ export class TodayTraining implements HoldsUnsavedWork {
         if (!snapshot || this.savingSetIds().has(setId)) {
           return false;
         }
-        if (!hasLoadUnitForActualLoad(snapshot, set.prescribedLoadUnit)) {
+        if (way !== 'Minutes' && !hasLoadUnitForActualLoad(snapshot, set.prescribedLoadUnit)) {
           this.reportSetError(setId, $localize`Select kg or lb before saving a load.`, true);
           return false;
         }
-        // The server's own refusal would cost a round trip and read like a system (CLIENT-5).
-        const effort = effortOutOfRange(snapshot);
+        // A time the server would refuse is said before the round trip, as an effort is (TRN-055, CLIENT-5).
+        if (timeOutOfRange(snapshot, way)) {
+          this.reportSetError(
+            setId,
+            way === 'Minutes'
+              ? $localize`Type whole minutes from 1 to ${formatNumber(CARDIO_MINUTES_MAX, this.locale)}:most:.`
+              : $localize`Type whole seconds from 1 to ${formatNumber(HOLD_SECONDS_MAX, this.locale)}:most:.`,
+            true,
+          );
+          return false;
+        }
+        // The server's own refusal would cost a round trip and read like a system (CLIENT-5). Cardio sends no effort.
+        const effort = way === 'Minutes' ? null : effortOutOfRange(snapshot);
         if (effort) {
           this.optionsToggled(set, true);
           const words = this.setWords();
@@ -1511,6 +1656,7 @@ export class TodayTraining implements HoldsUnsavedWork {
                       snapshot,
                       set.prescribedLoadUnit,
                       numeric(currentWorkout.executionVersion),
+                      way,
                     ),
                   ),
                 ),
@@ -1635,11 +1781,13 @@ export class TodayTraining implements HoldsUnsavedWork {
     if (this.timedOutSetIds.size === 0) return landed;
     for (const workout of day.workouts) {
       if (!workout.workoutExecutionId) continue;
-      for (const held of workout.exercises.flatMap((exercise) => exercise.sets)) {
+      for (const [held, way] of workout.exercises.flatMap((exercise) =>
+        exercise.sets.map((set) => [set, setLoggingOf(exercise)] as const),
+      )) {
         const setId = held.performanceId;
         if (!setId || !this.timedOutSetIds.has(setId)) continue;
         const snapshot = snapshotWorkoutSetDraft(this.setDrafts(), setId);
-        if (!snapshot || !loggedAsTicked(snapshot, held, held.prescribedLoadUnit)) continue;
+        if (!snapshot || !loggedAsTicked(snapshot, held, held.prescribedLoadUnit, way)) continue;
         this.setDrafts.update((drafts) =>
           applyWorkoutSetSave(
             drafts,
@@ -1650,6 +1798,7 @@ export class TodayTraining implements HoldsUnsavedWork {
               actualRepetitions: held.actualRepetitions,
               actualLoad: held.actualLoad,
               actualLoadUnit: held.actualLoadUnit,
+              actualDurationSeconds: held.actualDurationSeconds ?? null,
               actualRpe: held.actualRpe,
               actualRir: held.actualRir,
               isCompleted: true,
@@ -1752,16 +1901,19 @@ export class TodayTraining implements HoldsUnsavedWork {
       // reps or a weight (TRN-033, T5a). Asked before the set is marked logged, so it stays untouched:
       // nothing is sent, no rest starts, Finish and leaving wait for nothing.
       let draft = this.setDraft(set);
-      if (set.performanceId && this.repsWanted(workout, set, draft)) {
-        this.reportSetError(set.performanceId, this.repsFirst, true);
+      const nudge = this.nudgeOf(workout, exercise, set, draft);
+      if (set.performanceId && nudge) {
+        this.reportSetError(set.performanceId, nudge, true);
         return;
       }
+      const way = setLoggingOf(exercise);
       // Read inside the tap: once a question below has been answered the event is gone.
       const trigger = event.currentTarget as HTMLElement | null;
       const restoreFocus = trigger !== null && document.activeElement === trigger;
       // A load nothing names a unit for is asked "kg or lb?", never refused (TRN-016, CX01). The pick is a
       // tap on the unit at the top, and the same tap then goes on; closing the question logs nothing.
-      if (set.performanceId && wantsLoadUnit(draft, set.prescribedLoadUnit)) {
+      // Cardio holds no weight, so it is never asked (L368).
+      if (set.performanceId && way !== 'Minutes' && wantsLoadUnit(draft, set.prescribedLoadUnit)) {
         const shown = this.loadUnitOf(set);
         if (shown) {
           // Typed before a read named the workout's unit: the box already shows it, so it is not asked.
@@ -1779,7 +1931,8 @@ export class TodayTraining implements HoldsUnsavedWork {
       }
       // A load far above last time on a set of one's own is asked about first (TRN-033, T5a); Fix it,
       // or closing the question, leaves the set untouched with its weight ready to change.
-      const far = isOwnWorkout(workout) ? farAboveLastTime(exercise, draft) : null;
+      const far =
+        isOwnWorkout(workout) && way !== 'Minutes' ? farAboveLastTime(exercise, draft) : null;
       if (far && set.performanceId) {
         const confirmed = await owner.wait(
           this.ask(
@@ -1805,7 +1958,7 @@ export class TodayTraining implements HoldsUnsavedWork {
       // Still inside the tap: a phone plays the rest's closing tone only once a tap allowed sound.
       if (rest > 0) this.rests.prepareSound();
       this.updateSetDraft(set, { isCompleted: true });
-      const saved = await owner.wait(this.saveSet(workout, set));
+      const saved = await owner.wait(this.saveSet(workout, set, way));
       if (saved && set.performanceId) {
         if (rest > 0) {
           this.rests.start(rest, {
@@ -2157,11 +2310,19 @@ export class TodayTraining implements HoldsUnsavedWork {
     return previousSetFor(exercise, set);
   }
 
-  /** "57.5 kg × 7", in the unit it was lifted in, or a dash when this set has no last time. */
+  /**
+   * "57.5 kg × 7", in the unit it was lifted in, "20 reps", "45 s · 10 kg" (L366), or a dash when this set has no last
+   * time.
+   */
   protected previousLabel(prior: PreviousSetPerformanceView | null): string {
     if (!prior) return '—';
-    const unit = prior.load == null ? '' : unitWord(prior.loadUnit);
-    return `${prior.load ?? '—'}${unit ? ` ${unit}` : ''} × ${prior.repetitions ?? '—'}`;
+    return setFigures(
+      nullableNumeric(prior.repetitions),
+      nullableNumeric(prior.load),
+      prior.loadUnit,
+      this.locale,
+      nullableNumeric(prior.durationSeconds ?? null),
+    );
   }
 
   private readonly onVisibilityChange = (): void => {
@@ -2170,9 +2331,32 @@ export class TodayTraining implements HoldsUnsavedWork {
     }
   };
 
-  protected stepSet(set: ClientSetView, field: 'load' | 'reps', direction: number): void {
+  /**
+   * A stepper's tap: a weight by 2.5 kg or 5 lb, reps by one, a hold by 5 seconds and cardio by a minute (L364). A time
+   * stays within its box's limits, and an empty time box's − leaves it empty.
+   */
+  protected stepSet(
+    set: ClientSetView,
+    field: 'load' | 'reps' | 'seconds' | 'minutes',
+    direction: number,
+  ): void {
     const draft = this.setDraft(set);
     if (!draft) return;
+    if (field === 'seconds' || field === 'minutes') {
+      const typed = draft.actualDurationSeconds;
+      const empty = typed === null || typed === '' || !Number.isFinite(Number(typed));
+      if (empty && direction < 0) return;
+      const step = field === 'seconds' ? 5 : 60;
+      const most = field === 'seconds' ? HOLD_SECONDS_MAX : CARDIO_MINUTES_MAX * 60;
+      const from = empty ? 0 : Number(typed);
+      this.updateSetDraft(set, {
+        actualDurationSeconds: Math.min(
+          most,
+          Math.max(step === 5 ? 1 : 60, from + step * direction),
+        ),
+      });
+      return;
+    }
     if (field === 'load') {
       const unit = this.loadUnitOf(set);
       const step = unit === 'Pound' ? 5 : 2.5;
@@ -2838,29 +3022,41 @@ export class TodayTraining implements HoldsUnsavedWork {
     return draft ? effortOutOfRange(draft) : null;
   }
 
-  /** The reps box ✓ asked for (TRN-029 v2, TRN-033), marked until a number is in it, or a weight. */
-  protected repsAsked(
+  /**
+   * The box ✓ asked for (TRN-029 v2, TRN-033), marked until a number is in it: the reps box, or a weight for a set of
+   * one's own; a hold's seconds or cardio's minutes (CX36b1).
+   */
+  protected valueAsked(
     workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
     set: ClientSetView,
     draft: WorkoutSetDraft | null,
   ): boolean {
+    const nudge = this.nudgeOf(workout, exercise, set, draft);
     return (
-      set.performanceId !== null &&
-      this.setErrors()[set.performanceId] === this.repsFirst &&
-      this.repsWanted(workout, set, draft)
+      set.performanceId !== null && nudge !== null && this.setErrors()[set.performanceId] === nudge
     );
   }
 
   /**
-   * Whether ✓ asks for the reps before anything is sent: a last time + step set with its reps box empty
-   * (TRN-029 v2), or a set of one's own with neither reps nor a weight (TRN-033, trainee fix plan T5a).
+   * What ✓ asks for before anything is sent, or null: the reps on a last time + step set with its reps box empty
+   * (TRN-029 v2), the reps on a set of one's own with neither reps nor a weight (TRN-033, trainee fix plan T5a), and on
+   * a hold or cardio of one's own with no time, the seconds or the minutes (L368).
    */
-  private repsWanted(
+  private nudgeOf(
     workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
     set: ClientSetView,
     draft: WorkoutSetDraft | null,
-  ): boolean {
-    return repsMissing(set, draft) || (isOwnWorkout(workout) && nothingTyped(draft));
+  ): string | null {
+    if (repsMissing(set, draft)) return this.repsFirst;
+    const way = setLoggingOf(exercise);
+    if (!isOwnWorkout(workout) || !nothingTyped(draft, way)) return null;
+    return way === 'Seconds'
+      ? this.secondsFirst
+      : way === 'Minutes'
+        ? this.minutesFirst
+        : this.repsFirst;
   }
 
   /** "Same as set 1" while a set of one's own holds the numbers of the set logged above (T5a). */

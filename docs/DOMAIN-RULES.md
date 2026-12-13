@@ -1739,7 +1739,10 @@ the day it was done, the one started last on a tie: a later workout where the li
 hides the one before. Its best set is the heaviest loaded one, else the one with the most reps. Since CX36a2 (TRN-055)
 last time keys by the lift and the way it was logged: a set holding a time counts too, only earlier workouts that logged
 the exercise the same way count (a plank logged in reps is no last time of a plank held in seconds), and a timed
-exercise's best set is its longest, then the heavier, then the first.
+exercise's best set is its longest, then the heavier, then the first. On screen (CX36b1) a timed set of one's own starts
+the same way, its time (and a hold's weight) from last time's same set, else the set logged above, never with reps, and
+cardio never with a weight; a hold's box steps by 5 seconds (1 to 3,600), cardio's by a minute (1 to 600), and "Same as
+set 1" holds while the time and the weight are the set above's.
 
 **TRN-030** Share cards of records and programs (R6.1a, M9; the owner's decision of 2026-10-11). A client
 may turn a personal record from a workout's finish summary (TRN-019) or a finished program into a picture
@@ -1819,7 +1822,12 @@ nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed
 CX36a2 the check is by the way the exercise was added with (TRN-055): reps as above, a hold its seconds ("Type the
 seconds before logging this set."), cardio its minutes ("Type the minutes before logging this set."). A walk counts:
 a workout holding only a hold or a walk counts as any finished workout does (the week's standing, Today's plate,
-Progress, history), with its sets done, no volume and no record (STR-025). Every write asks Training
+Progress, history), with its sets done, no volume and no record (STR-025). On screen (CX36b1) the player's boxes follow
+the way: reps keep the weight and Reps boxes; a hold the weight box and Seconds, How hard but no reps left; cardio
+Minutes alone, with the note; a bodyweight or no-equipment exercise's weight box asks for an "Added weight", and
+"Plates" shows only on a set of reps whose equipment takes plates (Barbell, a specialty bar or Other; a program's
+player keeps it as built). Every player writes a set one way ("8 reps", "60 kg", "60 kg × 5", "45 s · 10 kg",
+"25 min"), a coach's client's included. Every write asks Training
 again and the workout's version. It is finished through the finish route, even with nothing logged, which takes an
 optional `name` (TRN-036; a program's workout answers 409 `own_workout_only` to one), and is then
 as frozen as a program's workout (TRN-012), but for being removed or having a logged set corrected (T9b, below).

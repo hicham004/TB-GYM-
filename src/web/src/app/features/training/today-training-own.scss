@@ -103,3 +103,23 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+// Holds and cardio in a workout of one's own (the trainee fix plan's CX36b1, TRN-055): cardio's one box, "Minutes",
+// takes the two boxes' room, under a head whose Minutes spans both columns; a hold keeps the two boxes.
+.set-head-time {
+  grid-column: 3 / 5;
+}
+.set-inputs-one > .set-step {
+  grid-column: 1 / -1;
+}
+// "Bodyweight" in an empty added-weight box (L365): smaller and quieter than a typed number, and sized to the box's
+// width, which its grid column sets (never its content), so the word stays whole at 200% text on a narrow phone too.
+.set-step label {
+  container-type: inline-size;
+}
+.set-step input::placeholder {
+  color: #52645a;
+  font-size: min(0.8rem, 18cqi);
+  font-weight: 500;
+  opacity: 1;
+}

@@ -10345,6 +10345,24 @@ Playwright: `workout-progress.e2e.ts` logs a hold and a walk on a mocked workout
 
 Live pass on a fresh demo in a throwaway database of the row's own (never `tbgym`, `tbgym_demo` or the owner's API and web), at 390 px, at 360 px with 200% text, in dark mode and by keyboard. A trainee on Pro (Sami, not Wael, who holds Free's seven exercises of their own) adds an exercise of one's own logged in minutes through `POST /api/exercise-library/me/own` (CX36a1; its sheet comes with CX36b2), starts a workout with Plank, Pull-up, Dumbbell Curl and Back Squat and that walk, logs a hold of 45 s, a weighted hold, 8 pull-ups and a 25-minute walk, opens Plates where it shows, finishes, reads the past workout's page and corrects the hold. A coach's client of the Atlas demo, at 390 px, logs a weighted set and a set of reps with no weight: "60 kg × 5" as before, and "8 reps" where "— × 8" stood. Stills go to `artifacts/trainee-plan/CX36b1/`. Last time across days needs a later day, which the server's clock does not give a live pass; the mocked specs show it.
 
+**As built, CX36b1** (13 December 2026), for CX36b2. Web only. The set helpers (`workout-set-drafts.ts`) gain
+`setLoggingOf` (an exercise's way, reps when the read names none, so every program's read is reps), `timeOutOfRange` and
+the limits `HOLD_SECONDS_MAX` (3,600) and `CARDIO_MINUTES_MAX` (600); `past-workout.models.ts` exports `setFigures`
+with its time and `timeFigures`, which CX36b2's `mapPerformance` can call. `toRecordSetRequest` adds `durationSeconds`
+only for a hold or cardio, so a program's request is the same bytes as before; cardio sends no weight, unit or effort,
+and is never asked "kg or lb?" nor the far-above question. A minutes box holding a fraction (1.5) is said before the
+save, "Type whole minutes from 1 to 600."; an empty time box's + gives 5 seconds or 1 minute and its − does nothing.
+`ownWorkoutAsPlayed` keeps `takesPlates` and `bodyweight` by performance id (`ownExerciseEquipment`, null for a
+program). The correction sheet's "How hard" for a hold is RPE alone, as the player's hold asks it; a reps set's sheet
+sends the same four values as before and no time. Because the player now writes through `setFigures`, a set ticked with
+nothing in it reads "Done" in the player as on the past workout's page, and a set never logged in a finished workout
+"—". The time rules went into `today-training-own.scss` (3,211 B to 4,059 B): "Bodyweight" is sized to its box
+(`min(0.8rem, 18cqi)`, the box's label made a size container; the word is 5.3 times its size wide in the app's type),
+so it stays whole at 200% text on 360 px, small there. Live (tbgym_cx36b1): Sami's 45 s, 45 s · 10 kg, 8 reps, 12 kg
+× 10, 60 kg × 5 and 25 min, Plates only on Back Squat, the hold corrected to 1 min; Maya's "85 kg × 10" and "8 reps",
+Plates still on her Leg Press. Reruns met the server's ten starts a day (Sami), so the 200% and keyboard passes ran as
+Ghadi. One fault seen at 200% text came before this row (section 3).
+
 ### CX36b2 · Holds and cardio, on screen: saying how an exercise is logged
 
 **Fixes** the rest of the coachless review's L30 on screen: the treadmill the review made was an exercise of one's own typed Other, with no way to say it is done for minutes (`artifacts/coachless-review/shots/rima-beginner/161-own-exercise-type-options.png`). After CX36a1 the server takes the way and CX36b1's player logs by it; this row lets a trainee and TB Gym's staff choose it. No coach prescribes a hold or a walk in this group, and a hold or a walk sets no record (STR-025). Coaching spaces' screens do not change: the staff's select shows only in TB Gym's own space, and the lift history's new words reach only a set holding a time, which only a trainee of the house logs. The house's staff read a trainee's hold and walk in the client page's "How they have done".
@@ -14368,6 +14386,15 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   height as its scroll padding (or the rows' scroll margin always carries it, as CX09 sets it only when instructions
   open), so a focused row stops under the search. Recommendation: that padding, in the sweep (CX48c). To see it:
   `artifacts/trainee-plan/CX35b2/stills/lara-360-200-keyboard-demo-focused.png`.
+- **CX36b1 · A logged set's line has no room at 200% text on a narrow phone (seen, outside the row).** At 360 × 780
+  with 200% text a logged set's row gives its number, "Edit set" and ✓ their width first, so the line in between
+  (`.logged-set`, the phone grid's `minmax(0, 1fr)` column, `today-training-sets.scss`) is 0 px wide and "8 reps",
+  "45 s" or "52.5 kg × 5" spill under "Edit set", in every player, a coach's client's included. CX35b2's build shows
+  the same for Maya's "52.5 kg × 5", so it came before this row, which writes the line but changes no layout. Built:
+  nothing. The other way: under a narrow width at large text the logged line takes a row of its own under the number,
+  or "Edit set" becomes a pencil heard "Edit set {n}". Recommendation: the row of its own, in the sweep (CX48c), with
+  `workout-progress.e2e.ts` at 200% text. To see it:
+  `artifacts/trainee-plan/CX36b1/stills/cx36b1-live-sami-big-2c-pull-up-logged-no-rest.png`.
 
 ## 4. Where each finding went
 

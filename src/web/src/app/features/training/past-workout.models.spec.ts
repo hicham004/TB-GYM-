@@ -50,6 +50,78 @@ describe('a past workout’s page, as it reads the server (trainee fix plan T9c)
     expect(setFigures(null, null, null, 'en-GB')).toBe('Done');
   });
 
+  it('words a hold’s and cardio’s time, with a hold’s weight after it (CX36b1, L366)', () => {
+    expect(setFigures(null, null, null, 'en-GB', 45)).toBe('45 s');
+    expect(setFigures(null, null, null, 'en-GB', 60)).toBe('1 min');
+    expect(setFigures(null, null, null, 'en-GB', 90)).toBe('1 min 30 s');
+    expect(setFigures(null, null, null, 'en-GB', 1500)).toBe('25 min');
+    expect(setFigures(null, null, null, 'en-GB', 3600)).toBe('1 h');
+    expect(setFigures(null, null, null, 'en-GB', 4200)).toBe('1 h 10 min');
+    expect(setFigures(null, 10, 'Kilogram', 'en-GB', 45)).toBe('45 s · 10 kg');
+    expect(setFigures(null, 22.5, 'Pound', 'en-GB', 90)).toBe('1 min 30 s · 22.5 lb');
+  });
+
+  it('reads a hold’s and a walk’s set on the page with its way, and a program’s sets in reps', () => {
+    const read = mapPastWorkout(
+      detail({
+        own: ownWorkoutView({
+          status: 'Completed',
+          exercises: [
+            ownExerciseView({
+              exerciseName: 'Plank',
+              loggedAs: 'Seconds',
+              sets: [
+                loggedOwnSetView({
+                  actualRepetitions: null,
+                  actualLoad: 10,
+                  actualRpe: 8,
+                  actualDurationSeconds: '45',
+                }),
+              ],
+            }),
+            ownExerciseView({
+              performanceId: 'own-exercise-2',
+              exerciseName: 'Treadmill walk',
+              position: 2,
+              loggedAs: 'Minutes',
+              sets: [
+                loggedOwnSetView({
+                  performanceId: 'own-set-2',
+                  actualRepetitions: null,
+                  actualLoad: null,
+                  actualLoadUnit: null,
+                  actualDurationSeconds: 1500,
+                }),
+              ],
+            }),
+          ],
+        }),
+      }),
+      'en-GB',
+    );
+    if (!read?.allowed) throw new Error('A workout was expected.');
+    const [plank, walk] = read.workout.exercises;
+    expect(plank.sets[0]).toMatchObject({
+      line: '45 s · 10 kg · RPE 8',
+      durationSeconds: 45,
+      load: 10,
+      reps: null,
+      loggedAs: 'Seconds',
+    });
+    expect(walk.sets[0]).toMatchObject({
+      line: '25 min',
+      durationSeconds: 1500,
+      loggedAs: 'Minutes',
+    });
+    // A read from before CX36a2 says nothing of the way: reps.
+    const older = mapPastWorkout(detail(), 'en-GB');
+    if (!older?.allowed) throw new Error('A workout was expected.');
+    expect(older.workout.exercises[0].sets[0]).toMatchObject({
+      loggedAs: 'Reps',
+      durationSeconds: null,
+    });
+  });
+
   it('keeps a reps-only set’s effort, says RIR where no RPE was logged, and marks a correction', () => {
     const read = mapPastWorkout(
       detail({

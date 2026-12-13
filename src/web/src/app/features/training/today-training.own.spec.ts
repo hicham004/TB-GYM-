@@ -16,6 +16,7 @@ import type {
   ClientWorkoutDetailResult,
   ClientWorkoutView,
   MediaAccessView,
+  OwnWorkoutExerciseView,
   OwnWorkoutSetView,
   OwnWorkoutView,
   PreviousExercisePerformanceView,
@@ -5534,5 +5535,330 @@ describe('TodayTraining, the starter’s last finish (the trainee fix plan’s C
     expect(textOf(query(summary, 'h2'))).toBe('Workout done.');
     expect(summary.querySelector('app-program-end')).toBeNull();
     expect(coach.fake.read).not.toHaveBeenCalled();
+  });
+});
+
+describe('TodayTraining, holds and cardio in a workout of one’s own (the trainee fix plan’s CX36b1, TRN-055)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  /** Plank, held in seconds: done with the body's weight, no plates. */
+  const plankHold = (overrides: Partial<OwnWorkoutExerciseView> = {}) =>
+    ownExerciseView({
+      performanceId: 'own-plank',
+      exerciseId: 'pool-plank',
+      exerciseName: 'Plank',
+      loggedAs: 'Seconds',
+      takesPlates: false,
+      bodyweight: true,
+      sets: [ownSetView({ performanceId: 'own-plank-1' })],
+      ...overrides,
+    });
+  /** An incline walk of the trainee's own, logged in minutes (an exercise of one's own is equipment Other). */
+  const walk = () =>
+    ownExerciseView({
+      performanceId: 'own-walk',
+      exerciseId: 'own-incline-walk',
+      exerciseName: 'Incline walk',
+      loggedAs: 'Minutes',
+      takesPlates: true,
+      bodyweight: false,
+      sets: [ownSetView({ performanceId: 'own-walk-1' })],
+    });
+  const timedDay = (exercise: OwnWorkoutExerciseView) =>
+    ownDay(gobletWorkout({ exercises: [exercise] }));
+  const savedTime = (setPerformanceId: string, seconds: number, load: number | null = null) =>
+    saved({
+      setPerformanceId,
+      actualRepetitions: null,
+      actualLoad: load,
+      actualLoadUnit: load === null ? null : 'Kilogram',
+      actualDurationSeconds: seconds,
+    });
+  /** A stepper, named for a screen reader alone ("More seconds"), pressed. */
+  const step = (card: HTMLElement, name: string) =>
+    query<HTMLButtonElement>(card, `button[aria-label="${name}"]`).click();
+  const headOf = (host: HTMLElement) =>
+    Array.from(query(host, '.set-head').querySelectorAll('span'))
+      .map((span) => textOf(span))
+      .filter(Boolean);
+
+  it('logs a hold in seconds: its head, the weight box and Seconds, steps of 5, How hard without reps left, then “45 s”', async () => {
+    const told = vi.spyOn(ClientDayStore.prototype, 'fromPlayer');
+    const { fixture, host, api } = await render({
+      today: timedDay(plankHold()),
+      api: { recordMyTrainingSet: vi.fn(() => of(savedTime('own-plank-1', 45))) },
+    });
+    const [card] = setCards(host);
+
+    expect(headOf(host)).toEqual(['Set', 'Last time', 'Weight', 'Seconds']);
+    expect(card.querySelector('input[name="set-reps"]')).toBeNull();
+    expect(field(card, 'Seconds').name).toBe('set-seconds');
+    // Plank is done with the body's weight: the box asks for a weight on top, and says so while empty (L365).
+    const added = field(card, 'Added weight');
+    expect(added.getAttribute('placeholder')).toBe('Bodyweight');
+    expect(added.value).toBe('');
+    const seconds = field(card, 'Seconds');
+    expect(seconds.value).toBe('');
+    expect(seconds.max).toBe('3600');
+
+    step(card, 'More seconds');
+    await settle(fixture);
+    step(card, 'More seconds');
+    await settle(fixture);
+    expect(field(card, 'Seconds').value).toBe('10');
+    step(card, 'Fewer seconds');
+    await settle(fixture);
+    expect(field(card, 'Seconds').value).toBe('5');
+
+    await toggleFold(fixture, card, 'More options');
+    expect(field(card, 'How hard (optional)')).toBeTruthy();
+    expect(card.textContent).not.toContain('Reps you had left');
+    expect(field(card, 'Note (optional)')).toBeTruthy();
+
+    fill(card, 'Seconds', '45');
+    await settle(fixture);
+    press(card, 'Log set');
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+      'own-1',
+      'own-plank-1',
+      expect.objectContaining({
+        repetitions: null,
+        load: null,
+        loadUnit: null,
+        durationSeconds: 45,
+        isCompleted: true,
+      }),
+    );
+    // No "kg or lb?" for a hold with no weight (L368).
+    expect(dialog()).toBeNull();
+    expect(textOf(query(setCards(host)[0], '.logged-set'))).toBe('45 s');
+    // The saved time reaches the day's store, which the dock's plate reads.
+    expect(told.mock.calls.at(-1)?.[0]).toMatchObject({
+      sessionId: 'own-1',
+      status: 'InProgress',
+      setsLogged: 1,
+      sets: 1,
+    });
+  });
+
+  it('logs a weighted hold: “Added weight (kg)” beside the seconds, then “45 s · 10 kg”', async () => {
+    const { fixture, host, api } = await render({
+      today: timedDay(plankHold()),
+      accountUnit: 'Kilogram',
+      api: { recordMyTrainingSet: vi.fn(() => of(savedTime('own-plank-1', 45, 10))) },
+    });
+    const [card] = setCards(host);
+    expect(textOf(query(card, '.set-step label span'))).toBe('Added weight (kg)');
+
+    fill(card, 'Added weight', '10');
+    fill(card, 'Seconds', '45');
+    await settle(fixture);
+    press(card, 'Log set');
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+      'own-1',
+      'own-plank-1',
+      expect.objectContaining({
+        repetitions: null,
+        load: 10,
+        loadUnit: 'Kilogram',
+        durationSeconds: 45,
+      }),
+    );
+    expect(textOf(query(setCards(host)[0], '.logged-set'))).toBe('45 s · 10 kg');
+  });
+
+  it('logs cardio in minutes alone: one box, steps of a minute, the note alone under More options, then “25 min”', async () => {
+    const { fixture, host, api } = await render({
+      today: timedDay(walk()),
+      accountUnit: 'Kilogram',
+      api: { recordMyTrainingSet: vi.fn(() => of(savedTime('own-walk-1', 1500))) },
+    });
+    const [card] = setCards(host);
+
+    expect(headOf(host)).toEqual(['Set', 'Last time', 'Minutes']);
+    expect(card.querySelector('input[name="set-load"]')).toBeNull();
+    expect(card.querySelectorAll('.set-step')).toHaveLength(1);
+    expect(field(card, 'Minutes').max).toBe('600');
+    expect(field(card, 'Minutes').name).toBe('set-minutes');
+
+    step(card, 'More minutes');
+    await settle(fixture);
+    step(card, 'More minutes');
+    await settle(fixture);
+    expect(field(card, 'Minutes').value).toBe('2');
+    step(card, 'Fewer minutes');
+    await settle(fixture);
+    expect(field(card, 'Minutes').value).toBe('1');
+
+    await toggleFold(fixture, card, 'More options');
+    expect(card.textContent).not.toContain('How hard');
+    expect(card.textContent).not.toContain('Reps you had left');
+    expect(field(card, 'Note (optional)')).toBeTruthy();
+
+    fill(card, 'Minutes', '25');
+    await settle(fixture);
+    press(card, 'Log set');
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+      'own-1',
+      'own-walk-1',
+      expect.objectContaining({
+        repetitions: null,
+        load: null,
+        loadUnit: null,
+        rpe: null,
+        rir: null,
+        durationSeconds: 1500,
+      }),
+    );
+    expect(textOf(query(setCards(host)[0], '.logged-set'))).toBe('25 min');
+  });
+
+  it('asks for the seconds with none typed, a weight or not, and sends nothing; Enter in the box then logs the hold', async () => {
+    const { fixture, host, api } = await render({
+      today: timedDay(plankHold()),
+      api: { recordMyTrainingSet: vi.fn(() => of(savedTime('own-plank-1', 45))) },
+    });
+    const card = () => setCards(host)[0];
+    fill(card(), 'Added weight', '10');
+    await settle(fixture);
+
+    press(card(), 'Log set');
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+    // The seconds are asked before any "kg or lb?" (L368).
+    expect(dialog()).toBeNull();
+    expect(errorLine(host)).toBe('Type the seconds first.');
+    expect(textOf(query(card(), '.player-error'))).toBe('Type the seconds first.');
+    expect(field(card(), 'Seconds').getAttribute('aria-invalid')).toBe('true');
+    expect(field(card(), 'Added weight').getAttribute('aria-invalid')).toBeNull();
+
+    fill(card(), 'Added weight', '');
+    fill(card(), 'Seconds', '45');
+    await settle(fixture);
+    expect(field(card(), 'Seconds').getAttribute('aria-invalid')).toBeNull();
+    const box = field(card(), 'Seconds');
+    box.focus();
+    box.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+      'own-1',
+      'own-plank-1',
+      expect.objectContaining({ durationSeconds: 45, isCompleted: true }),
+    );
+  });
+
+  it('asks for the minutes with none typed, and says a time the server would refuse before sending it', async () => {
+    const { fixture, host, api } = await render({ today: timedDay(walk()) });
+    const card = () => setCards(host)[0];
+
+    press(card(), 'Log set');
+    await settle(fixture);
+    expect(errorLine(host)).toBe('Type the minutes first.');
+    expect(field(card(), 'Minutes').getAttribute('aria-invalid')).toBe('true');
+
+    fill(card(), 'Minutes', '601');
+    await settle(fixture);
+    press(card(), 'Log set');
+    await settle(fixture);
+    expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+    expect(textOf(query(card(), '.player-error'))).toBe('Type whole minutes from 1 to 600.');
+  });
+
+  it('starts a hold from last time’s, and says last time in its words on the set and the exercise', async () => {
+    const lastHold: PreviousExercisePerformanceView = {
+      date: '2026-11-10',
+      bestLoad: 10,
+      unit: 'Kilogram',
+      repetitions: null,
+      rpe: null,
+      durationSeconds: 60,
+      sets: [
+        {
+          position: 1,
+          repetitions: null,
+          load: 10,
+          loadUnit: 'Kilogram',
+          rpe: null,
+          durationSeconds: 60,
+        },
+      ],
+    };
+    const { host } = await render({
+      today: timedDay(plankHold({ previousPerformance: lastHold })),
+    });
+    const [card] = setCards(host);
+
+    expect(textOf(query(host, '.previous-performance strong'))).toBe('1 min · 10 kg');
+    expect(textOf(query(card, '.set-previous'))).toBe('Last time 1 min · 10 kg');
+    expect(field(card, 'Seconds').value).toBe('60');
+    expect(field(card, 'Added weight').value).toBe('10');
+  });
+
+  it('keeps a typed time through a route change, the minutes box showing minutes again (CX05b2)', async () => {
+    const { fixture, host, api } = await render({ today: timedDay(walk()) });
+    fill(setCards(host)[0], 'Minutes', '25');
+    await settle(fixture);
+
+    expect(await fixture.componentInstance.canLeave()).toBe(true);
+    fixture.destroy();
+    const again = TestBed.createComponent(TodayTraining);
+    await settle(again);
+
+    expect(field(setCards(again.nativeElement as HTMLElement)[0], 'Minutes').value).toBe('25');
+    expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+    expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+  });
+
+  it('shows Plates only on a set of reps whose equipment takes plates (L367)', async () => {
+    const cases: readonly [OwnWorkoutExerciseView, boolean][] = [
+      [
+        ownExerciseView({ exerciseName: 'Dumbbell curl', takesPlates: false, bodyweight: false }),
+        false,
+      ],
+      [ownExerciseView({ exerciseName: 'Pull-up', takesPlates: false, bodyweight: true }), false],
+      [plankHold(), false],
+      [walk(), false],
+      [ownExerciseView({ exerciseName: 'Back squat', takesPlates: true, bodyweight: false }), true],
+      // An exercise of one's own logged in reps is equipment Other, which takes plates.
+      [
+        ownExerciseView({
+          exerciseId: 'own-landmine-press',
+          exerciseName: 'Landmine press',
+          loggedAs: 'Reps',
+          takesPlates: true,
+          bodyweight: false,
+        }),
+        true,
+      ],
+    ];
+    for (const [exercise, shown] of cases) {
+      const { host } = await render({ today: timedDay(exercise) });
+      expect(
+        host.querySelector('button.plates-tool') !== null,
+        `Plates on ${exercise.exerciseName}`,
+      ).toBe(shown);
+      if (exercise.exerciseName === 'Pull-up') {
+        // A pull-up's box asks for an added weight too, its reps as before.
+        const [card] = setCards(host);
+        expect(field(card, 'Added weight').getAttribute('placeholder')).toBe('Bodyweight');
+        expect(field(card, 'Actual repetitions')).toBeTruthy();
+      }
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+    }
   });
 });

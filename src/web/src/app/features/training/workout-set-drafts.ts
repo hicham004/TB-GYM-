@@ -5,6 +5,7 @@ import type {
   ClientWorkoutView,
   PreviousSetPerformanceView,
   RecordSetActualRequest,
+  SetLogging,
   TrainingLoadUnit,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
@@ -15,6 +16,8 @@ export interface WorkoutSetDraft {
   actualRepetitions: ClientSetView['actualRepetitions'];
   actualLoad: ClientSetView['actualLoad'];
   actualLoadUnit: ClientSetView['actualLoadUnit'];
+  /** A hold's or cardio's time, always in seconds (TRN-055, CX36b1); the minutes box shows and steps minutes. */
+  actualDurationSeconds: number | string | null;
   actualRpe: ClientSetView['actualRpe'];
   actualRir: ClientSetView['actualRir'];
   isCompleted: boolean;
@@ -30,6 +33,7 @@ export interface WorkoutSetDraftSnapshot {
   actualRepetitions: ClientSetView['actualRepetitions'];
   actualLoad: ClientSetView['actualLoad'];
   actualLoadUnit: ClientSetView['actualLoadUnit'];
+  actualDurationSeconds: WorkoutSetDraft['actualDurationSeconds'];
   actualRpe: ClientSetView['actualRpe'];
   actualRir: ClientSetView['actualRir'];
   isCompleted: boolean;
@@ -157,6 +161,7 @@ export function snapshotWorkoutSetDraft(
     actualRepetitions: draft.actualRepetitions,
     actualLoad: draft.actualLoad,
     actualLoadUnit: draft.actualLoadUnit,
+    actualDurationSeconds: draft.actualDurationSeconds,
     actualRpe: draft.actualRpe,
     actualRir: draft.actualRir,
     isCompleted: draft.isCompleted,
@@ -187,26 +192,70 @@ export function wantsLoadUnit(
 }
 
 /**
+ * How an exercise's sets are logged (TRN-055, CX36b1): reps and a weight, seconds (a hold, with a weight or
+ * none) or minutes (cardio, alone). Only an exercise of a workout of one's own logs otherwise than reps; a
+ * read from before CX36a2 says nothing, which is reps.
+ */
+export function setLoggingOf(exercise: Pick<ClientExerciseView, 'loggedAs'>): SetLogging {
+  return exercise.loggedAs ?? 'Reps';
+}
+
+/**
  * What ✓ sends. Effort goes as RPE or as reps left, never both (STR-003): a saved set comes back
  * with both, RPE being canonical and reps left read from it, so RPE wins whenever it is there.
+ * By the exercise's way (TRN-055): reps send no time; a hold sends its seconds, its weight and its effort,
+ * never reps; cardio sends its time alone, in seconds, which the server takes in whole minutes.
  */
 export function toRecordSetRequest(
   snapshot: WorkoutSetDraftSnapshot,
   prescribedLoadUnit: ClientSetView['prescribedLoadUnit'],
   version: number,
+  loggedAs: SetLogging = 'Reps',
 ): RecordSetActualRequest {
-  const load = nullableNumeric(snapshot.actualLoad);
-  const rpe = nullableNumeric(snapshot.actualRpe);
-  return {
-    repetitions: nullableNumeric(snapshot.actualRepetitions),
+  const cardio = loggedAs === 'Minutes';
+  const load = cardio ? null : nullableNumeric(snapshot.actualLoad);
+  const rpe = cardio ? null : nullableNumeric(snapshot.actualRpe);
+  const request: RecordSetActualRequest = {
+    repetitions: loggedAs === 'Reps' ? nullableNumeric(snapshot.actualRepetitions) : null,
     load,
     loadUnit: load === null ? null : (snapshot.actualLoadUnit ?? prescribedLoadUnit),
     rpe,
-    rir: rpe === null ? nullableNumeric(snapshot.actualRir) : null,
+    rir: rpe === null && !cardio ? nullableNumeric(snapshot.actualRir) : null,
     isCompleted: snapshot.isCompleted,
     clientNote: snapshot.clientNote?.trim() || null,
     version,
   };
+  // A set of reps sends no time at all, so every program's ✓ sends what it sent before CX36b1.
+  return loggedAs === 'Reps'
+    ? request
+    : { ...request, durationSeconds: timeIn(snapshot.actualDurationSeconds) };
+}
+
+/** A typed time as a number of seconds, or null for an empty box or one that holds no number. */
+function timeIn(value: number | string | null | undefined): number | null {
+  return blank(value) ? null : Number(value);
+}
+
+/** The server's limits on a time (TRN-055): a hold 1 to 3,600 whole seconds, cardio 1 to 600 whole minutes. */
+export const HOLD_SECONDS_MAX = 3600;
+export const CARDIO_MINUTES_MAX = 600;
+
+/**
+ * A typed time the server would refuse (TRN-055), found before the round trip as an effort is (CLIENT-5): on a
+ * hold, anything but whole seconds from 1 to 3,600; on cardio, anything but whole minutes from 1 to 600. An empty
+ * box is not out of range: ✓ asks for it in its own words.
+ */
+export function timeOutOfRange(
+  draft: Pick<WorkoutSetDraftSnapshot, 'actualDurationSeconds'>,
+  loggedAs: SetLogging,
+): boolean {
+  const seconds = timeIn(draft.actualDurationSeconds);
+  if (loggedAs === 'Reps' || seconds === null) return false;
+  if (loggedAs === 'Seconds') {
+    return !Number.isInteger(seconds) || seconds < 1 || seconds > HOLD_SECONDS_MAX;
+  }
+  const minutes = seconds / 60;
+  return !Number.isInteger(minutes) || minutes < 1 || minutes > CARDIO_MINUTES_MAX;
 }
 
 /**
@@ -235,10 +284,17 @@ export function repsMissing(
  * A set of one's own whose boxes hold neither reps nor a weight (TRN-033, trainee fix plan T5a): ✓ asks
  * for the reps and sends nothing, as the server would refuse it. A weight alone, or reps alone, logs;
  * 0 is typed. A program's set is never asked so: a tick with nothing typed means something there.
+ * By the exercise's way (TRN-055, CX36b1): a hold and cardio ask for their time, whatever weight is typed.
  */
 export function nothingTyped(
-  draft: Pick<WorkoutSetDraft, 'actualRepetitions' | 'actualLoad'> | null | undefined,
+  draft:
+    | (Pick<WorkoutSetDraft, 'actualRepetitions' | 'actualLoad'> &
+        Partial<Pick<WorkoutSetDraft, 'actualDurationSeconds'>>)
+    | null
+    | undefined,
+  loggedAs: SetLogging = 'Reps',
 ): boolean {
+  if (loggedAs !== 'Reps') return blank(draft?.actualDurationSeconds);
   return blank(draft?.actualRepetitions) && blank(draft?.actualLoad);
 }
 
@@ -338,6 +394,7 @@ export function applyWorkoutSetSave(
       actualRepetitions: response.actualRepetitions,
       actualLoad: response.actualLoad,
       actualLoadUnit: response.actualLoadUnit,
+      actualDurationSeconds: response.actualDurationSeconds ?? null,
       actualRpe: response.actualRpe,
       actualRir: response.actualRir,
       isCompleted: response.isCompleted,
@@ -370,6 +427,7 @@ export function applyWorkoutSetSaveToDay(
                       actualRepetitions: response.actualRepetitions,
                       actualLoad: response.actualLoad,
                       actualLoadUnit: response.actualLoadUnit,
+                      actualDurationSeconds: response.actualDurationSeconds ?? null,
                       actualRpe: response.actualRpe,
                       actualRir: response.actualRir,
                       isCompleted: response.isCompleted,
@@ -391,9 +449,9 @@ export function previousSetFor(
 }
 
 /**
- * The nearest set logged above this one on the same exercise that holds reps or a weight: where a set of
- * one's own starts when last time has nothing for it (TRN-029, trainee fix plan T5a). Logged values
- * only, never what another box holds.
+ * The nearest set logged above this one on the same exercise that holds reps, a weight or a time: where a set
+ * of one's own starts when last time has nothing for it (TRN-029, trainee fix plan T5a; a time since CX36b1).
+ * Logged values only, never what another box holds.
  */
 export function loggedSetAbove(
   exercise: ClientExerciseView,
@@ -401,7 +459,12 @@ export function loggedSetAbove(
 ): ClientSetView | null {
   for (let index = exercise.sets.indexOf(set) - 1; index >= 0; index--) {
     const above = exercise.sets[index];
-    if (above.isCompleted && (!blank(above.actualRepetitions) || !blank(above.actualLoad))) {
+    if (
+      above.isCompleted &&
+      (!blank(above.actualRepetitions) ||
+        !blank(above.actualLoad) ||
+        !blank(above.actualDurationSeconds))
+    ) {
       return above;
     }
   }
@@ -411,7 +474,7 @@ export function loggedSetAbove(
 /**
  * The number of the set above whose logged numbers this set's boxes hold, so the line beside them reads
  * "Same as set 1" rather than "Last time —" (trainee fix plan T5a): a set of one's own not yet logged,
- * with nothing last time, whose reps, weight and unit are the set above's. Null otherwise.
+ * with nothing last time, whose reps, weight and unit, and time (CX36b1), are the set above's. Null otherwise.
  */
 export function copiedSetNumber(
   workout: ClientWorkoutView,
@@ -429,7 +492,9 @@ export function copiedSetNumber(
     ? blank(draft.actualLoad)
     : sameNumber(draft.actualLoad, above.actualLoad) &&
       draft.actualLoadUnit === above.actualLoadUnit;
-  return sameLoad && sameNumber(draft.actualRepetitions, above.actualRepetitions)
+  return sameLoad &&
+    sameNumber(draft.actualRepetitions, above.actualRepetitions) &&
+    sameNumber(draft.actualDurationSeconds, above.actualDurationSeconds)
     ? exercise.sets.indexOf(above) + 1
     : null;
 }
@@ -478,6 +543,7 @@ function draftFromSet(
   return {
     actualRepetitions: set.actualRepetitions ?? start?.repetitions ?? null,
     actualLoad: saved ? set.actualLoad : (start?.load ?? null),
+    actualDurationSeconds: set.actualDurationSeconds ?? start?.durationSeconds ?? null,
     actualLoadUnit: saved
       ? set.actualLoadUnit
       : (unit ?? set.actualLoadUnit ?? start?.loadUnit ?? null),
@@ -504,6 +570,8 @@ function draftFromSet(
  * Version 4 (trainee fix plan CX11b2, TRN-029): a guided set of a coach's workout starts its reps at its guide's
  * lowest, as a program's set starts at its prescription; its weight and unit start as any set of one's own, so the
  * guide never picks the unit.
+ * A timed set of one's own (CX36b1, TRN-055) starts its time, and a hold its weight, the same way: last time's same
+ * set, else the set logged above; it never starts with reps, and cardio never with a weight.
  */
 function startingValues(
   set: ClientSetView,
@@ -514,6 +582,7 @@ function startingValues(
 ) {
   const previous =
     previousSetFor(exercise, set) ?? (own ? setAboveAsPrevious(exercise, set) : null);
+  const way = setLoggingOf(exercise);
   const unit = chosenUnit ?? set.prescribedLoadUnit;
   const previousLoad =
     previous?.load != null && (!unit || previous.loadUnit === unit) ? previous : null;
@@ -522,15 +591,17 @@ function startingValues(
       ? null
       : set.prescribedLoad;
   return {
-    repetitions: startsWithoutReps(set)
-      ? null
-      : (set.prescribedRepetitionsMinimum ??
-        set.prescribedRepetitionsMaximum ??
-        guided ??
-        previous?.repetitions ??
-        null),
-    load: coachLoad ?? previousLoad?.load ?? null,
+    repetitions:
+      startsWithoutReps(set) || way !== 'Reps'
+        ? null
+        : (set.prescribedRepetitionsMinimum ??
+          set.prescribedRepetitionsMaximum ??
+          guided ??
+          previous?.repetitions ??
+          null),
+    load: way === 'Minutes' ? null : (coachLoad ?? previousLoad?.load ?? null),
     loadUnit: unit ?? previousLoad?.loadUnit ?? null,
+    durationSeconds: way === 'Reps' ? null : (previous?.durationSeconds ?? null),
   };
 }
 
@@ -559,6 +630,7 @@ function setAboveAsPrevious(
         load: above.actualLoad,
         loadUnit: above.actualLoadUnit,
         rpe: null,
+        durationSeconds: above.actualDurationSeconds ?? null,
       }
     : null;
 }

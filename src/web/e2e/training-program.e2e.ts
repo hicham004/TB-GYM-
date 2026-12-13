@@ -1802,6 +1802,93 @@ test('a trainee corrects a set, then removes the workout, and Training says so (
   expect(sent[1]).toEqual({ route: 'remove', body: { version: 10 } });
 });
 
+/**
+ * The past workout with its Plank held (CX36b1, TRN-055): 45 s with 10 kg at RPE 8, or the seconds a correction left,
+ * marked corrected.
+ */
+function heldPast(seconds = 45, version = 9) {
+  const read = ownPast({ version });
+  const [goblet, plank] = read.own.exercises;
+  return {
+    ...read,
+    own: {
+      ...read.own,
+      exercises: [
+        goblet,
+        {
+          ...plank,
+          loggedAs: 'Seconds' as const,
+          takesPlates: false,
+          bodyweight: true,
+          sets: [
+            {
+              ...plank.sets[0],
+              actualLoad: 10,
+              actualLoadUnit: 'Kilogram' as const,
+              actualRpe: 8,
+              isCompleted: true,
+              actualDurationSeconds: seconds,
+              isCorrected: seconds !== 45,
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+test('a trainee corrects a hold on its page: its seconds, weight and how hard, the five values sent (CX36b1)', async ({
+  page,
+}) => {
+  const sent: unknown[] = [];
+  let corrected = false;
+  await openTraineeTraining(page, 390, 844, {
+    [PAST_ROUTE]: (route: Route) => json(route, 200, corrected ? heldPast(60, 10) : heldPast()),
+    'PUT /api/training/me/workouts/own-past/sets/own-set-4/correction': (route: Route) => {
+      sent.push(route.request().postDataJSON());
+      corrected = true;
+      return json(route, 200, heldPast(60, 10));
+    },
+  });
+  await openPastWorkout(page);
+  await expect(page.locator('.set').nth(3)).toContainText('45 s · 10 kg · RPE 8');
+
+  await page.getByRole('button', { name: 'More for set 1 of Plank' }).click();
+  await page.getByRole('button', { name: 'Correct this set' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Correct this set' });
+  await expect(sheet.locator('[data-was]')).toHaveText('Was 45 s · 10 kg.');
+  const seconds = sheet.getByRole('spinbutton', { name: 'Seconds' });
+  await expect(seconds).toHaveValue('45');
+  await expect(sheet.getByRole('spinbutton', { name: 'Weight' })).toHaveValue('10');
+  await expect(sheet.getByRole('spinbutton', { name: 'How hard (optional)' })).toHaveValue('8');
+  await expect(sheet.getByRole('spinbutton', { name: 'Reps' })).toHaveCount(0);
+  await axe(page);
+  await page.screenshot({ path: test.info().outputPath('cx36b1-correct-hold-390.png') });
+
+  // A hold with no seconds is said, not sent.
+  await seconds.fill('');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toContainText('Type the seconds first.');
+  expect(sent).toEqual([]);
+
+  await seconds.fill('60');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('app-toast-host')).toContainText('Set corrected.');
+  await expect(page.locator('.set').nth(3)).toContainText('1 min · 10 kg · RPE 8');
+  expect(sent).toEqual([
+    {
+      repetitions: null,
+      load: 10,
+      loadUnit: 'Kilogram',
+      rpe: 8,
+      rir: null,
+      version: 9,
+      durationSeconds: 60,
+    },
+  ]);
+});
+
 test.describe('a past workout not there (T9c)', () => {
   test.use({
     allowedConsoleErrors: { patterns: [/status of 404 .*\/api\/training\/me\/workouts\//] },

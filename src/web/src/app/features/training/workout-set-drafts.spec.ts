@@ -7,6 +7,7 @@ import type {
   OwnWorkoutSetView,
   PreviousExercisePerformanceView,
   PreviousSetPerformanceView,
+  SetLogging,
   TrainingLoadUnit,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
@@ -20,6 +21,7 @@ import {
 import { ownWorkoutAsPlayed } from './own-workout.models';
 import {
   applyWorkoutSetSave,
+  applyWorkoutSetSaveToDay,
   copiedSetNumber,
   effortOutOfRange,
   farAboveLastTime,
@@ -32,6 +34,7 @@ import {
   snapshotWorkoutSetDraft,
   startingWorkoutUnit,
   startsWithoutReps,
+  timeOutOfRange,
   toRecordSetRequest,
   updateWorkoutSetDraft,
   wantsLoadUnit,
@@ -1089,7 +1092,230 @@ describe('workout set drafts', () => {
       expect(reconcileWorkoutSetDrafts(day, {})['coach-goblet-set-3'].dirty).toBe(false);
     });
   });
+
+  describe('a hold and cardio of one’s own (the trainee fix plan’s CX36b1, TRN-055)', () => {
+    /** Plank held in seconds, or a treadmill walk in minutes, with the sets and last time given. */
+    function timedDay(
+      loggedAs: SetLogging,
+      sets: OwnWorkoutSetView[],
+      previousPerformance: PreviousExercisePerformanceView | null = null,
+    ): ClientTrainingDayResult {
+      return {
+        isAllowed: true,
+        accessReason: 'Granted',
+        localDate: '2026-12-13',
+        workouts: [
+          ownWorkoutAsPlayed(
+            ownWorkoutView({
+              exercises: [
+                ownExerciseView({
+                  exerciseName: loggedAs === 'Minutes' ? 'Treadmill walk' : 'Plank',
+                  loggedAs,
+                  previousPerformance,
+                  sets,
+                }),
+              ],
+            }),
+          ),
+        ],
+      };
+    }
+    const heldSet = (overrides: Partial<OwnWorkoutSetView> = {}) =>
+      loggedOwnSetView({
+        actualRepetitions: null,
+        actualLoad: null,
+        actualLoadUnit: null,
+        actualDurationSeconds: 45,
+        ...overrides,
+      });
+    const snapshotOf = (drafts: WorkoutSetDrafts, id: string) =>
+      snapshotWorkoutSetDraft(drafts, id)!;
+
+    it('sends a hold’s seconds with its weight and effort and never reps, and cardio’s minutes as seconds alone', () => {
+      const hold = updateWorkoutSetDraft(
+        reconcileWorkoutSetDrafts(timedDay('Seconds', [ownSetView()]), {}),
+        'own-set-1',
+        {
+          actualDurationSeconds: 45,
+          actualLoad: 10,
+          actualLoadUnit: 'Kilogram',
+          actualRpe: 8,
+          // Nothing the hold's boxes show could hold reps; a stray one is never sent.
+          actualRepetitions: 12,
+          isCompleted: true,
+        },
+      );
+      expect(toRecordSetRequest(snapshotOf(hold, 'own-set-1'), null, 5, 'Seconds')).toEqual({
+        repetitions: null,
+        load: 10,
+        loadUnit: 'Kilogram',
+        rpe: 8,
+        rir: null,
+        isCompleted: true,
+        clientNote: null,
+        version: 5,
+        durationSeconds: 45,
+      });
+
+      // The minutes box keeps 25 minutes as 1,500 seconds; cardio sends no weight, unit or effort.
+      const walk = updateWorkoutSetDraft(
+        reconcileWorkoutSetDrafts(timedDay('Minutes', [ownSetView()]), {}),
+        'own-set-1',
+        {
+          actualDurationSeconds: 25 * 60,
+          actualLoad: 5,
+          actualLoadUnit: 'Kilogram',
+          actualRpe: 7,
+          actualRir: 2,
+          clientNote: ' Incline 8. ',
+          isCompleted: true,
+        },
+      );
+      expect(toRecordSetRequest(snapshotOf(walk, 'own-set-1'), null, 6, 'Minutes')).toEqual({
+        repetitions: null,
+        load: null,
+        loadUnit: null,
+        rpe: null,
+        rir: null,
+        isCompleted: true,
+        clientNote: 'Incline 8.',
+        version: 6,
+        durationSeconds: 1500,
+      });
+
+      // A set of reps sends exactly what it sent before: no time at all.
+      const reps = toRecordSetRequest(
+        snapshotOf(reconcileWorkoutSetDrafts(ownDay([LOGGED_24_X_10()]), {}), 'own-set-1'),
+        null,
+        7,
+      );
+      expect('durationSeconds' in reps).toBe(false);
+    });
+
+    it('asks each way for its own value: reps or a weight, the seconds, the minutes', () => {
+      const empty = { actualRepetitions: null, actualLoad: null, actualDurationSeconds: null };
+      expect(nothingTyped(empty)).toBe(true);
+      expect(nothingTyped({ ...empty, actualLoad: 20 })).toBe(false);
+      // A weight alone is no hold: the seconds are asked for.
+      expect(nothingTyped({ ...empty, actualLoad: 20 }, 'Seconds')).toBe(true);
+      expect(nothingTyped({ ...empty, actualDurationSeconds: 45 }, 'Seconds')).toBe(false);
+      expect(nothingTyped({ ...empty, actualDurationSeconds: '' }, 'Minutes')).toBe(true);
+      expect(nothingTyped({ ...empty, actualDurationSeconds: 1500 }, 'Minutes')).toBe(false);
+      // A time typed on a set of reps is no reps.
+      expect(nothingTyped({ ...empty, actualDurationSeconds: 45 })).toBe(true);
+    });
+
+    it('says a time the server would refuse before the round trip', () => {
+      expect(timeOutOfRange({ actualDurationSeconds: null }, 'Seconds')).toBe(false);
+      expect(timeOutOfRange({ actualDurationSeconds: 1 }, 'Seconds')).toBe(false);
+      expect(timeOutOfRange({ actualDurationSeconds: 3600 }, 'Seconds')).toBe(false);
+      expect(timeOutOfRange({ actualDurationSeconds: 0 }, 'Seconds')).toBe(true);
+      expect(timeOutOfRange({ actualDurationSeconds: 3601 }, 'Seconds')).toBe(true);
+      expect(timeOutOfRange({ actualDurationSeconds: 45.5 }, 'Seconds')).toBe(true);
+      expect(timeOutOfRange({ actualDurationSeconds: 60 }, 'Minutes')).toBe(false);
+      expect(timeOutOfRange({ actualDurationSeconds: 36_000 }, 'Minutes')).toBe(false);
+      expect(timeOutOfRange({ actualDurationSeconds: 90 }, 'Minutes')).toBe(true);
+      expect(timeOutOfRange({ actualDurationSeconds: 36_060 }, 'Minutes')).toBe(true);
+      expect(timeOutOfRange({ actualDurationSeconds: 3601 }, 'Reps')).toBe(false);
+    });
+
+    it('starts a timed set from last time’s same set, else the set logged above, never with reps', () => {
+      const day = timedDay(
+        'Seconds',
+        [
+          heldSet({ actualDurationSeconds: 50, actualLoad: 10, actualLoadUnit: 'Kilogram' }),
+          ownSetView({ performanceId: 'own-set-2', position: 2 }),
+          ownSetView({ performanceId: 'own-set-3', position: 3 }),
+        ],
+        {
+          ...lastTime([
+            {
+              position: 2,
+              repetitions: null,
+              load: 5,
+              loadUnit: 'Kilogram',
+              rpe: null,
+              durationSeconds: 40,
+            },
+          ]),
+          durationSeconds: 40,
+        },
+      );
+
+      const drafts = reconcileWorkoutSetDrafts(day, {});
+
+      expect(drafts['own-set-2']).toMatchObject({
+        actualDurationSeconds: 40,
+        actualLoad: 5,
+        actualRepetitions: null,
+      });
+      // Last time had no third set: the hold logged above.
+      expect(drafts['own-set-3']).toMatchObject({
+        actualDurationSeconds: 50,
+        actualLoad: 10,
+        actualLoadUnit: 'Kilogram',
+        actualRepetitions: null,
+      });
+
+      // A walk starts from the walk above, with no weight.
+      const walk = reconcileWorkoutSetDrafts(
+        timedDay('Minutes', [
+          heldSet({ actualDurationSeconds: 1500 }),
+          ownSetView({ performanceId: 'own-set-2', position: 2 }),
+        ]),
+        {},
+      );
+      expect(walk['own-set-2']).toMatchObject({ actualDurationSeconds: 1500, actualLoad: null });
+    });
+
+    it('says “Same as set 1” only while the time, and the weight, are the set above’s', () => {
+      const day = timedDay('Seconds', [
+        heldSet(),
+        ownSetView({ performanceId: 'own-set-2', position: 2 }),
+      ]);
+      const workout = day.workouts[0];
+      const exercise = workout.exercises[0];
+      const drafts = reconcileWorkoutSetDrafts(day, {});
+
+      expect(copiedSetNumber(workout, exercise, exercise.sets[1], drafts['own-set-2'])).toBe(1);
+      const longer = updateWorkoutSetDraft(drafts, 'own-set-2', { actualDurationSeconds: 60 });
+      expect(copiedSetNumber(workout, exercise, exercise.sets[1], longer['own-set-2'])).toBeNull();
+    });
+
+    it('takes the saved time into the draft and into the day', () => {
+      const day = timedDay('Seconds', [ownSetView()]);
+      const typed = updateWorkoutSetDraft(reconcileWorkoutSetDrafts(day, {}), 'own-set-1', {
+        actualDurationSeconds: 45,
+      });
+      const save: WorkoutSetSaveView = {
+        workoutExecutionId: 'own-1',
+        executionVersion: 6,
+        setPerformanceId: 'own-set-1',
+        actualRepetitions: null,
+        actualLoad: null,
+        actualLoadUnit: null,
+        actualRpe: null,
+        actualRir: null,
+        isCompleted: true,
+        clientNote: null,
+        actualDurationSeconds: 45,
+      };
+
+      expect(
+        applyWorkoutSetSave(typed, save, typed['own-set-1'].revision)['own-set-1'],
+      ).toMatchObject({ actualDurationSeconds: 45, isCompleted: true, dirty: false });
+      expect(applyWorkoutSetSaveToDay(day, save).workouts[0].exercises[0].sets[0]).toMatchObject({
+        actualDurationSeconds: 45,
+        isCompleted: true,
+      });
+    });
+  });
 });
+
+/** Goblet squat's first set as logged: 24 kg × 10. */
+function LOGGED_24_X_10(): OwnWorkoutSetView {
+  return loggedOwnSetView();
+}
 
 /** A workout of one's own (TRN-033) as the player holds it: Goblet squat with the sets given. */
 function ownDay(

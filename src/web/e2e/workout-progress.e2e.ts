@@ -2092,6 +2092,8 @@ function ownServer(
           actualRir: sent.rir,
           isCompleted: sent.isCompleted,
           clientNote: sent.clientNote,
+          // A hold's or a walk's time (CX36a2); a set of reps sends none.
+          actualDurationSeconds: sent.durationSeconds ?? null,
         };
         workout = changed(
           current().exercises.map((item) => ({
@@ -3453,8 +3455,107 @@ test.describe('A workout of one’s own (N9b3)', () => {
       const body = (await logged).postDataJSON() as RecordSetActualRequest;
       expect(body).toMatchObject({ load: 20, loadUnit: 'Kilogram', isCompleted: true, version: 3 });
       expect(body.repetitions ?? null).toBeNull();
-      await expect(page.locator('.logged-set')).toHaveText('20 kg × —');
+      // One way of writing a set (CX36b1, L366): a weight alone reads "20 kg".
+      await expect(page.locator('.logged-set')).toHaveText('20 kg');
       expect(setPuts(server)).toEqual([`PUT ${OWN_ROUTE}/sets/set-goblet-1`]);
+    });
+
+    // The trainee fix plan's CX36b1 (TRN-055): a hold logs in seconds with an added weight or none, cardio in minutes
+    // alone, each set written as it was done; Plates shows only on a set of reps whose equipment takes plates.
+    test('at 390px a hold logs in seconds and a walk in minutes, each written as done, with no Plates on either (CX36b1)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const plank = poolExercise('plank', 'Plank', 'None', 'Other', 'Abdominals');
+      const walk = poolExercise('incline-walk', 'Incline walk', 'Other', 'Locomotion', 'FullBody');
+      const server = ownServer(
+        ownWorkout(
+          [
+            {
+              ...ownExercise(plank, 1, [ownSet('plank', 1)]),
+              loggedAs: 'Seconds',
+              takesPlates: false,
+              bodyweight: true,
+            },
+            {
+              ...ownExercise(walk, 2, [ownSet('incline-walk', 1)]),
+              loggedAs: 'Minutes',
+              takesPlates: true,
+              bodyweight: false,
+            },
+          ],
+          3,
+        ),
+        { pool: [...POOL, plank], own: [walk] },
+      );
+      await traineeSession(page, server.handlers, kg);
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'Plank' })).toBeVisible();
+
+      const hold = page.locator('.set-card[data-set-id="set-plank-1"]');
+      await expect(hold.locator('.set-step label > span')).toHaveText([
+        'Added weight (kg)',
+        'Seconds',
+      ]);
+      const added = hold.getByRole('spinbutton', { name: 'Added weight', exact: true });
+      await expect(added).toHaveAttribute('placeholder', 'Bodyweight');
+      await expect(hold.getByRole('spinbutton', { name: 'Actual repetitions' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Plates' })).toHaveCount(0);
+      await hold.getByText('More options').click();
+      await expect(hold.locator('.effort label > span')).toHaveText(['How hard (optional)']);
+      await waitForFonts(page);
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath('cx36b1-hold-390.png') });
+
+      // ✓ with no seconds asks for them and sends nothing.
+      await hold.getByRole('button', { name: 'Log set' }).click();
+      await expect(hold.locator('.player-error')).toHaveText('Type the seconds first.');
+      expect(setPuts(server)).toEqual([]);
+
+      await added.fill('10');
+      await hold.getByRole('spinbutton', { name: 'Seconds', exact: true }).fill('45');
+      const heldSet = setLogged(page, 'set-plank-1');
+      await hold.getByRole('button', { name: 'Log set' }).click();
+      const holdBody = (await heldSet).postDataJSON() as RecordSetActualRequest;
+      expect(holdBody).toMatchObject({
+        repetitions: null,
+        load: 10,
+        loadUnit: 'Kilogram',
+        durationSeconds: 45,
+        isCompleted: true,
+        version: 3,
+      });
+      await expect(hold.locator('.logged-set')).toHaveText('45 s · 10 kg');
+
+      await page.getByRole('button', { name: 'Next exercise' }).click();
+      await expect(page.getByRole('heading', { level: 2, name: 'Incline walk' })).toBeVisible();
+      const cardio = page.locator('.set-card[data-set-id="set-incline-walk-1"]');
+      await expect(cardio.locator('.set-step label > span')).toHaveText(['Minutes']);
+      await expect(cardio.getByRole('spinbutton', { name: 'Added weight' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Plates' })).toHaveCount(0);
+      const minutes = cardio.getByRole('spinbutton', { name: 'Minutes', exact: true });
+      await cardio.getByRole('button', { name: 'More minutes' }).click();
+      await expect(minutes).toHaveValue('1');
+      await minutes.fill('25');
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath('cx36b1-walk-390.png') });
+      const walked = setLogged(page, 'set-incline-walk-1');
+      await minutes.press('Enter');
+      const walkBody = (await walked).postDataJSON() as RecordSetActualRequest;
+      expect(walkBody).toMatchObject({
+        repetitions: null,
+        load: null,
+        loadUnit: null,
+        rpe: null,
+        durationSeconds: 1500,
+        isCompleted: true,
+      });
+      await expect(cardio.locator('.logged-set')).toHaveText('25 min');
+      expect(setPuts(server)).toEqual([
+        `PUT ${OWN_ROUTE}/sets/set-plank-1`,
+        `PUT ${OWN_ROUTE}/sets/set-incline-walk-1`,
+      ]);
     });
 
     test('at 390px a weight far above last time is asked about first: Fix it sends nothing and goes back to the weight, Log it logs it', async ({
