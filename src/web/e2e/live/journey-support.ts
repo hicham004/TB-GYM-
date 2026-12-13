@@ -257,6 +257,20 @@ export async function overlappingWords(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * No signal while `act` runs, on every page of the context (the trainee fix plan's CX48b1, the lead's call L429): the
+ * browser answers every request as a lost connection and the page is told it is offline; the signal comes back after,
+ * whatever happened. A page loaded in full meanwhile would show the browser's own offline page (no service worker).
+ */
+export async function withNoSignal<T>(context: BrowserContext, act: () => Promise<T>): Promise<T> {
+  await context.setOffline(true);
+  try {
+    return await act();
+  } finally {
+    await context.setOffline(false);
+  }
+}
+
 /** 200% text on this page and on every later page of its context, as a phone's largest text setting gives. */
 export async function biggerText(page: Page): Promise<void> {
   const bigger = () => {
