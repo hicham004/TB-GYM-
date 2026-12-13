@@ -10410,6 +10410,25 @@ Playwright: `exercise-pool.e2e.ts` adds an exercise of one's own in minutes, rea
 
 Live pass on a fresh demo in a throwaway database of the row's own (never `tbgym`, `tbgym_demo` or the owner's API and web), at 390 px, at 360 px with 200% text, in dark mode and by keyboard. A trainee on Pro (Sami) adds "Treadmill walk" in minutes from "Manage your exercises", logs a 25-minute walk and a 45-second plank, opens the sheet again and reads the lock; Plank's page says "Logged in · Seconds". TB Gym's staff, at 390 px and 1440 px, open Plank in the library and read "How a trainee logs it"; then open the trainee's client page, "How they have done", and read the walk and a hold. A coach of the Atlas demo opens an exercise in the library at 1440 px and sees no new select. Stills go to `artifacts/trainee-plan/CX36b2/`.
 
+**As built, CX36b2** (13 December 2026), for CX37a. Web only. `display-labels.ts` gains `EXERCISE_LOGGINGS` and
+`exerciseLoggingLabel`, which both sheets read. The trainee's sheet sends `logging` with every add (reps when left as it
+is) and with a change only when the way changed, as it does the type; its locked line is `ownExerciseLockedLine()`, which
+a 409 `own_exercise_logging_locked` reads too, while `own_exercise_type_locked` keeps its words. The staff editor reads
+`inHouse` from the open membership's `isHouse`, and `exerciseRequest(values, media, inHouse)` adds `logging` only there,
+so a coach's create and update send the same bytes as before; an exercise read with no way opens on reps. The page's new
+fact is keyed `logged`. `mapPerformance` writes a timed row through `setFigures` in English, as its other words are; a
+timed row draws no point and leaves the best where the lifts put it, but still counts among the sets. The sheet's tests
+went into a new `own-exercise-sheet.spec.ts` (the row named `own-exercises-sheet.spec.ts`, which tests the "Your
+exercises" list). The library page has no add for one's own (the picker's "Add your own exercise" is the add; "Manage
+your exercises" shows only at the limit and removes), so the minutes add's Playwright is in `workout-progress.e2e.ts`,
+and `exercise-pool.e2e.ts` changes the way, reads the lock and Plank's fact. Live (tbgym_cx36b2): Sami added "Treadmill
+walk" from the picker in minutes, logged 25 min, a 45 s plank and 30 min of a "Brisk walk" the staff had added to the
+library in minutes, finished, and read the lock at 390 px, at 360 px with 200% text and dark; by keyboard the way changed
+to minutes and was sent alone. The staff's lift history lists the library's exercises only, never a trainee's own, so the
+house's coach (Joelle; the owner's view of a trainee shows the plan and payments, not the training) read Plank's "45 s"
+and the library walk's "30 min" at 1440 px and 390 px, with no estimate and no line; an Atlas owner's editor showed no
+select. First download 483.46 kB before and after. No lines added to section 3.
+
 ### CX37a · Lift history, the server: a trainee's own lift over time
 
 **Fixes** the server's half of the coachless review's L33, "no lift over time; records cut at twelve unsaid" (`artifacts/coachless-review/shots/sami-week/165-exercise-page-bench.png`). L33's other parts were built or are kept: Progress no longer opens on empty body cards (CX42c), renaming and sharing from the logbook are left out here (CX42b's leftovers), and "Last time —" through a same-day sitting is TRN-029's rule. L38 was closed by CX14c (the plate on a direct load), CX42d (the weight line drawn, one change) and CX42c ("All entries"); CX37b's live pass reads it again and this row builds nothing for it. Server only: a read route and a count, no write. D10 holds: on Free no estimate leaves the server. Coaches' screens do not change: the coach's route keeps its reading, and the coach's records read gains a count no coach's screen reads.

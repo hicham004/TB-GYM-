@@ -12,6 +12,7 @@ import type {
 } from '../../core/api/generated';
 import { strengthMaxKindLabel } from '../../core/i18n/display-labels';
 import { dayWords } from '../progress/progress-entries.models';
+import { setFigures } from '../training/past-workout.models';
 import { unitLabel } from '../training/training-program.models';
 import { historySourceWords } from './program-maxes.models';
 
@@ -371,7 +372,10 @@ export function recordRefusal(error: unknown, fallback: string): string {
 export interface Performance {
   readonly key: string;
   readonly date: string;
-  /** "60 kg × 5", or "5 reps" when no load was logged. */
+  /**
+   * "60 kg × 5", or "5 reps" when no load was logged; a set holding a time in the player's words (CX36b2): "45 s",
+   * "45 s · 10 kg", "25 min".
+   */
   readonly set: string;
   /** "RPE 8" or "RIR 2" when the set had one. */
   readonly effort: string | null;
@@ -391,8 +395,16 @@ export function mapPerformance(item: ExerciseHistoryItem, index: number): Perfor
   const load = item.load === null ? null : toNumber(item.load);
   const reps = item.repetitions === null ? null : toNumber(item.repetitions);
   const unit = item.loadUnit;
+  const seconds =
+    item.durationSeconds === null || item.durationSeconds === undefined
+      ? null
+      : toNumber(item.durationSeconds);
   let set: string;
-  if (load !== null && reps !== null && unit) {
+  if (seconds !== null) {
+    // A hold or a walk only a trainee of the house logs (CX36a2): no estimate and no volume come with it (STR-016).
+    // Its numbers in the same locale as `valueWords` writes the rest of the sheet.
+    set = setFigures(null, load, unit, 'en', seconds);
+  } else if (load !== null && reps !== null && unit) {
     set = $localize`${valueWords(load, unit)}:load: × ${reps}:reps:`;
   } else if (reps !== null) {
     set = $localize`${reps}:reps: reps`;

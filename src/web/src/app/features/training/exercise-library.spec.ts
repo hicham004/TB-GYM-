@@ -90,7 +90,14 @@ async function render(
       { provide: ExerciseLibraryApi, useValue: api },
       { provide: ApiClient, useValue: { createMediaAccess } },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
-      { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId: signal('tenant-1'),
+          // A coach's own space: the sheet asks no way of logging there (CX36b2).
+          selectedMembership: signal({ tenantId: 'tenant-1', role: 'Owner', isHouse: false }),
+        },
+      },
     ],
   });
   const harness = await RouterTestingHarness.create();

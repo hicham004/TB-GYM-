@@ -3,11 +3,12 @@ import { apiErrorMessage } from '../../core/api/api-error';
 import { toNumber } from '../../core/api/api-client';
 import type {
   ExerciseClassification,
+  ExerciseLogging,
   OwnExercisesView,
   OwnExerciseView,
   WorkoutRoutineView,
 } from '../../core/api/generated';
-import { exerciseClassificationLabel } from '../../core/i18n/display-labels';
+import { exerciseClassificationLabel, exerciseLoggingLabel } from '../../core/i18n/display-labels';
 import { ownRefusal } from './own-workout.models';
 
 /** An exercise of one's own's name, as the server keeps it (LIB-008): 2 to 80 characters, trimmed. */
@@ -33,17 +34,23 @@ export const OWN_EXERCISE_TYPES: readonly ExerciseClassification[] = [
 export const OWN_EXERCISE_FIRST_TYPE: ExerciseClassification = 'Strength';
 
 /**
- * An exercise of one's own (the trainee fix plan's T11a and T11b, D4): its name, its type and the words for it,
- * the version a change sends, and whether a set is logged on it, after which its type stays as it is.
+ * An exercise of one's own (the trainee fix plan's T11a and T11b, D4): its name, its type and how it is logged
+ * (CX36b2, TRN-054) with the words for each, the version a change sends, and whether a set is logged on it, after
+ * which its type and how it is logged stay as they are.
  */
 export interface OwnExerciseCard {
   readonly id: string;
   readonly name: string;
   readonly type: ExerciseClassification;
   readonly typeLabel: string;
+  readonly logging: ExerciseLogging;
+  readonly loggingLabel: string;
   readonly version: number;
   readonly isLogged: boolean;
 }
+
+/** The way a new one starts with (L369): reps and a weight, as most exercises a trainee adds are lifts. */
+export const OWN_EXERCISE_FIRST_LOGGING: ExerciseLogging = 'Reps';
 
 /** Those kept in natural order of name, the house's number, how many are kept and whether one more fits. */
 export interface OwnExerciseList {
@@ -59,6 +66,8 @@ export function mapOwnExercise(view: OwnExerciseView): OwnExerciseCard {
     name: view.name,
     type: view.type,
     typeLabel: exerciseClassificationLabel(view.type),
+    logging: view.logging,
+    loggingLabel: exerciseLoggingLabel(view.logging),
     version: toNumber(view.version),
     isLogged: view.isLogged,
   };
@@ -190,12 +199,17 @@ function ownNameKey(name: string): string {
   }).join('');
 }
 
+/** The one line under an exercise's type and how it's logged once a set is logged on it (CX36b2, L370). */
+export function ownExerciseLockedLine(): string {
+  return $localize`Sets are logged on it, so its type and how it’s logged stay as they are.`;
+}
+
 function ownNameTakenWords(): string {
   return $localize`You already have an exercise of your own with that name.`;
 }
 
 /** An exercise of one's own's code the screens answer in their own words. */
-export type OwnExerciseRefusal = 'limit' | 'name-taken' | 'type-locked';
+export type OwnExerciseRefusal = 'limit' | 'name-taken' | 'type-locked' | 'logging-locked';
 
 export function ownExerciseRefusal(error: unknown): OwnExerciseRefusal | null {
   if (!(error instanceof HttpErrorResponse) || error.status !== 409) return null;
@@ -206,6 +220,8 @@ export function ownExerciseRefusal(error: unknown): OwnExerciseRefusal | null {
       return 'name-taken';
     case 'own_exercise_type_locked':
       return 'type-locked';
+    case 'own_exercise_logging_locked':
+      return 'logging-locked';
     default:
       return null;
   }
@@ -225,6 +241,9 @@ export function ownExerciseRefusalWords(
       return ownNameTakenWords();
     case 'type-locked':
       return $localize`Sets are logged on this exercise now, so its type stays as it is.`;
+    case 'logging-locked':
+      // Another phone logged a set meanwhile (CX36b2): the sheet's own line under both locks (L370).
+      return ownExerciseLockedLine();
     case 'limit':
       // The server's sentence names the number that holds now.
       return apiErrorMessage(error, fallback);

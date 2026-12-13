@@ -188,7 +188,7 @@ async function render(options: Options = {}) {
   const own = {
     list: vi.fn<OwnExerciseApi['list']>(options.own ?? OWN_OFF),
     add: vi.fn<OwnExerciseApi['add']>(
-      options.addOwn ?? ((name, type) => of(keptOwnExercise(name, { type }))),
+      options.addOwn ?? ((name, type, logging) => of(keptOwnExercise(name, { type, logging }))),
     ),
     change: vi.fn<OwnExerciseApi['change']>(),
     remove: vi.fn<OwnExerciseApi['remove']>(options.removeOwn ?? (() => of(undefined))),
@@ -1201,6 +1201,7 @@ describe('PoolPicker, exercises of one’s own (the trainee fix plan’s T11b)',
     expect(field(opened, 'Name').value).toBe('Zercher squat');
     expect(field(opened, 'Name').getAttribute('dir')).toBe('auto');
     expect(selectShows(opened, 'Type')).toBe('Strength');
+    expect(selectShows(opened, 'How you log it')).toBe('Reps and weight');
     expect(opened.textContent).toContain(
       'Only you can pick it. It isn’t added to TB Gym’s exercises.',
     );
@@ -1211,7 +1212,7 @@ describe('PoolPicker, exercises of one’s own (the trainee fix plan’s T11b)',
     await settle(fixture);
 
     expect(refresh).toHaveBeenCalled();
-    expect(own.add).toHaveBeenCalledExactlyOnceWith('Zercher squat', 'Mobility');
+    expect(own.add).toHaveBeenCalledExactlyOnceWith('Zercher squat', 'Mobility', 'Reps');
     expect(chosen).toHaveBeenCalledExactlyOnceWith({
       id: 'own-zercher-squat',
       name: 'Zercher squat',

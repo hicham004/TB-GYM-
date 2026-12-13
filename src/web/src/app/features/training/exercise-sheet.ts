@@ -19,9 +19,11 @@ import { firstValueFrom } from 'rxjs';
 import type { ExerciseView, MediaAssetView, MuscleGroup } from '../../core/api/generated';
 import { FormAttempt } from '../../core/forms/form-attempt';
 import {
+  EXERCISE_LOGGINGS,
   exerciseClassificationLabel,
   exerciseClassificationMeaning,
   exerciseEquipmentLabel,
+  exerciseLoggingLabel,
   movementPatternLabel,
   muscleGroupLabel,
 } from '../../core/i18n/display-labels';
@@ -127,6 +129,17 @@ import {
             </app-field>
           }
         </div>
+        <!-- CX36b2 (L371): only TB Gym's own library says how a trainee logs an exercise; a coach's shows none. -->
+        @if (inHouse()) {
+          <app-select
+            class="wide"
+            [label]="loggingLabel"
+            [options]="loggingOptions"
+            [value]="values().logging"
+            [help]="loggingHelp"
+            (valueChange)="set({ logging: $any($event) })"
+          />
+        }
         <app-select
           [label]="muscleLabel"
           [options]="muscleOptions"
@@ -426,6 +439,10 @@ import {
       grid-column: 1 / -1;
     }
 
+    .wide {
+      grid-column: 1 / -1;
+    }
+
     .more {
       align-self: flex-start;
     }
@@ -577,6 +594,7 @@ export class ExerciseSheet implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly typeOptions = selectOptions(TYPES, exerciseClassificationLabel);
+  protected readonly loggingOptions = selectOptions(EXERCISE_LOGGINGS, exerciseLoggingLabel);
   protected readonly muscleOptions = selectOptions(MUSCLES, muscleGroupLabel);
   protected readonly patternOptions = selectOptions(PATTERNS, movementPatternLabel);
   protected readonly equipmentOptions = selectOptions(EQUIPMENT, exerciseEquipmentLabel);
@@ -589,6 +607,8 @@ export class ExerciseSheet implements OnInit {
   protected readonly typeLabel = $localize`Type`;
   protected readonly typeNameLabel = $localize`A name of your own (optional)`;
   protected readonly typeNameHelp = $localize`Shown as its type and in the Type filter, like Rehab. Up to 40 characters.`;
+  protected readonly loggingLabel = $localize`How a trainee logs it`;
+  protected readonly loggingHelp = $localize`Seconds for a hold such as a plank; minutes for cardio such as a walk.`;
   protected readonly muscleLabel = $localize`Main muscle`;
   protected readonly patternLabel = $localize`Movement pattern`;
   protected readonly equipmentLabel = $localize`Equipment`;
@@ -601,6 +621,11 @@ export class ExerciseSheet implements OnInit {
   protected readonly alternativesLabel = $localize`Exercises a client may swap to`;
   protected readonly deleteGroupLabel = $localize`Delete from your media`;
 
+  /**
+   * TB Gym's own space (the open membership's `isHouse`): its staff say how a trainee logs an exercise (CX36b2,
+   * TRN-054); a coach's library neither shows the choice nor sends it, as the server takes only reps there.
+   */
+  protected readonly inHouse = computed(() => this.tenants.selectedMembership()?.isHouse === true);
   /** The exercise as last read: the one opened, or the saved copy read again after a stale save (WEA-3). */
   private readonly current = linkedSignal<ExerciseView | null>(() => this.exercise());
   protected readonly values = linkedSignal<ExerciseValues>(() => {
@@ -862,7 +887,7 @@ export class ExerciseSheet implements OnInit {
         const media = linkId
           ? [linkId, ...values.mediaAssetIds.filter((id) => id !== linkId)]
           : [...values.mediaAssetIds];
-        const request = exerciseRequest(values, media);
+        const request = exerciseRequest(values, media, this.inHouse());
         const current = this.current();
         const saved = await owner.wait(
           firstValueFrom(

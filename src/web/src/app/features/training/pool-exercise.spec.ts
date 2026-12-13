@@ -10,6 +10,7 @@ import type {
   ClientTrainingDayResult,
   ExercisePoolExerciseResult,
   OwnWorkoutView,
+  PoolExerciseView,
 } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -282,6 +283,44 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
     expect(none.host.querySelector('section.how')).toBeNull();
     expect(none.host.querySelector('[data-fact="also"]')).toBeNull();
     expect(textOf(none.host.querySelector('[data-fact="equipment"] dd'))).toBe('No equipment');
+    // Logged in reps and weight, as every exercise is unless told otherwise: nothing said (CX36b2, L372).
+    expect(none.host.querySelector('[data-fact="logged"]')).toBeNull();
+  });
+
+  it('says “Logged in · Seconds” on a hold and “Logged in · Minutes” on cardio, after Type (CX36b2)', async () => {
+    const shown = async (exercise: PoolExerciseView) => {
+      const page = await render({
+        url: `/training/pool/${exercise.id}`,
+        get: () => of(poolResult(exercise)),
+      });
+      const facts = Array.from(page.host.querySelectorAll('.facts .fact')).map((fact) => [
+        textOf(fact.querySelector('dt')),
+        textOf(fact.querySelector('dd')),
+      ]);
+      TestBed.resetTestingModule();
+      return facts;
+    };
+
+    expect(await shown({ ...POOL_PLANK, logging: 'Seconds' })).toEqual([
+      ['Equipment', 'No equipment'],
+      ['Movement', 'Other'],
+      ['Type', 'Strength'],
+      ['Logged in', 'Seconds'],
+      ['Main muscle', 'Abdominals'],
+    ]);
+    const walk = poolExercise('Treadmill walk', {
+      equipment: 'Machine',
+      movementPattern: 'Locomotion',
+      classification: 'Conditioning',
+      muscles: [],
+      logging: 'Minutes',
+    });
+    expect(await shown(walk)).toEqual([
+      ['Equipment', 'Machine'],
+      ['Movement', 'Locomotion'],
+      ['Type', 'Conditioning'],
+      ['Logged in', 'Minutes'],
+    ]);
   });
 
   describe('a workout with it, for a trainee of TB Gym’s own space alone', () => {

@@ -52,6 +52,7 @@ import {
   waitForFonts,
 } from './support';
 import { expectWordsWhole } from './words-whole';
+import { chooseOption, kitSelect } from './kit-controls';
 
 /**
  * TB Gym's exercise pool (notes plan N9b4, LIB-006) in a real browser: a trainee of the house
@@ -367,12 +368,17 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
     for (const exercise of own.exercises) {
       const path = `/api/exercise-library/me/own/${exercise.exerciseId}`;
       handlers[`PUT ${path}`] = (route) => {
-        const body = route.request().postDataJSON() as { name: string; type?: string };
+        const body = route.request().postDataJSON() as {
+          name: string;
+          type?: string;
+          logging?: string;
+        };
         ownWrites.push({ route: `PUT ${path}`, body });
         const changedOne = {
           ...exercise,
           name: body.name,
           ...(body.type ? { type: body.type as typeof exercise.type } : {}),
+          ...(body.logging ? { logging: body.logging as typeof exercise.logging } : {}),
           version: Number(exercise.version) + 1,
         };
         own = {
@@ -1417,6 +1423,33 @@ test.describe('search in plain words (CX35b1)', () => {
   });
 });
 
+// CX36b2 (L372): an exercise's page says "Logged in" for a hold or cardio, after Type, and nothing for reps.
+test('an exercise’s page says “Logged in · Seconds” on a hold, after Type, and nothing on a lift', async ({
+  page,
+}) => {
+  const PLANK = { ...POOL_PLANK, logging: 'Seconds' as const };
+  const HOLD_POOL = POOL.map((exercise) => (exercise.id === PLANK.id ? PLANK : exercise));
+  await openExercise(page, 390, 844, PLANK, { pool: HOLD_POOL });
+
+  const facts = page.locator('.facts .fact');
+  await expect(facts.locator('dt')).toHaveText([
+    'Equipment',
+    'Movement',
+    'Type',
+    'Logged in',
+    'Main muscle',
+  ]);
+  await expect(page.locator('[data-fact="logged"] dd')).toHaveText('Seconds');
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({ path: test.info().outputPath('cx36b2-plank-logged-in-390.png') });
+
+  await page.getByRole('link', { name: 'Exercises', exact: true }).click();
+  await page.getByRole('link', { name: 'Bench press' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bench press' })).toBeVisible();
+  await expect(page.locator('[data-fact="logged"]')).toHaveCount(0);
+});
+
 test.describe('outside TB Gym’s own space', () => {
   // The pool's reads answer 404 there (LIB-006), which the browser logs.
   test.use({ allowedConsoleErrors: { patterns: [/status of 404 .*\/api\/exercise-pool/] } });
@@ -1591,9 +1624,14 @@ test.describe('Exercises of one’s own on the library page (T11b)', () => {
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Edit exercise' });
     await expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('Couch stretch');
-    await expect(sheet.locator('app-select')).toBeVisible();
+    // Type, then how it's logged (CX36b2, L369), each offered while no set is logged on it.
+    await expect(sheet.locator('app-select')).toHaveCount(2);
+    await expect(kitSelect(sheet, 'How you log it').locator('.value')).toHaveText(
+      'Reps and weight',
+    );
     await expect(sheet.getByText('Only you can pick it')).toHaveCount(0);
     await sheet.getByRole('textbox', { name: 'Name' }).fill('Ankle rocks');
+    await chooseOption(sheet, 'How you log it', 'Seconds (a hold)');
     await expectNoAxeViolations(page);
     await page.screenshot({ path: test.info().outputPath('t11b-pool-own-edit-390.png') });
     await sheet.getByRole('button', { name: 'Save changes' }).click();
@@ -1601,15 +1639,21 @@ test.describe('Exercises of one’s own on the library page (T11b)', () => {
     await expect(page.locator('app-toast-host')).toContainText('Exercise saved.');
     await expect(page.locator('li.own-exercise h3')).toHaveText(['Ankle rocks', 'Landmine press']);
 
-    // One with a set logged says its type instead of offering it.
+    // One with a set logged says its type and how it's logged instead of offering them, one line under both.
     await tile(page, 'Landmine press')
       .getByRole('button', { name: 'More for Landmine press' })
       .click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     const logged = page.getByRole('dialog', { name: 'Edit exercise' });
-    await expect(logged.locator('[data-type-locked]')).toContainText(
-      'Sets are logged on it, so its type stays as it is.',
-    );
+    await expect(logged.locator('[data-type-locked] p')).toHaveText([
+      'Type',
+      'Strength',
+      'How you log it',
+      'Reps and weight',
+      'Sets are logged on it, so its type and how it’s logged stay as they are.',
+    ]);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx36b2-pool-own-locked-390.png') });
     await expect(logged.locator('app-select')).toHaveCount(0);
     await logged.getByRole('button', { name: 'Cancel' }).click();
     await expect(logged).toHaveCount(0);
@@ -1630,7 +1674,7 @@ test.describe('Exercises of one’s own on the library page (T11b)', () => {
     expect(scene.ownWrites).toEqual([
       {
         route: 'PUT /api/exercise-library/me/own/own-couch-stretch',
-        body: { name: 'Ankle rocks', version: 2 },
+        body: { name: 'Ankle rocks', version: 2, logging: 'Seconds' },
       },
       { route: 'DELETE /api/exercise-library/me/own/own-landmine-press', body: { version: 4 } },
     ]);

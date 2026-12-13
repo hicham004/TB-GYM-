@@ -3519,7 +3519,8 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
 - Notes plan N9b4: a self-directed trainee's Training (and Today's start card) offers "Browse exercises",
   TB Gym's pool at `/training/pool`: a search, Muscle and Equipment chips kept in the address, cards whose demos
   loop like a GIF with one "Pause demos", and an exercise's page with its clip, its facts, "How to do it" and
-  "Start a workout" ("Add to your workout" while one is unfinished).
+  "Start a workout" ("Add to your workout" while one is unfinished). Since trainee fix plan CX36b2 its facts say
+  "Logged in · Seconds" or "Logged in · Minutes" after Type for a hold or cardio, and nothing for reps and weight.
 - Trainee fix plan CX11b1: the page before a session of TB Gym's program, `/training/house-sessions/:sessionId`
   (Training stays lit). A back link to Programs or Today, "{program} · Week {n}" over the session's name, "{n} moves."
   with "Pick weights you could lift about {k} times." when every move gives the same number, the session's note; each

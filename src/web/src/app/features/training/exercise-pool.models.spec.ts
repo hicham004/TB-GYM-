@@ -313,6 +313,29 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
       ).toEqual(['equipment', 'movement', 'type']);
     });
 
+    it('says “Logged in” after Type for a hold or cardio, and nothing for reps and weight (CX36b2)', () => {
+      const facts = (logging: 'Reps' | 'Seconds' | 'Minutes') =>
+        poolExerciseFacts({ ...POOL_PLANK, logging }).map((fact) => [
+          fact.key,
+          fact.term,
+          fact.value,
+        ]);
+
+      expect(facts('Seconds')).toEqual([
+        ['equipment', 'Equipment', 'No equipment'],
+        ['movement', 'Movement', 'Other'],
+        ['type', 'Type', 'Strength'],
+        ['logged', 'Logged in', 'Seconds'],
+        ['main', 'Main muscle', 'Abdominals'],
+      ]);
+      expect(facts('Minutes').find(([key]) => key === 'logged')).toEqual([
+        'logged',
+        'Logged in',
+        'Minutes',
+      ]);
+      expect(facts('Reps').map(([key]) => key)).toEqual(['equipment', 'movement', 'type', 'main']);
+    });
+
     it('reads Other’s own name when the house gave one, else the type’s', () => {
       expect(poolTypeLabel(poolExercise('Hop', { classification: 'Other', typeName: ' ' }))).toBe(
         'Other',

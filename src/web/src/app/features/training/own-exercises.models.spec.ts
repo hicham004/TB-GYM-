@@ -33,7 +33,7 @@ describe('exercises of one’s own (the trainee fix plan’s T11b)', () => {
       ownExercisesList(
         [
           keptOwnExercise('Landmine press', { version: '3', isLogged: true }),
-          keptOwnExercise('Couch stretch', { type: 'Mobility' }),
+          keptOwnExercise('Couch stretch', { type: 'Mobility', logging: 'Seconds' }),
         ],
         { limit: '7', used: '2' },
       ),
@@ -46,6 +46,8 @@ describe('exercises of one’s own (the trainee fix plan’s T11b)', () => {
           name: 'Landmine press',
           type: 'Strength',
           typeLabel: 'Strength',
+          logging: 'Reps',
+          loggingLabel: 'Reps and weight',
           version: 3,
           isLogged: true,
         },
@@ -54,6 +56,8 @@ describe('exercises of one’s own (the trainee fix plan’s T11b)', () => {
           name: 'Couch stretch',
           type: 'Mobility',
           typeLabel: 'Mobility and flexibility',
+          logging: 'Seconds',
+          loggingLabel: 'Seconds (a hold)',
           version: 1,
           isLogged: false,
         },
@@ -199,6 +203,7 @@ describe('exercises of one’s own (the trainee fix plan’s T11b)', () => {
     expect(ownExerciseRefusal(refused(409, 'own_exercise_limit'))).toBe('limit');
     expect(ownExerciseRefusal(refused(409, 'own_exercise_name_taken'))).toBe('name-taken');
     expect(ownExerciseRefusal(refused(409, 'own_exercise_type_locked'))).toBe('type-locked');
+    expect(ownExerciseRefusal(refused(409, 'own_exercise_logging_locked'))).toBe('logging-locked');
     expect(ownExerciseRefusal(refused(409, 'own_workout_limit'))).toBeNull();
     expect(ownExerciseRefusal(refused(404))).toBeNull();
     expect(ownExerciseRefusal(new Error('offline'))).toBeNull();
@@ -224,6 +229,10 @@ describe('exercises of one’s own (the trainee fix plan’s T11b)', () => {
     expect(
       ownExerciseRefusalWords(refused(409, 'own_exercise_type_locked'), 'change', fallback),
     ).toBe('Sets are logged on this exercise now, so its type stays as it is.');
+    // Another phone logged a set while the way was being changed (CX36b2): the sheet's one line under both locks.
+    expect(
+      ownExerciseRefusalWords(refused(409, 'own_exercise_logging_locked'), 'change', fallback),
+    ).toBe('Sets are logged on it, so its type and how it’s logged stay as they are.');
     expect(ownExerciseRefusalWords(refused(409, 'concurrency_conflict'), 'change', fallback)).toBe(
       'This exercise changed on another phone or tab. It’s up to date now, so try again.',
     );

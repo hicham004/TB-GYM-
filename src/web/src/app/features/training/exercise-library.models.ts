@@ -6,6 +6,7 @@ import type {
   CreateExerciseRequest,
   ExerciseClassification,
   ExerciseEquipment,
+  ExerciseLogging,
   ExerciseView,
   ExternalMediaProvider,
   MediaAccessView,
@@ -519,6 +520,8 @@ export interface ExerciseValues {
   readonly classification: ExerciseClassification;
   /** Other's own name; sent only while the type is Other. */
   readonly typeName: string;
+  /** How a trainee logs it (CX36b2, TRN-054); sent only from TB Gym's own space. */
+  readonly logging: ExerciseLogging;
   readonly equipment: ExerciseEquipment;
   readonly pattern: MovementPattern;
   readonly primaryMuscle: MuscleGroup;
@@ -539,6 +542,7 @@ export function emptyExercise(filters?: LibraryFilters): ExerciseValues {
     name: '',
     classification: filters?.type ?? 'Strength',
     typeName: filters?.typeName ?? '',
+    logging: 'Reps',
     equipment: filters?.equipment ?? 'Barbell',
     pattern: filters?.pattern ?? 'Squat',
     primaryMuscle: filters?.muscle ?? 'Quadriceps',
@@ -556,6 +560,7 @@ export function valuesFrom(exercise: ExerciseView): ExerciseValues {
     name: exercise.name,
     classification: exercise.classification,
     typeName: exercise.typeName ?? '',
+    logging: exercise.logging ?? 'Reps',
     equipment: exercise.equipment,
     pattern: exercise.movementPattern,
     primaryMuscle: primaryMuscle(exercise) ?? 'FullBody',
@@ -635,9 +640,14 @@ export function exerciseErrors(values: ExerciseValues): FieldMessages {
   return errors;
 }
 
+/**
+ * What a save sends. How a trainee logs it goes only from TB Gym's own space (`inHouse`, CX36b2, L371): a coach's
+ * library sends none, so the server keeps reps and every coach's save is the same as before.
+ */
 export function exerciseRequest(
   values: ExerciseValues,
   mediaAssetIds: readonly string[],
+  inHouse = false,
 ): CreateExerciseRequest {
   return {
     name: values.name.trim(),
@@ -656,6 +666,7 @@ export function exerciseRequest(
     tags: tagsOf(values.tags),
     alternatives: values.alternativeIds.map((exerciseId) => ({ exerciseId, note: null })),
     mediaAssetIds: [...mediaAssetIds],
+    ...(inHouse ? { logging: values.logging } : {}),
   };
 }
 

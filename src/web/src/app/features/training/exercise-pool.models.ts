@@ -227,12 +227,15 @@ export function poolTypeLabel(exercise: PoolExerciseView): string {
 }
 
 export interface PoolFact {
-  readonly key: 'equipment' | 'movement' | 'type' | 'main' | 'also';
+  readonly key: 'equipment' | 'movement' | 'type' | 'logged' | 'main' | 'also';
   readonly term: string;
   readonly value: string;
 }
 
-/** What an exercise's page lists about it; the muscles it also works only when there are some. */
+/**
+ * What an exercise's page lists about it: "Logged in" only for a hold or cardio (CX36b2, L372), since reps and a
+ * weight are how every other exercise is logged; the muscles it also works only when there are some.
+ */
 export function poolExerciseFacts(exercise: PoolExerciseView): PoolFact[] {
   const named = (role: 'Primary' | 'Secondary') =>
     exercise.muscles
@@ -249,6 +252,11 @@ export function poolExerciseFacts(exercise: PoolExerciseView): PoolFact[] {
     },
     { key: 'type', term: $localize`Type`, value: poolTypeLabel(exercise) },
   ];
+  if (exercise.logging === 'Seconds') {
+    facts.push({ key: 'logged', term: $localize`Logged in`, value: $localize`Seconds` });
+  } else if (exercise.logging === 'Minutes') {
+    facts.push({ key: 'logged', term: $localize`Logged in`, value: $localize`Minutes` });
+  }
   if (main.length > 0) {
     facts.push({
       key: 'main',

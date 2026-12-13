@@ -4588,6 +4588,10 @@ view carries it. The way locks with the type: once a set is logged on the exerci
 workouts, finished or running), another way answers 409 `own_exercise_logging_locked`, "Sets are logged on this exercise,
 so how it’s logged stays as it is.", asked by the same read as the type's lock; a name, a type and a way may change in one
 call, and what already stands writes nothing. Its equipment and movement stay Other whatever its way.
+On screen since CX36b2 (the lead's calls L369 and L370) the sheet asks "How you log it" under Type ("Reps and weight",
+"Seconds (a hold)", "Minutes (cardio)", reps and weight first for a new one) and sends it with the add, and with a change
+only when it changed; once a set is logged it says the type and the way, not offered, with one line under both: "Sets are
+logged on it, so its type and how it’s logged stay as they are.", which a 409 `own_exercise_logging_locked` reads too.
 
 **LIB-009** Other names (the trainee fix plan's CX35a; the coachless plan's CX35 and its default 15). An exercise of TB
 Gym's library may carry the other names people call it ("سكوات", "skwat"), kept in order: at most 10, each 2 to 80

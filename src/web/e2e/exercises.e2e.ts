@@ -20,6 +20,7 @@ import {
   waitForFonts,
 } from './support';
 import { personFacing } from './axe-target-size';
+import { chooseOption, kitSelect } from './kit-controls';
 
 /**
  * The exercise library (C10, R5.1b): cards or a list, filter chips kept in the address, quick add
@@ -75,10 +76,18 @@ function facetsOf(items: readonly ExerciseView[]) {
   };
 }
 
+/** TB Gym's own space, as the server marks it (`isHouse`): its staff say how a trainee logs an exercise (CX36b2). */
+const HOUSE_OWNER = {
+  ...OWNER_MEMBERSHIP,
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
+};
+
 async function openLibrary(
   page: Page,
   width: number,
-  options: { dark?: boolean; url?: string } = {},
+  options: { dark?: boolean; url?: string; house?: boolean } = {},
 ) {
   await page.emulateMedia({ colorScheme: options.dark ? 'dark' : 'light' });
   await page.setViewportSize({ width, height: 900 });
@@ -86,6 +95,7 @@ async function openLibrary(
   const writes: { url: string; body: unknown }[] = [];
   let csrfReads = 0;
   await mockSession(page, {
+    ...(options.house ? { memberships: [HOUSE_OWNER] } : {}),
     extra: {
       'GET /api/auth/csrf': (route) => {
         csrfReads++;
@@ -340,3 +350,59 @@ for (const width of [390, 1440]) {
     await axe(page);
   });
 }
+
+// CX36b2 (L371): TB Gym's own library asks how a trainee logs an exercise, after Type; a coach's library shows no
+// such select and sends no way, so the server keeps reps there.
+test.describe('how a trainee logs an exercise', () => {
+  for (const width of [390, 1440]) {
+    test(`at ${width}px TB Gym’s staff choose it after Type and it is sent with the new exercise`, async ({
+      page,
+    }) => {
+      const { writes } = await openLibrary(page, width, { house: true });
+      await page.getByRole('button', { name: 'New exercise', exact: true }).click();
+      const sheet = page.getByRole('dialog');
+      const logging = kitSelect(sheet, 'How a trainee logs it');
+      await expect(logging.locator('.value')).toHaveText('Reps and weight');
+      await expect(logging).toContainText(
+        'Seconds for a hold such as a plank; minutes for cardio such as a walk.',
+      );
+      // After Type, on a row of its own.
+      const typeBox = (await kitSelect(sheet, 'Type').boundingBox())!;
+      const loggingBox = (await logging.boundingBox())!;
+      expect(loggingBox.y).toBeGreaterThan(typeBox.y);
+      await sheet.getByLabel('Exercise name').fill('Treadmill Walk');
+      await chooseOption(sheet, 'Type', 'Conditioning');
+      await chooseOption(sheet, 'How a trainee logs it', 'Minutes (cardio)');
+      await expect(logging.locator('.value')).toHaveText('Minutes (cardio)');
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx36b2-house-new-exercise-${width}.png`),
+        fullPage: true,
+      });
+      await sheet.getByRole('button', { name: 'Add exercise' }).click();
+      await expect(sheet).toHaveCount(0);
+      const created = writes.find((write) => new URL(write.url).pathname === '/api/exercises');
+      expect(created?.body).toMatchObject({
+        name: 'Treadmill Walk',
+        classification: 'Conditioning',
+        logging: 'Minutes',
+      });
+    });
+  }
+
+  test('at 1440px a coach’s library shows no such select and sends no way', async ({ page }) => {
+    const { writes } = await openLibrary(page, 1440);
+    await page.getByRole('button', { name: 'New exercise', exact: true }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(kitSelect(sheet, 'Type')).toBeVisible();
+    await expect(kitSelect(sheet, 'How a trainee logs it')).toHaveCount(0);
+    await expect(sheet).not.toContainText('How a trainee logs it');
+    await sheet.getByLabel('Exercise name').fill('Hip Thrust');
+    await sheet.getByRole('button', { name: 'Add exercise' }).click();
+    await expect(sheet).toHaveCount(0);
+    const created = writes.find((write) => new URL(write.url).pathname === '/api/exercises');
+    expect(created?.body).toBeDefined();
+    expect(Object.keys(created!.body as object)).not.toContain('logging');
+  });
+});

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import type {
   MediaAccessView,
+  OwnExerciseView,
   OwnWorkoutExerciseView,
   OwnWorkoutSetView,
   OwnWorkoutView,
@@ -41,6 +42,7 @@ import {
   YOUTUBE_WATCH,
 } from './demo-clip-support';
 import { keepFasting } from './fasting';
+import { chooseOption, kitSelect } from './kit-controls';
 import { personFacing } from './axe-target-size';
 import { answerHealthCheck, healthSheet, houseWorkspace } from './health-check';
 import { expect, json, mockSession, SIGNED_IN_USER, test, waitForFonts } from './support';
@@ -4463,6 +4465,10 @@ test.describe('Exercises of one’s own in the picker (T11b)', () => {
         added.getByText('Only you can pick it. It isn’t added to TB Gym’s exercises.'),
       ).toBeVisible();
       await expect(added.locator('[data-own-used]')).toHaveText('1 of 7 used');
+      // How it is logged starts on reps and weight (CX36b2, L369).
+      await expect(kitSelect(added, 'How you log it').locator('.value')).toHaveText(
+        'Reps and weight',
+      );
       await added.getByRole('textbox', { name: 'Name' }).fill('Zercher squat');
       await accessible(page);
       await page.screenshot({ path: test.info().outputPath(`t11b-add-sheet-${suffix}.png`) });
@@ -4486,7 +4492,7 @@ test.describe('Exercises of one’s own in the picker (T11b)', () => {
       await expect(added).toHaveCount(0);
       // Its row in the picker takes focus, said as added again now that it is in the workout.
       await expect(sheet.getByRole('button', { name: 'Add Zercher squat again' })).toBeFocused();
-      expect(adds).toEqual([{ name: 'Zercher squat', type: 'Strength' }]);
+      expect(adds).toEqual([{ name: 'Zercher squat', type: 'Strength', logging: 'Reps' }]);
       await expect(sheet.locator('[data-own-list] .name')).toHaveText(['Zercher squat']);
       await expect(sheet.locator('[data-own-list] .mark.added')).toHaveText('Added');
       await expect(sheet.locator('p.tb-visually-hidden[role="status"]')).toHaveText(
@@ -4505,6 +4511,72 @@ test.describe('Exercises of one’s own in the picker (T11b)', () => {
       await accessible(page);
     });
   }
+
+  // CX36b2 (L369): the sheet asks how one's own is logged, under Type; a walk made there is sent in minutes.
+  test('at 390px a walk made in the sheet is sent logged in minutes, chosen under Type', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const TREADMILL = own('treadmill', 'Treadmill walk');
+    const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 3), {
+      own: [SLED, TREADMILL],
+    });
+    const adds: unknown[] = [];
+    await traineeSession(page, {
+      ...server.handlers,
+      'GET /api/exercise-library/me/own': (route) =>
+        json(
+          route,
+          200,
+          ownExercisesList([
+            keptOwnExercise('Sled push', { exerciseId: 'sled', type: 'Conditioning' }),
+          ]),
+        ),
+      'POST /api/exercise-library/me/own': (route) => {
+        const body = route.request().postDataJSON() as Pick<
+          OwnExerciseView,
+          'name' | 'type' | 'logging'
+        >;
+        adds.push(body);
+        return json(
+          route,
+          200,
+          keptOwnExercise(body.name, {
+            exerciseId: 'treadmill',
+            type: body.type,
+            logging: body.logging,
+          }),
+        );
+      },
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto('/training/today');
+    await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+    await waitForFonts(page);
+
+    await page.getByRole('button', { name: 'Add an exercise' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add an exercise' });
+    await sheet.getByRole('searchbox', { name: 'Search exercises' }).fill('treadmill');
+    await sheet.getByRole('button', { name: 'Add your own exercise' }).click();
+    const added = page.getByRole('dialog', { name: 'Add your own exercise' });
+    await added.getByRole('textbox', { name: 'Name' }).fill('Treadmill walk');
+    await chooseOption(added, 'Type', 'Conditioning');
+    await chooseOption(added, 'How you log it', 'Minutes (cardio)');
+    await expect(kitSelect(added, 'How you log it').locator('.value')).toHaveText(
+      'Minutes (cardio)',
+    );
+    await accessible(page);
+    await page.screenshot({ path: test.info().outputPath('cx36b2-add-walk-390.png') });
+
+    const walkSet = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' && request.url().endsWith('/exercises/perf-treadmill/sets'),
+    );
+    await added.getByRole('button', { name: 'Add exercise' }).click();
+    await walkSet;
+    await expect(added).toHaveCount(0);
+    expect(adds).toEqual([{ name: 'Treadmill walk', type: 'Conditioning', logging: 'Minutes' }]);
+  });
 
   // CX47c2 (L330): the picker's box says "Search", which 200% text no longer cuts at 360 px; its name stays whole.
   test('at 360px with 200% text the picker’s box says “Search”, whole, and keeps its name', async ({
@@ -4812,7 +4884,7 @@ test.describe('“Manage your exercises” at the limit, in the picker (CX21b3)'
       await added.getByRole('button', { name: 'Add exercise' }).click();
       await zercherSet;
       await expect(added).toHaveCount(0);
-      expect(adds).toEqual([{ name: 'Zercher squat', type: 'Strength' }]);
+      expect(adds).toEqual([{ name: 'Zercher squat', type: 'Strength', logging: 'Reps' }]);
       await expect(picker.getByRole('button', { name: 'Add Zercher squat again' })).toBeFocused();
       // Seven kept again: the limit, and its way out, are back.
       await expect(picker.locator('[data-own-limit]')).toBeVisible();

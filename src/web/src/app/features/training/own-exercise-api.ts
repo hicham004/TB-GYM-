@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import type {
   ChangeOwnExerciseRequest,
   ExerciseClassification,
+  ExerciseLogging,
   OwnExercisesView,
   OwnExerciseView,
 } from '../../core/api/generated';
@@ -12,9 +13,9 @@ const OWN = '/api/exercise-library/me/own';
 
 /**
  * A trainee's exercises of their own (the trainee fix plan's T11b, on T11a's routes, D4, LIB-008): private to
- * them, a name and a type alone, picked only in their own workouts and routines. Every route answers 404 while
- * the house keeps them switched off, which the screens read as nothing to show. Kept out of `ApiClient`, which
- * is in every page's first download; the server decides who may and how many.
+ * them, a name, a type and how it is logged (CX36b2), picked only in their own workouts and routines. Every route
+ * answers 404 while the house keeps them switched off, which the screens read as nothing to show. Kept out of
+ * `ApiClient`, which is in every page's first download; the server decides who may and how many.
  */
 @Injectable({ providedIn: 'root' })
 export class OwnExerciseApi {
@@ -25,11 +26,18 @@ export class OwnExerciseApi {
     return this.http.get<OwnExercisesView>(OWN);
   }
 
-  add(name: string, type: ExerciseClassification): Observable<OwnExerciseView> {
-    return this.http.post<OwnExerciseView>(OWN, { name, type });
+  add(
+    name: string,
+    type: ExerciseClassification,
+    logging: ExerciseLogging,
+  ): Observable<OwnExerciseView> {
+    return this.http.post<OwnExerciseView>(OWN, { name, type, logging });
   }
 
-  /** Renamed, or given another type until a set is logged on it; what already stands writes nothing. */
+  /**
+   * Renamed, or given another type or way of logging until a set is logged on it; what already stands writes
+   * nothing.
+   */
   change(exerciseId: string, request: ChangeOwnExerciseRequest): Observable<OwnExerciseView> {
     return this.http.put<OwnExerciseView>(`${OWN}/${exerciseId}`, request);
   }

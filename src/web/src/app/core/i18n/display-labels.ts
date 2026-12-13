@@ -2,6 +2,7 @@ import { ClientOnboardingStatus, InvitationStatus } from '../api/api.models';
 import type {
   ExerciseClassification,
   ExerciseEquipment,
+  ExerciseLogging,
   FeatureAccessReason,
   MediaAssetStatus,
   MediaKind,
@@ -104,6 +105,22 @@ export function exerciseClassificationLabel(value: ExerciseClassification): stri
     Balance: $localize`Balance and coordination`,
     WarmUp: $localize`Warm-up and activation`,
     Other: $localize`Other`,
+  };
+  return labels[value];
+}
+
+/**
+ * How an exercise is logged (TRN-054, the trainee fix plan's CX36b2), in the order both selects offer it: reps and a
+ * weight first, as every exercise is logged unless told otherwise.
+ */
+export const EXERCISE_LOGGINGS: readonly ExerciseLogging[] = ['Reps', 'Seconds', 'Minutes'];
+
+/** A way of logging as the trainee's sheet and the house's staff editor offer it (CX36b2, L369, L371). */
+export function exerciseLoggingLabel(value: ExerciseLogging): string {
+  const labels: Record<ExerciseLogging, string> = {
+    Reps: $localize`Reps and weight`,
+    Seconds: $localize`Seconds (a hold)`,
+    Minutes: $localize`Minutes (cardio)`,
   };
   return labels[value];
 }

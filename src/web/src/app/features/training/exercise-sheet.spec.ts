@@ -2,20 +2,33 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ExerciseSearchResult, ExerciseView, MediaAssetView } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantContext } from '../../core/tenancy/tenant-context';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { asset, exercise, results } from '../../../testing/exercise-fixtures';
-import { chooseOption, formSummary, settle } from '../../../testing/dom';
+import {
+  chooseOption,
+  formSummary,
+  selectField,
+  selectOptionsOf,
+  selectShows,
+  settle,
+} from '../../../testing/dom';
 import { provideMediaUploads } from '../../../testing/media-uploads';
 import { ExerciseLibraryApi } from './exercise-library-api';
 import { ExerciseSheet } from './exercise-sheet';
 import { mediaLine, type ExerciseValues } from './exercise-library.models';
 
-async function render(options: { uploadsOff?: boolean } = {}) {
+async function render(options: { uploadsOff?: boolean; house?: boolean } = {}) {
   const tenant = signal('tenant-a');
+  // TB Gym's own space (CX36b2): its staff's editor says how a trainee logs an exercise; a coach's does not.
+  const membership = signal({
+    tenantId: 'tenant-a',
+    role: 'Owner',
+    isHouse: options.house === true,
+  });
   const csrf = { refresh: vi.fn(() => Promise.resolve()) };
   const api = {
     search: vi.fn<ExerciseLibraryApi['search']>(() => of(results([]))),
@@ -29,7 +42,10 @@ async function render(options: { uploadsOff?: boolean } = {}) {
   };
   TestBed.configureTestingModule({
     providers: [
-      { provide: TenantStore, useValue: { selectedTenantId: tenant } },
+      {
+        provide: TenantStore,
+        useValue: { selectedTenantId: tenant, selectedMembership: membership },
+      },
       { provide: CsrfService, useValue: csrf },
       { provide: ExerciseLibraryApi, useValue: api },
       provideMediaUploads(options.uploadsOff),
@@ -287,4 +303,88 @@ it('names each video link by its address, so two links on one exercise read apar
   expect(link('YouTube', null)).toBe('Video link · YouTube');
   expect(mediaLine(asset({}))).toBe('Picture');
   expect(mediaLine(asset({ kind: 'Video' }))).toBe('Video');
+});
+
+describe('how a trainee logs an exercise, in TB Gym’s own space alone (the trainee fix plan’s CX36b2)', () => {
+  /** The body a write was last called with: the argument at `index`. */
+  const sent = (write: { mock: { lastCall?: unknown } }, index: number) =>
+    (write.mock.lastCall as unknown[])[index] as object;
+  const loggingSelect = (host: HTMLElement) =>
+    Array.from(host.querySelectorAll('app-select')).find((select) =>
+      (select.textContent ?? '').includes('How a trainee logs it'),
+    ) ?? null;
+
+  it('asks it after Type with the trainee’s three choices and its help line, a new exercise on reps and weight', async () => {
+    const { fixture } = await render({ house: true });
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(
+      selectField(host, 'Type').compareDocumentPosition(
+        selectField(host, 'How a trainee logs it'),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(selectShows(host, 'How a trainee logs it')).toBe('Reps and weight');
+    expect(await selectOptionsOf(fixture, host, 'How a trainee logs it')).toEqual([
+      'Reps and weight',
+      'Seconds (a hold)',
+      'Minutes (cardio)',
+    ]);
+    expect((loggingSelect(host)?.textContent ?? '').replace(/\s+/g, ' ')).toContain(
+      'Seconds for a hold such as a plank; minutes for cardio such as a walk.',
+    );
+  });
+
+  it('sends the way chosen on create', async () => {
+    const { fixture, sheet, api } = await render({ house: true });
+    const host = fixture.nativeElement as HTMLElement;
+
+    await chooseOption(fixture, host, 'How a trainee logs it', 'Seconds (a hold)');
+    await sheet.submit();
+
+    expect(api.create).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Hip thrust', logging: 'Seconds' }),
+    );
+  });
+
+  it('starts an edit from the exercise’s way and sends it on update', async () => {
+    const { fixture, api } = await render({ house: true });
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput(
+      'exercise',
+      exercise('Plank', { id: 'ex-plank', logging: 'Seconds', version: 5 }),
+    );
+    await settle(fixture);
+    const sheet = fixture.componentInstance as unknown as { submit(): Promise<void> };
+
+    expect(selectShows(host, 'How a trainee logs it')).toBe('Seconds (a hold)');
+    await sheet.submit();
+    expect(api.update).toHaveBeenLastCalledWith(
+      'ex-plank',
+      expect.objectContaining({ logging: 'Seconds', version: 5 }),
+    );
+
+    await chooseOption(fixture, host, 'How a trainee logs it', 'Minutes (cardio)');
+    await sheet.submit();
+    expect(api.update).toHaveBeenLastCalledWith(
+      'ex-plank',
+      expect.objectContaining({ logging: 'Minutes' }),
+    );
+  });
+
+  it('shows no such select in a coach’s space and sends no way on create or update', async () => {
+    const { fixture, sheet, api } = await render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(loggingSelect(host)).toBeNull();
+    expect(host.textContent).not.toContain('How a trainee logs it');
+    await sheet.submit();
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(Object.keys(sent(api.create, 0))).not.toContain('logging');
+
+    fixture.componentRef.setInput('exercise', exercise('Back Squat', { id: 'ex-squat' }));
+    await settle(fixture);
+    await (fixture.componentInstance as unknown as { submit(): Promise<void> }).submit();
+    expect(api.update).toHaveBeenCalledOnce();
+    expect(Object.keys(sent(api.update, 1))).not.toContain('logging');
+  });
 });

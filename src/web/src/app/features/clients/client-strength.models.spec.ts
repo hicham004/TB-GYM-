@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
+import type { SetLogging } from '../../core/api/generated';
 import {
   BENCH,
   DEADLIFT,
@@ -475,5 +476,41 @@ describe('how they have performed one exercise', () => {
 
   it('says nothing for an exercise that was never done', () => {
     expect(summarize([])).toEqual({ best: null, series: null, last: null, count: 0 });
+  });
+
+  it('words a hold, a weighted hold and a walk in the player’s words, with no estimate or volume (CX36b2)', () => {
+    const timed = (date: string, seconds: number, load: number | null, loggedAs: SetLogging) =>
+      mapPerformance(
+        performance(date, load, null, null, {
+          durationSeconds: seconds,
+          loggedAs,
+          loadUnit: load === null ? null : 'Kilogram',
+          rpe: null,
+          volume: null,
+        }),
+        0,
+      );
+    const hold = timed('2026-10-09', 45, null, 'Seconds');
+    const weighted = timed('2026-10-10', 45, 10, 'Seconds');
+    const walk = timed('2026-10-11', 1500, null, 'Minutes');
+
+    expect(hold).toMatchObject({ set: '45 s', estimate: null, formula: null, volume: null });
+    expect(weighted).toMatchObject({ set: '45 s · 10 kg', estimate: null, volume: null });
+    expect(walk).toMatchObject({ set: '25 min', estimate: null, volume: null });
+    expect(timed('2026-10-12', 90, null, 'Seconds').set).toBe('1 min 30 s');
+
+    // They draw no point and leave the best where the lifts put it; they still count as sets done.
+    expect(summarize([...rows(), hold, weighted, walk])).toEqual({
+      best: { value: 70, unit: 'Kilogram', date: '2026-10-08' },
+      series: [65.5, 67.1, 70],
+      last: '2026-10-11',
+      count: 7,
+    });
+    expect(summarize([hold, walk])).toEqual({
+      best: null,
+      series: null,
+      last: '2026-10-11',
+      count: 2,
+    });
   });
 });

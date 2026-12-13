@@ -1022,6 +1022,7 @@ describe('ExercisePool, the trainee’s own exercises (the trainee fix plan’s 
     expect(textOf(query(sheet, 'h2'))).toBe('Edit exercise');
     expect(field(sheet, 'Name').value).toBe('Couch stretch');
     expect(selectShows(sheet, 'Type')).toBe('Mobility and flexibility');
+    expect(selectShows(sheet, 'How you log it')).toBe('Reps and weight');
     expect(sheet.textContent).not.toContain('Only you can pick it');
 
     fill(sheet, 'Name', 'Ankle rocks');
@@ -1041,7 +1042,7 @@ describe('ExercisePool, the trainee’s own exercises (the trainee fix plan’s 
     ]);
   });
 
-  it('says the type of one with a set logged instead of offering it, and sends no type for it', async () => {
+  it('says the type and how it’s logged of one with a set logged instead of offering them, and sends neither', async () => {
     const page = await render('/training/pool', undefined, 0, ON);
     page.own.change.mockReturnValue(
       of(keptOwnExercise('Landmine press', { name: 'Landmine press 1-arm', version: 5 })),
@@ -1050,9 +1051,16 @@ describe('ExercisePool, the trainee’s own exercises (the trainee fix plan’s 
     await choice(page, 'Landmine press', 0);
     const sheet = dialog()!;
     expect(sheet.querySelector('app-select')).toBeNull();
+    // One line under both locks (CX36b2, L370).
     expect(
       Array.from(query(sheet, '[data-type-locked]').querySelectorAll('p')).map(textOf),
-    ).toEqual(['Type', 'Strength', 'Sets are logged on it, so its type stays as it is.']);
+    ).toEqual([
+      'Type',
+      'Strength',
+      'How you log it',
+      'Reps and weight',
+      'Sets are logged on it, so its type and how it’s logged stay as they are.',
+    ]);
 
     fill(sheet, 'Name', 'Landmine press 1-arm');
     press(sheet, 'Save changes');
