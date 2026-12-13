@@ -43,6 +43,21 @@ import {
   test,
   waitForFonts,
 } from './support';
+import { expectWordsWhole } from './words-whole';
+
+/**
+ * The past workout's heading whole, a workout of one's own's "Your workout" beside the header's menu, the two
+ * never over each other (CX42b, CX47c1).
+ */
+async function expectPastHeadingWhole(page: Page) {
+  const heading = page.getByRole('heading', { level: 1 });
+  await expectWordsWhole(heading);
+  const menu = page.getByRole('button', { name: 'More for this workout' });
+  if ((await menu.count()) === 0) return;
+  const [words, button] = [(await heading.boundingBox())!, (await menu.boundingBox())!];
+  expect(button.y).toBeLessThan(words.y + words.height);
+  expect(button.x).toBeGreaterThanOrEqual(words.x + words.width - 1);
+}
 
 const membership = {
   tenantId: '00000000-0000-4000-8000-000000000003',
@@ -1321,6 +1336,7 @@ test('at 390px in dark mode and at 200% text a past workout’s page keeps its w
 
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await expectNoHorizontalOverflow(page);
+  await expectPastHeadingWhole(page);
   // Each set's menu stays beside its line, never past the screen's edge.
   const menus = page.locator('.set button[aria-label^="More for set"]');
   await expect(menus).toHaveCount(3);
@@ -1652,6 +1668,7 @@ test('at 360px with 200% text a past workout’s page keeps the limit and its pr
   });
   await openPastWorkout(page);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expectPastHeadingWhole(page);
 
   const limit = page.locator('[data-routine-limit]');
   const price = page.locator('[data-price-line]');
@@ -2389,6 +2406,8 @@ test.describe('the closed hero: a workout left open, and a plan running again (C
 
       await expectNoHorizontalOverflow(page);
       await expectNoOverlappingWords(page);
+      // The program's name whole, at 200% text on a phone too (CX47c1).
+      await expectWordsWhole(hero.locator('h2'));
       await axe(page);
       // The hero's top too: its heading at large text (a line in section 3's Waiting for the owner).
       await page.screenshot({

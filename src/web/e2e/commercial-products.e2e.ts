@@ -15,6 +15,7 @@ import {
   waitForFonts,
 } from './support';
 import { personFacing } from './axe-target-size';
+import { expectWordsWhole } from './words-whole';
 
 test.use({ allowedConsoleErrors: { patterns: [/status of 409 .*\/api\/commercial\//] } });
 
@@ -164,9 +165,85 @@ for (const width of [390, 1440]) {
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await expectNoHorizontalOverflow(page);
     await expect(page.getByRole('button', { name: 'Create plan' })).toBeVisible();
+    // The sheet's title keeps its words whole (CX47c1).
+    await expectWordsWhole(page.getByRole('dialog').locator('.tb-modal__title'));
     await axe(page);
   });
 }
+
+/** Where each price option on sale puts its price, its clients' count and its menu (CX47c1). */
+function optionLayouts(page: Page) {
+  return page.locator('.plans > .cards > .card > .options > .option').evaluateAll((options) =>
+    options.map((option) => {
+      const edges = (element: Element | null) => {
+        const box = element!.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+      };
+      const menu = option.querySelector('.option-menu button');
+      return {
+        price: option.querySelector('.price')!.textContent!.trim(),
+        option: edges(option),
+        main: edges(option.querySelector('.option-main')),
+        clients: edges(option.querySelector('.option-clients')),
+        menu: menu ? { ...edges(menu), size: Math.min(menu.clientWidth, menu.clientHeight) } : null,
+      };
+    }),
+  );
+}
+
+type OptionLayout = Awaited<ReturnType<typeof optionLayouts>>[number];
+
+/** At 100% text an option's price, clients' count and menu share one row, as before CX47c1. */
+function expectOneRow(options: OptionLayout[]) {
+  expect(options.length).toBeGreaterThan(0);
+  for (const { price, main, clients, menu } of options) {
+    expect(clients.left, price).toBeGreaterThanOrEqual(main.right - 1);
+    expect(clients.top, price).toBeLessThan(main.bottom);
+    expect(clients.bottom, price).toBeGreaterThan(main.top);
+    expect(menu!.left, price).toBeGreaterThanOrEqual(clients.right - 1);
+    expect(menu!.top, price).toBeLessThan(main.bottom);
+  }
+}
+
+/**
+ * At 200% text on a phone an option's price and length take the first line, its clients' count goes under them from
+ * the start, and its 44 px menu sits at that line's end (CX47c1).
+ */
+async function expectNarrowOptions(page: Page) {
+  const options = await optionLayouts(page);
+  expect(options.length).toBeGreaterThan(0);
+  for (const { price, option, main, clients, menu } of options) {
+    expect(clients.top, price).toBeGreaterThanOrEqual(main.bottom - 1);
+    expect(Math.abs(clients.left - option.left), price).toBeLessThanOrEqual(1);
+    expect(menu!.top, price).toBeGreaterThanOrEqual(main.bottom - 1);
+    expect(Math.abs(menu!.right - option.right), price).toBeLessThanOrEqual(1);
+    expect(menu!.size, price).toBeGreaterThanOrEqual(44);
+  }
+  await expectWordsWhole(page.locator('.plans > .cards > .card > .options .length'));
+}
+
+for (const width of [390, 1440]) {
+  test(`at ${width}px with 100% text an option’s price, clients’ count and menu share one row (CX47c1)`, async ({
+    page,
+  }) => {
+    await openPlans(page, width);
+    expectOneRow(await optionLayouts(page));
+  });
+}
+
+test('at 390px with 200% text in dark a coach’s options keep their lengths whole, the clients’ count under the price (CX47c1)', async ({
+  page,
+}) => {
+  await openPlans(page, 390, true);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expectNarrowOptions(page);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx47c1-plans-coach-390-200-dark.png'),
+    fullPage: true,
+  });
+});
 
 for (const width of [390, 1440]) {
   test(`a session pack is set up in the new plan sheet at ${width}px and passes axe`, async ({
@@ -383,9 +460,11 @@ test.describe('the house’s Pro plan', () => {
         });
 
         if (width === 390) {
-          // 200% text: the line wraps inside its card and nothing scrolls sideways.
+          // 200% text: the line wraps inside its card and nothing scrolls sideways; Pro's and Max's options lay out
+          // for a narrow card (CX47c1).
           await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
           await inside();
+          await expectNarrowOptions(page);
           await expectNoHorizontalOverflow(page);
           await axe(page);
           await page.screenshot({

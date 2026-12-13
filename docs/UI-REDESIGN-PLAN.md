@@ -1006,7 +1006,10 @@ editor, the same way.
   before; (e) a plan's cover photo, a public page or a checkout link would be a new way to sell, an owner
   decision. Amended 2026-10-20 (audit A7): after Change price the option for sale also counts the clients
   of the old prices it replaced (COACH-2), an old price says "2 clients still on this price", and a new or
-  renamed plan, or one sold again, cannot take the name of another plan for sale (BILL-7).
+  renamed plan, or one sold again, cannot take the name of another plan for sale (BILL-7). Amended 2026-12-13
+  (trainee fix plan CX47c1): on a narrow card (under 16rem inside: a phone at large text, never at 100% text from
+  360 px) an option keeps its price and length on the first line, its clients' count goes under them from the start
+  and its menu to that line's end, and a length breaks inside a word only when the word alone is wider than its line.
 
 - **Exercise library, R5.1b (built 2026-10-09; screenshots `docs/design/r51b-*.png`). Decided by Claude for
   the owner on 2026-10-09**, after looking at TrueCoach (Add New Exercise asks for a name and a video URL or
@@ -1811,6 +1814,9 @@ Tokens are theme-ready from R1, so this costs little later.
     Renew plan, Record payment, Assign program, Update maxes, Build next block, the product,
     invitation, intake, exercise, food, legal and platform sheets, the plan and program dialogs, Leave,
     and the builders' picker and publish sheets. A sheet is as wide as the overlay, never `100vw`.
+    Since the trainee fix plan's CX47c1, on a narrow surface at large text (under 17.5rem: every phone at 200%
+    text, none at 100%, never a laptop) the header puts the close button on a line of its own at the end and the
+    title, capped at a tenth of the surface's width, across the whole width under it, so no title word breaks.
   - `UiMenu` keeps its inputs, keys and focus and draws its list through a CDK connected overlay: a
     popover in the top layer, placed just after its button so Tab and the page's mode carry on from
     it, which no scrolling box, card or open sheet can clip. It opens below its `align` edge, else

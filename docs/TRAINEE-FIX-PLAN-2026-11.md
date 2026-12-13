@@ -13599,7 +13599,8 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   rem padding and `overflow-wrap: anywhere` (`ui/modal-surface.ts`), so every kit dialog with a long word in its title
   does the same. Built: nothing in the kit (not this row's); everything is reached by scrolling, nothing scrolls
   sideways, and the buttons stack. Recommendation: one small kit row, a narrow window's title with less padding and
-  breaking only between words, checked on every dialog at 360 px and 200% text.
+  breaking only between words, checked on every dialog at 360 px and 200% text. CX47c1 (13 December 2026) built it
+  in the kit, as CX20b4's line says (L326).
 - **CX17a · who reads a trainee's calorie log.** Built: the trainee alone. No staff route reads it, so D6's sentence
   (workouts, weigh-ins, measurements and photos) stays true. The other way: TB Gym's coach reads it on Max, to coach
   from it, and the who-can-see sentence (and perhaps Q9's yes) would then have to name it. Recommendation: keep, and
@@ -13892,7 +13893,8 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   (outside the row; there since T9c): at 360 px with 200% text the page's heading breaks "Your workou|t" beside the
   header's menu, as "Workout done." broke before CX14d. Built: nothing. The other way: cap the heading as CX14d did,
   `font-size: min(clamp(1.95rem, 7vw, 2.4rem), 13vw)` in `past-workout.scss`, which changes nothing at 100% text.
-  Recommendation: the other way, in T24c's sweep or a small row before it.
+  Recommendation: the other way, in T24c's sweep or a small row before it. CX47c1 (13 December 2026) built the other
+  way (L328): the heading is held to 13vw, so "Your workout" stays whole beside its menu at 360 px with 200% text.
 - **CX42c · the period's row: the switch above Free's note.** The row puts the range switch and Free's reach note in a
   row of their own after Your lifts (L101) and names no order inside it. Built: the switch first, then the note (and
   the All note under it), as the page's top had them. The other way: the note first, then the switch. Recommendation:
@@ -14079,7 +14081,10 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   close button on its own line, at large text sizes, for every dialog. Recommendation: one kit fix in a later row (or
   the walk, CX46c), checked on a coach's dialogs too. To see it: the mocked still
   `artifacts/trainee-plan/CX20b4/mocked/cx20b4-stop-360-200-dark-dialog.png`. The walk (CX46a to CX46c) changed no
-  app code, so the kit's dialog is as seen.
+  app code, so the kit's dialog is as seen. CX47c1 (13 December 2026) built the other way, both parts (L326), in the
+  kit, so every dialog and sheet, a coach's too: on a surface under 17.5rem wide the close button keeps a line of its
+  own at the end and the title, capped at a tenth of the surface's width, takes the whole width under it. 17.5rem, not
+  the spec's 18rem: a 320 px phone's dialog is 286 px inside its border, so 18rem would have moved it at 100% text.
 - **CX20b5 · "more sessions today" beside a workout left open.** The row hides "Also scheduled today" and the coach's
   note on Today's finish-only card and says nothing of "{n} more sessions today". Built: that link goes too, since it
   counts the sessions after the one "Also scheduled today" names, so alone it would miscount; in the house a program's
@@ -14092,7 +14097,9 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   did. Recommendation: one fix with CX42b's in the walk's sweep (CX46c). To see it: the mocked still
   `artifacts/trainee-plan/CX20b5/mocked/cx20b5-training-left-open-pro-360-200-dark-top.png`; the demo's
   "Strength Base 1" wraps whole (`artifacts/trainee-plan/CX20b5/stills/sami-training-left-open-360-200-dark-top.png`).
-  The walk (CX46a to CX46c) changed no app code, so the hero's heading is as seen.
+  The walk (CX46a to CX46c) changed no app code, so the hero's heading is as seen. CX47c1 (13 December 2026) built
+  the other way (L328): the heading is held to 10vw, so "Strength Foundations" stays whole at 360 px with 200% text,
+  and nothing changes at 100% text from a 240 px screen up.
 - **CX20b7 · which free starter the third answer names.** The row says "start with {starter}: it is free" where the
   shelf holds a start-here program, but not which one when it holds two (a gym's and home's). Built: the one at this
   program's place where the shelf has one there, else the first in the shelf's order. The other way: always the first,
@@ -14122,7 +14129,10 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   Built: nothing; the row's line on the Pro card wraps whole. The other way: keep the length's words whole and let the
   clients' count drop under the price at large text. Recommendation: one fix with CX20b5's and CX42b's in the walk's
   sweep (CX46c). To see it, before any line: `artifacts/trainee-plan/CX20b9/stills/plans-none-390-dark-200.png`.
-  The walk (CX46a to CX46c) changed no app code, so the options' lengths are as seen.
+  The walk (CX46a to CX46c) changed no app code, so the options' lengths are as seen. CX47c1 (13 December 2026) built
+  the other way (L327): on a card under 16rem wide inside, an option keeps its price and length on the first line, its
+  clients' count goes under them from the start with the menu at that line's end, and a length breaks inside a word
+  only when the word alone is wider than its line; a coach's cards and the house's alike.
 - **CX21a · 28 quiet days after "Not interested".** Built: "Not interested" to the Pro-on offer holds for that plan,
   and to the offer after the starter for that program, both for good. Said to the offer after the starter or to a
   stalled lift, it also keeps both of those offers away for 28 house days, whatever the lift (L255). The other way:

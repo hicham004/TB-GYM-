@@ -82,6 +82,8 @@ h1 {
   border: 1px solid var(--tb-line);
   border-radius: var(--tb-radius-card);
   box-shadow: var(--tb-shadow-card);
+  // Its price options lay out by the card's own width (CX47c1).
+  container: plan-card / inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -203,12 +205,13 @@ h1 {
   white-space: nowrap;
 }
 
+// A word breaks inside itself only when it alone is wider than its line (CX47c1).
 .length {
   align-self: center;
   color: var(--tb-muted);
   margin: 0;
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .option-name {
@@ -255,6 +258,29 @@ h1 {
 
 .chip app-icon {
   color: var(--tb-accent-ink);
+}
+
+// A narrow card (a phone at large text; 16rem is 256 px at 100% text, under any card on a 360 px phone): the price
+// and its length take the first line, the clients' count goes under them from the start, the menu at that line's
+// end (CX47c1).
+@container plan-card (width < 16rem) {
+  .option {
+    grid-template-areas:
+      'main main'
+      'clients menu';
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .option:has(> .includes) {
+    grid-template-areas:
+      'main main'
+      'clients menu'
+      'includes includes';
+  }
+
+  .option-clients {
+    text-align: start;
+  }
 }
 
 .no-options {

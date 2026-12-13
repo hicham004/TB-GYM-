@@ -22,8 +22,11 @@ ol,
 ul {
   margin: 0;
 }
+// Held to 13vw, as CX14d held "Workout done.", so at 200% text on a phone "Your workout" stays whole beside the
+// menu; at 100% text nothing changes from a 240 px screen up. `anywhere` stays for a word wider than the screen
+// (CX42b, CX47c1).
 h1 {
-  font-size: clamp(1.95rem, 7vw, 2.4rem);
+  font-size: min(clamp(1.95rem, 7vw, 2.4rem), 13vw);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.05;

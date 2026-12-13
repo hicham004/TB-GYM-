@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import os from 'node:os';
 import { chooseOption } from './kit-controls';
 import { expect, expectNoHorizontalOverflow, mockSignedOut, test, waitForFonts } from './support';
+import { expectWordsWhole } from './words-whole';
 
 /**
  * Browser checks for the development-only UI lab: layout at phone, tablet and desktop widths in
@@ -104,6 +105,109 @@ test('dialog, sheet and toast keep their focus and announcement contracts', asyn
   await sheet.getByRole('button', { name: 'Close sheet' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(sheetTrigger).toBeFocused();
+});
+
+/** Where a modal's close button and title sit inside its header, and how much of the modal runs past the screen. */
+function modalHeader(modal: Locator) {
+  return modal.locator('.tb-modal__header').evaluate((header) => {
+    const style = getComputedStyle(header);
+    const box = header.getBoundingClientRect();
+    const button = header.querySelector('button')!.getBoundingClientRect();
+    const title = header.querySelector('.tb-modal__title')!.getBoundingClientRect();
+    const viewport = document.documentElement.clientWidth;
+    // The focus trap's anchors are hidden from sight on purpose, a pixel past the pane's edge.
+    const outside = [
+      ...header
+        .closest('.tb-modal-pane')!
+        .querySelectorAll(':not(.cdk-visually-hidden, .tb-visually-hidden)'),
+    ].filter((element) => {
+      const edges = element.getBoundingClientRect();
+      return edges.width > 0 && (edges.left < -0.5 || edges.right > viewport + 0.5);
+    });
+    return {
+      start: box.left + parseFloat(style.paddingLeft),
+      end: box.right - parseFloat(style.paddingRight),
+      button: { top: button.top, bottom: button.bottom, left: button.left, right: button.right },
+      title: { top: title.top, width: title.width },
+      outside: outside.map((element) => element.outerHTML.slice(0, 80)),
+    };
+  });
+}
+
+/** Axe on the open modal alone: the lab behind it is scanned by its own tests. */
+async function expectModalAxeClean(page: Page) {
+  const scan = await new AxeBuilder({ page })
+    .include('.cdk-overlay-container')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  expect(scan.violations.map((violation) => violation.id)).toEqual([]);
+}
+
+const MODALS = [
+  ['Open dialog', 'Plan changes'],
+  ['Open sheet', 'Quick actions'],
+] as const;
+
+// CX47c1: on a phone at 200% text the kit's title takes the header's whole width under the close button, which keeps
+// a line of its own at the end, so no word of a title breaks inside itself; a laptop keeps the two side by side.
+for (const [dir, mode] of [
+  ['ltr', 'light'],
+  ['ltr', 'dark'],
+  ['rtl', 'dark'],
+] as const) {
+  test(`at 360px with 200% text, ${dir} ${mode}: a dialog’s and a sheet’s close button keeps a line of its own at the end, the title whole under it`, async ({
+    page,
+  }) => {
+    await openLab(page, { width: 360, dir, mode });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+    for (const [trigger, title] of MODALS) {
+      const opener = page.getByRole('button', { name: trigger });
+      await opener.click();
+      const modal = page.getByRole('dialog', { name: title });
+      const heading = modal.getByRole('heading', { name: title });
+      await expect(heading).toBeFocused();
+
+      const layout = await modalHeader(modal);
+      expect(layout.button.bottom).toBeLessThanOrEqual(layout.title.top + 1);
+      if (dir === 'ltr') expect(Math.abs(layout.button.right - layout.end)).toBeLessThanOrEqual(1);
+      else expect(Math.abs(layout.button.left - layout.start)).toBeLessThanOrEqual(1);
+      expect(Math.abs(layout.title.width - (layout.end - layout.start))).toBeLessThanOrEqual(1);
+      expect(layout.outside).toEqual([]);
+      await expectWordsWhole(heading);
+      await expectModalAxeClean(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx47c1-${trigger.split(' ')[1]}-360-200-${dir}-${mode}.png`),
+      });
+
+      await page.keyboard.press('Escape');
+      await expect(modal).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    }
+  });
+}
+
+test('at 1440px with 200% text a dialog’s and a sheet’s close button stays beside the title, their tops level', async ({
+  page,
+}) => {
+  await openLab(page, { width: 1440 });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+  for (const [trigger, title] of MODALS) {
+    await page.getByRole('button', { name: trigger }).click();
+    const modal = page.getByRole('dialog', { name: title });
+    await expect(modal.getByRole('heading', { name: title })).toBeFocused();
+    const layout = await modalHeader(modal);
+    expect(Math.abs(layout.button.top - layout.title.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(layout.button.right - layout.end)).toBeLessThanOrEqual(1);
+    expect(layout.title.width).toBeLessThan(layout.end - layout.start - 44);
+    await expectWordsWhole(modal.getByRole('heading', { name: title }));
+    await page.screenshot({
+      path: test.info().outputPath(`cx47c1-${trigger.split(' ')[1]}-1440-200.png`),
+    });
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+  }
 });
 
 /** What the focused element looks like, for asserting a visible 3px accent ring at 2px. */

@@ -58,6 +58,7 @@ import {
   test,
   waitForFonts,
 } from './support';
+import { expectWordsWhole } from './words-whole';
 
 /**
  * TB Gym's programs page (notes plan N9c4, TRN-034; trainee fix plans CX16b and CX19b) in a real browser: a
@@ -2409,6 +2410,8 @@ test.describe('Stop and the day to start by (CX20b4)', () => {
 
     const asked = page.getByRole('dialog', { name: 'Stop Strength Base 1?' });
     await expect(asked).toBeVisible();
+    // Its title's words whole, at 200% text on a phone too (CX47c1).
+    await expectWordsWhole(asked.getByRole('heading', { name: 'Stop Strength Base 1?' }));
     await expect(asked.locator('app-confirm .message')).toHaveText([
       'Its sessions close today and can’t be reopened. Everything you logged stays in your history. You can start another program straight away, or this one again from week 1.',
       'Your plan still ends on Fri 11 Dec. Block 2 of Strength Base opens only after block 1 has run to its last day.',

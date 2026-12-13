@@ -125,6 +125,8 @@ export interface ModalData {
       box-shadow: var(--tb-shadow-overlay);
       box-sizing: border-box;
       color: var(--tb-ink);
+      // What the title is measured against on a narrow screen at large text (CX47c1); the pane sets its width.
+      container: tb-modal / inline-size;
       display: flex;
       flex-direction: column;
       font-family: var(--font-sans);
@@ -157,13 +159,39 @@ export interface ModalData {
     }
 
     .tb-modal__title {
-      font-size: var(--text-section-title-size);
+      // A tenth of the surface's width at most, which only a phone at large text reaches (CX47c1).
+      font-size: min(var(--text-section-title-size), 10cqi);
       font-weight: var(--font-weight-strong);
       line-height: var(--text-section-title-line-height);
       margin: 0;
       min-inline-size: 0;
       overflow-wrap: anywhere;
       padding-block: 0.25rem;
+    }
+
+    /*
+     * A narrow surface at large text: the close button keeps a line of its own at the end and the title takes the
+     * whole width under it, so no word of the title breaks inside itself (CX47c1). 17.5rem is 280 px at 100% text,
+     * under a 320 px phone's dialog (286 px inside its border), and 560 px at 200%, wider than any phone's; a
+     * laptop's dialog is always wider. The button stays the header's one control, after the title for reading.
+     */
+    @container tb-modal (width < 17.5rem) {
+      .tb-modal__header {
+        flex-wrap: wrap;
+        padding-inline: 1rem;
+        row-gap: 0.25rem;
+      }
+
+      .tb-modal__header > button {
+        margin-inline-start: auto;
+        order: -1;
+      }
+
+      // The token's 28 over 20 as a ratio, so a capped title's lines keep their usual spacing.
+      .tb-modal__title {
+        flex-basis: 100%;
+        line-height: 1.4;
+      }
     }
 
     .tb-modal__body {

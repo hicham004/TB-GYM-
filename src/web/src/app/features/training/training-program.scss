@@ -108,8 +108,10 @@ h1 {
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
+// Held to 10vw, as CX14d held "Workout done.", so at 200% text on a phone a word such as "Foundations" stays whole;
+// at 100% text nothing changes from a 240 px screen up. `anywhere` stays for a word wider than the screen (CX47c1).
 .hero h2 {
-  font-size: clamp(1.5rem, 6vw, 1.85rem);
+  font-size: min(clamp(1.5rem, 6vw, 1.85rem), 10vw);
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.12;
