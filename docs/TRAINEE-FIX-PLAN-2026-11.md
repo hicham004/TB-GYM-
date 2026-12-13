@@ -11261,6 +11261,29 @@ set waiting, 4 (×, Me, Sign out, Stay). Seen and listed: Today's greeting break
 200% text (one Waiting line). Seen again: the logged line's squeeze at 200% text (CX36b1's line, already listed), and the
 sign-out question's body scrolling at 200%, the kit's dialog as built.
 
+**As built, CX48b1b** (14 December 2026). Built as specified, in test code and docs alone: no app code changed, so the
+first download stays 484.83 kB. Journey 3 is `e2e/live/journey-holds-and-walks.e2e.ts`, one test on one sign-up, the
+workout removed in a `finally`; journey 4 is `e2e/live/journey-lift-over-time.e2e.ts`, three tests (Layal, Marwan,
+Maya), read only. `checkPage` gains `knownOverlap`, as `knownCut` is for cut words: a pair with a word inside the
+selector it names is noted on the test, and every other pair is still checked; journey 3 names the logged line at 200%
+text (section 3's CX36b1 line). The staff's step reads as N9d1a has it (L441): the house names its coach for a new
+trainee, so the Owner reads Plank's editor (closed with nothing saved) and the trainee's page, which says "Joelle Rizk
+sees what {name} logs" and offers Overview and Service & access alone, and Joelle reads the holds in the lift history,
+read only. What the walk met: the hold's second set starts as "Same as set 1" with its seconds, and reads "Last time —"
+once a weight is typed; a hold and a walk earn no mark and plain "Set saved."; Marwan's PR reads "about 93 kg estimated
+max", the line's top, while the line ends lower; Maya's lift reads "This lift isn’t in your history here" and Progress
+writes her lifts as text. Taps: the walk made from the picker's search, 4 (Add your own exercise, How you log it and
+Minutes (cardio), Add exercise; the name comes from the search); a hold logged, 2 (the seconds and ✓); a weighted hold
+after it, 2 (the weight and ✓, its seconds copied); a walk, 2 (the minutes and ✓ or Enter); ✓ with its box empty, 1,
+its words said and nothing sent; the walk corrected, 4 from the workout's page (More, Correct this set, the minutes,
+Save); the walk's way read, 2 from the library (More, Edit); a lift's page from Progress, 1, and "Show all 13 lifts",
+1; a workout from its row, 1, and Back, 1; "Your history" to the lift's page, 1, and its "Exercise" back, 1. A walk's or
+a hold of one's own's page has no tap to it: an exercise of one's own has no exercise page and sets no record, so only
+its address opens it (section 3's "CX37b · a past workout's exercises as links", left out, seen again). Seen and listed:
+the player's exercise name broken inside the word at 200% text, and a weighted hold's sets read as one run of dots (two
+Waiting lines). Seen again: the logged line's squeeze at 200% text (CX36b1's line), and the first finish's "How many
+days a week do you want to train?" under the summary (CX48b2 walks it).
+
 ### CX48b2 · The walk, phase G walked live: the library and the first finish
 
 **Fixes** nothing new: it proves CX35 and CX29 on real people at 360 × 800, and reads phase C's faults again on the demo's people once phase G is built over them. Each journey becomes a live Playwright spec in `e2e/live/`, so it runs again. A defect found is fixed here when it is small and inside a built row's spec; otherwise it goes to section 3 with how to see it. A fix that would change a coach's screen is listed, not made. Coaches' spaces do not change: Atlas's Maya is read once, to show the install banner stays on a coach's client's Today and no calendar ask reaches them. On Max the same first finish as on Free and Pro.
@@ -11970,6 +11993,7 @@ each is the owner's to overturn.
 | L438 | Layal logs no effort on any set, so each line reads as its figures alone ("45 s", "25 min", "47.5 kg × 8"), as the spec's strings give them. | An RPE on the lifts, as Wael's and Jana's sets carry. | CX48a |
 | L439 | The proposed column's walk or jog is cardio on its own only when the rest of its name says how it is walked (brisk, easy, incline, uphill, outdoor and the like): the partner's sheet holds none, so no line is in minutes, and its twenty walks, band walks, lunges, balance and gait walks and a drill, are listed for the partner to mark; a whole word only ("hang", not "hanging"; "bike" or "cycling", not "cycle"); the lines the hold rule marks whose names also name a movement (a tap, a raise, a reach) are listed for a second look and stay marked. | Every name holding walk or jog in minutes but the two walking lunges (eighteen: band, warm-up, wall, balance and gait walks and a jogging drill), and the lines with a movement word left empty. | CX48a |
 | L440 | Where the demo leaves Maya's workout of the day unbegun (it does on a demo built in the evening), journey 2 begins it with the player's own Start, and the `finally` puts back each set it logged, unlogged with the numbers TB Gym held before; the workout stays begun, since no route takes a coach's workout back to unbegun (discard and remove are a workout of one's own). `workout-logging.e2e.ts` takes a begun workout as it takes an unbegun one. | A coach's client the journey makes, a program assigned first (L430's other way), or the database put back by hand, which is not through the API. | CX48b1a |
+| L441 | Journey 3 reads the trainee's lift history as the coach the house named for them (Joelle), and the Owner reads Plank's editor and the trainee's page: N9d1a opens a client's training to their own coach alone, the Owner included, and the house names its coach for a new trainee, so the Owner's page says who reads what they log and keeps the plan and payments. Nothing is written. | The Owner named the trainee's coach through the API first, then reading the lift history: a write the step's "read only" does not ask for, and a reassignment the trainee never chose. | CX48b1b |
 
 ### The owner's own steps, no code
 
@@ -14694,6 +14718,24 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   page sideways. Recommendation: the cap, in the sweep (CX48c), on the trainee's Today alone; the coach's Today sets the
   name the same way (`coach-today.scss`), a coach's screen, listed and not changed. To see it:
   `artifacts/trainee-plan/CX48b1/stills/final/j1-today-waiting-200.png`.
+- **CX48b1b · The player's exercise name breaks inside the word at 200% text (seen, outside the row).** At 360 × 800
+  with 200% text the player's heading draws "Incline Walk" as "Inclin / e / Walk": the exercise's number square keeps
+  4.5rem, twice as wide at that size, beside the name, and the name wraps with `overflow-wrap: anywhere` ("At 200% text a
+  long lift's name … break rather than run off the phone", `today-training.scss`), so a word of seven letters or more
+  breaks inside itself. Every player shows it, a coach's client's included, so it is listed, not changed. Built:
+  nothing. The other way: at large text the square keeps its size at 100% text, or stands above the name, and the name
+  wraps with `break-word`, which breaks only a word longer than its line. Recommendation: the other way, in the sweep
+  (CX48c), beside CX36b1's logged line in the same player. To see it:
+  `artifacts/trainee-plan/CX48b1b/stills/final/j3-walk-logged-200.png`.
+- **CX48b1b · A weighted hold's sets read as one run of dots (seen, inside CX37b's words).** A lift's page joins a
+  workout's sets with " · " (L381), and so does the exercise page's "Your history" (L383), while a weighted hold is
+  written "45 s · 10 kg" (L366): Layal's last Plank reads "1 min · 5 kg · 45 s · 5 kg · 45 s · 5 kg", and a new
+  trainee's "45 s · 45 s · 10 kg", so the eye cannot tell three holds from six figures (a screen reader hears a comma
+  between sets, which is not shown). Lifts and walks read well. Built: nothing, since the join is a choice of words.
+  The other way: a row's sets joined by the comma a screen reader already hears ("1 min · 5 kg, 45 s · 5 kg, 45 s ·
+  5 kg"), or each set on a line of its own. Recommendation: the comma, on the lift page's rows and "Your history" alone
+  (TB Gym's own space only), in the sweep (CX48c). To see it:
+  `artifacts/trainee-plan/CX48b1b/stills/final/j4-layal-plank.png` and `j3-plank-page-2.png`.
 
 ## 4. Where each finding went
 

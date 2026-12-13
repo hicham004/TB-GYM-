@@ -47,12 +47,18 @@ export async function newContext(
  * it: a target the pinned dock covers at this scroll is judged again in the middle of the window), nothing scrolls
  * sideways, no card's words run past its edge, no two words overlap, and a still named `label`. `knownCut` names
  * the selector of words section 3 already lists as running past their edge on a screen this plan may not change (a
- * coach's): they are noted on the test, not failed, and every other card is still checked.
+ * coach's): they are noted on the test, not failed, and every other card is still checked. `knownOverlap` does the same
+ * for words section 3 lists as overlapping (a pair with a word inside it is noted), and every other pair is still checked.
  */
 export async function checkPage(
   page: Page,
   label: string,
-  options: { skipOverlap?: boolean; exclude?: string[]; knownCut?: string } = {},
+  options: {
+    skipOverlap?: boolean;
+    exclude?: string[];
+    knownCut?: string;
+    knownOverlap?: string;
+  } = {},
 ): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await still(page, label);
@@ -87,7 +93,15 @@ export async function checkPage(
   ).toEqual([]);
 
   if (!options.skipOverlap) {
-    const overlaps = await overlappingWords(page);
+    const found = await overlappingWords(page, options.knownOverlap);
+    const knownPairs = found.filter((pair) => pair.startsWith('known '));
+    if (knownPairs.length > 0) {
+      test.info().annotations.push({
+        type: 'known-overlap',
+        description: `${label}: ${knownPairs.map((pair) => pair.slice(6)).join('; ')}`,
+      });
+    }
+    const overlaps = found.filter((pair) => !pair.startsWith('known '));
     if (overlaps.length > 0) {
       await page.locator('[data-overlap]').first().scrollIntoViewIfNeeded();
       await still(page, `${label}-overlap`);
@@ -170,11 +184,12 @@ export async function still(page: Page, label: string): Promise<void> {
 /**
  * Pairs of words whose glyph boxes overlap (each text line's own box, cut to what scrolling boxes show, a sixth of
  * its height off top and bottom: an italic serif's box stands above its own line with no word there), in the open
- * dialog when one is open, else in the page's main column (the dock and the bar stand apart from it). The first
- * pair's words are marked `data-overlap`, so a failing check can show where.
+ * dialog when one is open, else in the page's main column (the dock and the bar stand apart from it). A pair with a
+ * word inside `knownOverlap` is marked "known ". The first other pair's words are marked `data-overlap`, so a failing
+ * check can show where.
  */
-export async function overlappingWords(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+export async function overlappingWords(page: Page, knownOverlap = ''): Promise<string[]> {
+  return page.evaluate((knownOverlap) => {
     // A dialog a person sees: the coach's phone dock keeps its folded More sheet in the page, hidden but laid out
     // (offsetParent set), and taking it as the open dialog would compare no words at all.
     const dialog = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].find(
@@ -238,6 +253,7 @@ export async function overlappingWords(page: Page): Promise<string[]> {
       .querySelectorAll('[data-overlap]')
       .forEach((marked) => marked.removeAttribute('data-overlap'));
     const hits: string[] = [];
+    const known: string[] = [];
     for (let i = 0; i < boxes.length; i++) {
       for (let j = i + 1; j < boxes.length; j++) {
         const [a, b] = [boxes[i], boxes[j]];
@@ -245,6 +261,13 @@ export async function overlappingWords(page: Page): Promise<string[]> {
         const x = Math.min(a.box.r, b.box.r) - Math.max(a.box.l, b.box.l);
         const y = Math.min(a.box.b, b.box.b) - Math.max(a.box.t, b.box.t);
         if (x > 2 && y > 2) {
+          if (
+            knownOverlap &&
+            (a.element.closest(knownOverlap) !== null || b.element.closest(knownOverlap) !== null)
+          ) {
+            known.push(`known ${a.text} / ${b.text}`);
+            continue;
+          }
           if (hits.length === 0) {
             a.element.setAttribute('data-overlap', '');
             b.element.setAttribute('data-overlap', '');
@@ -253,8 +276,8 @@ export async function overlappingWords(page: Page): Promise<string[]> {
         }
       }
     }
-    return hits.slice(0, 6);
-  });
+    return [...hits.slice(0, 6), ...known.slice(0, 6)];
+  }, knownOverlap);
 }
 
 /**
