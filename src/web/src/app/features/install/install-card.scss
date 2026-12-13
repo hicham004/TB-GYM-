@@ -1,6 +1,11 @@
 // The home-screen offer: a quiet surface card, so it never outranks the page's own action.
 :host {
+  container-type: inline-size;
   display: block;
+}
+// At the first finish (CX29b2) the card is one of the finish's parts, spaced as the calendar ask is.
+:host(.is-finish) {
+  margin-block-start: 1.5rem;
 }
 .install {
   align-items: start;
@@ -26,20 +31,35 @@
   min-inline-size: 0;
 }
 h2,
+h3,
 p,
 ol {
   margin: 0;
 }
-h2 {
+h2,
+h3 {
   font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.3;
   text-wrap: balance;
 }
+// The finish's heading takes focus after the calendar ask's "Not now"; a ring only when it came by keyboard.
+h3:focus {
+  outline: none;
+}
+h3:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-ring-width, 2px) solid var(--tb-focus);
+  outline-offset: 2px;
+}
 p,
 .steps {
   color: var(--tb-muted);
   font-size: 0.9375rem;
+}
+// Under the steps, quieter: the bar's own Share button for the Bottom and Top tab layouts.
+.steps-note {
+  font-size: 0.8125rem;
 }
 .steps {
   counter-reset: step;
@@ -70,6 +90,12 @@ p,
 .steps app-icon {
   color: var(--tb-accent-ink);
 }
+// ⋯ and Share's marks beside the first step's words, kept together when the words wrap.
+.marks {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-4);
+}
 // Under both the icon and the text, so a long translated label never squeezes either.
 .actions {
   align-items: center;
@@ -92,5 +118,19 @@ p,
   .actions {
     grid-column: auto;
     justify-content: flex-end;
+  }
+}
+
+// At 200% text on a narrow phone the icon's column left the steps a word to a line (CX29b2): on a card under 18rem the
+// heading stays beside the icon and the rest runs the card's width under them. At 100% text no phone reaches it.
+@container (max-width: 18rem) {
+  .install {
+    align-items: center;
+  }
+  .body {
+    display: contents;
+  }
+  .body > :not(h2, h3) {
+    grid-column: 1 / -1;
   }
 }

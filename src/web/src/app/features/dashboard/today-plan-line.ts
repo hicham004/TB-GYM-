@@ -107,7 +107,7 @@ export class TodayPlanLine {
       if (plans.status === 'fulfilled') this.plans.set(plans.value);
       if (house.status === 'fulfilled') this.house.set(house.value);
       if (offer.status === 'fulfilled') this.read.set(offer.value);
-      // Said before settling, so Today never draws the install banner in the offer's place for a frame (CX14d).
+      // Said before settling, so Today never draws the fasting ask in the offer's place for a frame (CX14d, CX38a).
       this.offer.emit(this.shown()?.kind ?? null);
       this.settled.emit();
     });

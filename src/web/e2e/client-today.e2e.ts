@@ -1749,10 +1749,10 @@ test('past three routines Today links All routines to Training’s list, and a r
 test.describe('on an iPhone', () => {
   test.use({
     userAgent:
-      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
   });
 
-  test('Today offers the app last, and "Not now" keeps it quiet after a reload', async ({
+  test('a coach’s client’s Today offers the app last with iOS 26 and 27’s steps, and "Not now" keeps it quiet after a reload', async ({
     page,
   }) => {
     await openToday(page);
@@ -1763,6 +1763,17 @@ test.describe('on an iPhone', () => {
     const message = await page.locator('app-today-coach-message').boundingBox();
     const box = await offer.boundingBox();
     expect(box?.y ?? 0).toBeGreaterThan((message?.y ?? 0) + (message?.height ?? 0) - 1);
+    // The four steps (CX29b2, L423), ⋯ heard as "More", and the quieter line under them.
+    await expect(offer.getByRole('list')).toMatchAriaSnapshot(`
+      - list:
+        - listitem: Tap More, then Share
+        - listitem: Choose Add to Home Screen
+        - listitem: Keep Open as Web App on
+        - listitem: Tap Add
+    `);
+    await expect(offer.locator('.steps-note')).toContainText(
+      'If you see a Share button in the bar, tap it instead of',
+    );
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
     await page.screenshot({ path: 'test-results/r25c-today-install-390.png', fullPage: true });
@@ -2901,25 +2912,20 @@ for (const [width, height] of [
   });
 }
 
-test('a trainee on Free with nothing else to ask is offered the app in the ask’s place, under the day’s card (CX14d)', async ({
+test('a trainee on Free with nothing else to ask is offered no install on Today: it moved to the first finish (CX29b2, L422)', async ({
   page,
 }) => {
   await openTraineeToday(page, 390, 844);
   await offerInstall(page);
 
-  const offer = page.getByRole('region', { name: 'Add TB Gym to your home screen' });
-  await expect(offer).toBeVisible();
-  await expect(page.locator('app-install-card')).toHaveCount(1);
-  // Under the day's card, ahead of Also today: the one ask.
-  const card = await page.locator('section.today-card').boundingBox();
-  const box = await offer.boundingBox();
-  const also = await page.locator('app-today-also').boundingBox();
-  expect(box!.y).toBeGreaterThan(card!.y + card!.height - 1);
-  expect(also!.y).toBeGreaterThanOrEqual(box!.y + box!.height - 1);
+  await expect(page.locator('app-today-also')).toBeAttached();
+  await expect(page.locator('app-today-plan-line')).toBeAttached();
+  await expect(page.getByRole('region', { name: 'Add TB Gym to your home screen' })).toHaveCount(0);
+  await expect(page.locator('app-install-card')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
   await page.screenshot({
-    path: test.info().outputPath('cx14d-today-ask-install-390.png'),
+    path: test.info().outputPath('cx29b2-today-no-install-390.png'),
     fullPage: true,
   });
 });
@@ -3040,7 +3046,7 @@ test.describe('“I’m fasting” on a trainee’s Today (the trainee fix plan�
     });
   }
 
-  test('“Not now” puts the offer away until the next Ramadan, and the app’s offer takes its place', async ({
+  test('“Not now” puts the offer away until the next Ramadan, and no install banner takes its place (CX29b2)', async ({
     page,
   }) => {
     await openTraineeToday(page, 390, 844, { day: nothingOn(RAMADAN_DAY) });
@@ -3052,7 +3058,7 @@ test.describe('“I’m fasting” on a trainee’s Today (the trainee fix plan�
       .click();
 
     await expect(page.locator('app-fasting-offer')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+    await expect(page.getByRole('region', { name: INSTALL })).toHaveCount(0);
     await expect(page.locator('#today-training-heading')).toBeFocused();
     const kept = await keptOnThisPhone(page);
     expect(kept[fastingKey(MAYA.id, 'fasting.offer')]).toBe('1448');
@@ -3064,13 +3070,14 @@ test.describe('“I’m fasting” on a trainee’s Today (the trainee fix plan�
     await expect(page.locator('app-fasting-offer')).toHaveCount(0);
   });
 
-  test('a day outside Ramadan offers nothing, and the app’s offer keeps the ask', async ({
+  test('a day outside Ramadan offers nothing, and no install banner either (CX29b2)', async ({
     page,
   }) => {
     await openTraineeToday(page, 390, 844, { day: nothingOn(AFTER_RAMADAN) });
     await offerInstall(page);
 
-    await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+    await expect(page.locator('app-today-also')).toBeAttached();
+    await expect(page.getByRole('region', { name: INSTALL })).toHaveCount(0);
     await expect(page.locator('app-fasting-offer')).toHaveCount(0);
   });
 
@@ -3821,7 +3828,7 @@ test.describe('TB Gym’s offers in a trainee’s Today (the trainee fix plan’
     expect(also!.y).toBeGreaterThanOrEqual(box!.y + box!.height - 1);
   });
 
-  test('“Not interested” sends one PUT for the kind and subject read; the card goes, the focus lands on the day’s card and the banner takes the slot; a reload reading none shows none', async ({
+  test('“Not interested” sends one PUT for the kind and subject read; the card goes, the focus lands on the day’s card and no banner takes the slot; a reload reading none shows none', async ({
     page,
   }) => {
     let answered = false;
@@ -3856,7 +3863,7 @@ test.describe('TB Gym’s offers in a trainee’s Today (the trainee fix plan’
       `PUT /api/training/me/offers/Stall/${BENCH_ID}/not-interested`,
     ]);
     await expect(page.locator('#today-training-heading')).toBeFocused();
-    await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+    await expect(page.getByRole('region', { name: INSTALL })).toHaveCount(0);
 
     await page.reload();
     await expect(page.locator('#today-training-heading')).toHaveText('Your workout');
@@ -3907,7 +3914,7 @@ test.describe('TB Gym’s offers in a trainee’s Today (the trainee fix plan’
     await expect(card(page)).not.toContainText('Get Pro');
   });
 
-  test('with no Pro option on sale neither the starter’s offer nor a stall shows: the banner instead (L265)', async ({
+  test('with no Pro option on sale neither the starter’s offer nor a stall shows, and no banner (L265, CX29b2)', async ({
     page,
   }) => {
     await openTraineeToday(page, 390, 844, {
@@ -3919,7 +3926,8 @@ test.describe('TB Gym’s offers in a trainee’s Today (the trainee fix plan’
     });
     await offerInstall(page);
 
-    await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+    await expect(page.locator('app-today-plan-line')).toBeAttached();
+    await expect(page.getByRole('region', { name: INSTALL })).toHaveCount(0);
     await expect(card(page)).toHaveCount(0);
   });
 
@@ -4000,7 +4008,7 @@ test.describe('TB Gym’s offers in a trainee’s Today (the trainee fix plan’
       await expectNoAxeViolations(page);
     });
 
-    test('with the house’s plans unread neither the starter’s offer nor a stall shows: the banner instead', async ({
+    test('with the house’s plans unread neither the starter’s offer nor a stall shows, and no banner (CX29b2)', async ({
       page,
     }) => {
       await openTraineeToday(page, 390, 844, {
@@ -4011,7 +4019,8 @@ test.describe('TB Gym’s offers in a trainee’s Today (the trainee fix plan’
       });
       await offerInstall(page);
 
-      await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+      await expect(page.locator('app-today-plan-line')).toBeAttached();
+      await expect(page.getByRole('region', { name: INSTALL })).toHaveCount(0);
       await expect(card(page)).toHaveCount(0);
     });
   });

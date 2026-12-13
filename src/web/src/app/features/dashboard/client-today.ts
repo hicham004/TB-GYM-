@@ -547,8 +547,8 @@ export class ClientToday {
   /** The plan line has read what it says, or could not (CX02b): what is below the day's card waits for it. */
   protected readonly planLineSettled = signal(false);
   /**
-   * The kind of TB Gym's offer showing in the one ask (CX21b1), or null: the fasting ask and the install banner wait
-   * while one shows, and on Pro on, which holds the page's filled button, Start a workout steps back to an outline.
+   * The kind of TB Gym's offer showing in the one ask (CX21b1), or null: the fasting ask waits while one shows, and on
+   * Pro on, which holds the page's filled button, Start a workout steps back to an outline.
    */
   protected readonly offerShown = signal<TraineeOfferKind | null>(null);
   /** "I'm fasting" was turned on from the ask in this visit: it says so until Today is left (CX38a item 5). */
@@ -565,8 +565,8 @@ export class ClientToday {
       : null;
   });
   /**
-   * The fasting ask in the ask slot (CX38a item 5, L94): after the Pro card, before the install banner; the offer on a
-   * house day in Ramadan, "on" once turned on here, the end question after the Ramadan that holds `since`.
+   * The fasting ask in the ask slot (CX38a item 5, L94): after the Pro card; the offer on a house day in Ramadan, "on"
+   * once turned on here, the end question after the Ramadan that holds `since`.
    */
   protected readonly fastingAsk = computed<FastingAsk | null>(() => {
     if (!this.inHouse() || !this.houseTrainee()) return null;

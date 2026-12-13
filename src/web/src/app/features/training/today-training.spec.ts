@@ -18,6 +18,7 @@ import type {
   MediaAccessView,
   WorkoutFinishSummaryView,
 } from '../../core/api/generated';
+import { InstallPrompt, type InstallOffer } from '../../core/pwa/install-prompt';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { button, field, fold, query, press, settle, toggleFold } from '../../../testing/dom';
@@ -456,6 +457,8 @@ async function renderDayB(
     finishSummary?: Partial<WorkoutFinishSummaryView>;
     /** The reader's own profile beyond who they are (CX29b1): their answers, Max. */
     profile?: Partial<ClientSelfProfile>;
+    /** What the browser can offer to install (CX29b2); the real service, which offers nothing in jsdom, without it. */
+    installOffer?: InstallOffer;
   } = {},
 ) {
   const workout = options.workout ?? dayB();
@@ -526,6 +529,19 @@ async function renderDayB(
       },
       health.provider,
       fakeFasting().provider,
+      ...(options.installOffer === undefined
+        ? []
+        : [
+            {
+              provide: InstallPrompt,
+              useValue: {
+                offer: signal<InstallOffer>(options.installOffer),
+                bannerOffer: signal<InstallOffer>(options.installOffer),
+                install: vi.fn(() => Promise.resolve('dismissed')),
+                dismissBanner: vi.fn(),
+              },
+            },
+          ]),
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(TodayTraining);
@@ -906,6 +922,154 @@ describe('TodayTraining, the calendar ask at a first finish (the trainee fix pla
       document.body.replaceChildren();
       TestBed.resetTestingModule();
     }
+  });
+});
+
+describe('TodayTraining, the install moment at a first finish (the trainee fix plan’s CX29b2)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** Monday and Thursday chosen on the first run: the calendar ask shows first. */
+  const chosen: TraineeAnswers = {
+    experience: 'UnderAYear',
+    place: 'Gym',
+    days: ['Monday', 'Thursday'],
+    daysPerWeek: 2,
+    daysPerWeekNotSure: false,
+    goal: 'GetStronger',
+  };
+  /** A logger who kept a count: no calendar ask. */
+  const counted: TraineeAnswers = { ...chosen, days: [], daysPerWeek: 3 };
+
+  async function finishIt(fixture: Awaited<ReturnType<typeof renderDayB>>['fixture']) {
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.append(host);
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(document.querySelector<HTMLElement>('[role="dialog"]')!, 'Confirm finish');
+    await settle(fixture);
+    await settle(fixture);
+    return query<HTMLElement>(host, '.finish-summary');
+  }
+
+  const card = (summary: HTMLElement) =>
+    summary.querySelector<HTMLElement>('app-install-card section[data-install="finish"]');
+
+  it('waits for the calendar ask; after its “Not now” the card shows and its heading takes focus; its own “Not now” goes on to Back to Today', async () => {
+    const { fixture } = await renderDayB({
+      profile: { answers: chosen },
+      finishSummary: { firstWorkout: true },
+      installOffer: 'ios',
+    });
+
+    const summary = await finishIt(fixture);
+
+    expect(summary.querySelector('app-finish-calendar')).not.toBeNull();
+    expect(card(summary)).toBeNull();
+
+    press(query(summary, 'app-finish-calendar'), 'Not now');
+    await settle(fixture);
+
+    const shown = card(summary)!;
+    expect(shown).not.toBeNull();
+    expect(textOf(query(shown, 'h3'))).toBe('Keep TB Gym on your home screen');
+    expect(shown.querySelectorAll('li')).toHaveLength(4);
+    expect(document.activeElement).toBe(query(shown, 'h3'));
+    // After the finish's other parts, before the way back.
+    expect(
+      shown.compareDocumentPosition(query(summary, '.finish-home')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    press(shown, 'Not now');
+    await settle(fixture);
+
+    expect(card(summary)).toBeNull();
+    expect(document.activeElement).toBe(query(summary, '.finish-home'));
+  });
+
+  it('comes under the calendar ask’s line once “Add to my calendar” is pressed, the line keeping focus', async () => {
+    const { fixture } = await renderDayB({
+      profile: { answers: chosen },
+      finishSummary: { firstWorkout: true },
+      installOffer: 'prompt',
+    });
+
+    const summary = await finishIt(fixture);
+    const link = query<HTMLAnchorElement>(summary, 'a[data-calendar-add]');
+    link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    link.click();
+    await settle(fixture);
+    await settle(fixture);
+
+    const line = query<HTMLElement>(summary, '[data-calendar-added]');
+    const shown = card(summary)!;
+    expect(textOf(shown.querySelector('.body p'))).toBe('It opens straight to your week.');
+    expect(line.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.activeElement).toBe(line);
+  });
+
+  it('shows at once where no calendar ask shows, for a trainee and for one Max coaches', async () => {
+    for (const profile of [
+      { answers: counted },
+      { answers: chosen, coachedByTheHouse: true },
+    ] as const) {
+      const { fixture } = await renderDayB({
+        profile,
+        finishSummary: { firstWorkout: true },
+        installOffer: 'prompt',
+      });
+
+      const summary = await finishIt(fixture);
+
+      expect(summary.querySelector('app-finish-calendar')).toBeNull();
+      expect(card(summary)).not.toBeNull();
+      expect([...card(summary)!.querySelectorAll('button')].map((b) => textOf(b))).toEqual([
+        'Install app',
+        'Not now',
+      ]);
+      // "Workout done." keeps focus: the card is not an arrival.
+      expect(document.activeElement).toBe(query(summary, 'h2'));
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('never shows at a later finish, at a finish that does not say, or in a coach’s space', async () => {
+    for (const options of [
+      { profile: { answers: counted }, finishSummary: { firstWorkout: false } },
+      { profile: { answers: counted }, finishSummary: {} },
+      {
+        membership: { ...HOUSE, tenantId: 'atlas', isHouse: false },
+        profile: { answers: counted },
+        finishSummary: { firstWorkout: true },
+      },
+    ]) {
+      const { fixture } = await renderDayB({ ...options, installOffer: 'prompt' });
+
+      const summary = await finishIt(fixture);
+
+      expect(summary.querySelector('app-install-card')).toBeNull();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('after the calendar ask’s “Not now” goes on to Back to Today where the browser offers nothing', async () => {
+    const { fixture } = await renderDayB({
+      profile: { answers: chosen },
+      finishSummary: { firstWorkout: true },
+      installOffer: null,
+    });
+
+    const summary = await finishIt(fixture);
+    press(query(summary, 'app-finish-calendar'), 'Not now');
+    await settle(fixture);
+
+    expect(summary.querySelector('app-install-card section')).toBeNull();
+    expect(document.activeElement).toBe(query(summary, '.finish-home'));
   });
 });
 

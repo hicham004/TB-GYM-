@@ -4214,7 +4214,12 @@ reminder before {day}'s session?" ("tomorrow's" or the first chosen weekday afte
 or the starter runs whose next session falls on a day they did not choose. "Session time" starts at when the workout
 started, to the nearest half hour in the house's zone. "Add to my calendar" is Google's "add event" link on Android
 (the days and the time, nothing else) and NOT-037's file everywhere else; after it the ask becomes "Save the events in
-your calendar.", and "Not now" closes it. Nothing is kept: no later finish carries `firstWorkout` true.
+your calendar.", and "Not now" closes it. Then, once the ask is answered or at once where none is asked, the same first
+finish in TB Gym's own space, Max included, offers the home screen once (CX29b2): "Keep TB Gym on your home screen" with
+"It opens straight to your week." and Install where the browser installs on request, or iOS 26 and 27's steps on an
+iPhone, and "Not now", which also quiets a coach's space's install banner for a month on that phone. Where the browser
+cannot install, or the app is installed, nothing shows. Today in TB Gym's own space offers no install; Me's card stays.
+Nothing is kept on the server: no later finish carries `firstWorkout` true.
 
 **MED-001** Object bytes live in object storage; the database owns metadata, tenant, purpose,
 content type, size, checksum, status, and retention. Upload authorization validates type and

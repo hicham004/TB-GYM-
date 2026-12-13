@@ -122,6 +122,7 @@ import {
 import { FinishDays } from './finish-days';
 import { FinishCalendar, type CalendarAnswer } from './finish-calendar';
 import { calendarAsked, defaultSessionTime } from './finish-calendar.models';
+import { InstallCard } from '../install/install-card';
 import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { DRAWN_TOGETHER_PATIENCE_MS } from '../../ui/drawn-together';
 import { ProgramEndPart } from './program-end';
@@ -313,6 +314,7 @@ interface FinishCalendarAsk {
     DemoClip,
     FinishCalendar,
     FinishDays,
+    InstallCard,
     FinishQuestion,
     FinishRoutine,
     PoolPicker,
@@ -665,6 +667,12 @@ export class TodayTraining implements HoldsUnsavedWork {
    * first time, settled when the workout is finished; null where nothing is asked, and once "Not now" closes it.
    */
   protected readonly calendarAsk = signal<FinishCalendarAsk | null>(null);
+  /**
+   * The install moment at a first finish in TB Gym's own space, Max included (CX29b2, NOT-038, the lead's call L421):
+   * true at once where no calendar ask shows, and once the ask is answered where one does. The card itself draws nothing
+   * where the browser cannot install or the app already is.
+   */
+  protected readonly installAsked = signal(false);
   /**
    * The finish of a coach's workout says its day (CX14d): "Day A done." from the starter session it was started from,
    * in TB Gym's own space only.
@@ -2714,10 +2722,28 @@ export class TodayTraining implements HoldsUnsavedWork {
     };
   }
 
-  /** "Not now" closes the ask and focus goes on to Back to Today; after the press the ask keeps its line (L417). */
+  /**
+   * An answered ask lets the install card in (CX29b2, L421). "Not now" closes the ask and focus goes on to the card's
+   * heading when it shows, else to Back to Today; after the press the ask keeps its line, which keeps focus (L417).
+   */
   protected calendarAnswered(answer: CalendarAnswer): void {
+    this.installAsked.set(true);
     if (answer !== 'not-now') return;
     this.calendarAsk.set(null);
+    afterNextRender(
+      () => {
+        const host: HTMLElement = this.host.nativeElement;
+        const next =
+          host.querySelector<HTMLElement>('app-install-card h3') ??
+          host.querySelector<HTMLElement>('.finish-home');
+        next?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** The install card's "Not now", or an install the browser answered: focus goes on to Back to Today (CX29b2). */
+  protected installClosed(): void {
     afterNextRender(
       () => {
         const host: HTMLElement = this.host.nativeElement;
@@ -3800,7 +3826,13 @@ export class TodayTraining implements HoldsUnsavedWork {
         this.finishedMoves.set(movesLogged(shown.exercises));
         this.finishedEarlier.set(this.startedEarlier(shown));
         this.daysAsked.set(this.asksDays());
-        this.calendarAsk.set(this.calendarAskFor(response));
+        const calendarAsk = this.calendarAskFor(response);
+        this.calendarAsk.set(calendarAsk);
+        this.installAsked.set(
+          this.plainWords() &&
+            response.finishSummary?.firstWorkout === true &&
+            calendarAsk === null,
+        );
         this.finishedWorkoutName.set(name ?? shown.name);
         this.finishedWorkout.set(
           isOwnWorkout(shown) ? { ...shown, name: name ?? shown.name } : null,
@@ -4399,6 +4431,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishedEarlier.set(false);
     this.daysAsked.set(false);
     this.calendarAsk.set(null);
+    this.installAsked.set(false);
     this.routines.set(null);
     this.routinesReadFor = null;
     this.routinesPending = null;
@@ -4608,6 +4641,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishedEarlier.set(false);
     this.daysAsked.set(false);
     this.calendarAsk.set(null);
+    this.installAsked.set(false);
     this.routines.set(null);
     this.routinesReadFor = null;
     this.routinesPending = null;

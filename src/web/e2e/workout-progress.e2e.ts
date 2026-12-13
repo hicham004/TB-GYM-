@@ -4470,6 +4470,230 @@ test.describe('The calendar ask at a first finish (the trainee fix plan’s CX29
   }
 });
 
+// The trainee fix plan's CX29b2: the install moment at a first finish in TB Gym's own space, once the calendar ask is
+// answered or at once where none is asked; iOS 26 and 27's steps on an iPhone, Install where the browser offers it.
+test.describe('The install moment at a first finish (the trainee fix plan’s CX29b2)', () => {
+  const IPHONE =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
+  const KEEP = 'Keep TB Gym on your home screen';
+  const logged = () =>
+    ownWorkout(
+      [ownExercise(POOL[0], 1, [ownSet('goblet', 1, true), ownSet('goblet', 2, true)])],
+      3,
+    );
+  /** A logger on Free who chose Saturday and Monday: the calendar ask comes first. */
+  const chose = finishedProfile({
+    selfDirected: true,
+    answers: {
+      experience: 'UnderAYear',
+      place: null,
+      days: ['Monday', 'Saturday'],
+      daysPerWeek: 2,
+      daysPerWeekNotSure: false,
+      goal: 'GetStronger',
+    },
+  });
+  /** A trainee Max coaches: no calendar ask, so the card comes at once. */
+  const max = finishedProfile({ ...chose, coachedByTheHouse: true });
+  const summary = (page: Page) => page.getByRole('region', { name: 'Workout summary' });
+  const calendar = (page: Page) =>
+    summary(page).getByRole('group', { name: 'Want a reminder before Saturday’s session?' });
+  const card = (page: Page) => summary(page).getByRole('region', { name: KEEP });
+  const cardParts =
+    '.finish-summary h2, app-install-card h3, app-install-card li, app-install-card p, app-install-card button, .finish-home';
+
+  /** What Chrome fires when a page can be installed, as Me's specs fake it; `prompted` counts the presses. */
+  async function offerInstall(page: Page): Promise<void> {
+    await page.evaluate(() => {
+      const marks = window as unknown as { prompted: number };
+      marks.prompted = 0;
+      const event = new Event('beforeinstallprompt', { cancelable: true });
+      Object.assign(event, {
+        prompt: () => {
+          marks.prompted += 1;
+          return Promise.resolve();
+        },
+        userChoice: Promise.resolve({ outcome: 'accepted' }),
+      });
+      window.dispatchEvent(event);
+    });
+  }
+
+  /** The steps as a sighted reader sees them: the words but for those only a screen reader hears. */
+  const seenSteps = (page: Page) =>
+    card(page)
+      .locator('li, .steps-note')
+      .evaluateAll((items) =>
+        items.map((item) => {
+          const copy = item.cloneNode(true) as Element;
+          copy.querySelectorAll('.tb-visually-hidden').forEach((part) => part.remove());
+          return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+        }),
+      );
+
+  async function finishFirst(
+    page: Page,
+    width: number,
+    height: number,
+    options: { firstWorkout?: boolean; profile?: ReturnType<typeof finishedProfile> } = {},
+  ): Promise<void> {
+    await page.setViewportSize({ width, height });
+    const server = ownServer(logged(), { finish: { firstWorkout: options.firstWorkout ?? true } });
+    await traineeSession(page, {
+      ...server.handlers,
+      'GET /api/client-profile/me': (route) => json(route, 200, options.profile ?? chose),
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto(`/training/today?sessionId=${OWN}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+  }
+
+  async function finish(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    await page.getByRole('button', { name: 'Confirm finish' }).click();
+    await expect(summary(page).getByRole('heading', { level: 2 })).toBeFocused();
+  }
+
+  async function look(page: Page, width: number, kind: string, shade: string): Promise<void> {
+    if (shade === '200%') {
+      // At 200% text the steps and the buttons wrap whole.
+      await expectWordsWhole(card(page).locator('h3, li, p, button'));
+    }
+    await waitForFonts(page);
+    expect.soft(await pastTheEdge(page, cardParts)).toEqual([]);
+    await accessible(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx29b2-finish-${kind}-${width}-${shade}.png`),
+      fullPage: true,
+    });
+  }
+
+  test.describe('on an iPhone', () => {
+    test.use({ userAgent: IPHONE });
+
+    for (const [width, height, shade] of [
+      [390, 844, 'light'],
+      [390, 844, 'dark'],
+      [360, 780, '200%'],
+    ] as const) {
+      test(`at ${width}px, ${shade}, after the calendar ask’s “Not now” the card shows iOS 26 and 27’s steps and takes focus`, async ({
+        page,
+      }) => {
+        if (shade === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+        await finishFirst(page, width, height);
+        if (shade === '200%')
+          await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+        await finish(page);
+
+        // The calendar ask first; the card waits for its answer.
+        await expect(calendar(page)).toBeVisible();
+        await expect(card(page)).toHaveCount(0);
+        await calendar(page).getByRole('button', { name: 'Not now' }).click();
+
+        await expect(card(page)).toBeVisible();
+        await expect(card(page).getByRole('heading', { level: 3 })).toBeFocused();
+        expect(await seenSteps(page)).toEqual([
+          'Tap ⋯, then Share',
+          'Choose Add to Home Screen',
+          'Keep Open as Web App on',
+          'Tap Add',
+          'If you see a Share button in the bar, tap it instead of ⋯.',
+        ]);
+        // Heard whole: ⋯ is "More", and the marks are not read.
+        await expect(card(page).getByRole('list')).toMatchAriaSnapshot(`
+          - list:
+            - listitem: Tap More, then Share
+            - listitem: Choose Add to Home Screen
+            - listitem: Keep Open as Web App on
+            - listitem: Tap Add
+        `);
+        await expect(card(page).getByRole('button')).toHaveText(['Not now']);
+        await expect(card(page).getByText('It opens straight to your week.')).toHaveCount(0);
+        await look(page, width, 'ios', shade);
+      });
+    }
+
+    test('by keyboard: the ask’s “Not now” hands focus to the card’s heading, then its “Not now” on to Back to Today', async ({
+      page,
+    }) => {
+      await finishFirst(page, 390, 844);
+      await finish(page);
+
+      // From "Workout done.": the box, the calendar's button and its "Not now".
+      for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab');
+      await expect(calendar(page).getByRole('button', { name: 'Not now' })).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      const heading = card(page).getByRole('heading', { level: 3 });
+      await expect(heading).toBeFocused();
+      await page.screenshot({
+        path: test.info().outputPath('cx29b2-finish-ios-keyboard-heading.png'),
+        fullPage: true,
+      });
+      await page.keyboard.press('Tab');
+      await expect(card(page).getByRole('button', { name: 'Not now' })).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      await expect(card(page)).toHaveCount(0);
+      await expect(summary(page).getByRole('link', { name: 'Back to Today' })).toBeFocused();
+      // "Not now" kept the banner's month on this phone.
+      expect(
+        await page.evaluate(() => localStorage.getItem('tb.install-banner.dismissed-at')),
+      ).not.toBeNull();
+      await accessible(page);
+    });
+  });
+
+  for (const [width, height, shade] of [
+    [390, 844, 'light'],
+    [390, 844, 'dark'],
+    [360, 780, '200%'],
+  ] as const) {
+    test(`at ${width}px, ${shade}, where the browser installs, a trainee Max coaches meets the card at once and Install asks the browser`, async ({
+      page,
+    }) => {
+      if (shade === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+      await finishFirst(page, width, height, { profile: max });
+      await offerInstall(page);
+      if (shade === '200%')
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      await finish(page);
+
+      await expect(summary(page).locator('app-finish-calendar')).toHaveCount(0);
+      await expect(card(page)).toBeVisible();
+      await expect(card(page).getByText('It opens straight to your week.')).toBeVisible();
+      await expect(card(page).getByRole('button')).toHaveText(['Install app', 'Not now']);
+      // "Workout done." keeps focus: the card is no arrival.
+      await expect(summary(page).getByRole('heading', { level: 2 })).toBeFocused();
+      for (const control of [
+        card(page).getByRole('button', { name: 'Install app' }),
+        card(page).getByRole('button', { name: 'Not now' }),
+      ]) {
+        expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      await look(page, width, 'prompt', shade);
+
+      await card(page).getByRole('button', { name: 'Install app' }).click();
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { prompted: number }).prompted))
+        .toBe(1);
+      await expect(card(page)).toHaveCount(0);
+      await expect(summary(page).getByRole('link', { name: 'Back to Today' })).toBeFocused();
+    });
+  }
+
+  test('nothing is offered at a later finish, though the browser could install', async ({
+    page,
+  }) => {
+    await finishFirst(page, 390, 844, { firstWorkout: false, profile: max });
+    await offerInstall(page);
+    await finish(page);
+
+    await expect(summary(page).getByRole('heading', { level: 2 })).toHaveText('Workout done.');
+    await expect(summary(page).locator('app-install-card')).toHaveCount(0);
+  });
+});
+
 // The trainee fix plan's CX22b: the finish of the starter's last session says the starter is finished, a lift's day 1
 // against today, {Coach}'s sentence to everyone who finishes it and the program after it; no card of its own (M9).
 test.describe('The starter’s last finish (the trainee fix plan’s CX22b)', () => {

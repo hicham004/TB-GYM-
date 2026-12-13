@@ -4075,7 +4075,7 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
   const offerOf = (view: Parameters<typeof offersView>[0]) =>
     vi.fn(() => of(toTodayOffer(offersView(view))));
 
-  it('shows the Pro-on offer first: the install banner waits, and Start a workout steps back (CX21b1, L261)', async () => {
+  it('shows the Pro-on offer first, no install banner beside it, and Start a workout steps back (CX21b1, L261, CX29b2)', async () => {
     const { host } = await render({
       ...trainee({
         getSelfProfile: vi.fn(() =>
@@ -4094,7 +4094,7 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
     expect(start(host).classList).toContain('tb-button--outlined');
   });
 
-  it('shows the starter’s offer or a stall in the ask’s place: the banner waits and Start a workout stays filled', async () => {
+  it('shows the starter’s offer or a stall in the ask’s place, no banner, and Start a workout stays filled', async () => {
     for (const [view, kind] of [
       [afterStarterOfferView(), 'AfterStarter'],
       [stallOfferView(), 'Stall'],
@@ -4121,7 +4121,7 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
     }
   });
 
-  it('holds the starter’s offer and a stall back with no Pro option on sale or the plans unread: the banner instead (L265)', async () => {
+  it('holds the starter’s offer and a stall back with no Pro option on sale or the plans unread: the slot stays empty (L265, CX29b2)', async () => {
     for (const housePlans of [
       vi.fn(() => of(toHousePlans(NO_HOUSE_PLANS))),
       vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
@@ -4135,12 +4135,12 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
         providers: [installable()],
       });
       expect(host.querySelector('[data-offer]')).toBeNull();
-      expect(banner(host)).not.toBeNull();
+      expect(banner(host)).toBeNull();
       TestBed.resetTestingModule();
     }
   });
 
-  it('takes the card away on “Not interested”, moves the focus to the day’s card and lets the banner in (L267)', async () => {
+  it('takes the card away on “Not interested” and moves the focus to the day’s card; no banner takes the slot (L267, CX29b2)', async () => {
     const { fixture, host, offersApi, api } = await render({
       ...trainee(),
       offers: offerOf(stallOfferView()),
@@ -4155,7 +4155,7 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
     await settle(fixture);
     expect(offersApi.notInterested).toHaveBeenCalledExactlyOnceWith('Stall', BENCH_ID);
     expect(host.querySelector('[data-offer]')).toBeNull();
-    expect(banner(host)).not.toBeNull();
+    expect(banner(host)).toBeNull();
     expect(document.activeElement?.id).toBe('today-training-heading');
     // A 204: the day is not read again.
     expect(api.getMyTrainingToday).toHaveBeenCalledTimes(1);
@@ -4193,7 +4193,7 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
     expect(host.querySelector('[data-offer]')).toBeNull();
   });
 
-  it('draws the install banner in the ask’s place under the day’s card while no other ask shows', async () => {
+  it('offers no install in TB Gym’s own space, where the browser could install: it moved to the first finish (CX29b2, L422)', async () => {
     const { host } = await render({
       ...trainee({
         getOwnPlans: vi.fn(() => of({ today: '2026-09-21', plans: [], coachName: null })),
@@ -4204,16 +4204,11 @@ describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
     });
 
     expect(host.querySelector('[data-offer]')).toBeNull();
-    const ask = banner(host)!;
-    expect(ask).not.toBeNull();
-    expect(host.querySelectorAll('app-install-card')).toHaveLength(1);
-    // Under the day's card, ahead of Also today.
-    const below = host.querySelector('.today-below')!;
-    expect(below.contains(ask)).toBe(true);
-    const card = host.querySelector('section.today-card')!;
-    expect(card.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const also = below.querySelector('app-today-also')!;
-    expect(ask.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.querySelector('[data-fasting-ask]')).toBeNull();
+    expect(banner(host)).toBeNull();
+    expect(host.querySelectorAll('app-install-card')).toHaveLength(0);
+    // What follows the day's card is as built: Also today under it.
+    expect(host.querySelector('.today-below app-today-also')).not.toBeNull();
   });
 
   it('keeps a coach’s client’s banner at the page’s foot, as before', async () => {
@@ -5056,7 +5051,8 @@ describe('ClientToday: “I’m fasting” (the trainee fix plan’s CX38a items
 
     expect(ask(host)).toBeNull();
     expect(keptFasting('maya', FASTING_OFFER_KEPT)).toBe('1448');
-    expect(banner(host)).not.toBeNull();
+    // No install banner takes the slot in TB Gym's own space (CX29b2).
+    expect(banner(host)).toBeNull();
     expect(document.activeElement).toBe(host.querySelector('#today-training-heading'));
     TestBed.resetTestingModule();
 
@@ -5115,7 +5111,7 @@ describe('ClientToday: “I’m fasting” (the trainee fix plan’s CX38a items
     expect(lines(off.host)).toEqual([]);
   });
 
-  it('keeps the asks’ order: Pro on, then the fasting ask, then the starter’s offer or a stall, then the install banner (CX21b1, L261)', async () => {
+  it('keeps the asks’ order: Pro on, then the fasting ask, then the starter’s offer or a stall, and no install banner (CX21b1, L261, CX29b2)', async () => {
     const offerOf = (view: Parameters<typeof offersView>[0]) =>
       vi.fn(() => of(toTodayOffer(offersView(view, { today: RAMADAN_DAY }))));
     const onSale = () => vi.fn(() => of(toHousePlans(housePlansView({ today: RAMADAN_DAY }))));
@@ -5230,9 +5226,14 @@ describe('ClientToday: the plate line (trainee fix plan CX17c)', () => {
   });
 
   it('comes after the one ask, and before Also today', async () => {
-    const { host } = await render({ ...onTier('ProPlus') });
+    // A house day in Ramadan with the switch off: the fasting offer holds the one ask (CX38a).
+    const { host } = await render({
+      ...onTier('ProPlus'),
+      day: { ...day(), localDate: '2027-02-20' },
+      upcoming: { ...nothingAssigned(), localDate: '2027-02-20' },
+    });
     const line = plateLine(host)!;
-    const ask = host.querySelector('.today-below app-install-card');
+    const ask = host.querySelector('.today-below app-fasting-offer');
     expect(ask).not.toBeNull();
     expect(ask!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(

@@ -1122,15 +1122,35 @@ test('a refused install ends the offer for this visit, since Chrome lets an even
 test.describe('on an iPhone', () => {
   test.use({ userAgent: IPHONE });
 
-  test('Me shows the Share-menu steps and no Install button', async ({ page }) => {
+  test('Me shows iOS 26 and 27’s Share-menu steps and no Install button (CX29b2)', async ({
+    page,
+  }) => {
     await openMe(page);
 
     const card = page.getByRole('region', { name: INSTALL });
-    await expect(card.getByRole('listitem')).toHaveText([
-      'Tap Share',
+    // As seen: ⋯ beside "Tap"; as heard: "More" (L423).
+    expect(
+      await card.locator('li, .steps-note').evaluateAll((items) =>
+        items.map((item) => {
+          const copy = item.cloneNode(true) as Element;
+          copy.querySelectorAll('.tb-visually-hidden').forEach((part) => part.remove());
+          return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+        }),
+      ),
+    ).toEqual([
+      'Tap ⋯, then Share',
       'Choose Add to Home Screen',
+      'Keep Open as Web App on',
       'Tap Add',
+      'If you see a Share button in the bar, tap it instead of ⋯.',
     ]);
+    await expect(card.getByRole('list')).toMatchAriaSnapshot(`
+      - list:
+        - listitem: Tap More, then Share
+        - listitem: Choose Add to Home Screen
+        - listitem: Keep Open as Web App on
+        - listitem: Tap Add
+    `);
     await expect(card.getByRole('button')).toHaveCount(0);
     await expectNoAxeViolations(page);
     await page.screenshot({ path: 'test-results/r25c-me-install-ios-390.png', fullPage: true });

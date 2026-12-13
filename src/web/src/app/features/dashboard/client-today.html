@@ -966,8 +966,9 @@
   <!-- Drawn once they and everything above have answered, so nothing above pushes them down. -->
   <div class="today-below" [class.today-below--waiting]="!belowDrawn()">
     <!-- Today's one ask in TB Gym's own space (CX14d, the coachless plan's 3.4), under the day's card, never two at once
-         (CX21b1, L261): TB Gym's Pro-on offer, then the fasting ask (CX38a), then the offer after the starter or a stall,
-         then the install banner. The plan line draws an offer above its own line; while one shows, neither below. -->
+         (CX21b1, L261): TB Gym's Pro-on offer, then the fasting ask (CX38a), then the offer after the starter or a stall.
+         The plan line draws an offer above its own line; while one shows, the fasting ask waits. The install offer moved
+         to the first finish (CX29b2, L422); Me keeps its card. -->
     @if (inHouse() && belowDrawn() && offerShown() === null) {
       @if (fastingAsk(); as ask) {
         <app-fasting-offer
@@ -976,8 +977,6 @@
           (turnedOn)="fastingOnHere.set(true)"
           (closed)="fastingAnswered()"
         />
-      } @else {
-        <app-install-card variant="banner" />
       }
     }
     @if (houseTrainee() && coreDrawn()) {
@@ -1016,7 +1015,7 @@
     <app-today-coach-message [today]="localDate()" [timeZone]="timeZone()" [voice]="voice()" />
   </div>
   <!-- Only where the browser can install the app, never in the app itself, and gone for a month once dismissed. A
-       coach's space keeps it at the page's foot; TB Gym's own space draws it in the ask's place above (CX14d). -->
+       coach's space keeps it at the page's foot; TB Gym's own space offers it at the first finish instead (CX29b2). -->
   @if (!inHouse()) {
     <app-install-card variant="banner" />
   }

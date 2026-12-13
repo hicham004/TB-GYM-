@@ -3,24 +3,49 @@
     class="install"
     [class.is-banner]="variant() === 'banner'"
     [attr.aria-labelledby]="titleId"
+    [attr.data-install]="variant()"
   >
     <img class="icon" src="icons/icon-192.png" alt="" width="48" height="48" />
     <div class="body">
-      <h2 [id]="titleId" i18n>Add <span translate="no">TB Gym</span> to your home screen</h2>
-      @if (current === 'prompt') {
-        <p i18n>Open it like any app: full screen, one tap from your home screen.</p>
+      <!-- At the first finish the card is one of the finish's parts, under its h2, and takes focus after the calendar
+           ask's "Not now" (CX29b2), so its heading is an h3 a script can focus. -->
+      @if (variant() === 'finish') {
+        <h3 [id]="titleId" tabindex="-1" i18n>
+          Keep <span translate="no">TB Gym</span> on your home screen
+        </h3>
       } @else {
+        <h2 [id]="titleId" i18n>Add <span translate="no">TB Gym</span> to your home screen</h2>
+      }
+      @if (current === 'prompt') {
+        @if (variant() === 'finish') {
+          <p i18n>It opens straight to your week.</p>
+        } @else {
+          <p i18n>Open it like any app: full screen, one tap from your home screen.</p>
+        }
+      } @else {
+        <!-- iOS 26 and 27's steps, one set for every iPhone (CX29b2, L423, L424): Share sits under ⋯ unless the tabs
+             are at the bottom or top, where the bar shows Share itself. The marks sit beside the words; the written ⋯
+             is heard as "More". -->
         <ol class="steps" role="list">
           <li>
-            <span i18n>Tap Share</span>
-            <app-icon name="share" />
+            <!-- The comma rides with each, so a screen reader hears "More," with no space before it. -->
+            <span i18n
+              >Tap <span class="tb-visually-hidden">More,</span
+              ><span aria-hidden="true">⋯,</span> then Share</span
+            >
+            <span class="marks"><app-icon name="more" /><app-icon name="share" /></span>
           </li>
           <li i18n>Choose Add to Home Screen</li>
+          <li i18n>Keep Open as Web App on</li>
           <li i18n>Tap Add</li>
         </ol>
+        <p class="steps-note" i18n>
+          If you see a Share button in the bar, tap it instead of
+          <span class="tb-visually-hidden">More.</span><span aria-hidden="true">⋯.</span>
+        </p>
       }
     </div>
-    @if (current === 'prompt' || variant() === 'banner') {
+    @if (current === 'prompt' || variant() !== 'card') {
       <div class="actions">
         @if (current === 'prompt') {
           <button
@@ -34,8 +59,17 @@
             Install app
           </button>
         }
-        @if (variant() === 'banner') {
-          <button appButton type="button" variant="text" class="dismiss" (click)="dismiss()" i18n>
+        @if (variant() !== 'card') {
+          <!-- 48 px at the finish, as the calendar ask's "Not now" beside it. -->
+          <button
+            appButton
+            type="button"
+            variant="text"
+            class="dismiss"
+            [size]="variant() === 'finish' ? 'touch' : 'pointer'"
+            (click)="dismiss()"
+            i18n
+          >
             Not now
           </button>
         }

@@ -1926,7 +1926,13 @@ Tokens are theme-ready from R1, so this costs little later.
   the shell it last showed). `InstallPrompt` is created at start-up, because Chrome announces an
   installable page once and only to a listener already there. It feeds an install card on Me and a dismissible
   banner on Today (gone for a month after "Not now"): an Install button where Chrome offers one,
-  Share-menu steps on an iPhone or iPad, nothing inside the installed app.
+  Share-menu steps on an iPhone or iPad, nothing inside the installed app. Since the trainee fix plan's CX29b2 the
+  banner is a coach's client's alone (at Today's foot); TB Gym's own space offers the app once, at a trainee's first
+  finish (M2). Every card's iPhone steps are iOS 26 and 27's, one set for every iPhone since a page cannot read the iOS
+  version reliably: "Tap ⋯, then Share" (the ⋯ and Share marks beside the words, ⋯ heard as "More"), "Choose Add to
+  Home Screen", "Keep Open as Web App on", "Tap Add", and under them, quieter, "If you see a Share button in the bar,
+  tap it instead of ⋯." (the Bottom and Top tab layouts). On a card under 18rem (200% text on a phone) the heading
+  stays beside the icon and the steps run the card's width.
 - **No service worker, on purpose.** Chromium reports the page installable without one (checked with
   its own installability errors), and nothing is cached, so a client's health data and a coach's
   client list never sit in an offline cache. Nothing about a person is kept in browser storage either but by the phone
@@ -3310,6 +3316,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   words, "1 set is waiting… It’s sent by itself." for one), heard once on its own status line; saved, the line goes and
   "{n} sets saved." is heard once; a refusal for good that came off the player is said on the line, in ink, once. The
   card, the plate and the bar do not change. The part is `app-today-sets-waiting`, deferred, and it starts the queue.
+- Trainee fix plan CX29b2 (2026-12-13, the lead's call L422): TB Gym's own Today no longer offers the install; the one
+  ask's order is Pro on, the fasting ask, the starter's offer or a stall, and with none of them the slot stays empty.
+  The offer moved to the first finish (M2); Me keeps its card, and a coach's client keeps the banner at Today's foot.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3402,6 +3411,14 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   everywhere else, its address following the box) beside "Not now" (text; focus to Back to Today). After the press the
   ask becomes one focused line, "Save the events in your calendar." A program's or the starter's next session on a day
   not chosen asks nothing. At 200% text the two buttons stack.
+  Since CX29b2 (NOT-038, the lead's call L421), the same first finish in TB Gym's own space, Max included, then offers
+  the home screen once (`app-install-card variant="finish"`, after the calendar ask and the days question, before the
+  way back): once the ask is answered, or at once where none is asked. "Keep TB Gym on your home screen" (an h3) with
+  "It opens straight to your week." and "Install app" where the browser installs on request, or the four iPhone steps
+  and their quieter line; "Not now" (text, 48 px) puts it away, quiets a coach's space's banner for a month on that
+  phone, and hands focus to Back to Today. After the ask's "Not now" focus goes to the card's heading; after "Add to my
+  calendar" the line keeps it and the card comes under it. Nothing shows where the browser cannot install, in the
+  installed app, at a later finish or in a coach's space.
   Since CX47c2 (the lead's call L332), a workout started on an earlier day on the house's clock (one a trainee can only
   finish, TRN-040, or one left open overnight) shows no time, in every space: the header has no clock, neither
   "Workout time" nor "Workout took", its "Started for {day}" saying enough, and its finish's summary leaves the time
@@ -4095,6 +4112,13 @@ order ("Thu, Sat", all seven "Every day"), "{n} days a week" for a count alone, 
 {Saturday}'s session?" ("tomorrow's"), "Session time" with "On the 24-hour clock, such as 18:30.", "Add to my
 calendar", "Not now", and after the press "Save the
 events in your calendar."; the event is "Training · TB Gym". "30 minutes" is said nowhere (Google's link sets no alarm).
+
+**The install moment** (trainee fix plan CX29b2, 13 Dec 2026). At a trainee's first finish: "Keep TB Gym on your home
+screen", "It opens straight to your week.", "Install app", "Not now". On every install card on an iPhone (the finish,
+Me, a coach's client's Today): "Tap ⋯, then Share" (heard "Tap More, then Share"), "Choose Add to Home Screen", "Keep
+Open as Web App on", "Tap Add", and under them "If you see a Share button in the bar, tap it instead of ⋯." Me and a
+coach's client's Today keep "Add TB Gym to your home screen" and "Open it like any app: full screen, one tap from your
+home screen."
 
 **Your answers** (trainee fix plan CX13b2, 5 Dec 2026). Me's row "Your answers" / "What you told TB Gym, and your
 details"; the page's lede "What you told TB Gym, and what each answer is used for."; the rows "You've trained" ·

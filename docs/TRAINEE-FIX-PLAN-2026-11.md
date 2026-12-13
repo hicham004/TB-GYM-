@@ -11114,6 +11114,24 @@ finished). Stills in artifacts/trainee-plan/CX29b1/stills. No lines added to sec
   - `client-account.spec.ts`, where it pins the steps.
 - Playwright, mocked: `workout-progress.e2e.ts` (the first finish's card with an iPhone's agent and with the install event, at 390 px, 360 px at 200% text and dark; axe; by keyboard); `client-today.e2e.ts` (TB Gym's own Today without the banner; a coach's client's foot with the new steps); `me.e2e.ts` (the card's steps on Me).
 
+**As built, CX29b2** (13 December 2026). Built as specified. The finish card's heading is an h3 under the finish's
+h2, focusable by script alone, so the calendar ask's "Not now" can hand focus to it; the card's own "Not now", and an
+install the browser answered, hand focus to Back to Today, and its "Not now" is 48 px, as the ask's beside it. The card
+at the finish follows the browser's offer, not the banner's month, so a banner put away in a coach's space does not hide
+the one first finish; its "Not now" puts it away and sets the month. The written ⋯ is heard as "More" through a
+visually hidden word, the comma (in the quiet line, the full stop) riding with each, since Chromium put a space before a
+comma after the hidden word ("Tap More , then Share"). At 360 px with 200% text the icon's column left the steps a
+word to a line, so on a card under 18rem the heading stays beside the icon and the rest runs the card's width under them
+(every card; no phone reaches it at 100% text). Live on a throwaway demo (tbgym_cx29b2, the scratch API on 5377, the
+production build on 4477), with an iPhone's agent: a trainee signed up through the door, who chose Thursday and Saturday,
+met no install on Today, finished a first workout of their own, met the calendar ask with no card, pressed "Not now", and
+the card came with the four steps and the quiet line, its heading focused (390 px, dark, 360 px with 200% text); its "Not
+now" went on to Back to Today, and Me showed the card with the new steps; a second trainee did it by keyboard; Atlas's
+Maya, read only, read the new steps at Today's foot and on Me. Axe clean, nothing sideways, no words cut or overlapping.
+In Maya's Today still, headless Chromium drew the quiet line's "tap it" blue in window captures only; its computed colour
+is the muted grey, an element capture and Me draw it grey, and setting the words again draws them grey, so it is the
+capture's artifact, not a style. Stills in artifacts/trainee-plan/CX29b2/stills. No lines added to section 3.
+
 ### CX48a · The walk, the demo learns phase G's states
 
 **Fixes** nothing new: it gives phase G's screens real history in the development demo, so CX48b1, CX48b2, CX48c and the owner's gate read a hold, a walk, a lift over time and the records' count on a person who lived them on the demo's clock, as CX46a did for phase C. It also lets the owner's demo carry the trainer partner's library in one command, and prepares the partner's one step that phase G adds. The development demo and one script only: no product rule, route or screen changes. Coaches' spaces do not change: Atlas Performance and Oakline Strength stay as they are. On Max nothing changes.
@@ -12061,8 +12079,6 @@ Phase B's specs leave these out (registered on 4 December 2026):
 - **CX14b · a coach's client's session missed this week, on Today:** coaches' spaces do not change in this phase, and
   their Training shows it.
 - **CX14d · a memory line in Today's ask slot:** the coachless plan names it with no words.
-- **CX14d · the install moment after the first finish (CX29b2).** The calendar line is built as the first finish's
-  ask (CX29b1).
 - **CX42b** · renaming a finished workout from the logbook, and sharing a record from the logbook or a past workout's
   page (the coachless review's L33 parts); for CX37 or a later row.
 - **CX42c** · a lift's line over time, and "and N more" past the twelve exercises the records list names (the
