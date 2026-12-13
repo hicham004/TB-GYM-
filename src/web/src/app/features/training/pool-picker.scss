@@ -59,6 +59,14 @@
   padding-inline: 2.5rem 0.75rem;
 }
 
+// Words typed the other way round (the box's dir="auto", CX35b1: Arabic in an English page) turn the box's
+// start to the other side: the icon's room stays on the page's start side, so the browser's clear button
+// never sits on the icon.
+.search:dir(ltr) input:dir(rtl),
+.search:dir(rtl) input:dir(ltr) {
+  padding-inline: 0.75rem 2.5rem;
+}
+
 .search input::placeholder {
   color: var(--tb-muted);
   opacity: 1;
@@ -263,6 +271,10 @@
 
   p {
     margin: 0;
+  }
+
+  .hint {
+    color: var(--tb-muted);
   }
 }
 

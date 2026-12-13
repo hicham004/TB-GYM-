@@ -72,13 +72,13 @@ type PoolState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
 
 /**
  * TB Gym's exercise pool for a trainee of the house (notes plan N9b4, LIB-006): its exercises in name
- * order as cards, each with its demo playing like a GIF once it is near the screen, searched and
- * filtered by muscle and equipment as the coach's library is, the filters kept in the address so a
- * search can be shared, reloaded and come back to from an exercise. An exercise opens on its own page.
- * The server decides who may (a current client of the house, Training open) and answers 404 in any other
- * space, which the page says in the house's words. While the house keeps exercises of one's own on, the
- * trainee's own are listed above TB Gym's under "Your exercises" as compact tiles, searched by the same words
- * and left out under a muscle or equipment filter, none of them a link (they have no page of TB Gym's); each
+ * order as cards, each with its demo playing like a GIF once it is near the screen, searched in plain
+ * words (LIB-010) and filtered by a part of the body or a muscle and by equipment, the filters kept in
+ * the address so a search can be shared, reloaded and come back to from an exercise. An exercise opens on
+ * its own page. The server decides who may (a current client of the house, Training open) and answers 404
+ * in any other space, which the page says in the house's words. While the house keeps exercises of one's
+ * own on, the trainee's own are listed above TB Gym's under "Your exercises" as compact tiles, searched by
+ * name and left out under any filter, none of them a link (they have no page of TB Gym's); each
  * has a menu to edit it (its name, and its type until a set is logged on it) or remove it (the trainee fix
  * plan's T11b, D4, LIB-008).
  */
@@ -126,7 +126,8 @@ export class ExercisePool extends GuardedSheets {
   private listVersion = 0;
 
   protected readonly searchLabel = $localize`Search exercises`;
-  protected readonly searchPlaceholder = $localize`Search by name`;
+  /** "Search", as the picker's box says it (the trainee fix plan's CX35b1, L343). */
+  protected readonly searchPlaceholder = $localize`Search`;
   protected readonly loadingLabel = $localize`Loading the exercises…`;
 
   private readonly params = toSignal(
@@ -173,13 +174,15 @@ export class ExercisePool extends GuardedSheets {
    */
   protected readonly own = signal<OwnExerciseList | null>(null);
   /**
-   * Those the search holds, as tiles: none under a muscle or equipment filter, since one's own has neither.
-   * The search is the one in the address, so they change with TB Gym's list.
+   * Those the search holds, as tiles: none under a part, a muscle or an equipment filter, since one's own has
+   * no muscle and no equipment. The search is the one in the address, so they change with TB Gym's list.
    */
   protected readonly ownCards = computed(() => {
     const own = this.own();
     const filters = this.filters();
-    if (!own || this.state() !== 'ready' || filters.muscle || filters.equipment) return [];
+    if (!own || this.state() !== 'ready' || filters.part || filters.muscle || filters.equipment) {
+      return [];
+    }
     return own.exercises
       .filter((exercise) => matchesOwnSearch(exercise.name, filters.query))
       .map((exercise) => ({ exercise, initials: initialsOf(exercise.name) }));
@@ -534,6 +537,7 @@ export class ExercisePool extends GuardedSheets {
       query: filters.query,
       skip,
       take: PAGE,
+      part: filters.part,
       muscle: filters.muscle,
       equipment: filters.equipment,
     };

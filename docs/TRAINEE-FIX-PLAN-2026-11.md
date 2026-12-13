@@ -10021,6 +10021,19 @@ partner's sheets hold no other names, so every exercise reads `otherNames: []` u
   - `pool-exercise.spec.ts`: "Also called" with two names, one Arabic in its own `bdi`; no line with none.
 - Playwright, mocked: `exercise-pool.e2e.ts` (the filter with "Legs" at 390 px, 360 px at 200% text and dark; axe; by keyboard through the chip's list; an Arabic word typed; the no-match line); `workout-progress.e2e.ts` (the picker's box and its no-match line at 360 px with 200% text).
 
+**As built, CX35b1** (13 December 2026). Web only; the client regenerated from CX35a's server (`BodyPart`,
+`PoolExerciseView.otherNames`, `part`, the search's 400). `ExercisePoolApi` sends `part` before `muscle` and fills a
+missing `otherNames` with none, on the search and the one read. `PoolFilters.part` (`BODY_PARTS`, `poolPartLabel`): an
+address naming a part and a muscle keeps the part; one's own tiles are left out under a part as under a muscle, since
+they have no muscle. The picker's no-match hint is a second line under its status (`data-no-match-hint`), so the status
+says what it said. Typing Arabic in the picker turned the box's start to the right, so the browser's clear button sat
+on the magnifier: its padding now swaps by `:dir()` when the words run against the page. "Also called" is a muted line
+under the heading (`data-also-called`), each name a `<bdi dir="auto">`. The live pass ran on `tbgym_cx35b1` with the
+trainer partner's sheet and five sample other names: "legs" 393, "belly" and "abs" 120, "arms" 278, "cardio" 2, the
+Arabic and Arabizi words the same as their English, "treadmill" and "lose weight" the new line; Lara (Free) and Mira
+(Max) read the same counts. The week was full at 3, so a trainee signed up there would wait for a place: Lara, who
+joined that day, stood in for a new sign-up. First download 483.46 kB before and after.
+
 ### CX35b2 · Demos on a tap in the picker: a link plays from its one press, a clip opens bigger
 
 **Fixes** the coachless review's L28 in part (a beginner cannot learn the exercises: no picture or clip in reach where they choose them), in the picker. It builds the coachless plan's CX35 "demos playing in the picker as MED-018 already plays them (no poster made); demos on a tap". Web only, after CX35b1. Coaches' spaces do not change: coaches' demo sheets keep MED-016's tile and press. On Max: the same picker.
@@ -14261,7 +14274,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   which reads every open sheet at 200% text. To see it:
   `artifacts/trainee-plan/CX46b2a/stills/final/j6-12-picker-limit-200-3.png`. CX46c changed no app code, so the
   placeholder is as seen. CX47c2 (13 December 2026) built it: the picker's box says "Search", its name still "Search
-  exercises"; the library page's box keeps "Search by name" until CX35b1 (L330).
+  exercises"; the library page's box keeps "Search by name" until CX35b1 (L330). CX35b1 (13 December 2026) gave the
+  library page's box "Search" too, with `dir="auto"` on both (L343).
 - **CX46b2b · The share card's kicker breaks inside its words at 200% text (seen, outside the row).** At 360 × 800
   with 200% text, the completing finish's share card reads "PROG / RAM / COMPL / ETE" over four lines: the kicker
   shares its line with the 2.5rem mark and may break anywhere (`overflow-wrap: anywhere`,
@@ -14280,6 +14294,16 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   Other names hold at most 10 names of 2 to 80 characters, each once."), the other lines load, and the run ends 1, as
   for any line LIB-007 refuses (a bad muscle, a missing clip). The other way: one such cell refuses the whole sheet
   before anything loads. Recommendation: keep; the trainer partner's other lines should not wait on one cell.
+- **CX35b1 · Long exercise names break inside a word at 200% text (seen, outside the row).** With the trainer
+  partner's library loaded, at 360 × 800 with 200% text a card of TB Gym's with no demo keeps its letters' square
+  beside its name, so "A-Skip Hamstring Coordination Drill" reads "Coordinatio / n" (`exercise-pool.scss`, T6's row);
+  in the picker the info button's and the demo's places beside a row leave its name about a third of the sheet, so
+  "45-Degree Back Extension (Hip Hinge)" reads "Extensio / n" (`pool-picker.scss`, T7). Every letter is there, and at
+  100% text from 390 px only hyphenated names wrap, at their hyphens. The row changes neither card nor row. Built:
+  nothing. The other way: CX47c2's way for one's own tiles (under 15rem the name takes the card's whole width and the
+  square goes under it), and in the picker the info and demo places under the name at 200% text. Recommendation: both,
+  in the sweep (CX48c), which reads the library with "Legs" at every size. To see it:
+  `artifacts/trainee-plan/CX35b1/stills/look-long-name-360-200.png` and `wael-picker-arabic-360-200-dark.png`.
 
 ## 4. Where each finding went
 

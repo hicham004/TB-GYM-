@@ -288,12 +288,13 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('says "Search" in its box, which keeps its whole name for a screen reader (CX47c2, L330)', async () => {
+  it('says "Search" in its box, which keeps its whole name for a screen reader, and sets Arabic right to left (CX47c2, CX35b1)', async () => {
     const { host } = await render();
 
     const search = field(host, 'Search exercises');
     expect(search.placeholder).toBe('Search');
     expect(search.getAttribute('aria-label')).toBe('Search exercises');
+    expect(search.getAttribute('dir')).toBe('auto');
   });
 
   it('searches the pool as typed and lists its answer', async () => {
@@ -344,6 +345,10 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
     fill(host, 'Search exercises', 'zercher');
     await settle(fixture);
     expect(textOf(query(host, '.note [role="status"]'))).toBe('No exercise matches “zercher”.');
+    // What to try instead, in plain words (CX35b1, L344).
+    expect(textOf(query(host, '.note [data-no-match-hint]'))).toBe(
+      'Try a body part, like legs, or a move, like squat.',
+    );
     expect(host.querySelector('li.row')).toBeNull();
 
     press(host, 'Show all exercises');

@@ -3427,10 +3427,20 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   to "Manage your exercises". Below the limit the picker is as before, and the library page manages them (L274).
 - **"Search" in the picker, and the library page's own tiles at large text** (the trainee fix plan's CX47c2): the
   picker's box says "Search" (heard "Search exercises"), which 200% text no longer cuts at 360 px; the library page's
-  box keeps "Search by name" until CX35b1 (L330). On the library page, where its width is under 15rem (a phone at
+  box kept "Search by name" until CX35b1 (L330). On the library page, where its width is under 15rem (a phone at
   200% text, never at 100% from 320 px), an own tile's name and type take the tile's whole width and the letters'
   square and the 44 px menu go on the line under them, the square at the start and the menu at the end (L329); a
   refusal under a tile still takes its whole width, and the menu is still the tile's one stop.
+- **Search in plain words** (the trainee fix plan's CX35b1, over CX35a's search, LIB-010): the library page's Muscle chip
+  lists "Any", then "Legs" and "Arms", then the muscles; a part and a muscle are one choice (picking one clears the
+  other), the chip then reads "Muscle: Legs", the address keeps `?part=`, and Clear filters takes it off with the rest;
+  one's own tiles are left out under a part as under a muscle (L342). Both boxes say "Search", heard "Search
+  exercises", and take `dir="auto"`, so Arabic typed runs right to left; in the picker the magnifier keeps its room on
+  the page's start side whichever way the words run (L343). Nothing found reads "Try a body part, like legs, or a move,
+  like squat." under the heading on the library page and under "No exercise matches “{search}”." in the picker (L344).
+  An exercise's page says "Also called {names}" in the muted colour close under its name when TB Gym gave it other
+  names, each in its own direction, joined by " · " (L345). The picker gains no Muscle filter; a list's row does not
+  name the other name that matched.
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).
@@ -4161,7 +4171,11 @@ exercises of your own. Remove one to add another.": "Manage your exercises", whi
 exercise" and "Keep it"; then "Exercise removed." and "Done". These words live once, in `own-exercises.models.ts`.
 
 **Search in the picker** (trainee fix plan CX47c2, 13 Dec 2026). The picker's box says "Search", heard "Search
-exercises"; the exercise library page's box keeps "Search by name" until CX35b1 gives it "Search" too (L330, L343).
+exercises"; the exercise library page's box says "Search" too since CX35b1 (L330, L343).
+
+**Search in plain words** (trainee fix plan CX35b1, 13 Dec 2026). The Muscle chip's "Legs" and "Arms" ("Muscle: Legs"
+once chosen); nothing found: "Try a body part, like legs, or a move, like squat."; an exercise's page: "Also called
+{names}", the names joined by " · ".
 
 **A program's end** (trainee fix plan CX22b, 12 Dec 2026). The starter's last finish and Today that day: "{Full Body
 Starter} *finished.*"; "{lift}: {first} on day 1, {last} today", each set as the app writes sets ("{8 kg × 10}",

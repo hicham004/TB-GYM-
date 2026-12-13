@@ -45,6 +45,7 @@ import { personFacing } from './axe-target-size';
 import { answerHealthCheck, healthSheet, houseWorkspace } from './health-check';
 import { expect, json, mockSession, SIGNED_IN_USER, test, waitForFonts } from './support';
 import { docsPicture } from './docs-pictures';
+import { expectWordsWhole } from './words-whole';
 import { trainingWeek } from './client-day-fixtures';
 import { endLine, starterEndView } from '../src/testing/program-end-fixtures';
 
@@ -1728,6 +1729,7 @@ const poolExercise = (
 ): PoolExerciseView => ({
   id,
   name,
+  otherNames: [],
   classification: 'Strength',
   typeName: null,
   equipment,
@@ -4446,6 +4448,51 @@ test.describe('Exercises of one’s own in the picker (T11b)', () => {
     expect(room.text, '“Search” fits its box').toBeLessThanOrEqual(room.box);
     await accessible(page);
     await page.screenshot({ path: test.info().outputPath('cx47c2-picker-search-360-200.png') });
+  });
+
+  // CX35b1 (L343, L344): Arabic typed in the picker's box sits right to left, and a search that finds nothing
+  // says what to try in plain words, whole at 200% text.
+  test('at 360px with 200% text the picker sets Arabic right to left and says what to try when nothing matches', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 3));
+    await traineeSession(page, server.handlers);
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto('/training/today');
+    await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+    await waitForFonts(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+    await page.getByRole('button', { name: 'Add an exercise' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add an exercise' });
+    const search = sheet.getByRole('searchbox', { name: 'Search exercises' });
+    await expect(search).toHaveAttribute('dir', 'auto');
+    await search.fill('ارجل');
+    await expect(sheet.getByText('No exercise matches “ارجل”.')).toBeVisible();
+    // Sent as typed; the box draws it from the right.
+    expect(server.poolReads.at(-1)).toBe(
+      new URLSearchParams({ skip: '0', take: '50', query: 'ارجل' }).toString(),
+    );
+    expect(await search.evaluate((input) => getComputedStyle(input).direction)).toBe('rtl');
+    // The magnifier keeps its room on the page's start side, so the browser's clear button never covers it.
+    const room = await search.evaluate((input) => {
+      const icon = input.parentElement!.querySelector('app-icon')!.getBoundingClientRect();
+      return {
+        icon: icon.right - input.getBoundingClientRect().left,
+        padding: parseFloat(getComputedStyle(input).paddingLeft),
+      };
+    });
+    expect(room.icon, 'the icon sits inside the box’s left padding').toBeLessThanOrEqual(
+      room.padding,
+    );
+    const hint = sheet.getByText('Try a body part, like legs, or a move, like squat.');
+    await expect(hint).toBeVisible();
+    expect(await pastTheEdge(page, '.note, .note p, .note button')).toEqual([]);
+    // Its lines break between words only.
+    await expectWordsWhole(sheet.locator('.note p'));
+    await accessible(page);
+    await page.screenshot({ path: test.info().outputPath('cx35b1-picker-no-match-360-200.png') });
   });
 });
 

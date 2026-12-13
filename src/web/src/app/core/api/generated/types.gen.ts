@@ -392,6 +392,8 @@ export type BodyMeasurementView = {
   version: number | string;
 };
 
+export type BodyPart = 'Legs' | 'Arms';
+
 export type BodyweightDateCorrectionView = {
   replacement: BodyweightObservationView;
   voided: BodyweightObservationView;
@@ -4463,6 +4465,7 @@ export type PoolDemoView = {
 export type PoolExerciseView = {
   id: string;
   name: string;
+  otherNames: Array<string>;
   classification: ExerciseClassification;
   typeName: null | string;
   equipment: ExerciseEquipment;
@@ -9955,6 +9958,7 @@ export type SearchExercisePoolData = {
     muscle?: MuscleGroup;
     classification?: ExerciseClassification;
     typeName?: string;
+    part?: BodyPart;
     skip?: number | string;
     take?: number | string;
   };
@@ -9963,10 +9967,16 @@ export type SearchExercisePoolData = {
 
 export type SearchExercisePoolErrors = {
   /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
    * Not Found
    */
   404: unknown;
 };
+
+export type SearchExercisePoolError = SearchExercisePoolErrors[keyof SearchExercisePoolErrors];
 
 export type SearchExercisePoolResponses = {
   /**

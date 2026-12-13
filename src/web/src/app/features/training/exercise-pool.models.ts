@@ -1,6 +1,11 @@
 import { formatNumber } from '@angular/common';
 import type { Params } from '@angular/router';
-import type { ExerciseEquipment, MuscleGroup, PoolExerciseView } from '../../core/api/generated';
+import type {
+  BodyPart,
+  ExerciseEquipment,
+  MuscleGroup,
+  PoolExerciseView,
+} from '../../core/api/generated';
 import {
   exerciseClassificationLabel,
   exerciseEquipmentLabel,
@@ -13,22 +18,35 @@ import { poolExerciseDetail, poolMuscleLabel } from './own-workout.models';
 
 /**
  * TB Gym's exercise pool as its trainee browses it (notes plan N9b4, LIB-006): the filters the page
- * keeps in the address (a search, a muscle and the equipment, the coach's library's own filters), an
- * exercise's card and the facts its page lists, in the trainee's words.
+ * keeps in the address (a search, a part of the body or a muscle, and the equipment), an exercise's card
+ * and the facts its page lists, in the trainee's words.
  */
 
 /** The longest search kept from the address, as the coach's library keeps it. */
 const QUERY_LENGTH = 200;
 
+/** The parts of the body the Muscle chip offers before the muscles, as the server names them (LIB-010). */
+export const BODY_PARTS: readonly BodyPart[] = ['Legs', 'Arms'];
+
 export interface PoolFilters {
   readonly query: string;
+  /**
+   * Legs or Arms: the exercises whose main muscle is in it (LIB-010). A part and a muscle are one choice
+   * of the Muscle chip, so one of them at most is set (the trainee fix plan's CX35b1, L342).
+   */
+  readonly part: BodyPart | null;
   readonly muscle: MuscleGroup | null;
   readonly equipment: ExerciseEquipment | null;
 }
 
 export type PoolFilterKey = 'muscle' | 'equipment';
 
-export const NO_POOL_FILTERS: PoolFilters = { query: '', muscle: null, equipment: null };
+export const NO_POOL_FILTERS: PoolFilters = {
+  query: '',
+  part: null,
+  muscle: null,
+  equipment: null,
+};
 
 const pick = <T extends string>(
   value: string | null | undefined,
@@ -36,15 +54,18 @@ const pick = <T extends string>(
 ): T | null => (value && (allowed as readonly string[]).includes(value) ? (value as T) : null);
 
 /**
- * The filters an address asks for (`?q=&muscle=&equipment=`). A muscle or equipment the pool does not
- * know is left out, never sent: the server answers an unknown value with a 400.
+ * The filters an address asks for (`?q=&part=&muscle=&equipment=`). A part, muscle or equipment the pool
+ * does not know is left out, never sent: the server answers an unknown value with a 400. An address
+ * naming a part and a muscle keeps the part, the chip's one choice.
  */
 export function poolFiltersFrom(
   params: Readonly<Record<string, string | null | undefined>>,
 ): PoolFilters {
+  const part = pick(params['part'], BODY_PARTS);
   return {
     query: (params['q'] ?? '').trim().slice(0, QUERY_LENGTH),
-    muscle: pick(params['muscle'], MUSCLES),
+    part,
+    muscle: part ? null : pick(params['muscle'], MUSCLES),
     equipment: pick(params['equipment'], EQUIPMENT),
   };
 }
@@ -53,23 +74,35 @@ export function poolFiltersFrom(
 export function poolFilterParams(filters: PoolFilters): Params {
   return {
     q: filters.query.trim().slice(0, QUERY_LENGTH) || null,
+    part: filters.part,
     muscle: filters.muscle,
     equipment: filters.equipment,
   };
 }
 
 export function isPoolFiltered(filters: PoolFilters): boolean {
-  return filters.query.trim() !== '' || filters.muscle !== null || filters.equipment !== null;
+  return (
+    filters.query.trim() !== '' ||
+    filters.part !== null ||
+    filters.muscle !== null ||
+    filters.equipment !== null
+  );
 }
 
+/** A chip's choice: on the Muscle chip a part clears a muscle and a muscle a part; Any clears both. */
 export function withPoolFilter(
   filters: PoolFilters,
   key: PoolFilterKey,
   value: string,
 ): PoolFilters {
-  return key === 'muscle'
-    ? { ...filters, muscle: pick(value, MUSCLES) }
-    : { ...filters, equipment: pick(value, EQUIPMENT) };
+  if (key === 'equipment') return { ...filters, equipment: pick(value, EQUIPMENT) };
+  const part = pick(value, BODY_PARTS);
+  return { ...filters, part, muscle: part ? null : pick(value, MUSCLES) };
+}
+
+/** "Legs", "Arms": a part of the body in the trainee's words. */
+export function poolPartLabel(part: BodyPart): string {
+  return part === 'Legs' ? $localize`Legs` : $localize`Arms`;
 }
 
 /** Equipment in the trainee's words: an exercise that needs none says so ("No equipment"). */
@@ -87,30 +120,47 @@ export interface PoolChip {
   readonly items: readonly UiMenuItem[];
 }
 
-function chip<T extends string>(
+/** A chip's choices as menu items, each read in the trainee's words and sent by its value. */
+const choices = <T extends string>(all: readonly T[], label: (item: T) => string): UiMenuItem[] =>
+  all.map((item) => ({ label: label(item), action: item }));
+
+function chip(
   key: PoolFilterKey,
   title: string,
-  value: T | null,
-  all: readonly T[],
-  label: (item: T) => string,
+  value: string | null,
+  chosen: string | null,
+  items: readonly UiMenuItem[],
 ): PoolChip {
   return {
     key,
-    name: value ? $localize`${title}:filter:: ${label(value)}:value:` : title,
+    name: chosen ? $localize`${title}:filter:: ${chosen}:value:` : title,
     active: value !== null,
     current: value ?? '',
-    items: [
-      { label: $localize`Any`, action: '' },
-      ...all.map((item) => ({ label: label(item), action: item })),
-    ],
+    items: [{ label: $localize`Any`, action: '' }, ...items],
   };
 }
 
-/** The pool's two filters, as the coach's library offers them: "Any", then every value. */
+/**
+ * The pool's two filters: "Any", then every value, as the coach's library offers them; the Muscle chip
+ * offers "Legs" and "Arms" before the muscles (the trainee fix plan's CX35b1, L342).
+ */
 export function poolChips(filters: PoolFilters): PoolChip[] {
+  const { part, muscle, equipment } = filters;
   return [
-    chip('muscle', $localize`Muscle`, filters.muscle, MUSCLES, poolMuscleLabel),
-    chip('equipment', $localize`Equipment`, filters.equipment, EQUIPMENT, poolEquipmentLabel),
+    chip(
+      'muscle',
+      $localize`Muscle`,
+      part ?? muscle,
+      part ? poolPartLabel(part) : muscle ? poolMuscleLabel(muscle) : null,
+      [...choices(BODY_PARTS, poolPartLabel), ...choices(MUSCLES, poolMuscleLabel)],
+    ),
+    chip(
+      'equipment',
+      $localize`Equipment`,
+      equipment,
+      equipment ? poolEquipmentLabel(equipment) : null,
+      choices(EQUIPMENT, poolEquipmentLabel),
+    ),
   ];
 }
 

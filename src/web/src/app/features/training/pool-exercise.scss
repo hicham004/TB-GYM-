@@ -33,6 +33,13 @@ h1 {
 h1:focus {
   outline: none;
 }
+// The names TB Gym also knows it by (CX35b1), close under its name: each keeps its own direction.
+.also-called {
+  color: var(--tb-muted);
+  font-size: 0.9375rem;
+  margin-block-start: calc(-1 * var(--space-16));
+  overflow-wrap: anywhere;
+}
 
 // A client's way back to the pool, as My plan's to Me.
 .back {

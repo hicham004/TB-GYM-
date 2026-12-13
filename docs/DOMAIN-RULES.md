@@ -4537,7 +4537,10 @@ adductors and abductors; `Arms`: biceps, triceps and forearms; any other value a
 and combines with the other filters. Results stay in natural order of name. One statement counts and one reads the page
 with its muscles, tagged `exercise-pool-count` and `exercise-pool-page`, whatever the words: no command a word and none a
 row; a trigram index on `SearchNames` serves the names and the muscles' index the body words. "lose weight" and
-"treadmill" find nothing. A coach's library search stays LIB-003's.
+"treadmill" find nothing. A coach's library search stays LIB-003's. On screen (CX35b1) the library page's Muscle chip
+offers "Legs" and "Arms" before the muscles, one choice with them (`?part=` in the address), both its box and the
+picker's say "Search" and take Arabic right to left, nothing found says "Try a body part, like legs, or a move, like
+squat.", and an exercise's page says "Also called {names}" under its name.
 
 ## 9. Theme and gamification
 

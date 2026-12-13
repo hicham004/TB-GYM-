@@ -221,9 +221,20 @@ interface Scene {
   readonly ownWrites: { route: string; body: unknown }[];
 }
 
+/** The parts of the body the server knows, by the main muscle (LIB-010). */
+const PARTS: Readonly<Record<string, readonly string[]>> = {
+  Legs: ['Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Adductors', 'Abductors'],
+  Arms: ['Biceps', 'Triceps', 'Forearms'],
+};
+/** A few of the server's body words (PlainSearchWords 1.0), in English and Arabic. */
+const BODY_WORDS: Readonly<Record<string, string>> = { legs: 'Legs', ارجل: 'Legs', arms: 'Arms' };
+const mainIn = (exercise: PoolExerciseView, part: string) =>
+  exercise.muscles.some((one) => one.role === 'Primary' && PARTS[part].includes(one.muscle));
+
 /**
  * A trainee of the house signed in, with the pool's two reads (searched and filtered as the server
- * does: every word in the name, a muscle in any role, the equipment exactly, then skip and take),
+ * does: every word in the name or an other name, or a body word naming the main muscle (LIB-010), a part
+ * by the main muscle, a muscle in any role, the equipment exactly, then skip and take),
  * every demo's grant and bytes, and N9b2's routes for a workout of one's own, as the server answers
  * them: every change answers the whole workout on its next version, and Today carries it as it runs.
  */
@@ -279,10 +290,20 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
         });
       }
       const words = (asked.get('query') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const part = asked.get('part');
       const muscle = asked.get('muscle');
       const equipment = asked.get('equipment');
       const found = pool
-        .filter((exercise) => words.every((word) => exercise.name.toLowerCase().includes(word)))
+        .filter((exercise) =>
+          words.every(
+            (word) =>
+              [exercise.name, ...exercise.otherNames].some((name) =>
+                name.toLowerCase().includes(word),
+              ) ||
+              (BODY_WORDS[word] !== undefined && mainIn(exercise, BODY_WORDS[word])),
+          ),
+        )
+        .filter((exercise) => !part || mainIn(exercise, part))
         .filter((exercise) => !muscle || exercise.muscles.some((one) => one.muscle === muscle))
         .filter((exercise) => !equipment || exercise.equipment === equipment);
       const skip = Number(asked.get('skip') ?? 0);
@@ -1215,7 +1236,7 @@ test('a search from the address that finds nothing says so, and Show all exercis
   const scene = await openPool(page, 390, 844, { path: '/training/pool?q=zzz' });
   const none = page.locator('[data-pool-no-match]');
   await expect(none.getByRole('heading', { name: 'No exercise matches' })).toBeVisible();
-  await expect(none).toContainText('Try another word, or clear the filters.');
+  await expect(none).toContainText('Try a body part, like legs, or a move, like squat.');
   // The status line says it too, where the count was, so a screen reader hears what a search found.
   const status = page.locator('.summary[role="status"]');
   await expect(status).toHaveText('No exercise matches');
@@ -1234,6 +1255,166 @@ test('a search from the address that finds nothing says so, and Show all exercis
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   await expect(status).toHaveText('9 exercises');
+});
+
+// The trainee fix plan's CX35b1: "Legs" and "Arms" lead the Muscle chip (L342), both boxes say "Search" and set
+// Arabic right to left (L343), nothing matching says what to try (L344), and an exercise's page says the names
+// TB Gym also knows it by (L345).
+test.describe('search in plain words (CX35b1)', () => {
+  const LEGS = ['Back squat', 'Goblet squat', 'Romanian deadlift', 'Walking lunge'];
+  const GOBLET_NAMED: PoolExerciseView = {
+    ...POOL_GOBLET_SQUAT,
+    otherNames: ['سكوات', 'Cup squat'],
+  };
+  const NAMED_POOL = POOL.map((exercise) =>
+    exercise.id === GOBLET_NAMED.id ? GOBLET_NAMED : exercise,
+  );
+
+  test('at 390px Legs and Arms lead the Muscle chip, and Legs with an equipment goes into the address and the read', async ({
+    page,
+  }) => {
+    const scene = await openPool(page, 390, 844);
+    const names = page.locator('li.exercise h2');
+    const address = () => Object.fromEntries(new URL(page.url()).searchParams);
+    const lastRead = () => Object.fromEntries(scene.reads.at(-1) ?? []);
+    const search = page.getByRole('searchbox', { name: 'Search exercises' });
+    await expect(search).toHaveAttribute('placeholder', 'Search');
+    await expect(search).toHaveAttribute('dir', 'auto');
+
+    await page.getByRole('button', { name: 'Muscle', exact: true }).click();
+    const panel = page.locator('ul.panel');
+    await expect(panel.locator('.item-title').first()).toHaveText('Any');
+    expect((await panel.locator('.item-title').allTextContents()).slice(0, 4)).toEqual([
+      'Any',
+      'Legs',
+      'Arms',
+      'Chest',
+    ]);
+    await panel.getByRole('button', { name: 'Legs', exact: true }).click();
+    await expect(names).toHaveText(LEGS);
+    expect(address()).toEqual({ part: 'Legs' });
+    expect(lastRead()).toEqual({ skip: '0', take: '50', part: 'Legs' });
+    await expect(page.getByRole('button', { name: 'Muscle: Legs' })).toHaveClass(/selected/);
+    await expect(page.locator('.summary')).toHaveText('4 exercises match');
+
+    await page.getByRole('button', { name: 'Equipment', exact: true }).click();
+    await page.locator('ul.panel').getByRole('button', { name: 'Kettlebell', exact: true }).click();
+    await expect(names).toHaveText(['Goblet squat']);
+    expect(address()).toEqual({ part: 'Legs', equipment: 'Kettlebell' });
+    expect(lastRead()).toEqual({ skip: '0', take: '50', part: 'Legs', equipment: 'Kettlebell' });
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx35b1-pool-390-legs-kettlebell.png') });
+
+    // A muscle chosen next takes the part's place; Clear filters takes everything off.
+    await page.getByRole('button', { name: 'Muscle: Legs' }).click();
+    await page
+      .locator('ul.panel')
+      .getByRole('button', { name: 'Back of thighs', exact: true })
+      .click();
+    await expect(page.getByRole('button', { name: 'Muscle: Back of thighs' })).toBeVisible();
+    expect(address()).toEqual({ muscle: 'Hamstrings', equipment: 'Kettlebell' });
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(names).toHaveText(NAMES);
+    expect(address()).toEqual({});
+  });
+
+  test('by keyboard the Muscle chip opens, its arrows reach Legs, and Enter chooses it', async ({
+    page,
+  }) => {
+    await openPool(page, 390, 844);
+    const search = page.getByRole('searchbox', { name: 'Search exercises' });
+    await search.focus();
+    await page.keyboard.press('Tab');
+    const chip = page.getByRole('button', { name: 'Muscle', exact: true });
+    await expect(chip).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('ul.panel')).toBeVisible();
+    const focused = () =>
+      page.evaluate(() =>
+        document.activeElement?.querySelector('.item-title')?.textContent?.trim(),
+      );
+    await page.keyboard.press('ArrowDown');
+    if ((await focused()) !== 'Legs') await page.keyboard.press('ArrowDown');
+    expect(await focused()).toBe('Legs');
+    await page.screenshot({ path: test.info().outputPath('cx35b1-pool-390-keyboard-legs.png') });
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('li.exercise h2')).toHaveText(LEGS);
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ part: 'Legs' });
+    await expect(page.getByRole('button', { name: 'Muscle: Legs' })).toBeFocused();
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`at 360px with 200% text, ${scheme}, Muscle: Legs wraps whole, Arabic typed runs right to left, and nothing found says what to try`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const scene = await openPool(page, 360, 800, { path: '/training/pool?part=Legs' });
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      const chip = page.getByRole('button', { name: 'Muscle: Legs' });
+      await expect(chip).toBeVisible();
+      await expectWordsWhole(page.locator('.chips button'));
+      expect.soft(await pastTheEdge(page, LIST_PARTS), 'the list at 200% text').toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx35b1-pool-360-200-legs-${scheme}.png`),
+      });
+
+      // Arabic typed: sent as typed, drawn from the right; the server's body word finds the legs' exercises.
+      await page.getByRole('button', { name: 'Clear filters' }).click();
+      const search = page.getByRole('searchbox', { name: 'Search exercises' });
+      await search.fill('ارجل');
+      await expect(page.locator('li.exercise h2')).toHaveText(LEGS);
+      expect(Object.fromEntries(scene.reads.at(-1) ?? [])).toEqual({
+        skip: '0',
+        take: '50',
+        query: 'ارجل',
+      });
+      expect(await search.evaluate((input) => getComputedStyle(input).direction)).toBe('rtl');
+
+      await search.fill('treadmill');
+      const none = page.locator('[data-pool-no-match]');
+      await expect(none.getByRole('heading', { name: 'No exercise matches' })).toBeVisible();
+      await expect(none).toContainText('Try a body part, like legs, or a move, like squat.');
+      await expectWordsWhole(none.locator('p'));
+      expect.soft(await pastTheEdge(page, LIST_PARTS), 'nothing found at 200% text').toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx35b1-pool-360-200-no-match-${scheme}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('an exercise’s page says “Also called” under its name, each name in its own direction, and none without them', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openExercise(page, 360, 800, GOBLET_NAMED, { pool: NAMED_POOL });
+    const line = page.locator('[data-also-called]');
+    await expect(line).toHaveText('Also called سكوات · Cup squat');
+    expect(
+      await line
+        .locator('bdi')
+        .evaluateAll((names) => names.map((name) => getComputedStyle(name).direction)),
+    ).toEqual(['rtl', 'ltr']);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    await expectWordsWhole(line);
+    expect.soft(await pastTheEdge(page, `${EXERCISE_PARTS}, [data-also-called]`)).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx35b1-exercise-360-200-dark-also.png'),
+    });
+
+    await page.getByRole('link', { name: 'Exercises', exact: true }).click();
+    await page.getByRole('link', { name: 'Bench press' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Bench press' })).toBeVisible();
+    await expect(page.locator('[data-also-called]')).toHaveCount(0);
+  });
 });
 
 test.describe('outside TB Gym’s own space', () => {

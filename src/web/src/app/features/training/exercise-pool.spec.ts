@@ -233,6 +233,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
       query: '',
       skip: 0,
       take: 50,
+      part: null,
       muscle: null,
       equipment: null,
     });
@@ -370,7 +371,9 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
       of(poolPage(asked.query ? [POOL_GOBLET_SQUAT] : WHOLE_POOL)),
     );
     const search = field(host, 'Search exercises');
-    expect(search.placeholder).toBe('Search by name');
+    // "Search", as the picker says it (CX35b1, L343), and Arabic typed sits right to left.
+    expect(search.placeholder).toBe('Search');
+    expect(search.getAttribute('dir')).toBe('auto');
     expect(search.type).toBe('search');
 
     fill(host, 'Search exercises', 'goblet');
@@ -382,6 +385,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
       query: 'goblet',
       skip: 0,
       take: 50,
+      part: null,
       muscle: null,
       equipment: null,
     });
@@ -477,6 +481,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
       query: 'squat',
       skip: 0,
       take: 50,
+      part: null,
       muscle: 'Glutes',
       equipment: null,
     });
@@ -549,6 +554,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
       query: '',
       skip: 0,
       take: 50,
+      part: null,
       muscle: null,
       equipment: null,
     });
@@ -576,6 +582,74 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
     expect(textOf(harness.routeNativeElement)).toBe('An exercise');
   });
 
+  it('offers Legs and Arms first in the Muscle chip; Legs goes into the address and the read, and clears a muscle (CX35b1)', async () => {
+    const { harness, host, pool } = await render('/training/pool?muscle=Chest&q=dumbbell');
+
+    const chip = Array.from(host.querySelectorAll<HTMLButtonElement>('.chips app-menu button'))[0];
+    chip.click();
+    await settle(harness.fixture);
+    expect(
+      menuChoices(chip)
+        .slice(0, 4)
+        .map((choice) => textOf(choice.querySelector('.item-title'))),
+    ).toEqual(['Any', 'Legs', 'Arms', 'Chest']);
+    chip.click();
+    await settle(harness.fixture);
+
+    await choose(harness, host, 'Muscle: Chest', 'Legs');
+
+    expect(params()).toEqual({ q: 'dumbbell', part: 'Legs' });
+    expect(pool.search).toHaveBeenLastCalledWith({
+      query: 'dumbbell',
+      skip: 0,
+      take: 50,
+      part: 'Legs',
+      muscle: null,
+      equipment: null,
+    });
+    expect(Array.from(host.querySelectorAll('.chips app-menu button')).map(textOf)).toEqual([
+      'Muscle: Legs',
+      'Equipment',
+    ]);
+    // An exercise opened from it keeps the part, so its way back finds the same list.
+    expect(cards(host)[0].querySelector('a')?.getAttribute('href')).toBe(
+      '/training/pool/pool-bench-press?q=dumbbell&part=Legs',
+    );
+
+    // A muscle chosen next clears the part.
+    await choose(harness, host, 'Muscle: Legs', 'Back of thighs');
+    expect(params()).toEqual({ q: 'dumbbell', muscle: 'Hamstrings' });
+    expect(pool.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ part: null, muscle: 'Hamstrings' }),
+    );
+  });
+
+  it('reads a part from the address, and Clear filters takes it off with the rest', async () => {
+    const { host, pool, settle } = await render('/training/pool?part=Arms&equipment=Cable');
+
+    expect(pool.search).toHaveBeenCalledExactlyOnceWith({
+      query: '',
+      skip: 0,
+      take: 50,
+      part: 'Arms',
+      muscle: null,
+      equipment: 'Cable',
+    });
+    expect(Array.from(host.querySelectorAll('.chips app-menu button')).map(textOf)).toEqual([
+      'Muscle: Arms',
+      'Equipment: Cable',
+    ]);
+
+    press(host, 'Clear filters');
+    await settle();
+
+    expect(params()).toEqual({});
+    expect(pool.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ part: null, muscle: null, equipment: null }),
+    );
+    expect(host.querySelector('[data-clear-filters]')).toBeNull();
+  });
+
   it('says when nothing matches, and Show all exercises goes back to the whole pool', async () => {
     const { host, settle } = await render('/training/pool?muscle=Calves', (asked) =>
       of(poolPage(asked.muscle ? [] : WHOLE_POOL)),
@@ -583,7 +657,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
 
     expect(emptyState(host)).toEqual([
       'No exercise matches',
-      'Try another word, or clear the filters.',
+      'Try a body part, like legs, or a move, like squat.',
     ]);
     expect(cards(host)).toHaveLength(0);
     // Heard in the status line too, where the count was (WCAG 4.1.3); shown once, by the empty state.
@@ -655,6 +729,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
       query: '',
       skip: 50,
       take: 50,
+      part: null,
       muscle: null,
       equipment: 'Barbell',
     });
@@ -903,7 +978,7 @@ describe('ExercisePool, the trainee’s own exercises (the trainee fix plan’s 
     expect(host.querySelectorAll('li.exercise a').length).toBe(WHOLE_POOL.length);
   });
 
-  it('holds them to the search in the address, and leaves them out under a muscle or equipment filter', async () => {
+  it('holds them to the search in the address, and leaves them out under a part, a muscle or an equipment filter', async () => {
     const page = await render(
       '/training/pool?q=press',
       (asked) => of(poolPage(asked.query ? [POOL_BENCH_PRESS] : WHOLE_POOL)),
@@ -915,6 +990,12 @@ describe('ExercisePool, the trainee’s own exercises (the trainee fix plan’s 
 
     await choose(page.harness, page.host, 'Muscle', 'Glutes');
     expect(ownSection(page.host)).toBeNull();
+
+    // A part of the body too: one's own has no muscle (CX35b1).
+    await choose(page.harness, page.host, 'Muscle: Glutes', 'Legs');
+    expect(ownSection(page.host)).toBeNull();
+    await choose(page.harness, page.host, 'Muscle: Legs', 'Any');
+    expect(ownTiles(page.host).map(([, name]) => name)).toEqual(['Landmine press']);
     expect(page.own.list).toHaveBeenCalledOnce();
   });
 
@@ -924,7 +1005,7 @@ describe('ExercisePool, the trainee’s own exercises (the trainee fix plan’s 
     expect(ownTiles(host).map(([, name]) => name)).toEqual(['Landmine press']);
     expect(emptyState(host)).toEqual([
       'None of TB Gym’s exercises matches',
-      'Try another word, or clear the filters.',
+      'Try a body part, like legs, or a move, like squat.',
     ]);
     expect(textOf(query(host, '.summary'))).toBe('None of TB Gym’s exercises matches.');
   });

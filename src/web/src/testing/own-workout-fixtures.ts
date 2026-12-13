@@ -31,6 +31,7 @@ export function poolExercise(
   return {
     id: `pool-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
     name,
+    otherNames: [],
     classification: 'Strength',
     typeName: null,
     equipment: 'Barbell',

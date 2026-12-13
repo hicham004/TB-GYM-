@@ -53,6 +53,16 @@
     @default {
       @if (exercise(); as current) {
         <h1 tabindex="-1" dir="auto">{{ current.name }}</h1>
+        @if (current.otherNames.length > 0) {
+          <!-- Other names the house gave it (LIB-009), each in its own direction inside the line. -->
+          <p class="also-called" data-also-called>
+            <span i18n>Also called</span>
+            <!-- The space before each name comes from the line break, which Angular keeps as one. -->
+            @for (other of current.otherNames; track $index) {
+              {{ $first ? '' : '· ' }}<bdi dir="auto">{{ other }}</bdi>
+            }
+          </p>
+        }
 
         @if (demos().length > 0) {
           <div class="demo-area">

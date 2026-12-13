@@ -27,7 +27,7 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
     it('reads a search, a muscle and the equipment, and leaves out what the pool does not know', () => {
       expect(
         poolFiltersFrom({ q: '  goblet ', muscle: 'Glutes', equipment: 'Kettlebell' }),
-      ).toEqual({ query: 'goblet', muscle: 'Glutes', equipment: 'Kettlebell' });
+      ).toEqual({ query: 'goblet', part: null, muscle: 'Glutes', equipment: 'Kettlebell' });
       // An unknown value is never sent: the server would answer it with a 400.
       expect(poolFiltersFrom({ muscle: 'Wings', equipment: 'barbell', pattern: 'Squat' })).toEqual(
         NO_POOL_FILTERS,
@@ -36,12 +36,15 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
     });
 
     it('writes only what is set, so the address stays short', () => {
-      expect(poolFilterParams(NO_POOL_FILTERS)).toEqual({ q: null, muscle: null, equipment: null });
-      expect(poolFilterParams({ query: ' row ', muscle: 'Back', equipment: null })).toEqual({
-        q: 'row',
-        muscle: 'Back',
+      expect(poolFilterParams(NO_POOL_FILTERS)).toEqual({
+        q: null,
+        part: null,
+        muscle: null,
         equipment: null,
       });
+      expect(
+        poolFilterParams({ query: ' row ', part: null, muscle: 'Back', equipment: null }),
+      ).toEqual({ q: 'row', part: null, muscle: 'Back', equipment: null });
     });
 
     it('is filtered by a search, a muscle or the equipment, and by nothing blank', () => {
@@ -54,9 +57,10 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
 
     it('sets a chip’s value, and Any or an unknown value takes it off', () => {
       const chest = withPoolFilter(NO_POOL_FILTERS, 'muscle', 'Chest');
-      expect(chest).toEqual({ query: '', muscle: 'Chest', equipment: null });
+      expect(chest).toEqual({ query: '', part: null, muscle: 'Chest', equipment: null });
       expect(withPoolFilter(chest, 'equipment', 'None')).toEqual({
         query: '',
+        part: null,
         muscle: 'Chest',
         equipment: 'None',
       });
@@ -65,13 +69,93 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
     });
   });
 
+  describe('a part of the body (the trainee fix plan’s CX35b1, L342)', () => {
+    it('reads Legs or Arms from the address and writes it back, and leaves out a part it does not know', () => {
+      const legs = poolFiltersFrom({ q: 'dumbbell', part: 'Legs', equipment: 'Dumbbell' });
+      expect(legs).toEqual({
+        query: 'dumbbell',
+        part: 'Legs',
+        muscle: null,
+        equipment: 'Dumbbell',
+      });
+      expect(poolFilterParams(legs)).toEqual({
+        q: 'dumbbell',
+        part: 'Legs',
+        muscle: null,
+        equipment: 'Dumbbell',
+      });
+      expect(poolFiltersFrom({ part: 'Arms' }).part).toBe('Arms');
+      // Never sent: the server answers a part it does not know with a 400.
+      for (const odd of ['legs', 'Back', 'Wings', '']) {
+        expect(poolFiltersFrom({ part: odd })).toEqual(NO_POOL_FILTERS);
+      }
+    });
+
+    it('keeps the part where an address names a part and a muscle, the chip’s one choice', () => {
+      expect(poolFiltersFrom({ part: 'Legs', muscle: 'Chest' })).toEqual({
+        ...NO_POOL_FILTERS,
+        part: 'Legs',
+      });
+      // An unknown part leaves the muscle as asked.
+      expect(poolFiltersFrom({ part: 'Wings', muscle: 'Chest' })).toEqual({
+        ...NO_POOL_FILTERS,
+        muscle: 'Chest',
+      });
+    });
+
+    it('clears a muscle when a part is chosen and a part when a muscle is, and Any clears both', () => {
+      const chest = withPoolFilter({ ...NO_POOL_FILTERS, equipment: 'Cable' }, 'muscle', 'Chest');
+      const legs = withPoolFilter(chest, 'muscle', 'Legs');
+      expect(legs).toEqual({ query: '', part: 'Legs', muscle: null, equipment: 'Cable' });
+      expect(withPoolFilter(legs, 'muscle', 'Biceps')).toEqual({
+        query: '',
+        part: null,
+        muscle: 'Biceps',
+        equipment: 'Cable',
+      });
+      expect(withPoolFilter(legs, 'muscle', 'Arms')).toMatchObject({ part: 'Arms', muscle: null });
+      expect(withPoolFilter(legs, 'muscle', '')).toEqual({
+        ...NO_POOL_FILTERS,
+        equipment: 'Cable',
+      });
+      // The equipment chip leaves the part as it is.
+      expect(withPoolFilter(legs, 'equipment', 'Dumbbell')).toMatchObject({
+        part: 'Legs',
+        equipment: 'Dumbbell',
+      });
+    });
+
+    it('is filtered by a part alone', () => {
+      expect(isPoolFiltered({ ...NO_POOL_FILTERS, part: 'Arms' })).toBe(true);
+    });
+
+    it('offers Any, then Legs and Arms, then the muscles, and reads Muscle: Legs once chosen', () => {
+      const [muscle] = poolChips(NO_POOL_FILTERS);
+      expect(muscle.items.slice(0, 5).map((item) => [item.label, item.action])).toEqual([
+        ['Any', ''],
+        ['Legs', 'Legs'],
+        ['Arms', 'Arms'],
+        ['Chest', 'Chest'],
+        ['Back', 'Back'],
+      ]);
+      expect(muscle.items).toHaveLength(18);
+
+      const [legs, equipment] = poolChips({ ...NO_POOL_FILTERS, part: 'Legs' });
+      expect(legs).toMatchObject({ name: 'Muscle: Legs', active: true, current: 'Legs' });
+      expect(equipment).toMatchObject({ name: 'Equipment', active: false, current: '' });
+      expect(poolChips({ ...NO_POOL_FILTERS, part: 'Arms' })[0].name).toBe('Muscle: Arms');
+    });
+  });
+
   describe('the chips', () => {
-    it('offers Any, then every muscle and every equipment, an exercise needing none as No equipment', () => {
+    it('offers Any, then Legs and Arms and every muscle, and every equipment, an exercise needing none as No equipment', () => {
       const [muscle, equipment] = poolChips(NO_POOL_FILTERS);
 
       expect(muscle).toMatchObject({ key: 'muscle', name: 'Muscle', active: false, current: '' });
       expect(muscle.items.map((item) => item.label)).toEqual([
         'Any',
+        'Legs',
+        'Arms',
         'Chest',
         'Back',
         'Shoulders',
@@ -106,7 +190,12 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
     });
 
     it('names a chip once set by what it filters and by what, and marks the choice', () => {
-      const [muscle, equipment] = poolChips({ query: '', muscle: 'FullBody', equipment: 'None' });
+      const [muscle, equipment] = poolChips({
+        query: '',
+        part: null,
+        muscle: 'FullBody',
+        equipment: 'None',
+      });
 
       expect(muscle).toMatchObject({
         name: 'Muscle: Full body',
@@ -122,7 +211,7 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
     });
 
     it('names the thighs in plain words, while the address keeps the muscle (trainee fix plan CX03b2)', () => {
-      const [muscle] = poolChips({ query: '', muscle: 'Quadriceps', equipment: null });
+      const [muscle] = poolChips({ ...NO_POOL_FILTERS, muscle: 'Quadriceps' });
 
       expect(muscle).toMatchObject({
         name: 'Muscle: Front of thighs',
@@ -139,12 +228,8 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
         ['Abductors', 'Outer thighs'],
       ]);
       // Every other muscle keeps its name.
-      expect(poolChips({ query: '', muscle: 'Glutes', equipment: null })[0].name).toBe(
-        'Muscle: Glutes',
-      );
-      expect(poolChips({ query: '', muscle: 'Chest', equipment: null })[0].name).toBe(
-        'Muscle: Chest',
-      );
+      expect(poolChips({ ...NO_POOL_FILTERS, muscle: 'Glutes' })[0].name).toBe('Muscle: Glutes');
+      expect(poolChips({ ...NO_POOL_FILTERS, muscle: 'Chest' })[0].name).toBe('Muscle: Chest');
     });
   });
 

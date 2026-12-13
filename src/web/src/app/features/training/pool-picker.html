@@ -5,6 +5,7 @@
       <app-icon name="search" />
       <input
         type="search"
+        dir="auto"
         [value]="list.filter()"
         (input)="typed($any($event.target).value)"
         placeholder="Search"
@@ -102,6 +103,7 @@
   } @else if (rows().length === 0 && !list.searching()) {
     <div class="note">
       <p role="status">{{ noMatch() }}</p>
+      <p class="hint" data-no-match-hint i18n>Try a body part, like legs, or a move, like squat.</p>
       <button appButton type="button" variant="text" (click)="clear()" i18n>
         Show all exercises
       </button>

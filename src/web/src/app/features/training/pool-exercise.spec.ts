@@ -201,6 +201,30 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
     expect(steps.getAttribute('dir')).toBe('auto');
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.querySelector('app-skeleton')).toBeNull();
+    // No other name: no line for them (CX35b1).
+    expect(host.querySelector('[data-also-called]')).toBeNull();
+    expect(host.textContent).not.toContain('Also called');
+  });
+
+  it('says the names TB Gym also knows it by under its name, each in its own direction (CX35b1, L345)', async () => {
+    const squat = poolExercise('Goblet squat', { otherNames: ['سكوات', 'Cup squat'] });
+    const { host } = await render({
+      url: '/training/pool/pool-goblet-squat',
+      get: () => of(poolResult(squat)),
+    });
+
+    const line = query<HTMLElement>(host, '[data-also-called]');
+    expect(line.tagName).toBe('P');
+    // Right under the page's heading.
+    expect(line.previousElementSibling?.tagName).toBe('H1');
+    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe('Also called سكوات · Cup squat');
+    const names = Array.from(line.querySelectorAll('bdi'));
+    expect(names.map((name) => [name.textContent, name.getAttribute('dir')])).toEqual([
+      ['سكوات', 'auto'],
+      ['Cup squat', 'auto'],
+    ]);
+    // Text, never markup; the separator sits outside the names.
+    expect(names.every((name) => name.children.length === 0)).toBe(true);
   });
 
   it('draws instructions as text, never as markup', async () => {
