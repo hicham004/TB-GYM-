@@ -74,6 +74,10 @@ export interface BlockOptions {
   version?: number;
   /** The block's history, oldest first (LOST-6); none by default. */
   lifecycle?: CoachProgramBlockView['lifecycle'];
+  /** The house day its trainee stopped it (TRN-053); none by default, as for a coach's client. */
+  stoppedOn?: string | null;
+  /** Running while its plan no longer grants Training (TRN-053); false by default, as for a coach's client. */
+  planClosed?: boolean;
 }
 
 /** A block from its weeks; the counts and end date follow from them, as the server derives them. */
@@ -100,6 +104,8 @@ export function programBlock(
     missedCount: sessions.filter((session) => session.state === 'Missed').length,
     weeks: [...weeks],
     lifecycle: options.lifecycle ?? [],
+    stoppedOn: options.stoppedOn ?? null,
+    planClosed: options.planClosed ?? false,
   };
 }
 
@@ -193,6 +199,31 @@ export function cancelledBlock(options: BlockOptions = {}): CoachProgramBlockVie
       programWeek(id, start, 2, [null, null, null, null]),
     ],
     { id, name: 'Summer Reset', start, status: 'Cancelled', version: 3, ...options },
+  );
+}
+
+/**
+ * A trainee's house program whose plan closed with a workout left open (TRN-040, TRN-053): week 3's second session
+ * in progress, every session never started from today on with no state (the server's L318), an earlier one missed.
+ */
+export function planClosedBlock(options: BlockOptions = {}): CoachProgramBlockView {
+  const id = options.id ?? 'block-house';
+  return programBlock(
+    [
+      programWeek(id, BLOCK_START, 1, ['Completed', 'Completed', 'Completed', 'Completed']),
+      programWeek(id, BLOCK_START, 2, ['Completed', 'Completed', 'Missed', 'Completed']),
+      programWeek(id, BLOCK_START, 3, ['Completed', 'InProgress', null, null]),
+      programWeek(id, BLOCK_START, 4, [null, null, null, null]),
+    ],
+    {
+      id,
+      name: 'Strength Base 1',
+      status: 'Active',
+      currentWeekNumber: 3,
+      revealAllWeeks: true,
+      planClosed: true,
+      ...options,
+    },
   );
 }
 

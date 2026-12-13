@@ -2224,6 +2224,12 @@ limited to the coach's assigned clients.
     locked. A session is a card: day, name, "4 exercises · 12 sets" and Done, Missed, Today, In
     progress, Upcoming, Not shared or Cancelled, each in words. A week that was never shared, or a
     cancelled program, has no Missed.
+  - A trainee of TB Gym's own space (trainee fix plan CX47b, TRN-053, from the server's facts alone): a program the
+    trainee stopped keeps "Cancelled" and says first "{firstName} stopped it on {day}."; a running program whose plan
+    closed reads "Plan closed" (a neutral pill), says first, in the warm colour, "{firstName}'s plan for this program
+    isn't running now, so its sessions are closed." and, while a workout of it is open, "Only the workout left open can
+    be finished.", its sessions with no state read "Closed", and the maxes panel says "Its plan isn't running now, so
+    its maxes stay as they were." where "Update maxes for the coming weeks" stood. A coach's client reads none of these.
   - A session opens a sheet: what it prescribes (equal sets told once, "3 × 8–10 reps · 60 kg · RPE
     8"), what the client did when they started it (the coach's workout view, set by set against the
     target) and, for one still to come, a swap for one of the coach's saved sessions. A lift with a last
@@ -3319,7 +3325,10 @@ reveal to the free starter, whose own Open my week follows it, and on Pro the li
 answers (M8) gains, while the run may run again, the follow line and the outlined "Answer the questions", which opens
 `/start` at its first question, Back leaving to Me. Since CX38a, while "I'm fasting" is on, the reveal's goal line
 reads "Keep your strength this month" whatever the goal, so no losing-fat line shows; the goal question keeps its
-choices' words, as Your answers keeps the person's own answer (`goalWords`, `features/fasting/goal-words.ts`).
+choices' words, as Your answers keeps the person's own answer (`goalWords`, `features/fasting/goal-words.ts`). Since
+CX47b the goal's line says "heavier" only where the reveal's own program's later weeks rise (its `laterWeeks`, as its
+page says them): "Then the same moves each week." for Get stronger on the same lifts, no line where they change or none
+was read, and "Then every muscle twice a week." for Build muscle; a paid pick on Free reads the pick's own answer.
 
 **M2. Workout player (full rebuild of the logger)**
 - One exercise at a time, with a swipe or Next.
@@ -4026,7 +4035,8 @@ squat and Push-up."; the days' lines ("{name} is {n} days a week. Can you find a
 week."; "Starts today, Wed 2 Dec" / "Starts tomorrow, Thu 3 Dec" / "Starts Sat 5 Dec"; "· by {Coach}" ("· by TB
 Gym's coach"); "Why this one: {reason}, and {days}." (the sentences in the trainee fix plan's section 3); "{Coach}
 wrote it for exactly that start."; the goal's lines ("For losing fat, food matters as much as training.", "Then every
-muscle twice a week, a little heavier each time.", "Then the same moves, a little heavier each week."); "Day A ·
+muscle twice a week, a little heavier each time.", "Then the same moves, a little heavier each week.", and since CX47b
+"Then every muscle twice a week." and "Then the same moves each week." where the program's weeks do not rise); "Day A ·
 Thursday"; "Open my week"; "I'd rather log my own workouts"; "TB Gym has no program to start here right now.";
 "Your week couldn't be saved. Try again." ("This couldn't be saved. Try again." for "Just log my workouts"); "This
 couldn't load. Try again.", "Try again", "Go to Today", "Open Today"; "This day couldn't load." Since CX13c2: "Start
@@ -4088,6 +4098,9 @@ only on the day the plan is booked.", "… only in the plan's first {n} days." a
 is longer than the plan.", each followed by "Sell a plan at least a week longer than the block."; in the publish preview
 "TB Gym offers this program to trainees. Publishing changes what the next trainee who starts it copies." Gone from the
 offer sheet: "Trainees also read the program's description."
+Since CX47b, on a trainee's Training tab: "{firstName} stopped it on {day}."; "Plan closed"; "{firstName}'s plan for this
+program isn't running now, so its sessions are closed."; "Only the workout left open can be finished."; "Closed" on a
+session; "Its plan isn't running now, so its maxes stay as they were."
 
 **Today is the week** (trainee fix plan CX14b1, 5 Dec 2026). "Still here": a session of this house week planned for an
 earlier day and not started, which can still be done this week; never "missed", never counted, never red (R11). The

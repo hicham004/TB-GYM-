@@ -4,6 +4,7 @@ import { apiErrorMessage } from '../../core/api/api-error';
 import { houseTierName } from '../../core/i18n/house-tier-names';
 import type {
   HouseProgramEquipment,
+  HouseProgramLaterWeeksAnswer,
   HouseProgramLevel,
   HouseProgramMaxSource,
   HouseProgramPlace,
@@ -123,6 +124,11 @@ export interface HouseProgram {
   readonly startDays: number | null;
   /** The trainee's run of it that reached its end, the newest (CX22a); null with none or from an older server. */
   readonly lastRun: HouseProgramLastRun | null;
+  /**
+   * What its later weeks hold, the page's own answer (`HouseProgramLaterWeeks` 1.0, TRN-043, CX47a): the first run's
+   * reveal says "heavier" only on `SameLiftsHeavier` (CX47b). Null for a one-week program or from an older server.
+   */
+  readonly laterWeeks: HouseProgramLaterWeeksAnswer | null;
 }
 
 export interface HouseProgramPass {
@@ -261,6 +267,8 @@ export function toHouseProgram(view: HouseProgramView): HouseProgram {
           lastWorkoutOn: view.lastRun.lastWorkoutOn,
         }
       : null,
+    // CX47a's answer; a read without it (an older server) reads as no answer, so the reveal promises nothing heavier.
+    laterWeeks: view.laterWeeks ?? null,
   };
 }
 

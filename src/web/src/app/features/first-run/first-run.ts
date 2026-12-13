@@ -330,9 +330,18 @@ export class FirstRunPage {
   });
   protected readonly by = computed(() => byLine(this.coachName()));
   protected readonly wrote = computed(() => wroteLine(this.coachName()));
-  /** The goal's line on the reveal, through `goalWords`: "Keep your strength this month" while fasting (CX38a, L95). */
+  /**
+   * The goal's line on the reveal, through `goalWords`: "Keep your strength this month" while fasting (CX38a, L95), and
+   * "heavier" only where the reveal's own program's later weeks rise (CX47b, L321): a paid pick on Free reads the pick's
+   * answer, not the starter's beside it, and no programs read gives no answer.
+   */
   protected readonly goal = computed(() =>
-    goalWords(this.draft().goal, 'reveal', this.fasting.on()),
+    goalWords(
+      this.draft().goal,
+      'reveal',
+      this.fasting.on(),
+      listingOf(this.programs(), this.reveal()?.program.listingId)?.laterWeeks ?? null,
+    ),
   );
   protected readonly starts = computed(() => {
     const reveal = this.reveal();

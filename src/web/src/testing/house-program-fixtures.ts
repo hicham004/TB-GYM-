@@ -164,6 +164,9 @@ export function houseProgram(overrides: Partial<HouseProgramView> = {}): HousePr
     firstWeekDays: [HOUSE_TODAY, '2026-11-17'],
     followsOwnDays: false,
     daysNeeded: 2,
+    // The demo's answer for every house program, the starter's too (CX47a): its later weeks are the same lifts, no
+    // heavier, so the first run's reveal promises nothing heavier (CX47b, L321, L325).
+    laterWeeks: 'SameLifts',
     ...overrides,
   };
 }

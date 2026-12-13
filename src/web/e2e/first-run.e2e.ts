@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
-import type { FirstRunPreviewRequest, FirstRunView } from '../src/app/core/api/generated';
+import type {
+  FirstRunPreviewRequest,
+  FirstRunView,
+  HouseProgramView,
+} from '../src/app/core/api/generated';
 import {
   endedProfile,
   FIRST_RUN_TODAY,
@@ -10,10 +14,13 @@ import {
 } from '../src/testing/first-run-fixtures';
 import {
   BASE_1_LISTING,
+  houseProgram,
   housePlansView,
   housePrograms,
   houseSessionView,
   proPass,
+  secondBlock,
+  starterProgram,
   starterSessionId,
   starterView,
   STARTER_LISTING,
@@ -73,6 +80,8 @@ interface Options {
   readonly pro?: boolean;
   /** What the house sells: asks closed with Pro on sale unless said. */
   readonly plans?: unknown;
+  /** The programs read's programs: the fixtures' four, each answering `SameLifts` as the demo's do, unless said. */
+  readonly programs?: HouseProgramView[];
 }
 
 /** Strength Base 1's Day A, the paid pick's first sample session. */
@@ -138,7 +147,11 @@ async function openFirstRun(page: Page, options: Options = {}): Promise<Scene> {
         json(
           route,
           200,
-          housePrograms({ today: FIRST_RUN_TODAY, pass: options.pro ? proPass() : null }),
+          housePrograms({
+            today: FIRST_RUN_TODAY,
+            pass: options.pro ? proPass() : null,
+            ...(options.programs ? { programs: options.programs } : {}),
+          }),
         ),
       'GET /api/house-plans/me': (route: Route) =>
         json(
@@ -264,9 +277,8 @@ for (const [width, height, dark] of [
     await expect(card.locator('[data-why]')).toHaveText(
       'Why this one: you’ve trained for under a year, and it’s 3 days a week, more than you chose.',
     );
-    await expect(card.locator('[data-goal-line]')).toHaveText(
-      'Then every muscle twice a week, a little heavier each time.',
-    );
+    // The starter's later weeks are the same lifts, no heavier, as its page says (CX47b, L321, L325).
+    await expect(card.locator('[data-goal-line]')).toHaveText('Then every muscle twice a week.');
     const open = page.locator('[data-day-open]');
     await expect(open.getByRole('heading', { level: 2 })).toHaveText('Day A · Thursday');
     await expect(open.getByText('Goblet squat')).toBeVisible();
@@ -448,6 +460,8 @@ for (const [width, height, dark, large] of [
     await expect(card.locator('[data-price-line]')).toHaveText(
       'With Pro · USD 47.50 for 4 weeks · paying opens soon',
     );
+    // The pick's own later weeks: the same lifts, so no "heavier" (CX47b, L321).
+    await expect(card.locator('[data-goal-line]')).toHaveText('Then the same moves each week.');
     await expect(page.locator('[data-start-line]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Open my week' })).toHaveCount(0);
     const read = page.locator('[data-read-day]');
@@ -480,6 +494,45 @@ for (const [width, height, dark, large] of [
     expect(scene.ends[0]).toMatchObject({ starterListingId: STARTER_LISTING });
   });
 }
+
+test('the reveal says “a little heavier” only where the revealed program’s weeks rise, the pick’s own answer on Free (CX47b)', async ({
+  page,
+}) => {
+  await openFirstRun(page, {
+    preview: paidPreviewView,
+    programs: [starterProgram(), houseProgram({ laterWeeks: 'SameLiftsHeavier' }), secondBlock()],
+  });
+  await toPaidReveal(page);
+  const card = page.locator('[data-week-card]');
+  await expect(card.locator('#first-run-program strong')).toHaveText('Strength Base 1');
+  await expect(card.locator('[data-goal-line]')).toHaveText(
+    'Then the same moves, a little heavier each week.',
+  );
+  await expectScreen(page, 'cx47b-rising-pick');
+
+  // The free starter beside it reads its own answer, the same lifts.
+  await page.getByRole('button', { name: 'Start with Full Body Starter, free' }).click();
+  await expect(card.locator('#first-run-program strong')).toHaveText('Full Body Starter');
+  await expect(card.locator('[data-goal-line]')).toHaveText('Then the same moves each week.');
+});
+
+test('the starter whose weeks rise keeps “a little heavier each time” for Build muscle (CX47b)', async ({
+  page,
+}) => {
+  await openFirstRun(page, {
+    programs: [starterProgram({ laterWeeks: 'SameLiftsHeavier' }), houseProgram()],
+  });
+  await page.locator('[data-way="follow"]').click();
+  await pick(page, 'Under a year');
+  await day(page, 'Thursday');
+  await day(page, 'Saturday');
+  await page.locator('[data-next]').click();
+  await pick(page, 'Build muscle');
+  await expect(heading(page)).toHaveText('Your week.');
+  await expect(page.locator('[data-week-card] [data-goal-line]')).toHaveText(
+    'Then every muscle twice a week, a little heavier each time.',
+  );
+});
 
 test('on Free “Try Day A free” ends the run with the answers alone and opens Day A’s page, whose way back is the program’s', async ({
   page,

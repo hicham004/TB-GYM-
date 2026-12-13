@@ -1775,6 +1775,8 @@ export type CoachProgramBlockView = {
   weeks: Array<CoachProgramWeekView>;
   lifecycle: Array<MesocycleLifecycleEventView>;
   isShownEarly: boolean;
+  stoppedOn?: null | string;
+  planClosed?: boolean;
 };
 
 export type CoachProgramSessionView = {
@@ -3290,6 +3292,7 @@ export type HouseProgramView = {
   followsOwnDays: boolean;
   daysNeeded: number | string;
   lastRun?: null | HouseProgramLastRunView;
+  laterWeeks?: null | HouseProgramLaterWeeksAnswer;
 };
 
 export type HouseSessionExerciseView = {

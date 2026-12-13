@@ -113,6 +113,9 @@ export function maxesKey(id: string, version: number): string {
             <div class="foot">
               @if (block().terminal) {
                 <p class="note" i18n>This program is over, so its maxes stay as they were.</p>
+              } @else if (block().planClosed) {
+                <!-- A closed plan (TRN-053, the lead's call L324): nothing more to work out for this block. -->
+                <p class="note" i18n>Its plan isn’t running now, so its maxes stay as they were.</p>
               } @else {
                 <button appButton type="button" (click)="update.emit()" i18n>
                   Update maxes for the coming weeks

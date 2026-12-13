@@ -4,7 +4,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TenantStore } from '../../core/tenancy/tenant.store';
-import { cancelledBlock, runningBlock } from '../../../testing/client-program-fixtures';
+import {
+  cancelledBlock,
+  planClosedBlock,
+  runningBlock,
+} from '../../../testing/client-program-fixtures';
 import { press, query, settle, toggleFold } from '../../../testing/dom';
 import { ClientProgramApi } from './client-program-api';
 import { blockCard, type ProgramContext } from './client-program.models';
@@ -204,6 +208,16 @@ describe('the training maxes panel', () => {
     expect(host.querySelector('.lift')).not.toBeNull();
     expect(textOf(query(host, '.note'))).toBe(
       'This program is over, so its maxes stay as they were.',
+    );
+    expect(Array.from(host.querySelectorAll('button')).map(textOf)).toEqual([]);
+  });
+
+  it('says a plan-closed program keeps its maxes, where the button stood (TRN-053, L324)', async () => {
+    const { host } = await render({ block: planClosedBlock() });
+
+    expect(host.querySelector('.lift')).not.toBeNull();
+    expect(textOf(query(host, '.note'))).toBe(
+      'Its plan isn’t running now, so its maxes stay as they were.',
     );
     expect(Array.from(host.querySelectorAll('button')).map(textOf)).toEqual([]);
   });

@@ -327,14 +327,50 @@ describe('goalWords, the one function that words the goal (CX38a item 6, L95)', 
     expect(goalWords('LoseFat', 'reveal', false)).toBe(
       'For losing fat, food matters as much as training.',
     );
-    expect(goalWords('BuildMuscle', 'reveal', false)).toBe(
+    expect(goalWords('BuildMuscle', 'reveal', false, 'SameLiftsHeavier')).toBe(
       'Then every muscle twice a week, a little heavier each time.',
     );
-    expect(goalWords('GetStronger', 'reveal', false)).toBe(
+    expect(goalWords('GetStronger', 'reveal', false, 'SameLiftsHeavier')).toBe(
       'Then the same moves, a little heavier each week.',
     );
     expect(goalWords('FeelFitter', 'reveal', false)).toBeNull();
     expect(goalWords(null, 'aim', false)).toBeNull();
+  });
+
+  it('says “heavier” on the reveal only where the program’s later weeks rise (CX47b, L321)', () => {
+    const answers = ['SameLiftsHeavier', 'SameLifts', 'Changes', null] as const;
+    const reveal = (goal: (typeof GOALS)[number]) =>
+      answers.map((answer) => goalWords(goal, 'reveal', false, answer));
+
+    expect(reveal('GetStronger')).toEqual([
+      'Then the same moves, a little heavier each week.',
+      'Then the same moves each week.',
+      null,
+      null,
+    ]);
+    expect(reveal('BuildMuscle')).toEqual([
+      'Then every muscle twice a week, a little heavier each time.',
+      'Then every muscle twice a week.',
+      'Then every muscle twice a week.',
+      'Then every muscle twice a week.',
+    ]);
+    expect(reveal('LoseFat')).toEqual(
+      answers.map(() => 'For losing fat, food matters as much as training.'),
+    );
+    expect(reveal('FeelFitter')).toEqual([null, null, null, null]);
+    // No answer given at all reads as none.
+    expect(goalWords('GetStronger', 'reveal', false)).toBeNull();
+    expect(goalWords('BuildMuscle', 'reveal', false)).toBe('Then every muscle twice a week.');
+    // Fasting still wins, whatever the answer; the other lines do not read it.
+    for (const goal of GOALS) {
+      for (const answer of answers) {
+        expect(goalWords(goal, 'reveal', true, answer)).toBe('Keep your strength this month');
+      }
+    }
+    expect(goalWords('BuildMuscle', 'plate', false, 'SameLiftsHeavier')).toBe(
+      'Building muscle? Have a palm or two of protein at every meal.',
+    );
+    expect(goalWords('GetStronger', 'aim', false, 'Changes')).toBe(goalAim('GetStronger'));
   });
 
   it('gives “Keep your strength this month” whatever the goal while it is on', () => {

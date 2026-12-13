@@ -176,7 +176,8 @@
 
 .facts li {
   background: var(--tb-surface-2);
-  border-radius: 999px;
+  // A pill on one line (1em is past half its height); a fact that wraps at large text keeps rounded corners, not an oval.
+  border-radius: 1em;
   color: var(--tb-ink);
   font-size: 0.8125rem;
   padding: 0.1875rem 0.75rem;

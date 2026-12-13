@@ -179,6 +179,8 @@ test('the first run, answered as someone who has trained for years, picks Streng
   await expect(card.locator('[data-price-line]')).toHaveText(
     'With Pro · USD 10 for 5 weeks · paying opens soon',
   );
+  // Strength Base 1's week 4 is lighter, so its later weeks answer `SameLifts`: no "heavier", as its page says (CX47b).
+  await expect(card.locator('[data-goal-line]')).toHaveText('Then the same moves each week.');
   await expect(page.locator('[data-open-week]')).toHaveCount(0);
   const tryDay = page.locator('[data-try-day]');
   await expect(tryDay).toHaveText('Try Day A free');

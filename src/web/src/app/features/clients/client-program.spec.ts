@@ -21,6 +21,7 @@ import {
   coachProgram,
   endedBlock,
   completedBlock,
+  planClosedBlock,
   plannedBlock,
   runningBlock,
 } from '../../../testing/client-program-fixtures';
@@ -205,6 +206,41 @@ describe('a client’s Training', () => {
       const current = host.querySelector('.week.current');
       expect(textOf(current?.querySelector('h3'))).toBe('Week 3');
       expect(textOf(current?.querySelector('.now'))).toBe('This week');
+    });
+
+    it('says first that a trainee of the house stopped it, before its dates, under “Cancelled” (TRN-053, L322)', async () => {
+      const { host } = await render({
+        program: coachProgram([cancelledBlock({ stoppedOn: '2026-09-30' })]),
+      });
+
+      expect(textOf(host.querySelector('.eyebrow'))).toBe('Cancelled');
+      expect(all(host, '.facts li').map(textOf)).toEqual([
+        'Maya stopped it on Wed 30 Sep.',
+        'Mon 4 May – Sun 17 May',
+        '2 of 8 workouts done',
+      ]);
+      expect(host.querySelector('.facts li.warm')).toBeNull();
+    });
+
+    it('says a plan-closed program is closed, in the warm colour and in order, with its sessions closed (TRN-053, L323)', async () => {
+      const { host } = await render({ program: coachProgram([planClosedBlock()]) });
+
+      expect(textOf(host.querySelector('.eyebrow'))).toBe('Plan closed');
+      expect(textOf(host.querySelector('#program-title'))).toBe('Strength Base 1');
+      expect(
+        all(host, '.facts li').map((item) => [textOf(item), item.classList.contains('warm')]),
+      ).toEqual([
+        ['Maya’s plan for this program isn’t running now, so its sessions are closed.', true],
+        ['Only the workout left open can be finished.', true],
+        ['Mon 14 Sep – Sun 11 Oct', false],
+        ['8 of 16 workouts done', false],
+        ['1 missed', true],
+      ]);
+      const current = host.querySelector('.week.current');
+      expect(textOf(current?.querySelector('h3'))).toBe('Week 3');
+      expect(textOf(host)).toContain('Closed');
+      expect(textOf(host)).not.toContain('Not shared');
+      expect(textOf(host)).not.toContain('Upcoming');
     });
 
     it('marks each workout of the current week by what happened, in words', async () => {
@@ -1144,6 +1180,18 @@ describe('a client’s Training', () => {
       expect(context.notice()).toBe('Training maxes updated. The weeks still to come follow them.');
       // The strength history below lists the program's maxes too, so it reads them again (R5.4c, D6).
       expect(api.listStrengthMaxes.mock.calls.length).toBe(historyReads + 1);
+    });
+
+    it('says a plan-closed program keeps its maxes, where the update button stood (L324)', async () => {
+      const { host } = await render({
+        program: coachProgram([planClosedBlock({ id: 'block-lean' })]),
+        maxes,
+      });
+
+      expect(textOf(host.querySelector('app-program-maxes .note'))).toBe(
+        'Its plan isn’t running now, so its maxes stay as they were.',
+      );
+      expect(host.querySelector('app-program-maxes button')).toBeNull();
     });
 
     it('offers no way to change the maxes of a program that is over', async () => {

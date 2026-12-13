@@ -614,9 +614,8 @@ async function theFirstRun(walk: Walk, coach: string): Promise<Days> {
   await expect(card.locator('[data-wrote]')).toHaveText(
     `${coach} wrote it for exactly that start.`,
   );
-  await expect(card.locator('[data-goal-line]')).toHaveText(
-    'Then the same moves, a little heavier each week.',
-  );
+  // The starter's later weeks are the same lifts, no heavier, as its page says (CX47b, L321, L325).
+  await expect(card.locator('[data-goal-line]')).toHaveText('Then the same moves each week.');
   await expect(page.locator('[data-day-open] h2')).toHaveText(`Day A · ${days.today}`);
   await expect(page.locator('[data-day-folded]')).toContainText(`Day B · ${days.other}`);
   await checkPage(page, `${label}-11-your-week`);

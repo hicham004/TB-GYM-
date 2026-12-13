@@ -5,6 +5,7 @@ import {
   cancelledBlock,
   completedBlock,
   endedBlock,
+  planClosedBlock,
   plannedBlock,
   programBlock,
   programWeek,
@@ -14,6 +15,7 @@ import {
   blockCard,
   exerciseLines,
   focusBlockId,
+  markTone,
   otherBlocks,
   programMenu,
   setLines,
@@ -323,6 +325,136 @@ describe('a program that has not started, or has ended', () => {
     const card = blockCard(one, context);
 
     expect(card.facts[1].text).toBe('1 of 1 workout done');
+  });
+});
+
+describe('a trainee’s house program, stopped or under a closed plan (TRN-053)', () => {
+  const carla: ProgramContext = { ...context, firstName: 'Carla' };
+
+  it('says first that the trainee stopped it, on the house’s day, and keeps “Cancelled” (L322)', () => {
+    const card = blockCard(cancelledBlock({ stoppedOn: '2026-05-12' }), carla);
+
+    expect(card).toMatchObject({
+      eyebrow: 'Cancelled',
+      pill: { label: 'Cancelled', tone: 'neutral' },
+      terminal: true,
+      planClosed: false,
+    });
+    expect(card.facts).toEqual([
+      { text: 'Carla stopped it on Tue 12 May.', warm: false },
+      { text: 'Mon 4 May – Sun 17 May', warm: false },
+      { text: '2 of 8 workouts done', warm: false },
+    ]);
+    expect(card.weeks[1].sessions[0]).toMatchObject({ mark: 'closed', markLabel: 'Cancelled' });
+    // Another year's day carries its year.
+    expect(blockCard(cancelledBlock({ stoppedOn: '2025-12-30' }), carla).facts[0].text).toBe(
+      'Carla stopped it on 30 Dec 2025.',
+    );
+  });
+
+  it('reads a program the staff cancelled, with no stop day, as built', () => {
+    const card = blockCard(cancelledBlock({ stoppedOn: null }), carla);
+
+    expect(card.eyebrow).toBe('Cancelled');
+    expect(card.facts.map((fact) => fact.text)).toEqual([
+      'Mon 4 May – Sun 17 May',
+      '2 of 8 workouts done',
+    ]);
+  });
+
+  it('says a plan-closed program is closed, that only the open workout can be finished, and closes its sessions (L323)', () => {
+    const card = blockCard(planClosedBlock(), { ...context, firstName: 'Tony' });
+
+    expect(card).toMatchObject({
+      eyebrow: 'Plan closed',
+      pill: { label: 'Plan closed', tone: 'neutral' },
+      planClosed: true,
+      terminal: false,
+      ended: false,
+      inProgress: true,
+      currentWeek: 3,
+      doneCount: 8,
+      missedCount: 1,
+    });
+    expect(card.facts).toEqual([
+      {
+        text: 'Tony’s plan for this program isn’t running now, so its sessions are closed.',
+        warm: true,
+      },
+      { text: 'Only the workout left open can be finished.', warm: true },
+      { text: 'Mon 14 Sep – Sun 11 Oct', warm: false },
+      { text: '8 of 16 workouts done', warm: false },
+      { text: '1 missed', warm: true },
+    ]);
+    const week3 = card.weeks[2].sessions;
+    expect(week3.map((session) => [session.mark, session.markLabel])).toEqual([
+      ['done', 'Done'],
+      ['progress', 'In progress'],
+      ['closed', 'Closed'],
+      ['closed', 'Closed'],
+    ]);
+    expect(markTone(week3[2].mark)).toBe('neutral');
+    expect(card.weeks[3].sessions.every((session) => session.markLabel === 'Closed')).toBe(true);
+    expect(card.weeks[1].sessions[2]).toMatchObject({ mark: 'missed', markLabel: 'Missed' });
+  });
+
+  it('says the second line only while a workout of it is open', () => {
+    const block = planClosedBlock();
+    block.weeks[2].sessions[1] = { ...block.weeks[2].sessions[1], state: 'Completed' };
+    const card = blockCard(block, { ...context, firstName: 'Tony' });
+
+    expect(card.inProgress).toBe(false);
+    expect(card.facts.map((fact) => fact.text)).toEqual([
+      'Tony’s plan for this program isn’t running now, so its sessions are closed.',
+      'Mon 14 Sep – Sun 11 Oct',
+      '8 of 16 workouts done',
+      '1 missed',
+    ]);
+  });
+
+  it('reads “Ended” as built for a plan-closed program past its last day', () => {
+    const card = blockCard(endedBlock({ planClosed: true }), context);
+
+    expect(card).toMatchObject({
+      eyebrow: 'Ended Fri 11 Sep',
+      pill: { label: 'Ended', tone: 'neutral' },
+      ended: true,
+      planClosed: false,
+    });
+    expect(card.facts.map((fact) => fact.text)).toEqual([
+      'Sat 1 Aug – Fri 11 Sep',
+      '22 of 24 workouts done',
+      '2 missed',
+    ]);
+  });
+
+  it('reads a running program as built when the plan is open or the fact is missing, unshared weeks still “Not shared”', () => {
+    const open = blockCard(runningBlock({ planClosed: false }), context);
+    const older = runningBlock() as Partial<ReturnType<typeof runningBlock>>;
+    delete older.planClosed;
+    delete older.stoppedOn;
+    const missing = blockCard(older as ReturnType<typeof runningBlock>, context);
+
+    for (const card of [open, missing]) {
+      expect(card).toMatchObject({
+        eyebrow: 'Week 3 of 6',
+        pill: { label: 'Week 3 of 6', tone: 'success' },
+        planClosed: false,
+      });
+      expect(card.facts[0].text).toBe('Mon 14 Sep – Sun 25 Oct');
+      expect(card.weeks[4].sessions[0]).toMatchObject({
+        mark: 'unshared',
+        markLabel: 'Not shared',
+      });
+    }
+  });
+
+  it('names a plan-closed program “Plan closed” in the list of the others', () => {
+    const others = otherBlocks([planClosedBlock(), completedBlock()], 'block-first', context);
+
+    expect(others.coming.map((row) => row.pill)).toEqual([
+      { label: 'Plan closed', tone: 'neutral' },
+    ]);
   });
 });
 

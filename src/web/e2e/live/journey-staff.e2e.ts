@@ -1089,26 +1089,128 @@ test('a trainee’s page as staff: Carla’s stopped program and Tony’s workou
     await checkPage(owner, 'j6-48-owner-tony');
   });
 
-  // The Coach: Carla's stopped program closed, its sessions after the stop cancelled; Tony's Day B in progress.
-  for (const size of [LAPTOP, STAFF_PHONE] as const) {
-    const at = size === LAPTOP ? '1440' : '390';
+  // The Coach: Carla's stopped program says Carla stopped it, its sessions after the stop cancelled; Tony's says its
+  // plan closed, Day B in progress and the later sessions closed (CX47b, TRN-053): at 1440 × 900, at 390 × 844, and
+  // at 390 × 844 with 200% text in dark, by keyboard through the hero, History and the maxes panel.
+  for (const [size, variant] of [
+    [LAPTOP, '1440'],
+    [STAFF_PHONE, '390'],
+    [STAFF_PHONE, '390-200-dark'],
+  ] as const) {
     await signedIn(browser, size, ACCOUNTS.houseCoach, async (coach) => {
+      if (variant === '390-200-dark') {
+        await coach.emulateMedia({ colorScheme: 'dark' });
+        await biggerText(coach);
+      }
       await staffToday(coach, 'Joelle');
+      const tenantId = await houseTenantId(coach);
       await coach.getByRole('link', { name: 'Find a client' }).click();
       const carla = await openClient(coach, CARLA);
+      // The server's facts, read as the screen reads them: the day Carla stopped it is the house's yesterday.
+      const carlaRead = await staffProgram(coach, carla, tenantId);
+      const stopped = carlaRead.blocks.find((block) => block.name === PROGRAM && block.stoppedOn);
+      expect(stopped, 'Carla’s stopped program carries its day').toBeDefined();
+      expect(stopped!.stoppedOn).toBe(addDays(carlaRead.localDate, -1));
       await coach.goto(`${carla}/training`);
       const main = coach.locator('main');
       await expect(main).toContainText(PROGRAM, { timeout: 30_000 });
-      await expect(main).toContainText('Cancelled');
+      await expect(coach.locator('.eyebrow')).toHaveText('Cancelled');
+      await expect(coach.locator('.facts li').first()).toHaveText(
+        `Carla stopped it on ${dayWords(stopped!.stoppedOn!)}.`,
+      );
       await expect(main).toContainText('This program is over, so its maxes stay as they were.');
-      await checkPage(coach, `j6-49-coach-carla-training-${at}`);
+      await checkPage(coach, `j6-49-coach-carla-training-${variant}`);
+      if (variant === '390-200-dark') {
+        await keyboardThroughProgram(coach, 'Stopped by the trainee.');
+        await checkPage(coach, `j6-49-coach-carla-training-${variant}-history`);
+      }
 
       await coach.goto('/clients');
       const tony = await openClient(coach, TONY);
+      const tonyRead = await staffProgram(coach, tony, tenantId);
+      const closed = tonyRead.blocks.find((block) => block.name === PROGRAM && block.planClosed);
+      expect(closed, 'Tony’s program reads its plan closed').toBeDefined();
       await coach.goto(`${tony}/training`);
       await expect(main).toContainText(PROGRAM, { timeout: 30_000 });
+      await expect(coach.locator('.eyebrow')).toHaveText('Plan closed');
+      await expect(coach.locator('.facts li').nth(0)).toHaveText(
+        'Tony’s plan for this program isn’t running now, so its sessions are closed.',
+      );
+      await expect(coach.locator('.facts li').nth(1)).toHaveText(
+        'Only the workout left open can be finished.',
+      );
       await expect(main).toContainText('In progress');
-      await checkPage(coach, `j6-50-coach-tony-training-${at}`);
+      // Every session never started from today on reads Closed, none Upcoming or Not shared (TRN-053, L318).
+      const marks = await coach.locator('.week .s-mark').allTextContents();
+      expect(marks.map((mark) => mark.trim())).toContain('Closed');
+      expect(marks.map((mark) => mark.trim())).not.toContain('Upcoming');
+      expect(marks.map((mark) => mark.trim())).not.toContain('Not shared');
+      await expect(coach.locator('app-program-maxes .note')).toHaveText(
+        'Its plan isn’t running now, so its maxes stay as they were.',
+      );
+      await expect(
+        coach.getByRole('button', { name: 'Update maxes for the coming weeks' }),
+      ).toHaveCount(0);
+      await checkPage(coach, `j6-50-coach-tony-training-${variant}`);
+      if (variant === '390-200-dark') {
+        await keyboardThroughProgram(coach, 'Assigned');
+        await checkPage(coach, `j6-50-coach-tony-training-${variant}-history`);
+      }
     });
   }
 });
+
+interface StaffProgramRead {
+  readonly localDate: string;
+  readonly blocks: readonly {
+    readonly name: string;
+    readonly stoppedOn?: string | null;
+    readonly planClosed?: boolean;
+  }[];
+}
+
+/** The staff's read of a client's programs, from the client's page path (`/clients/{id}`). */
+async function staffProgram(page: Page, clientPath: string, tenantId: string) {
+  const id = clientPath.split('/').filter(Boolean)[1];
+  const read = await api<StaffProgramRead>(page, 'GET', `/api/training/clients/${id}/program`, {
+    tenantId,
+  });
+  expect(read.status, JSON.stringify(read.body)).toBe(200);
+  return read.body;
+}
+
+const addDays = (iso: string, days: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** A day as the app writes one this year: "Sat 12 Dec". */
+function dayWords(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(date);
+  return `${part({ weekday: 'short' })} ${part({ day: 'numeric' })} ${part({ month: 'short' })}`;
+}
+
+/**
+ * By keyboard from the program's name: Tab reaches the hero's Manage program, then History, which Enter opens on
+ * `historyWords`; the maxes panel offers no button on a program over or under a closed plan.
+ */
+async function keyboardThroughProgram(page: Page, historyWords: string): Promise<void> {
+  await page.locator('#program-title').focus();
+  const reached: string[] = [];
+  for (let step = 0; step < 10 && !reached.includes('history'); step++) {
+    await page.keyboard.press('Tab');
+    reached.push(
+      await page.evaluate(() => {
+        const active = document.activeElement as HTMLElement | null;
+        if (active?.closest('[data-program-history]')) return 'history';
+        if (active?.closest('.hero')) return `hero:${active.textContent?.trim() ?? ''}`;
+        return 'other';
+      }),
+    );
+  }
+  expect(reached).toContain('hero:Manage program');
+  expect(reached.at(-1)).toBe('history');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.history-rows')).toContainText(historyWords);
+  await expect(page.locator('app-program-maxes button')).toHaveCount(0);
+}

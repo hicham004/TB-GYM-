@@ -264,6 +264,29 @@ describe('toHousePrograms', () => {
     expect(toHouseProgram(card as HouseProgramView).startDays).toBeNull();
   });
 
+  it('carries each program’s later weeks, the page’s own answer, and none from an older server (CX47b)', () => {
+    const read = toHousePrograms(
+      housePrograms({
+        programs: [
+          houseProgram(),
+          powerbuilding({ laterWeeks: 'SameLiftsHeavier' }),
+          secondBlock({ laterWeeks: null }),
+          starterProgram({ laterWeeks: 'Changes' }),
+        ],
+      }),
+    );
+
+    expect(read.programs.map((item) => item.laterWeeks)).toEqual([
+      'SameLifts',
+      'SameLiftsHeavier',
+      null,
+      'Changes',
+    ]);
+    const older = { ...houseProgram() } as Partial<HouseProgramView>;
+    delete older.laterWeeks;
+    expect(toHouseProgram(older as HouseProgramView).laterWeeks).toBeNull();
+  });
+
   it('speaks of Max with no Pro+ pass to a trainee Max coaches alone, never under a pass or unread (N9c5b)', () => {
     const free = toHousePrograms(housePrograms({ running: runningBlock() }));
     const passed = toHousePrograms(underPass());

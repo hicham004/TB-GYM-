@@ -67,6 +67,7 @@ export interface SessionCard {
 function sessionMark(
   state: ClientSessionState | null,
   blockStatus: MesocycleStatus,
+  planClosed: boolean,
 ): { mark: SessionMark; label: string } {
   switch (state) {
     case 'Completed':
@@ -80,11 +81,13 @@ function sessionMark(
     case 'Upcoming':
       return { mark: 'upcoming', label: $localize`Upcoming` };
     default:
-      // No state: the client could not train it, because its week was never shared or the whole
-      // block was cancelled. It is neither missed nor still to come.
+      // No state: the client could not train it, because its week was never shared, the whole
+      // block was cancelled, or its plan closed (TRN-053). It is neither missed nor still to come.
       return blockStatus === 'Cancelled'
         ? { mark: 'closed', label: $localize`Cancelled` }
-        : { mark: 'unshared', label: $localize`Not shared` };
+        : planClosed
+          ? { mark: 'closed', label: $localize`:A session of a program whose plan closed:Closed` }
+          : { mark: 'unshared', label: $localize`Not shared` };
   }
 }
 
@@ -114,9 +117,10 @@ function exerciseSetDetail(exercises: number, sets: number): string {
 function sessionCard(
   session: CoachProgramSessionView,
   blockStatus: MesocycleStatus,
+  planClosed: boolean,
   context: ProgramContext,
 ): SessionCard {
-  const { mark, label } = sessionMark(session.state, blockStatus);
+  const { mark, label } = sessionMark(session.state, blockStatus, planClosed);
   const detail = exerciseSetDetail(count(session.exerciseCount), count(session.setCount));
   // Done after its day, from the client's "Do it now" (TRN-020 v2): the coach sees it done late.
   const lateOn =
@@ -184,7 +188,10 @@ function weekColumn(
   context: ProgramContext,
 ): WeekColumn {
   const number = count(week.weekNumber);
-  const sessions = week.sessions.map((session) => sessionCard(session, block.status, context));
+  const closed = isPlanClosed(block);
+  const sessions = week.sessions.map((session) =>
+    sessionCard(session, block.status, closed, context),
+  );
   const done = sessions.filter((session) => session.mark === 'done').length;
   const missed = sessions.filter((session) => session.mark === 'missed').length;
   const isCurrent =
@@ -246,7 +253,7 @@ export interface BlockCard {
   /** The token the block's changes send back, so a stale screen conflicts instead of overwriting. */
   readonly version: number;
   readonly status: MesocycleStatus;
-  /** "Week 3 of 6", "Starts Mon 12 Oct", "Completed" or "Cancelled". */
+  /** "Week 3 of 6", "Starts Mon 12 Oct", "Plan closed", "Completed" or "Cancelled". */
   readonly eyebrow: string;
   readonly pill: BlockPill;
   /** The dates, the sessions done and the misses, as short facts. */
@@ -269,6 +276,12 @@ export interface BlockCard {
   readonly started: boolean;
   /** A workout is open right now, so it cannot be cancelled. */
   readonly inProgress: boolean;
+  /**
+   * Running, but its plan no longer grants Training today (TRN-053, set by the server in the house alone): its
+   * sessions never started from today on are closed, and only a workout left open can be finished. False once past
+   * its last day, where "Ended {day}" stands.
+   */
+  readonly planClosed: boolean;
   /** The week a phone shows first: this week while it runs, else the first. */
   readonly openWeek: number;
   /** What happened to the program, oldest first, with the coach's reason for a cancel (LOST-6). */
@@ -349,6 +362,14 @@ function hasEnded(block: CoachProgramBlockView): boolean {
   return block.status === 'Active' && block.currentWeekNumber === null;
 }
 
+/**
+ * The server's `planClosed` (TRN-053), on a block still inside its dates: a block past its last day reads "Ended" as
+ * built (the lead's call L323). The card never guesses it from a plan's dates; a coach's client never has it.
+ */
+function isPlanClosed(block: CoachProgramBlockView): boolean {
+  return block.planClosed === true && block.status === 'Active' && !hasEnded(block);
+}
+
 function blockStatusWords(
   block: CoachProgramBlockView,
   context: ProgramContext,
@@ -361,6 +382,10 @@ function blockStatusWords(
           eyebrow: $localize`Ended ${last}:date:`,
           pill: { label: $localize`Ended`, tone: 'neutral' },
         };
+      }
+      if (isPlanClosed(block)) {
+        const text = $localize`:A running program whose plan no longer grants Training:Plan closed`;
+        return { eyebrow: text, pill: { label: text, tone: 'neutral' } };
       }
       const weeks = count(block.weekCount);
       const week = count(block.currentWeekNumber ?? 1);
@@ -400,6 +425,8 @@ export function blockCard(block: CoachProgramBlockView, context: ProgramContext)
         ? $localize`${done}:done: of 1 workout done`
         : $localize`${done}:done: of ${total}:total: workouts done`;
   const current = block.currentWeekNumber === null ? null : count(block.currentWeekNumber);
+  const planClosed = isPlanClosed(block);
+  const inProgress = sessions.some((session) => session.state === 'InProgress');
   return {
     id: block.id,
     name: block.name,
@@ -410,6 +437,7 @@ export function blockCard(block: CoachProgramBlockView, context: ProgramContext)
     eyebrow: status.eyebrow,
     pill: status.pill,
     facts: [
+      ...leadingFacts(block, planClosed, inProgress, context),
       { text: range, warm: false },
       { text: progress, warm: false },
       ...(missed > 0 ? [{ text: $localize`${missed}:count: missed`, warm: true }] : []),
@@ -437,10 +465,41 @@ export function blockCard(block: CoachProgramBlockView, context: ProgramContext)
     ended: hasEnded(block),
     revealAll: block.revealAllWeeks,
     started: sessions.some((session) => session.workoutExecutionId !== null),
-    inProgress: sessions.some((session) => session.state === 'InProgress'),
+    inProgress,
+    planClosed,
     openWeek: current ?? weeks[0]?.number ?? 1,
     history: historyRows(block.lifecycle ?? [], context),
   };
+}
+
+/**
+ * What the house's staff read first on a trainee's program (TRN-053, the lead's calls L322 and L323), before the dates:
+ * "{firstName} stopped it on {day}." for a program its trainee stopped, or, under a closed plan, that its sessions are
+ * closed and, while a workout of it is open, that only that workout can be finished. Both facts come from the server
+ * and are set in the house alone, so a coach's client reads none.
+ */
+function leadingFacts(
+  block: CoachProgramBlockView,
+  planClosed: boolean,
+  inProgress: boolean,
+  context: ProgramContext,
+): BlockFact[] {
+  if (block.stoppedOn) {
+    const day = houseDay(block.stoppedOn, context.locale, context.today);
+    return [
+      { text: $localize`${context.firstName}:name: stopped it on ${day}:day:.`, warm: false },
+    ];
+  }
+  if (!planClosed) return [];
+  return [
+    {
+      text: $localize`${context.firstName}:name:’s plan for this program isn’t running now, so its sessions are closed.`,
+      warm: true,
+    },
+    ...(inProgress
+      ? [{ text: $localize`Only the workout left open can be finished.`, warm: true }]
+      : []),
+  ];
 }
 
 /** A block in the list of the others: enough to recognise it and open it. */

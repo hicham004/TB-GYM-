@@ -778,7 +778,10 @@ and once a visit; the page asks the questions one a screen on the week's bar, re
 that needs Pro shows its own card and price and follows nothing; "Start with {starter}, free" reads the free starter
 by its listing, CX13c2; "Start today instead" reads it again from today) and ends the run with one request under
 one key a payload for the page's life and the read's version (a stale version is read again and sent once more under
-the same key); nothing is kept on the phone. Its guard and the server let in a trainee off Max alone. Your answers
+the same key); nothing is kept on the phone. The reveal's goal line says "heavier" only where its own program's later
+weeks rise (`laterWeeks` is `SameLiftsHeavier`, TRN-043; CX47b): "Then the same moves each week." for Get stronger on
+`SameLifts`, no line on `Changes` or with none read, and "Then every muscle twice a week." for Build muscle on any other
+answer. Its guard and the server let in a trainee off Max alone. Your answers
 opens it again at its first question while `mayRun` holds, and the shelf (CX13c2) starts a start-here program on the
 first chosen day the read gives (StarterFollow's window, TRN-038) and asks "I want one" while no home program stands.
 A logger (CX14d: a trainee off Max with no starter followed and no program, whose answers keep no days, count or
@@ -2466,7 +2469,11 @@ plan too; past its last day too). A plan-closed block's sessions never started a
 as a cancelled block's (TRN-022); earlier ones and started ones keep theirs, its `currentWeekNumber` stays by dates and
 its counts follow the states. Both are read each time and stored nowhere: a paused plan resumed clears `planClosed`,
 while another plan booked beside a cancelled one does not, since the block's own plan decides (TRN-034). A coach's client
-reads neither.
+reads neither. On screen (CX47b, the lead's calls L322 to L324) the staff's program card leads with "{firstName} stopped
+it on {day}." under "Cancelled"; a plan-closed block not past its last day reads "Plan closed", its warm lines that its
+sessions are closed and, while a workout of it is open, that only that workout can be finished, its sessions with no
+state "Closed" and the maxes panel's note in place of "Update maxes for the coming weeks"; past its last day it reads
+"Ended" as before. The card never guesses either fact from a plan's dates.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

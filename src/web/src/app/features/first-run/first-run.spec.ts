@@ -421,8 +421,9 @@ describe('FirstRunPage (CX13c)', () => {
       expect(textOf(card.querySelector('[data-wrote]'))).toBe(
         'TB Gym’s coach wrote it for exactly that start.',
       );
+      // The starter's later weeks are the same lifts, no heavier, as its page says (CX47b, L321, L325).
       expect(textOf(card.querySelector('[data-goal-line]'))).toBe(
-        'Then every muscle twice a week, a little heavier each time.',
+        'Then every muscle twice a week.',
       );
 
       const open = page.host().querySelector('[data-day-open]')!;
@@ -440,6 +441,74 @@ describe('FirstRunPage (CX13c)', () => {
       await turns(page.harness.fixture);
       expect(page.session).toHaveBeenCalledTimes(2);
       expect(page.session).toHaveBeenLastCalledWith(starterSessionId(1, 'Day B'));
+    });
+
+    describe('the goal line follows the program’s later weeks (CX47b, L321)', () => {
+      const goalLine = (page: Rendered) =>
+        page.host().querySelector('[data-week-card] [data-goal-line]');
+
+      it('keeps “a little heavier” where the revealed program’s weeks rise, and says the same moves where they do not', async () => {
+        const rising = await render({
+          programs: housePrograms({
+            programs: [starterProgram({ laterWeeks: 'SameLiftsHeavier' }), houseProgram()],
+          }),
+        });
+        await toReveal(rising);
+        expect(textOf(goalLine(rising))).toBe(
+          'Then every muscle twice a week, a little heavier each time.',
+        );
+        TestBed.resetTestingModule();
+
+        const same = await render();
+        await toReveal(same, { goal: 'GetStronger' });
+        expect(textOf(goalLine(same))).toBe('Then the same moves each week.');
+        TestBed.resetTestingModule();
+
+        const changes = await render({
+          programs: housePrograms({ programs: [starterProgram({ laterWeeks: 'Changes' })] }),
+        });
+        await toReveal(changes, { goal: 'GetStronger' });
+        expect(goalLine(changes)).toBeNull();
+      });
+
+      it('reads a paid pick’s own answer on Free, not the starter’s beside it', async () => {
+        const preview = vi.fn((request: FirstRunPreviewRequest) =>
+          Promise.resolve(toFirstRunPreview(paidPreviewView(request))),
+        );
+        const steady = await render({
+          preview,
+          programs: housePrograms({
+            programs: [starterProgram({ laterWeeks: 'SameLiftsHeavier' }), houseProgram()],
+          }),
+        });
+        await toReveal(steady, { experience: 'OneToThreeYears', goal: 'GetStronger' });
+        expect(textOf(steady.host().querySelector('#first-run-program'))).toContain(
+          'Strength Base 1',
+        );
+        expect(textOf(goalLine(steady))).toBe('Then the same moves each week.');
+        TestBed.resetTestingModule();
+
+        const rising = await render({
+          preview,
+          programs: housePrograms({
+            programs: [starterProgram(), houseProgram({ laterWeeks: 'SameLiftsHeavier' })],
+          }),
+        });
+        await toReveal(rising, { experience: 'OneToThreeYears', goal: 'GetStronger' });
+        expect(textOf(goalLine(rising))).toBe('Then the same moves, a little heavier each week.');
+      });
+
+      it('shows no Get stronger line when the programs could not be read, and Build muscle without “heavier”', async () => {
+        const stronger = await render({ programs: 'fails' });
+        await toReveal(stronger, { goal: 'GetStronger' });
+        expect(stronger.host().querySelector('[data-week-card]')).not.toBeNull();
+        expect(goalLine(stronger)).toBeNull();
+        TestBed.resetTestingModule();
+
+        const muscle = await render({ programs: 'fails' });
+        await toReveal(muscle);
+        expect(textOf(goalLine(muscle))).toBe('Then every muscle twice a week.');
+      });
     });
 
     it('names the coach and puts their card on top; no goal line for feeling fitter', async () => {

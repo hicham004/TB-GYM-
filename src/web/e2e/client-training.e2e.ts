@@ -7,6 +7,7 @@ import {
   coachProgram,
   completedBlock,
   endedBlock,
+  planClosedBlock,
   plannedBlock,
   runningBlock,
 } from '../src/testing/client-program-fixtures';
@@ -1629,6 +1630,136 @@ for (const width of [390, 1440]) {
     await expect(page.locator('.week.current button.session').first()).toBeVisible();
   });
 }
+
+// CX47b (TRN-053): a trainee of the house who stopped a program, and one whose plan closed with a workout left open.
+// The server sets both facts in the house alone; here they are answered as it would, on Maya's page.
+const houseEvent = (
+  id: string,
+  eventType: 'Assigned' | 'Cancelled',
+  occurredAtUtc: string,
+  reason: string,
+) => ({
+  id,
+  eventType,
+  fromStatus: eventType === 'Cancelled' ? ('Active' as const) : null,
+  toStatus: eventType === 'Cancelled' ? ('Cancelled' as const) : ('Active' as const),
+  reason,
+  occurredAtUtc,
+  actorUserId: 'trainee-1',
+});
+const STOPPED = coachProgram([
+  cancelledBlock({
+    stoppedOn: '2026-09-30',
+    lifecycle: [
+      houseEvent('e1', 'Assigned', '2026-05-01T09:00:00Z', 'Started from TB Gym’s programs.'),
+      houseEvent('e2', 'Cancelled', '2026-09-30T08:00:00Z', 'Stopped by the trainee.'),
+    ],
+  }),
+]);
+const PLAN_CLOSED = coachProgram([
+  planClosedBlock({
+    id: BLOCK,
+    lifecycle: [
+      houseEvent('e3', 'Assigned', '2026-09-12T09:00:00Z', 'Started from TB Gym’s programs.'),
+    ],
+  }),
+]);
+
+for (const [width, height, mode] of [
+  [390, 844, 'light'],
+  [390, 844, '200% text'],
+  [390, 844, 'dark'],
+  [1440, 900, 'light'],
+] as const) {
+  test(`a trainee’s stopped program and a plan-closed one say so at ${width}px, ${mode} (CX47b)`, async ({
+    page,
+  }) => {
+    if (mode === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+    // The first read is the stopped program; a reload reads the plan-closed one.
+    await openTraining(page, width, height, { programs: [STOPPED, PLAN_CLOSED] });
+    const large = async () => {
+      if (mode === '200% text') {
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      }
+    };
+    const tag = `cx47b-${width}-${mode.replace(/\W+/g, '')}`;
+    await large();
+
+    await expect(page.locator('.eyebrow')).toHaveText('Cancelled');
+    await expect(page.locator('.facts li')).toHaveText([
+      'Maya stopped it on Wed 30 Sep.',
+      'Mon 4 May – Sun 17 May',
+      '2 of 8 workouts done',
+    ]);
+    await page.locator('[data-program-history] summary').click();
+    await expect(page.locator('.history-rows li').last()).toContainText('Stopped by the trainee.');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: `test-results/${tag}-stopped.png`, fullPage: true });
+
+    await page.reload();
+    await expect(page.locator('#program-title')).toHaveText('Strength Base 1');
+    await large();
+    await expect(page.locator('.eyebrow')).toHaveText('Plan closed');
+    await expect(page.locator('.facts li')).toHaveText([
+      'Maya’s plan for this program isn’t running now, so its sessions are closed.',
+      'Only the workout left open can be finished.',
+      'Mon 14 Sep – Sun 11 Oct',
+      '8 of 16 workouts done',
+      '1 missed',
+    ]);
+    await expect(page.locator('.facts li.warm')).toHaveCount(3);
+    await expect(page.locator('.week.current .s-mark')).toHaveText([
+      'Done',
+      'In progress',
+      'Closed',
+      'Closed',
+    ]);
+    await expect(page.locator('app-program-maxes .note')).toHaveText(
+      'Its plan isn’t running now, so its maxes stay as they were.',
+    );
+    await expect(
+      page.getByRole('button', { name: 'Update maxes for the coming weeks' }),
+    ).toHaveCount(0);
+    await expect(page.getByText('Upcoming', { exact: true })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: `test-results/${tag}-plan-closed.png`, fullPage: true });
+  });
+}
+
+test('a keyboard alone reads a plan-closed program’s hero, its History and its maxes panel (CX47b)', async ({
+  page,
+}) => {
+  await openTraining(page, 390, 844, { programs: [PLAN_CLOSED] });
+  await expect(page.locator('.eyebrow')).toHaveText('Plan closed');
+
+  await page.locator('#program-title').focus();
+  const reached: string[] = [];
+  for (let step = 0; step < 12; step++) {
+    await page.keyboard.press('Tab');
+    reached.push(
+      await page.evaluate(() => {
+        const active = document.activeElement as HTMLElement | null;
+        if (!active) return '';
+        if (active.closest('[data-program-history]')) return 'history';
+        if (active.closest('app-program-maxes')) return 'maxes';
+        if (active.closest('.hero')) return `hero:${active.textContent?.trim() ?? ''}`;
+        return 'other';
+      }),
+    );
+    if (reached.at(-1) === 'history') {
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.history-rows li')).toContainText(['Assigned']);
+    }
+    if (reached.at(-1) === 'maxes') break;
+  }
+  expect(reached).toContain('hero:Manage program');
+  expect(reached).toContain('history');
+  expect(reached.at(-1)).toBe('maxes');
+  // The panel offers nothing to change under a closed plan.
+  await expect(page.locator('app-program-maxes .note')).toBeVisible();
+});
 
 // Critique B18: when the client sees a program that has not begun.
 for (const [width, height] of [
