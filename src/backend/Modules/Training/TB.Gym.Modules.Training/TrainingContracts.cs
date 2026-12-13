@@ -307,18 +307,21 @@ public interface ITrainingApplicationService
         OwnWorkoutChangeRequest request,
         CancellationToken cancellationToken);
 
-    /// <summary>Adds an empty set after an exercise's others in the client's workout of their own (TRN-033).</summary>
+    /// <summary>
+    /// Adds an empty set after an exercise's others in the client's workout of their own (TRN-033), naming it in the answer;
+    /// under a key, once (TRN-058).
+    /// </summary>
     Task<TrainingCommandResult> AddOwnWorkoutSetAsync(
         Guid workoutExecutionId,
         Guid exercisePerformanceId,
-        OwnWorkoutChangeRequest request,
+        OwnWorkoutSetRequest request,
         CancellationToken cancellationToken);
 
-    /// <summary>Takes an exercise's last set out of the client's unfinished workout of their own (TRN-033).</summary>
+    /// <summary>Takes an exercise's last set out of the client's unfinished workout of their own (TRN-033); under a key, once (TRN-058).</summary>
     Task<TrainingCommandResult> RemoveOwnWorkoutSetAsync(
         Guid workoutExecutionId,
         Guid setPerformanceId,
-        OwnWorkoutChangeRequest request,
+        OwnWorkoutSetRequest request,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -2535,6 +2538,11 @@ public sealed record WorkoutSetSaveView(
 /// added with: a hold 1 to 3,600, cardio whole minutes (25 minutes is 1500). Only a workout of one's own logs one; a set
 /// logged in reps, a program's included, refuses it. Null on every other set.
 /// </param>
+/// <param name="IdempotencyKey">
+/// The phone's key for this write (TRN-058, the trainee fix plan's CX34a), in every coaching space: the same command sent
+/// again under it is answered with the set as it stands, whatever version it carries; another command under it is
+/// refused. Null writes as before, with nothing kept; an all-zero key is refused.
+/// </param>
 public sealed record RecordSetActualRequest(
     int? Repetitions,
     decimal? Load,
@@ -2544,7 +2552,8 @@ public sealed record RecordSetActualRequest(
     bool IsCompleted,
     string? ClientNote,
     uint Version,
-    int? DurationSeconds = null);
+    int? DurationSeconds = null,
+    Guid? IdempotencyKey = null);
 
 public sealed record SubstituteExerciseRequest(Guid ExerciseId, uint Version);
 
@@ -2655,6 +2664,14 @@ public sealed record AddOwnWorkoutExerciseRequest(Guid ExerciseId, uint Version)
 /// <param name="Version">The workout's version as last read.</param>
 public sealed record OwnWorkoutChangeRequest(uint Version);
 
+/// <summary>Add set or Remove set of a workout of one's own (TRN-033), with the phone's key (TRN-058, CX34a).</summary>
+/// <param name="Version">The workout's version as last read.</param>
+/// <param name="IdempotencyKey">
+/// The same change sent again under it is answered with the workout as it reads now, whatever version it carries; another
+/// change under it is refused. Null changes as before, with nothing kept; an all-zero key is refused.
+/// </param>
+public sealed record OwnWorkoutSetRequest(uint Version, Guid? IdempotencyKey = null);
+
 /// <summary>
 /// A logged set's five actual values, all of them, as they should have been (ADR 0042, T9b; the time since CX36a2): what
 /// is not sent is cleared, so a page that changes only the weight sends the reps, effort and time back as they stand,
@@ -2684,6 +2701,10 @@ public sealed record CorrectWorkoutSetRequest(
 /// The house session a coach's workout was started from (TRN-038, CX11a2), read live from its immutable version; null on
 /// every other workout of one's own.
 /// </param>
+/// <param name="AddedSetPerformanceId">
+/// The set Add set made (TRN-033, TRN-058, the lead's call L390), on its answer and on its replay, even once that set was
+/// removed since; null on every other answer and read.
+/// </param>
 public sealed record OwnWorkoutView(
     Guid WorkoutExecutionId,
     string Name,
@@ -2695,7 +2716,8 @@ public sealed record OwnWorkoutView(
     IReadOnlyList<OwnWorkoutExerciseView> Exercises,
     IReadOnlyList<WorkoutNoteView> Notes,
     Guid? SourceRoutineId = null,
-    CoachWorkoutSourceView? Source = null);
+    CoachWorkoutSourceView? Source = null,
+    Guid? AddedSetPerformanceId = null);
 
 /// <summary>
 /// Where a coach's workout came from (TRN-038, the trainee fix plan's CX11a2): its session, by the session's own name and

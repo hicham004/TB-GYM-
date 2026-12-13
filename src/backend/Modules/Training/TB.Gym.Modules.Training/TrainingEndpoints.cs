@@ -1085,7 +1085,7 @@ public static class TrainingEndpoints
         client.MapPost("/workouts/{workoutExecutionId:guid}/exercises/{exercisePerformanceId:guid}/sets", async (
             Guid workoutExecutionId,
             Guid exercisePerformanceId,
-            OwnWorkoutChangeRequest request,
+            OwnWorkoutSetRequest request,
             HttpContext context,
             IAntiforgery antiforgery,
             ITrainingApplicationService service,
@@ -1107,7 +1107,7 @@ public static class TrainingEndpoints
         client.MapDelete("/workouts/{workoutExecutionId:guid}/sets/{setPerformanceId:guid}", async (
             Guid workoutExecutionId,
             Guid setPerformanceId,
-            [FromBody] OwnWorkoutChangeRequest request,
+            [FromBody] OwnWorkoutSetRequest request,
             HttpContext context,
             IAntiforgery antiforgery,
             ITrainingApplicationService service,

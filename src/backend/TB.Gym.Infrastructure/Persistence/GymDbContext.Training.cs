@@ -706,6 +706,27 @@ public sealed partial class GymDbContext
             ConfigureTenantEntity(entity);
         });
 
+        // The set routes' spent keys (TRN-058, ADR 0050): written with the command they answer, never changed or deleted.
+        // The set is a plain id, since a removed set's row is deleted; a discarded or removed workout keeps its keys.
+        builder.Entity<WorkoutSetCommand>(entity =>
+        {
+            entity.ToTable("WorkoutSetCommands", "training");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.Fingerprint).HasMaxLength(64).IsFixedLength().IsRequired();
+            entity.HasIndex(item => new { item.TenantId, item.IdempotencyKey }, DatabaseConstraintNames.OneWorkoutSetCommandPerKey).IsUnique();
+            entity.HasOne<ClientProfile>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<WorkoutExecution>().WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.WorkoutExecutionId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint("CK_WorkoutSetCommands_Key", "\"IdempotencyKey\" <> '00000000-0000-0000-0000-000000000000'"));
+            ConfigureTenantEntity(entity);
+        });
+
         builder.Entity<WorkoutNote>(entity =>
         {
             entity.ToTable("WorkoutNotes", "training");

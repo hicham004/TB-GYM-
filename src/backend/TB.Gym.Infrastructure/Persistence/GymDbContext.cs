@@ -218,6 +218,7 @@ public sealed partial class GymDbContext(
     public DbSet<WorkoutSetPerformance> WorkoutSetPerformances => Set<WorkoutSetPerformance>();
 
     public DbSet<WorkoutSetCorrection> WorkoutSetCorrections => Set<WorkoutSetCorrection>();
+    public DbSet<WorkoutSetCommand> WorkoutSetCommands => Set<WorkoutSetCommand>();
 
     public DbSet<WorkoutRoutine> WorkoutRoutines => Set<WorkoutRoutine>();
 
@@ -1141,6 +1142,7 @@ public sealed partial class GymDbContext(
         RejectAppendOnlyMutations<WorkingMaxUpdate>("Training max updates are append-only.");
         RejectAppendOnlyMutations<WorkingMaxKeep>("Kept training maxes are append-only.");
         RejectAppendOnlyMutations<WorkoutNote>("Workout notes are append-only.");
+        RejectAppendOnlyMutations<WorkoutSetCommand>("Spent set keys are append-only.");
         RejectAppendOnlyMutations<ProgressionApplication>("Progression applications are append-only.");
         RejectAppendOnlyMutations<ProgramEdit>("Program edits are append-only.");
         RejectAppendOnlyMutations<LiftWeightApplication>("Applied weights are append-only.");

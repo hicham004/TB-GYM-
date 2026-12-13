@@ -994,9 +994,12 @@ public sealed partial class Phase3TrainingWorkflowTests
             {
                 workout = await N9b2AOkAsync<OwnWorkoutView>(N9b2AAddSetAsync(client, id, performanceId, version));
                 version = workout.Version;
+                // An add with no key names the set it made, the exercise's last (TRN-033, CX34a).
+                var addedId = workout.Exercises.Single(item => item.PerformanceId == performanceId).Sets[^1].PerformanceId;
+                Assert.AreEqual(addedId, workout.AddedSetPerformanceId);
                 if (done is not null)
                 {
-                    var setId = workout.Exercises.Single(item => item.PerformanceId == performanceId).Sets[^1].PerformanceId;
+                    var setId = addedId;
                     version = (await N9b2AOkAsync<WorkoutSetSaveView>(
                         N9b2ALogAsync(client, id, setId, done.Repetitions, done.Load, done.Rpe, version))).ExecutionVersion;
                 }

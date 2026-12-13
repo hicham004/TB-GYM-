@@ -601,7 +601,7 @@ internal sealed partial class DemoWorkspaceGenerator
                 var asOf = version;
                 var added = await As<ITrainingApplicationService, TrainingCommandResult>(
                     actor,
-                    (service, token) => service.AddOwnWorkoutSetAsync(workoutId, performanceId, new OwnWorkoutChangeRequest(asOf), token));
+                    (service, token) => service.AddOwnWorkoutSetAsync(workoutId, performanceId, new OwnWorkoutSetRequest(asOf), token));
                 workout = Require(added.OwnWorkout, added.Status == TrainingCommandStatus.Success, $"{label}: add a set", added);
                 version = workout.Version;
                 exercise = workout.Exercises.Single(item => item.PerformanceId == performanceId);

@@ -273,46 +273,90 @@ internal sealed partial class TrainingApplicationService
     public async Task<TrainingCommandResult> AddOwnWorkoutSetAsync(
         Guid workoutExecutionId,
         Guid exercisePerformanceId,
-        OwnWorkoutChangeRequest request,
+        OwnWorkoutSetRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.IdempotencyKey is { } idempotencyKey)
+        {
+            return await AddOwnWorkoutSetKeyedAsync(
+                workoutExecutionId, exercisePerformanceId, request.Version, idempotencyKey, cancellationToken);
+        }
+
         var execution = await LoadOwnExecutionAsync(workoutExecutionId, cancellationToken);
         if (execution is null)
         {
             return NotFound();
         }
 
-        return await OwnWorkoutRefusalAsync(execution, cancellationToken) is { } refusal
-            ? refusal
-            : await ChangeOwnWorkoutAsync(
-                execution,
-                request.Version,
-                () => TrackOwnAsAdded(execution.AddOwnSet(exercisePerformanceId)),
-                cancellationToken);
+        return await OwnWorkoutRefusalAsync(execution, cancellationToken)
+            ?? await AddOwnSetAsync(execution, exercisePerformanceId, request.Version, alongside: null, cancellationToken);
     }
 
     public async Task<TrainingCommandResult> RemoveOwnWorkoutSetAsync(
         Guid workoutExecutionId,
         Guid setPerformanceId,
-        OwnWorkoutChangeRequest request,
+        OwnWorkoutSetRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.IdempotencyKey is { } idempotencyKey)
+        {
+            return await RemoveOwnWorkoutSetKeyedAsync(
+                workoutExecutionId, setPerformanceId, request.Version, idempotencyKey, cancellationToken);
+        }
+
         var execution = await LoadOwnExecutionAsync(workoutExecutionId, cancellationToken);
         if (execution is null)
         {
             return NotFound();
         }
 
-        return await OwnWorkoutRefusalAsync(execution, cancellationToken) is { } refusal
-            ? refusal
-            : await ChangeOwnWorkoutAsync(
-                execution,
-                request.Version,
-                () => dbContext.Remove(execution.RemoveOwnSet(setPerformanceId)),
-                cancellationToken);
+        return await OwnWorkoutRefusalAsync(execution, cancellationToken)
+            ?? await RemoveOwnSetAsync(execution, setPerformanceId, request.Version, alongside: null, cancellationToken);
     }
+
+    /// <summary>
+    /// Adds an empty set and answers the workout naming it (TRN-033, the lead's call L390). <paramref name="alongside"/>
+    /// adds what is saved in the same change, a spent key naming the new set (TRN-058).
+    /// </summary>
+    private async Task<TrainingCommandResult> AddOwnSetAsync(
+        WorkoutExecution execution,
+        Guid exercisePerformanceId,
+        uint version,
+        Action<Guid>? alongside,
+        CancellationToken cancellationToken)
+    {
+        Guid? added = null;
+        var result = await ChangeOwnWorkoutAsync(
+            execution,
+            version,
+            () =>
+            {
+                var set = execution.AddOwnSet(exercisePerformanceId);
+                TrackOwnAsAdded(set);
+                added = set.Id;
+                alongside?.Invoke(set.Id);
+            },
+            cancellationToken);
+        return result.OwnWorkout is { } view ? SuccessOwn(view with { AddedSetPerformanceId = added }) : result;
+    }
+
+    private Task<TrainingCommandResult> RemoveOwnSetAsync(
+        WorkoutExecution execution,
+        Guid setPerformanceId,
+        uint version,
+        Action? alongside,
+        CancellationToken cancellationToken) =>
+        ChangeOwnWorkoutAsync(
+            execution,
+            version,
+            () =>
+            {
+                dbContext.Remove(execution.RemoveOwnSet(setPerformanceId));
+                alongside?.Invoke();
+            },
+            cancellationToken);
 
     /// <summary>
     /// A start's own checks (TRN-033), in their order: one unfinished at a time, a library holding an exercise in use, and
@@ -675,9 +719,9 @@ internal sealed partial class TrainingApplicationService
         {
             return ConcurrencyConflict();
         }
-        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception) && !IsSetKeyViolation(exception))
         {
-            // Another change took the same place in the workout first.
+            // Another change took the same place in the workout first. A key spent meanwhile is its caller's to read (TRN-058).
             return ConcurrencyConflict();
         }
         catch (DbUpdateException exception) when (IsForeignKeyViolation(exception))

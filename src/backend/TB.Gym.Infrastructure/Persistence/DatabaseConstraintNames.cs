@@ -413,6 +413,13 @@ internal static class DatabaseConstraintNames
         "UX_FoodLogCommands_OneCommandPerKey";
 
     /// <summary>
+    /// One set route command per key in a workspace (TRN-058, CX34a): a write, an add and a removal share it, so a key
+    /// spent on one is never honoured by another.
+    /// </summary>
+    public const string OneWorkoutSetCommandPerKey =
+        "UX_WorkoutSetCommands_OneCommandPerKey";
+
+    /// <summary>
     /// One target write per key in a workspace (NUT-017, CX39a): a worked-out target and a number of one's own share it,
     /// so a key spent on one is never honoured by the other.
     /// </summary>

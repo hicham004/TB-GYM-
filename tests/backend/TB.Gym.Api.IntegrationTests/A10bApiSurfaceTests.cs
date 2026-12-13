@@ -77,6 +77,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         {
             ("SaveProgramDraft", RateLimitPolicies.RoutineWrite),
             ("RecordMyTrainingSet", RateLimitPolicies.RoutineWrite),
+            // The set routes that take a key keep their limit, so a phone's backlog goes one write at a time (CX34a).
+            ("AddMyOwnWorkoutSet", RateLimitPolicies.RoutineWrite),
+            ("RemoveMyOwnWorkoutSet", RateLimitPolicies.RoutineWrite),
             ("RecordOwnNutritionChoice", RateLimitPolicies.RoutineWrite),
             ("RecordOwnBodyweight", RateLimitPolicies.RoutineWrite),
             ("CreateExercise", RateLimitPolicies.RoutineWrite),

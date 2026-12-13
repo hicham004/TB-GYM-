@@ -1468,6 +1468,8 @@ by set-performance ID. Saving or failing one set never erases another set's unsa
 set's save is refused because another tab or phone saved to the workout first (409), the player
 reads the workout again, keeping every draft, and tries that save once more on the version it has
 now; if the workout was finished there, it says so and sends nothing more (audit A4, CLIENT-3).
+Since CX34a a ✓ may carry an idempotency key (TRN-058), so the same set sent again is answered with what the first send
+did, on whatever version it carries; what the phone does with it is CX34b1's.
 Leaving the player for another page of TB Gym (×, Back, a link) asks nothing: sets changed and not logged, and the
 note box's words, wait in memory while the app is open, for that workout, account and space, and nothing is written to
 the phone's storage (`WorkoutMemory`). When the player shows that workout again, still running, they are back in their
@@ -1820,7 +1822,8 @@ answers 409 `exercise_library_empty`, "TB Gym hasn't added any exercises yet, so
 soon.", after the unfinished one's answer and before the day's count, with nothing stored. While it runs the client adds exercises in use in the house's pool (LIB-006), or exercises of their own still kept while the house keeps them on (LIB-008; another trainee's, a removed one, or any while they are off answers 404), each its own prescribed one,
 locked, with its demos and its instructions read from the pool (MED-017, TRN-012), adds empty sets, logs them through the set route (typed
 weights only, each with its unit, TRN-016), and takes away an exercise with its sets, unless a note names it, or an
-exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). A set ticked done with neither
+exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). Add set and Remove set take
+an optional idempotency key, and Add set's answer names the set it made (`addedSetPerformanceId`, TRN-058, CX34a). A set ticked done with neither
 reps nor a weight (0 counts as typed) answers 400 `set`, "Type your reps or a weight before logging this set.", with
 nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed, a mobility set, stays valid. Since
 CX36a2 the check is by the way the exercise was added with (TRN-055): reps as above, a hold its seconds ("Type the
@@ -2266,7 +2269,9 @@ session started early too, no week's visibility asked), oldest first by the day 
 with `finishOnly` true and its program's name (`programName`, set on these alone, L152), read in one tagged query with
 the plan checked in it; the rest follow as those are finished. The ordinary list does not change: it still drops a
 closed block's workouts, so none is listed twice, and `nextSkip` counts it alone; a later page lists none. Nothing is
-stored: each read asks the plan again, so a paused plan resumed clears it. Outside the house nothing is asked or added.
+stored: each read asks the plan again, so a paused plan resumed clears it. A keyed set written before the plan stopped
+replays 200 after it (TRN-058); a new set is refused as before and keeps no key.
+Outside the house nothing is asked or added.
 On Max one path serves all: a coach's program whose Max plan stopped is listed the same way. No notice is raised.
 The player (CX20b3) draws such a workout, or one whose write was just refused `program_plan_closed`, with its boxes,
 ticks, unit switch, swap and note switched off (numbers typed stay in them, L195) under "This program's plan isn't
@@ -2529,6 +2534,28 @@ correction replaces five values. The set guard refuses (23514) a time on reps, a
 weight or an effort on cardio; the exercise guard keeps the way. The reads carry the way and the time (the save, Today,
 a workout's page, last time, the lift history); a workout of one's own also says `takesPlates` (reps, and equipment
 Barbell, SpecialtyBar or Other) and `bodyweight` (Bodyweight or None) from the library now. A time is no health data.
+
+**TRN-058** A key on the set routes (the trainee fix plan's CX34a; the owner's Q13 (a) of 13 December 2026; the lead's
+calls L385 to L390; ADR 0050). Three routes take an optional `idempotencyKey`: the set's write (`PUT
+/api/training/me/workouts/{id}/sets/{setPerformanceId}`), shared by every coaching space, so a coach's client's ✓ and a
+Max trainee's may carry one too, and Add set and Remove set of a workout of one's own (TRN-033). No other workout write
+takes one. With no key each route is served as before and keeps nothing. A key is bound to its command's fingerprint
+(`WorkoutSetCommandRule`, the SHA-256 of one canonical line: the kind, the workspace, the client, the workout, the target
+(the set for a write and a removal, the exercise for an add) and a write's values as the set stores them, a load with no
+trailing zeros, RIR as its RPE, the note trimmed, the time), never the version, so a resend on a newer version is the
+same command. In order: an all-zero key 400 `idempotencyKey`, "A non-empty idempotency key is required.", before
+anything is read; the workout's 404s (missing, removed or discarded, not the caller's); then, in one transaction, a row
+lock on the workout (`FOR UPDATE`, which moves no version) and the key read under it. A key spent on the same command is
+a replay, answered before Training's 403, TRN-040's 409, `own_workout_only` and `workout_immutable`: it writes nothing,
+moves no version and answers 200 as the workout reads now (a write: the set as it stands with the version now and its
+record read afresh, the estimate only where D10 lets it show and only while Training is open, or 409
+`concurrency_conflict` when that set was taken out since; an add: the workout naming the set that add made,
+`addedSetPerformanceId`, even once removed; a removal: the workout). A key spent on another command, another person's
+included, answers 409 `idempotency_conflict`, "This idempotency key was already used for another set.", with nothing of
+it. A key not spent runs the route's own checks and write, its key saved in the same change; any refusal stores no key,
+so the same key is judged afresh. Spent keys live in `training."WorkoutSetCommands"`, one per key a workspace, written
+once and kept for good (append-only), read by these routes alone; no key, fingerprint or value is logged. An add's answer
+names the set it made (`addedSetPerformanceId`) with or without a key; every other answer and read leaves it null.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

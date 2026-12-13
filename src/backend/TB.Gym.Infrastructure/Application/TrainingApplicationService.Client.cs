@@ -464,6 +464,14 @@ internal sealed partial class TrainingApplicationService
         RecordSetActualRequest request,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        // A keyed write is answered once and replayed after (TRN-058); with no key, as it always was.
+        if (request.IdempotencyKey is { } idempotencyKey)
+        {
+            return await RecordSetActualKeyedAsync(
+                workoutExecutionId, setPerformanceId, request, idempotencyKey, cancellationToken);
+        }
+
         var execution = await LoadExecutionAsync(workoutExecutionId, tracking: true, cancellationToken);
         if (execution is null)
         {
@@ -471,11 +479,22 @@ internal sealed partial class TrainingApplicationService
         }
 
         var (refusal, reader) = await ClientExecutionCheckAsync(execution, finishing: false, cancellationToken);
-        if (refusal is not null)
-        {
-            return refusal;
-        }
+        return refusal ?? await SaveSetActualAsync(
+            execution, reader!, setPerformanceId, request, alongside: null, cancellationToken);
+    }
 
+    /// <summary>
+    /// Writes a set's values against the version sent and answers the set as saved with its record. <paramref name="alongside"/>
+    /// adds what is saved in the same change, a spent key (TRN-058), once the set took the values.
+    /// </summary>
+    private async Task<TrainingCommandResult> SaveSetActualAsync(
+        WorkoutExecution execution,
+        RecordReader reader,
+        Guid setPerformanceId,
+        RecordSetActualRequest request,
+        Action? alongside,
+        CancellationToken cancellationToken)
+    {
         try
         {
             var canonicalRpe = CanonicalRpe(request.Rpe, request.Rir);
@@ -489,12 +508,13 @@ internal sealed partial class TrainingApplicationService
                 request.IsCompleted,
                 request.ClientNote,
                 request.DurationSeconds);
+            alongside?.Invoke();
             await dbContext.SaveChangesAsync(cancellationToken);
             var saved = execution.Exercises.SelectMany(item => item.Sets)
                 .Single(item => item.Id == setPerformanceId);
             var record = await SavedSetRecordAsync(execution, saved, cancellationToken);
             return SuccessSet(execution, saved, record,
-                record?.Strength is not null && await ShowsRecordEstimateAsync(reader!, cancellationToken));
+                record?.Strength is not null && await ShowsRecordEstimateAsync(reader, cancellationToken));
         }
         catch (ArgumentException exception)
         {

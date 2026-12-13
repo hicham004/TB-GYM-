@@ -10658,6 +10658,20 @@ A new `CX34SetKeyDatabaseTests`: an update and a delete of a spent key refused b
 
 Extended: `N9b2OwnWorkoutTests` (add and remove with `{ version }` alone, as before); `Phase3TrainingWorkflowTests` (an unkeyed ✓, as before); `A10bApiSurfaceTests` (the three routes keep their rate limit). The architecture tests stay as they are: the record and its rule are Training's own.
 
+**As built, CX34a** (13 December 2026), for CX34b1. Server only. The body member is `idempotencyKey` on the set's write
+(`RecordSetActualRequest`) and on the new `OwnWorkoutSetRequest { version, idempotencyKey }` of Add set and Remove set;
+`OwnWorkoutView.addedSetPerformanceId` names the added set on every add's answer, keyed or not, and on its replay. The
+keyed path is `TrainingApplicationService.SetKeys.cs`; the unkeyed paths call the same write (`SaveSetActualAsync`,
+`AddOwnSetAsync`, `RemoveOwnSetAsync`) with nothing alongside. The fingerprint is `WorkoutSetCommandRule` in
+`Modules/Training/WorkoutSetCommand.cs` (kinds `record`, `add-set`, `remove-set`; RPE and RIR both given, which the
+write refuses, stay two numbers so the line never throws). One thing the spec left open: a replay while Training is
+closed shows no estimate, since a blocked trainee is on no tier and Free's estimate would otherwise show (D10); with
+Training open it reads as a fresh answer. A replay re-reads its workout's removal under the lock and answers 404 for one
+removed since the first check. A unique violation outside the key's index still reads as a changed workout. The
+OpenAPI document changed; the web client is not regenerated (CX34b1 does it), and the web sends no key yet. Spent keys
+have no app read beyond the three routes and an app-side append-only guard beside the trigger. No lines added to
+section 3.
+
 ### CX34b1 · Sets in chalk, the player: a ✓ waits for a signal and is sent by itself
 
 **Fixes** the coachless review's L42 (with no signal nothing can be recorded and nothing is resent when the signal returns; the set still says "Couldn't save this set…" and "retry" names no button) and the first half of B15 (a set ticked offline, the signal back: unchanged after 8 seconds), for the ✓. It builds Q13 (a)'s phone half for a set's write (the owner, 13 December 2026): kept in the page and in the browser's storage until TB Gym has it, sent again under its key against the workout's version, wiped at sign-out. Web only, after CX34a. **The player is shared**: a coach's client's ✓ waits and is sent the same way in their coach's space, and so does a Max trainee's; coaches' own screens do not change. Add set and Remove set with no signal are CX34b3's; sending from other pages after a reload, and the sign-out question off the player, are CX34b2's.
