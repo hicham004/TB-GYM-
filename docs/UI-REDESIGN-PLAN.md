@@ -4362,10 +4362,16 @@ Since the trainee fix plan's CX46a it also holds phase C's states, one person ea
 ago with a second Pro booked and nothing started (Marwan), a program's last session today (Roula), a program
 stopped yesterday (Carla), a Pro rest day (Ghadi), Pro cancelled yesterday with a workout left open (Tony), a lift
 stuck for three workouts (Jana), a Day A tried yesterday (Zeina), the starter's last session today (Rawad) and the
-starter finished last week (Yara). The command's summary prints their sign-ins (`first.last@mail.example`, the same
+starter finished last week (Yara). Since CX48a it holds phase G's: Layal on Free, four workouts of their own over
+three weeks with Plank held in seconds (the last with 5 kg), an incline walk of their own in minutes, Back Squat a step
+heavier each time and thirteen lifts with records, so Progress says "Show all 13 lifts"; and Back Squat ("Squat",
+"سكوات", "skwat") and Plank ("بلانك") carry sample other names. The command's summary prints their sign-ins (`first.last@mail.example`, the same
 password) and what each shows; a build on a Monday cannot show the full ring or the dinner face and says so. Every
 figure is a sample or the paper's, none the owner's. `--house closed` (what `test-copy-demo.ps1` passes) then closes
 the house's sign-up, empties its WhatsApp number and revokes the admin's grant, for a copy that leaves the laptop.
+`.\scripts\demo-day.ps1 -LibrarySheet <sheet.csv>` (CX48a) also loads a library sheet into the house once the demo is
+built, or with `-KeepDemo` into the demo as it is, through `house-library`; a sheet that does not load in full stops it
+before it serves.
 
 ---
 

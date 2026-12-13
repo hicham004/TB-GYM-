@@ -1,6 +1,7 @@
 using System.Net.Mail;
 using System.Text.RegularExpressions;
 using TB.Gym.Infrastructure.Initialization;
+using TB.Gym.Modules.ExerciseLibrary;
 
 namespace TB.Gym.Api.IntegrationTests;
 
@@ -12,6 +13,14 @@ namespace TB.Gym.Api.IntegrationTests;
 [TestClass]
 public sealed class DemoWorkspaceCastTests
 {
+    /// <summary>The gym floor's Back Squat, a step heavier each workout (CX48a).</summary>
+    private static readonly decimal[] SquatSteps = [40m, 42.5m, 45m, 47.5m];
+
+    /// <summary>The sample other names of the house's Back Squat and Plank (CX48a, the lead's call L426).</summary>
+    private static readonly string[] SquatOtherNames = ["Squat", "سكوات", "skwat"];
+
+    private static readonly string[] PlankOtherNames = ["بلانك"];
+
     [TestMethod]
     public void TheSampleCastKeepsEveryStoryAndDropsTheSurnames()
     {
@@ -93,6 +102,12 @@ public sealed class DemoWorkspaceCastTests
         Assert.AreEqual(sample.Count, sample.Select(trainee => trainee.Email).Distinct().Count(), "Every address is distinct.");
         Assert.AreEqual("lara.n@mail.example", sample.Single(trainee => trainee.Key == "lara").Email);
         Assert.AreEqual("lara.nehme@mail.example", atlas.Single(trainee => trainee.Key == "lara").Email);
+        // Phase G's person (CX48a), named in either cast by the same rule, with the same story.
+        Assert.AreEqual(
+            ("Layal Haddad", "layal.haddad@mail.example", "Layal H.", "layal.h@mail.example", DemoHouseStory.GymFloor),
+            (atlas.Single(trainee => trainee.Key == "layal").DisplayName, atlas.Single(trainee => trainee.Key == "layal").Email,
+                sample.Single(trainee => trainee.Key == "layal").DisplayName, sample.Single(trainee => trainee.Key == "layal").Email,
+                sample.Single(trainee => trainee.Key == "layal").Story));
         foreach (var story in Enum.GetValues<DemoHouseStory>())
         {
             Assert.IsTrue(atlas.Any(trainee => trainee.Story == story), $"Someone lives the {story} story.");
@@ -137,6 +152,43 @@ public sealed class DemoWorkspaceCastTests
             Assert.DoesNotContain(trainee.FirstName, castFirstNames, $"{trainee.FirstName} is nobody else's name.");
             Assert.DoesNotContain(trainee.FirstName, houseFirstNames, $"{trainee.FirstName} is not the house's staff.");
         }
+    }
+
+    /// <summary>
+    /// The trainee fix plan's CX48a: the gym floor's history stays inside Free (D4: seven exercises of one's own) and the
+    /// library's ten (L354), logs every lift in reps at least once beside a hold and a walk, and two of the library's
+    /// exercises carry sample other names (L426).
+    /// </summary>
+    [TestMethod]
+    public void TheGymFloorsWorkoutsLogEveryLiftOnceAndAHoldAndAWalkEachTime()
+    {
+        var library = DemoWorkspaceCast.HouseExercises;
+        var own = DemoWorkspaceCast.HouseGymFloorOwnExercises;
+        var workouts = DemoWorkspaceCast.HouseGymFloorWorkouts;
+        Assert.HasCount(10, library);
+        Assert.IsLessThanOrEqualTo(7, own.Count, "Within Free's seven exercises of one's own.");
+        Assert.AreEqual(
+            ExerciseLogging.Minutes,
+            own.Single(exercise => exercise.Key == DemoWorkspaceCast.HouseGymFloorWalkKey).Logging);
+
+        var logged = workouts.SelectMany(workout => workout.Lines.Select(line => line.ExerciseKey)).ToHashSet();
+        var lifts = library.Where(exercise => exercise.Logging == ExerciseLogging.Reps).Select(exercise => exercise.Key)
+            .Concat(own.Where(exercise => exercise.Logging == ExerciseLogging.Reps).Select(exercise => exercise.Key))
+            .ToList();
+        Assert.HasCount(13, lifts);
+        CollectionAssert.IsSubsetOf(lifts, logged.ToList(), "Every lift in reps is logged at least once.");
+        Assert.IsTrue(
+            workouts.All(workout => workout.Lines.Any(line => line.ExerciseKey == "plank" && line.Sets.All(set => set is { Repetitions: null, Seconds: > 0 })) &&
+                workout.Lines.Any(line => line.ExerciseKey == DemoWorkspaceCast.HouseGymFloorWalkKey &&
+                    line.Sets.All(set => set is { Repetitions: null, Kilograms: null, Seconds: > 0 } && set.Seconds % 60 == 0))),
+            "Each workout holds Plank in seconds and the walk in whole minutes.");
+        CollectionAssert.AreEqual(
+            SquatSteps,
+            workouts.Select(workout => workout.Lines.Single(line => line.ExerciseKey == "back-squat").Sets[0].Kilograms!.Value).ToArray());
+
+        CollectionAssert.AreEqual(SquatOtherNames, library.Single(item => item.Key == "back-squat").OtherNames!.ToArray());
+        CollectionAssert.AreEqual(PlankOtherNames, library.Single(item => item.Key == "plank").OtherNames!.ToArray());
+        Assert.AreEqual(2, library.Count(item => item.OtherNames is { Count: > 0 }));
     }
 
     [TestMethod]

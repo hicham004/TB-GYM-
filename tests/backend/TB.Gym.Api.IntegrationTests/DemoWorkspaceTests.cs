@@ -45,6 +45,17 @@ public sealed class DemoWorkspaceTests
     /// <summary>The two lifts of Jana's that go up a step every workout (CX46a), so the newest workout set a record on each.</summary>
     private static readonly string[] JanasMovingLifts = ["Barbell Row", "Overhead Press"];
 
+    /// <summary>Layal's (CX48a): the sample other names, Back Squat newest first, the longest hold and the walk of each workout.</summary>
+    private static readonly string[] LayalsSquatOtherNames = ["Squat", "سكوات", "skwat"];
+
+    private static readonly string[] LayalsPlankOtherNames = ["بلانك"];
+
+    private static readonly decimal[] LayalsSquatNewestFirst = [47.5m, 45m, 42.5m, 40m];
+
+    private static readonly int[] LayalsLongestHolds = [60, 45, 40, 30];
+
+    private static readonly int?[] LayalsWalks = [1500, 1200, 1200, 900];
+
     private string? adminConnection;
     private string? databaseName;
 
@@ -493,6 +504,7 @@ public sealed class DemoWorkspaceTests
                     finished[profileOf[DemoHouseStory.LeftOpen]], finished[profileOf[DemoHouseStory.Stalled]],
                     finished[profileOf[DemoHouseStory.TriedDayA]], finished[profileOf[DemoHouseStory.StarterLastDay]],
                     finished[profileOf[DemoHouseStory.StarterFinished]], finished[profileOf[DemoHouseStory.Max]]));
+            Assert.AreEqual(DemoWorkspaceCast.HouseGymFloorWorkouts.Count, finished[profileOf[DemoHouseStory.GymFloor]], "Layal's four workouts (CX48a).");
 
             // Mira's program is the one Joelle assigned a week ago, on the program's own days: Day A then and Day B four
             // days ago, both done, and week 2's Day A today.
@@ -740,6 +752,68 @@ public sealed class DemoWorkspaceTests
             As(DemoHouseStory.LogsAlone),
             service => service.AddAsync(new AddOwnExerciseRequest("Cable Crunch", ExerciseClassification.Strength), CancellationToken.None));
         Assert.AreNotEqual(OwnExerciseStatus.Success, addAgain.Status);
+
+        // Phase G's person (CX48a). Layal on Free: thirteen lifts with records, Progress's twelve and one more, none with an
+        // estimate (D10); a hold and a walk hold none (TRN-019, TRN-055).
+        var layal = As(DemoHouseStory.GymFloor);
+        var layalRecords = await requests.AsAsync<ITrainingApplicationService, ClientPersonalRecordsResult>(
+            layal, service => service.GetMyPersonalRecordsAsync(false, CancellationToken.None));
+        var layalAll = await requests.AsAsync<ITrainingApplicationService, ClientPersonalRecordsResult>(
+            layal, service => service.GetMyPersonalRecordsAsync(true, CancellationToken.None));
+        Assert.AreEqual(
+            (true, 12, 1, 13, 0, false),
+            (layalRecords.IsAllowed, layalRecords.Items.Select(item => item.ExerciseId).Distinct().Count(), layalRecords.MoreExercises,
+                layalAll.Items.Select(item => item.ExerciseId).Distinct().Count(), layalAll.MoreExercises, layalRecords.StartingLineOnly));
+        Assert.IsTrue(layalAll.Items.All(item => item.EstimatedMax is null), "Free reads no estimate (D10).");
+        Assert.IsFalse(layalAll.Items.Any(item => item.ExerciseName is "Plank" or "Incline Walk"), "A hold and a walk set no record.");
+
+        // The sample other names (L426): Arabizi and Arabic find Back Squat, Arabic finds Plank, and each carries its names.
+        async Task<IReadOnlyList<PoolExerciseView>> LayalSearches(string words) =>
+            (await requests.AsAsync<IExercisePoolService, ExercisePoolPage?>(
+                layal, service => service.SearchAsync(new ExercisePoolSearchRequest(words), CancellationToken.None)))!.Items;
+        var squat = (await LayalSearches("skwat")).Single();
+        Assert.AreEqual("Back Squat", squat.Name);
+        CollectionAssert.AreEqual(LayalsSquatOtherNames, squat.OtherNames.ToArray());
+        Assert.AreEqual(squat.Id, (await LayalSearches("سكوات")).Single().Id);
+        var plank = (await LayalSearches("بلانك")).Single();
+        Assert.AreEqual(("Plank", ExerciseLogging.Seconds), (plank.Name, plank.Logging));
+        CollectionAssert.AreEqual(LayalsPlankOtherNames, plank.OtherNames.ToArray());
+
+        // Each lift over time (STR-028): Back Squat's four workouts a step heavier, newest first, no estimate on Free; Plank's
+        // holds in seconds, the longest of each workout 60, 45, 40, 30, the newest with 5 kg; the walk of their own in
+        // minutes, 25, 20, 20, 15.
+        async Task<MyExerciseHistoryResult> LayalHistory(Guid exerciseId) =>
+            (await requests.AsAsync<ITrainingApplicationService, MyExerciseHistoryResult?>(
+                layal, service => service.GetMyExerciseHistoryAsync(exerciseId, 0, 100, CancellationToken.None)))!;
+        var squatHistory = await LayalHistory(squat.Id);
+        CollectionAssert.AreEqual(
+            LayalsSquatNewestFirst,
+            squatHistory.History.Items.GroupBy(item => item.WorkoutExecutionId).Select(group => group.First().Load!.Value).ToArray());
+        Assert.IsTrue(
+            squatHistory.History.Total == 12 &&
+            squatHistory.History.Items.All(item => item is { Repetitions: 8, EstimatedOneRepMax: null, LoggedAs: SetLogging.Reps }) &&
+            squatHistory.Records.Count > 0 && squatHistory.Records.All(item => item.EstimatedMax is null),
+            "Back Squat: twelve sets of eight, records with no estimate.");
+        var plankHistory = await LayalHistory(plank.Id);
+        var plankWorkouts = plankHistory.History.Items.GroupBy(item => item.WorkoutExecutionId).ToList();
+        CollectionAssert.AreEqual(LayalsLongestHolds, plankWorkouts.Select(group => group.Max(item => item.DurationSeconds!.Value)).ToArray());
+        Assert.IsTrue(
+            plankHistory.History.Total == 12 && plankHistory.Records.Count == 0 &&
+            plankHistory.History.Items.All(item => item is { LoggedAs: SetLogging.Seconds, Repetitions: null, DurationSeconds: not null }) &&
+            plankWorkouts[0].All(item => item is { Load: 5m, LoadUnit: TrainingLoadUnit.Kilogram }) &&
+            plankWorkouts.Skip(1).All(group => group.All(item => item.Load is null)),
+            "Plank: holds in seconds, the newest workout's with 5 kg.");
+        var layalOwn = (await requests.AsAsync<IOwnExerciseService, OwnExerciseResult>(
+            layal, service => service.ListAsync(CancellationToken.None))).List!;
+        Assert.AreEqual((5, 7, true), (layalOwn.Used, layalOwn.Limit, layalOwn.CanAdd));
+        var walk = layalOwn.Exercises.Single(item => item.Name == "Incline Walk");
+        Assert.AreEqual((ExerciseClassification.Conditioning, ExerciseLogging.Minutes, true), (walk.Type, walk.Logging, walk.IsLogged));
+        var walkHistory = await LayalHistory(walk.ExerciseId);
+        CollectionAssert.AreEqual(LayalsWalks, walkHistory.History.Items.Select(item => item.DurationSeconds).ToArray());
+        Assert.IsTrue(
+            walkHistory.IsOwnExercise && walkHistory.Records.Count == 0 &&
+            walkHistory.History.Items.All(item => item is { LoggedAs: SetLogging.Minutes, Repetitions: null, Load: null }),
+            "The walk: minutes, no weight, no record.");
 
         using var again = new StringWriter();
         Assert.AreEqual(2, await DemoWorkspaceCommand.RunAsync(

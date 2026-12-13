@@ -52,6 +52,8 @@ export const ACCOUNTS = {
   houseTriedDayA: 'zeina.eid@mail.example',
   houseStarterLastDay: 'rawad.assaf@mail.example',
   houseStarterFinished: 'yara.maalouf@mail.example',
+  // Phase G's state (trainee plan CX48a): Plank in seconds, a walk of their own in minutes, 13 lifts with records.
+  houseGymFloor: 'layal.haddad@mail.example',
 } as const;
 
 export const test = base;

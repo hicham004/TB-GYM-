@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using TB.Gym.Infrastructure.Application;
 using TB.Gym.Modules.ExerciseLibrary;
 using TB.Gym.Modules.Identity;
 using TB.Gym.Modules.Invitations;
@@ -168,6 +169,16 @@ internal sealed partial class DemoWorkspaceGenerator
             var created = Require(result.Exercise, result.Status == ExerciseCommandStatus.Success, $"the house's {exercise.Name}", result);
             houseExerciseIds[exercise.Key] = created.Id;
             houseExercisesById[created.Id] = exercise;
+            if (exercise.OtherNames is { Count: > 0 } otherNames)
+            {
+                // The sample other names (the trainee fix plan's CX48a, L426) through the library's internal write the
+                // house-library loader uses (LIB-009): no route and no staff field gives an exercise its other names.
+                var (exerciseId, version) = (created.Id, created.Version);
+                var named = await As<IExerciseLibraryApplicationService, ExerciseCommandResult>(
+                    HouseCoachActor,
+                    (service, token) => ((ExerciseLibraryApplicationService)service).SetOtherNamesAsync(exerciseId, otherNames, version, token));
+                Require(named.Status == ExerciseCommandStatus.Success, $"the house's {exercise.Name}: its other names", named);
+            }
         }
     }
 

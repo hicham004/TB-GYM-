@@ -53,14 +53,16 @@ internal static partial class DemoWorkspaceCast
     /// <summary>
     /// The house's library, as <c>setup.mjs</c> made it: ten exercises in use, with no clip or link, so no third party's
     /// video. <see cref="DemoExercise.BaseLoad"/> is a beginner's weight picked by feel, in kilograms (null: body weight).
-    /// Plank is held in seconds (TRN-054, the lead's call L354); the rest are logged in reps.
+    /// Plank is held in seconds (TRN-054, the lead's call L354); the rest are logged in reps. Since the trainee fix plan's
+    /// CX48a Back Squat and Plank carry sample other names (LIB-009, the lead's call L426), so "Also called" and a search
+    /// in Arabic or Arabizi show on the demo before the trainer partner's sheet holds any.
     /// </summary>
     public static readonly IReadOnlyList<DemoExercise> HouseExercises =
     [
         HouseExercise("back-squat", "Back Squat", ExerciseEquipment.Barbell, MovementPattern.Squat,
             [(MuscleGroup.Quadriceps, MuscleRole.Primary), (MuscleGroup.Glutes, MuscleRole.Secondary)],
             "Bar on the upper back, feet about shoulder width. Sit down between your hips with your chest up, then stand by pushing the floor away.",
-            40m, 2.5m),
+            40m, 2.5m, otherNames: ["Squat", "سكوات", "skwat"]),
         HouseExercise("bench-press", "Bench Press", ExerciseEquipment.Barbell, MovementPattern.HorizontalPush,
             [(MuscleGroup.Chest, MuscleRole.Primary), (MuscleGroup.Triceps, MuscleRole.Secondary)],
             "Shoulder blades pinched, feet planted. Lower the bar to the lower chest under control, then press it back over the shoulders.",
@@ -96,7 +98,7 @@ internal static partial class DemoWorkspaceCast
         HouseExercise("plank", "Plank", ExerciseEquipment.Bodyweight, MovementPattern.Other,
             [(MuscleGroup.Abdominals, MuscleRole.Primary)],
             "Forearms under the shoulders, body in one straight line from head to heels. Brace as if about to be punched and breathe.",
-            null, 2.5m, ExerciseLogging.Seconds),
+            null, 2.5m, ExerciseLogging.Seconds, otherNames: ["بلانك"]),
     ];
 
     /// <summary>
@@ -230,6 +232,37 @@ internal static partial class DemoWorkspaceCast
     /// <summary>The starter's weights by its week for the two who reach its end (CX46a): the library's beginner weights times these.</summary>
     public static readonly IReadOnlyList<decimal> HouseStarterWeekFactors = [1.0m, 1.1m, 1.25m, 1.4m];
 
+    /// <summary>The gym floor's walk (CX48a): an exercise of the trainee's own, since the house's library gains none (L354).</summary>
+    public const string HouseGymFloorWalkKey = "incline-walk";
+
+    /// <summary>
+    /// The five exercises the trainee of the gym floor adds (CX48a), within Free's seven (D4): the walk in minutes
+    /// (TRN-054) and four lifts in reps and a weight, sample names the house's library does not use.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoOwnExercise> HouseGymFloorOwnExercises =
+    [
+        new(HouseGymFloorWalkKey, "Incline Walk", ExerciseClassification.Conditioning, ExerciseLogging.Minutes),
+        new("hip-thrust", "Hip Thrust", ExerciseClassification.Strength, ExerciseLogging.Reps),
+        new("leg-curl", "Seated Leg Curl", ExerciseClassification.Strength, ExerciseLogging.Reps),
+        new("chest-press", "Chest Press Machine", ExerciseClassification.Strength, ExerciseLogging.Reps),
+        new("cable-row", "Seated Cable Row", ExerciseClassification.Strength, ExerciseLogging.Reps),
+    ];
+
+    /// <summary>
+    /// The gym floor's four workouts of one's own (CX48a), the day back and each line's sets as typed, no effort logged
+    /// (L438): Plank three holds, the longest 30, 40, 45 then 60 seconds, the last workout's with 5 kg added (L437); the
+    /// walk once, 15, 20, 20 then 25 minutes; Back Squat three sets of eight a step heavier each time; and the library's
+    /// eight other lifts in reps and the four of the trainee's own, each once, so thirteen lifts hold records and a hold
+    /// or a walk none (TRN-019, TRN-055).
+    /// </summary>
+    public static readonly IReadOnlyList<DemoGymFloorWorkout> HouseGymFloorWorkouts =
+    [
+        new(-19, [Hold(null, 30, 30, 30), Walk(15), Lift("back-squat", 40m, 8), Lift("bench-press", 30m, 10), Lift("barbell-row", 30m, 10), Lift("hip-thrust", 40m, 10)]),
+        new(-12, [Hold(null, 40, 40, 40), Walk(20), Lift("back-squat", 42.5m, 8), Lift("deadlift", 50m, 8), Lift("overhead-press", 20m, 10), Lift("leg-curl", 25m, 12)]),
+        new(-5, [Hold(null, 45, 45, 45), Walk(20), Lift("back-squat", 45m, 8), Lift("pull-up", null, 6), Lift("romanian-deadlift", 35m, 10), Lift("chest-press", 30m, 10)]),
+        new(-2, [Hold(5m, 60, 45, 45), Walk(25), Lift("back-squat", 47.5m, 8), Lift("walking-lunge", 8m, 10), Lift("dumbbell-curl", 8m, 12), Lift("cable-row", 35m, 10)]),
+    ];
+
     /// <summary>
     /// The house's three programs, written by its coach. Full Body Starter is the Start here program a new trainee may
     /// follow on Free (CX11a1): two full-body days a week, weights picked by feel, no pull-ups on Day A. Strength Base is
@@ -321,6 +354,9 @@ internal static partial class DemoWorkspaceCast
         new("zeina", "Zeina", "Eid", 31, DemoHouseStory.TriedDayA, "Free: tried Strength Base 1's Day A yesterday", 2, 4),
         new("rawad", "Rawad", "Assaf", 26, DemoHouseStory.StarterLastDay, "Free: Full Body Starter's last session today", 3, 0),
         new("yara", "Yara", "Maalouf", 24, DemoHouseStory.StarterFinished, "Free: finished Full Body Starter last week", 4, 0),
+        // Phase G's state (the trainee fix plan's CX48a, the lead's call L425): joins in a week of three joiners, so that
+        // week stays under five on First weeks and far under its ten sign-ups (L436).
+        new("layal", "Layal", "Haddad", 28, DemoHouseStory.GymFloor, "Free: four workouts of their own, Plank in seconds, an incline walk in minutes, Back Squat rising, 13 lifts with records", 4, 3),
     ];
 
     private static DemoExercise HouseExercise(
@@ -332,8 +368,20 @@ internal static partial class DemoWorkspaceCast
         string instructions,
         decimal? load,
         decimal step,
-        ExerciseLogging logging = ExerciseLogging.Reps) =>
-        new(key, name, equipment, pattern, ExerciseClassification.Strength, muscles, [], instructions, [], load, step, logging);
+        ExerciseLogging logging = ExerciseLogging.Reps,
+        IReadOnlyList<string>? otherNames = null) =>
+        new(key, name, equipment, pattern, ExerciseClassification.Strength, muscles, [], instructions, [], load, step, logging, otherNames ?? []);
+
+    /// <summary>Three sets of one lift at one weight in kilograms (null: body weight), each of the same reps.</summary>
+    private static DemoOwnLine Lift(string key, decimal? kilograms, int repetitions) =>
+        new(key, [new(repetitions, kilograms), new(repetitions, kilograms), new(repetitions, kilograms)]);
+
+    /// <summary>Plank held for these seconds, each a set, with a weight in kilograms added (null: none).</summary>
+    private static DemoOwnLine Hold(decimal? kilograms, params int[] seconds) =>
+        new("plank", [.. seconds.Select(held => new DemoOwnSet(null, kilograms, held))]);
+
+    /// <summary>The walk, one set of whole minutes, kept as seconds as the set route takes it (TRN-055).</summary>
+    private static DemoOwnLine Walk(int minutes) => new(HouseGymFloorWalkKey, [new(null, null, minutes * 60)]);
 
     private static DemoHouseProgram StrengthBase(int block, IReadOnlyList<decimal?> percents, string suits, int? shelfOrder) =>
         new(
@@ -424,6 +472,12 @@ internal enum DemoHouseStory
 
     /// <summary>Free, every session of Full Body Starter done, the last one last week (CX46a).</summary>
     StarterFinished,
+
+    /// <summary>
+    /// Free, "Just log my workouts", then four workouts of their own over three weeks: Plank held in seconds, an incline
+    /// walk of their own in minutes, Back Squat a step heavier each time, and thirteen lifts with records (CX48a).
+    /// </summary>
+    GymFloor,
 }
 
 /// <param name="JoinWeeksAgo">The house week they join in, counted back from this one (cohort and older stories).</param>
@@ -504,3 +558,15 @@ internal sealed record DemoHouseMealPlan(
 internal sealed record DemoHouseMealSlot(string Name, IReadOnlyList<string> PlateKeys);
 
 internal sealed record DemoHouseTargets(decimal Adjustment, decimal ProteinGrams, decimal FatPercentage);
+
+/// <summary>An exercise of a trainee's own (CX48a): its name, its type and how a set of it is logged (TRN-054).</summary>
+internal sealed record DemoOwnExercise(string Key, string Name, ExerciseClassification Type, ExerciseLogging Logging);
+
+/// <summary>A workout of one's own on a day back, its lines in the order they are added.</summary>
+internal sealed record DemoGymFloorWorkout(int Day, IReadOnlyList<DemoOwnLine> Lines);
+
+/// <summary>An exercise of the workout, the house library's or the trainee's own by its key, and its sets as typed.</summary>
+internal sealed record DemoOwnLine(string ExerciseKey, IReadOnlyList<DemoOwnSet> Sets);
+
+/// <summary>A set as typed: reps, a weight in kilograms (null: none), and a hold's or a walk's time in seconds (null: none).</summary>
+internal sealed record DemoOwnSet(int? Repetitions, decimal? Kilograms, int? Seconds = null);

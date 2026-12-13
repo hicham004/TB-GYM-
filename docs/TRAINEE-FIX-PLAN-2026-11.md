@@ -11173,6 +11173,19 @@ capture's artifact, not a style. Stills in artifacts/trainee-plan/CX29b2/stills.
 
 **Tests.** `DemoWorkspaceTests` and `DemoWorkspaceCastTests` on PostgreSQL, the demo built twice by them; the backend build. `format:check` and `lint` for `support.ts`. The live specs whose pins changed, once on a fresh demo. `git diff --check`.
 
+**As built, CX48a** (13 December 2026). Built as specified. Layal joins in the house week of Roula, Jana and Yara
+(L436), chooses "Just log my workouts", adds the walk and four lifts of their own that evening, and logs four workouts
+of their own at 20:30, 19, 12, 5 and 2 days back, no effort on any set (L438); Plank's holds are 30, 40, 45, then 60,
+45 and 45 seconds with 5 kg (L437). A sibling of `LogAndFinishAsync` logs each set as typed through the set route. The
+sample other names go through the library's internal write the `house-library` loader uses (LIB-009), so no route or
+staff field changes. `demo-day.ps1 -LibrarySheet` checks the path first, reads the house's slug as `test-copy-demo.ps1`
+does and prints the loader's lines; a load that is not whole stops it before it serves. The proposed column (L439):
+205 lines in seconds (120 static stretches, 87 holds, 2 of them both), none in minutes, 26 lines for a second look and
+the sheet's 20 walks listed in `artifacts/exercise-review/tbgym-library-logged-proposed.md`. Loaded once into this
+row's demo (`tbgym_cx48a`): 1,307 added, none refused; the house's pool read through the API holds 1,317 exercises,
+1,111 in reps and 206 in seconds (the sheet's 205 and Plank), and Layal's walk is the one exercise in minutes. No live
+spec counted the house's people, so no live pin changed.
+
 ### CX48b1 · The walk, phase G walked live: the gym floor
 
 **Fixes** nothing new: it proves CX34, CX36 and CX37 on real people at 360 × 800, as CX46b1 proved phase C's programs. Each journey becomes a live Playwright spec in `e2e/live/`, so it runs again. A defect found is fixed here when it is small and inside a built row's spec; otherwise it goes to section 3 with how to see it. A fix that would change a coach's screen is listed, not made. Coaches' own screens do not change; a coach's client's player is walked once, since the queue serves every coaching space. On Max nothing more is walked: a trainee Max coaches logs through the same player.
@@ -11930,6 +11943,10 @@ each is the owner's to overturn.
 | L433 | The player with a hold and a walk is swept through Layal, started through the API with Plank and the walk and removed once looked at, as Wael's player is. | A new trainee in the sweep, which signs up every run and leaves people behind. | CX48c |
 | L434 | CXG.g's list holds phase C's look first, as CXC.g's list stands after CX46d, then phase G's, so the owner looks once at both. | Two gates' lists side by side, phase C's look still read from CXC.g's spec. | CX48d |
 | L435 | Under a closed plan every session with no state reads "Closed", an unshared week's too, and the program's pill in the list of the other programs reads "Plan closed", as its card does; the card's line on when a client sees a booked plan, the week bar and the menu stay as built. | "Not shared" kept for an unshared week, and the list keeps "Week {n} of {m}". | CX47b |
+| L436 | Layal joins four house weeks back, a week of three joiners (Roula, Jana, Yara), so it stays under five on First weeks, every week keeps its kind and the live specs' First weeks reads stand. | A week of five or more (three weeks back, eight joiners), which changes that week's counts. | CX48a |
+| L437 | Plank's longest hold in each workout is 30, 40, 45 then 60 seconds, the last workout's three holds 60, 45 and 45 seconds with 5 kg, so the line rises and the logbook reads "45 s", "45 s · 5 kg" and "1 min · 5 kg" (a set of 60 seconds reads "1 min" since CX36b1's L366). | Three equal holds a workout, so the last reads "1 min · 5 kg" alone. | CX48a |
+| L438 | Layal logs no effort on any set, so each line reads as its figures alone ("45 s", "25 min", "47.5 kg × 8"), as the spec's strings give them. | An RPE on the lifts, as Wael's and Jana's sets carry. | CX48a |
+| L439 | The proposed column's walk or jog is cardio on its own only when the rest of its name says how it is walked (brisk, easy, incline, uphill, outdoor and the like): the partner's sheet holds none, so no line is in minutes, and its twenty walks, band walks, lunges, balance and gait walks and a drill, are listed for the partner to mark; a whole word only ("hang", not "hanging"; "bike" or "cycling", not "cycle"); the lines the hold rule marks whose names also name a movement (a tap, a raise, a reach) are listed for a second look and stay marked. | Every name holding walk or jog in minutes but the two walking lunges (eighteen: band, warm-up, wall, balance and gait walks and a jogging drill), and the lines with a movement word left empty. | CX48a |
 
 ### The owner's own steps, no code
 
@@ -14308,7 +14325,10 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   row that changes the demo. Since CX46a the demo holds a Pro rest day (Ghadi, Strength Base 1's week 2) and a Max
   training day (Mira, Strength Base 1 from Joelle, week 2's Day A due on the build day); a Max rest day it still does
   not. Since CX46c the sweep reads the two it holds, each pinned: Ghadi's "Rest day" with "At the gym today anyway?"
-  and Mira's plate at START, with phase C's other eight people beside them.
+  and Mira's plate at START, with phase C's other eight people beside them. Since CX48a the demo holds phase G's
+  history on Layal (Free: Plank's holds in seconds, an incline walk of Layal's own in minutes, Back Squat over four
+  workouts, thirteen lifts with records) and sample other names on Back Squat and Plank; a set waiting on a phone, a
+  first finish's calendar ask and install moment and a Max rest day it still does not hold (the walk makes them live).
 - **T24c1 · The program builder's drag test fails in the mocked suite.** `e2e/program-builder.e2e.ts`'s "the builder
   takes drags, keeps them as the coach's draft, and publishes it" fails in chromium and far-zone: after the drag, Lower
   A reads Back squat, Romanian deadlift, Goblet squat where the test expects Goblet squat before Romanian deadlift. This

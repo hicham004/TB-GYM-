@@ -775,7 +775,8 @@ internal sealed record DemoExercise(
     IReadOnlyList<string> AlternativeKeys,
     decimal? BaseLoad,
     decimal LoadStep,
-    ExerciseLogging Logging = ExerciseLogging.Reps);
+    ExerciseLogging Logging = ExerciseLogging.Reps,
+    IReadOnlyList<string>? OtherNames = null);
 
 /// <summary>One week of a program's main-lift wave. Deload weeks also drop an accessory set.</summary>
 internal sealed record DemoWeekScheme(

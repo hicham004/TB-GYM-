@@ -4,7 +4,8 @@ param(
     [int] $WebPort = 4200,
     [switch] $KeepDemo,
     [string] $Configuration = 'Release',
-    [string] $HeroName
+    [string] $HeroName,
+    [string] $LibrarySheet
 )
 
 # Demo day (docs/MOTION-PLAN-2026-11.md, W2): one command that runs the app on this laptop for a phone
@@ -18,6 +19,12 @@ param(
 #   .\scripts\demo-day.ps1 -KeepDemo                        # serve the demo as it is, no rebuild
 #   .\scripts\demo-day.ps1 -HeroName Rami                   # the hero client (Maya) carries this first name
 #   .\scripts\demo-day.ps1 -Database tbgym_w2 -ApiPort 5320 -WebPort 4320   # a copy of your own, beside the owner's
+#   .\scripts\demo-day.ps1 -LibrarySheet .\artifacts\exercise-review\tbgym-library-all.csv
+#                                                           # also load an exercise library sheet into TB Gym's own space
+#
+# -LibrarySheet loads a sheet in LIB-007's form (the trainer partner's above) into the house's library once the demo is
+# built, or with -KeepDemo into the demo as it is, through the build's house-library command, as test-copy-demo.ps1
+# does; the same sheet run again changes nothing. A sheet that does not load in full stops the script before it serves.
 #
 # The phone shows a certificate warning once, because the certificate is this laptop's own and nobody
 # else signs it: Advanced, then Proceed. Run the script again after the last row lands and after 09:00
@@ -31,6 +38,13 @@ if ($Database -eq 'tbgym') {
 }
 if ($HeroName -and $HeroName -notmatch '^[\p{L}][\p{L}\p{M}'' .-]{0,39}$') {
     throw '-HeroName is a first name: letters, with spaces, apostrophes or hyphens, 40 characters at most.'
+}
+# Checked before anything is dropped, so a mistyped path costs no rebuild.
+if ($LibrarySheet) {
+    if (-not (Test-Path -LiteralPath $LibrarySheet -PathType Leaf)) {
+        throw "No library sheet at $LibrarySheet."
+    }
+    $LibrarySheet = (Resolve-Path -LiteralPath $LibrarySheet).Path
 }
 
 # Toolchain.ps1 builds the connection string from POSTGRES_DB when none is set, so the database is
@@ -150,6 +164,44 @@ try {
             $OutputEncoding = $previousOutputEncoding
         }
         Assert-TbGymCommandSucceeded 'Hero name'
+    }
+
+    if ($LibrarySheet) {
+        # TB Gym's own space by its slug, as test-copy-demo.ps1 reads it, the query piped for the reason the hero's is.
+        $ErrorActionPreference = 'Continue'
+        try {
+            $house = @('SELECT "Slug" FROM tenancy."Tenants" WHERE "IsHouse";' |
+                & docker compose exec -T postgres psql -U $env:POSTGRES_USER -d $Database --tuples-only --no-align -v ON_ERROR_STOP=1 2>&1 |
+                ForEach-Object { "$_" })
+            $houseExit = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = 'Stop'
+        }
+        $houseSlug = ($house -join "`n").Trim()
+        if ($houseExit -ne 0 -or $houseSlug -notmatch '^[a-z0-9][a-z0-9-]*$') {
+            throw "The demo has no house to load the library into: $houseSlug"
+        }
+        Write-Host "Loading $LibrarySheet into $houseSlug..."
+        Push-Location $apiProject
+        try {
+            $ErrorActionPreference = 'Continue'
+            try {
+                & dotnet $apiDll house-library $houseSlug $LibrarySheet 2>&1 | ForEach-Object {
+                    if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { $_ }
+                }
+                $loaded = $LASTEXITCODE
+            }
+            finally {
+                $ErrorActionPreference = 'Stop'
+            }
+            if ($loaded -ne 0) {
+                throw "The library sheet did not load in full (exit $loaded), so nothing is served: read its lines above, mend the sheet, then run this again with -KeepDemo."
+            }
+        }
+        finally {
+            Pop-Location
+        }
     }
 }
 finally {
@@ -278,8 +330,13 @@ try {
     Write-Host '                                zeina.eid@mail.example        Free, Day A of Strength Base 1 tried'
     Write-Host '                                rawad.assaf@mail.example      Free, the starter''s last session today'
     Write-Host '                                yara.maalouf@mail.example     Free, the starter finished'
+    # Phase G's person (trainee plan CX48a).
+    Write-Host '                                layal.haddad@mail.example     Free, a plank in seconds, a walk in minutes, 13 lifts over time'
     Write-Host '    Waiting for a place (phone) tala.azzi@mail.example        the waiting screen, no profile'
     Write-Host '    On a Monday Hiba and Rima show less than this; the summary says what.'
+    if ($LibrarySheet) {
+        Write-Host "    TB Gym's exercise library also holds the sheet's exercises: $LibrarySheet"
+    }
     Write-Host ''
     Write-Host '  The phone shows a certificate warning once, because the certificate is this laptop''s own:'
     Write-Host "  tap Advanced, then Proceed to $primary. Sign in as $hero and keep the tab open."

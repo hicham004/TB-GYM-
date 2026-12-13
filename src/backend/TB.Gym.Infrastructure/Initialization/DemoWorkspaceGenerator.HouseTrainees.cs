@@ -75,6 +75,7 @@ internal sealed partial class DemoWorkspaceGenerator
                 case DemoHouseStory.TriedDayA: PlanTriedDayA(state); break;
                 case DemoHouseStory.StarterLastDay: PlanStarterLastDay(state); break;
                 case DemoHouseStory.StarterFinished: PlanStarterFinished(state); break;
+                case DemoHouseStory.GymFloor: PlanGymFloor(state); break;
             }
         }
 
@@ -922,6 +923,9 @@ internal sealed partial class DemoWorkspaceGenerator
         public Guid ProgramId { get; set; }
 
         public Guid OwnExerciseId { get; set; }
+
+        /// <summary>The exercises of their own the cast names by key (CX48a's gym floor).</summary>
+        public Dictionary<string, Guid> OwnExerciseIds { get; } = [];
 
         public Dictionary<string, Guid> RoutineIds { get; } = [];
 
