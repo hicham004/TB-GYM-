@@ -22,6 +22,7 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type {
   ClientWorkoutDetailResult,
+  OwnWorkoutView,
   RecordSetActualRequest,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
@@ -49,26 +50,66 @@ export const MOST_WAITING = 500;
 /** What a ✓ sends, less the version and the key, which the sender adds at each send. */
 export type WaitingBody = Omit<RecordSetActualRequest, 'version' | 'idempotencyKey'>;
 
-/** One ✓'s write, kept until TB Gym answers it (TRN-059). */
-export interface WaitingWrite {
-  /** The idempotency key, made at the ✓, which is the write's id too. */
+/** How a set added on this phone is named until TB Gym answers its add: `waiting-<key>` (CX34b3). */
+const STAND_IN = 'waiting-';
+
+/** A set added on this phone whose add TB Gym has not answered: its id never leaves the phone (CX34b3). */
+export function isStandInId(id: string | null | undefined): boolean {
+  return typeof id === 'string' && id.startsWith(STAND_IN);
+}
+
+/** What every item the queue keeps holds (TRN-059). */
+interface WaitingBase {
+  /** The idempotency key, made at the tap, which is the item's id too. */
   readonly key: string;
   readonly tenantId: string;
   readonly workoutExecutionId: string;
   readonly sessionId: string;
+  /** TB Gym's set, or a set added on this phone and not yet answered (`waiting-<key>`, CX34b3). */
   readonly setPerformanceId: string;
-  readonly body: WaitingBody;
-  /** The workout's version the player held at the ✓. */
+  /** The workout's version the player held at the tap. */
   readonly version: number;
   readonly queuedAt: string;
   /** Sent at least once: TB Gym may hold it, so its workout is read before it goes again. */
   readonly sent: boolean;
+}
+
+/** One ✓'s write, kept until TB Gym answers it (TRN-059). */
+export interface WaitingWrite extends WaitingBase {
+  /** A ✓'s write: no kind, as CX34b1 kept it. */
+  readonly kind?: undefined;
+  readonly body: WaitingBody;
   /** The set's More options was open, so it opens again with its numbers when they come back. */
   readonly optionsOpen: boolean;
 }
 
-/** Why waiting writes were dropped for good (item 4): the whole workout's, or one set's. */
-export type WaitingRefusal = 'finished' | 'plan-closed' | 'closed' | 'removed' | 'refused';
+/**
+ * Add set or Remove last set in a workout of one's own (CX34b3, TRN-060), kept and sent as a ✓ is. An add names the set
+ * it draws by its stand-in id, which TB Gym's id replaces when the add is answered; a removal names TB Gym's set, or a
+ * stand-in whose add was sent, and follows that add.
+ */
+export interface WaitingChange extends WaitingBase {
+  readonly kind: 'add' | 'remove';
+  readonly exercisePerformanceId: string;
+  /** The set's number in its exercise and the exercise's name when queued: its refusal's words (L406). */
+  readonly setNumber: number;
+  readonly exerciseName: string;
+}
+
+/** Anything the queue keeps: a ✓'s write, or an added or removed set (CX34b3). */
+export type WaitingItem = WaitingWrite | WaitingChange;
+
+/** An added or removed set, not a ✓'s write. */
+export function isChange(item: WaitingItem): item is WaitingChange {
+  return item.kind === 'add' || item.kind === 'remove';
+}
+
+/**
+ * Why waiting writes were dropped for good (item 4): the whole workout's, one set's, or an added or removed set's
+ * (CX34b3).
+ */
+export type WaitingRefusal =
+  'finished' | 'plan-closed' | 'closed' | 'removed' | 'refused' | 'not-added' | 'not-removed';
 
 /** Writes dropped for good, kept until a player of that space says why. */
 export interface WaitingDrop {
@@ -83,6 +124,8 @@ export interface WaitingDrop {
   readonly last: WaitingWrite | null;
   /** TB Gym's own sentence, said for a plan that stopped (CX20b3). */
   readonly message: string;
+  /** The add or removal refused ('not-added', 'not-removed'), whose set number and exercise its words name (L406). */
+  readonly change?: WaitingChange | null;
 }
 
 /** How a ✓'s write ended, as the player waits for it within the tap's eight seconds. */
@@ -105,12 +148,31 @@ export type WaitingEvent =
       readonly kind: 'ended';
       readonly saved: readonly WaitingWrite[];
       readonly waiting: readonly WaitingWrite[];
+    }
+  | {
+      /**
+       * An add or a removal TB Gym answered (CX34b3): its answer, the whole workout; for an add, TB Gym's id for the set
+       * its stand-in drew (null for a removal).
+       */
+      readonly kind: 'changed';
+      readonly change: WaitingChange;
+      readonly view: OwnWorkoutView;
+      readonly setPerformanceId: string | null;
     };
 
 /** What a ✓ asks the queue to keep: the write, before its key, its time and its sending are known. */
 export type NewWaitingWrite = Omit<WaitingWrite, 'key' | 'queuedAt' | 'sent'>;
 
-type Sent = 'saved' | 'dropped' | 'stop' | 'again' | 'skip';
+/** What Add set asks the queue to keep: the stand-in's id is the queue's to make. */
+export type NewWaitingAdd = Omit<
+  WaitingChange,
+  'key' | 'queuedAt' | 'sent' | 'kind' | 'setPerformanceId'
+>;
+
+/** What Remove last set asks the queue to keep: the set drawn last, TB Gym's or a stand-in. */
+export type NewWaitingRemove = Omit<WaitingChange, 'key' | 'queuedAt' | 'sent' | 'kind'>;
+
+type Sent = 'saved' | 'done' | 'dropped' | 'stop' | 'again' | 'skip';
 
 /** What one run knows: the 409s in a row each workout met, and the workouts whose version it read or was answered. */
 interface Run {
@@ -169,6 +231,11 @@ export class SignOutWaiting {
  * L399). It lives on once loaded, so sets are sent from any page. While anything waits a sign-out asks first, but over
  * the player, whose own question names them (L400); an ended session counts them for its notice (L401). Nothing of a
  * write (its numbers, its note, its key) goes into a log line, an analytics event, a notice or an error report.
+ *
+ * In a workout of one's own Add set and Remove last set wait here too, in order with the ✓s (CX34b3, TRN-060, L403): an
+ * added set is drawn at once under a stand-in id, a ✓ on it waits behind its add, and TB Gym's id replaces the stand-in
+ * on every item once the add is answered; a stand-in removed before its add was sent goes with it, and nothing is sent
+ * (L404).
  */
 @Injectable({ providedIn: 'root' })
 export class SetsWaiting {
@@ -183,9 +250,11 @@ export class SetsWaiting {
   private readonly environment = inject(EnvironmentInjector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  private readonly state = signal<readonly WaitingWrite[]>([]);
-  /** Every write waiting for the signed-in account, in every space, in the order queued. */
+  private readonly state = signal<readonly WaitingItem[]>([]);
+  /** Everything waiting for the signed-in account, in every space, in the order queued: ✓s, adds and removals. */
   readonly writes = this.state.asReadonly();
+  /** The id TB Gym gave each set added on this phone, by its stand-in's, while the account is served (CX34b3). */
+  private readonly paired = new Map<string, string>();
   private readonly unkeptState = signal(false);
   /** The browser refused the last keep (a private window, a full store): the writes wait in the page alone. */
   readonly unkept = this.unkeptState.asReadonly();
@@ -225,7 +294,7 @@ export class SetsWaiting {
     effect(() => {
       const tenant = this.tenants.selectedTenantId();
       untracked(() => {
-        if (tenant !== null && this.waitingIn(tenant).length > 0) void this.run();
+        if (this.anyWaitingIn(tenant)) void this.run();
       });
     });
     // While anything waits a sign-out from any page asks first; a space switch keeps them (CX34b2 item 2, L393, L400).
@@ -267,8 +336,7 @@ export class SetsWaiting {
    */
   start(): void {
     this.follow();
-    if (this.waitingIn(untracked(() => this.tenants.selectedTenantId())).length > 0)
-      void this.run();
+    if (this.anyWaitingIn(untracked(() => this.tenants.selectedTenantId()))) void this.run();
   }
 
   /**
@@ -293,8 +361,11 @@ export class SetsWaiting {
     this.follow();
     const all = this.state();
     if (all.length >= MOST_WAITING) return null;
-    const same = (item: WaitingWrite) =>
-      item.tenantId === write.tenantId && item.setPerformanceId === write.setPerformanceId;
+    // Only the set's ✓s: the add a stand-in waits behind, or a removal, is never replaced by one.
+    const same = (item: WaitingItem): item is WaitingWrite =>
+      !isChange(item) &&
+      item.tenantId === write.tenantId &&
+      item.setPerformanceId === write.setPerformanceId;
     const last = all.filter(same).at(-1);
     // A write never sent is replaced, with a fresh key; one sent stays, and the new write follows it.
     const replaced = last && !last.sent ? last : null;
@@ -312,13 +383,91 @@ export class SetsWaiting {
     return { key: added.key, outcome };
   }
 
-  /** The chosen space's writes waiting, or another space's. */
-  waitingIn(tenantId: string | null): readonly WaitingWrite[] {
-    if (tenantId === null) return [];
-    return this.state().filter((item) => item.tenantId === tenantId);
+  /**
+   * Add set in a workout of one's own (CX34b3 item 2, L403): kept as a ✓ is and sent in order with them; the id the
+   * player draws the new set under (`waiting-<key>`), or null when the phone already holds the most it keeps.
+   */
+  enqueueAdd(add: NewWaitingAdd): string | null {
+    this.follow();
+    const all = this.state();
+    if (all.length >= MOST_WAITING) return null;
+    const key = newIdempotencyKey();
+    const added: WaitingChange = {
+      ...add,
+      kind: 'add',
+      key,
+      setPerformanceId: `${STAND_IN}${key}`,
+      queuedAt: new Date().toISOString(),
+      sent: false,
+    };
+    this.state.set([...all, added]);
+    this.persist();
+    void this.run();
+    return added.setPerformanceId;
   }
 
-  /** How many sets of a workout wait: a set with two writes waiting counts once. */
+  /**
+   * Remove last set in a workout of one's own (CX34b3 item 3): a stand-in whose add was never sent goes with its add and
+   * its ✓s, and nothing is sent ('gone', L404); any other set's removal is kept and sent in order, a stand-in's after its
+   * add, under TB Gym's id ('queued'). Its ✓s never sent go with it, since they would change nothing it keeps. Null when
+   * the phone already holds the most it keeps.
+   */
+  enqueueRemove(remove: NewWaitingRemove): 'gone' | 'queued' | null {
+    this.follow();
+    const all = this.state();
+    const ofSet = (item: WaitingItem) =>
+      item.tenantId === remove.tenantId && item.setPerformanceId === remove.setPerformanceId;
+    const add = all.find((item) => ofSet(item) && item.kind === 'add');
+    if (add && !add.sent) {
+      for (const item of this.remove(ofSet)) this.settle(item.key, { kind: 'replaced' });
+      return 'gone';
+    }
+    const moot = all.filter((item) => ofSet(item) && !isChange(item) && !item.sent);
+    if (all.length - moot.length >= MOST_WAITING) return null;
+    const removal: WaitingChange = {
+      ...remove,
+      kind: 'remove',
+      key: newIdempotencyKey(),
+      queuedAt: new Date().toISOString(),
+      sent: false,
+    };
+    this.state.set([...all.filter((item) => !moot.includes(item)), removal]);
+    for (const item of moot) this.settle(item.key, { kind: 'replaced' });
+    this.persist();
+    void this.run();
+    return 'queued';
+  }
+
+  /** The chosen space's ✓s waiting, or another space's. */
+  waitingIn(tenantId: string | null): readonly WaitingWrite[] {
+    if (tenantId === null) return [];
+    return this.state().filter(
+      (item): item is WaitingWrite => item.tenantId === tenantId && !isChange(item),
+    );
+  }
+
+  /** The chosen space's added and removed sets waiting, or another space's (CX34b3). */
+  changesIn(tenantId: string | null): readonly WaitingChange[] {
+    if (tenantId === null) return [];
+    return this.state().filter(
+      (item): item is WaitingChange => item.tenantId === tenantId && isChange(item),
+    );
+  }
+
+  /** Whether anything of a space waits: a ✓, an added set or a removed one. */
+  anyWaitingIn(tenantId: string | null): boolean {
+    return tenantId !== null && this.state().some((item) => item.tenantId === tenantId);
+  }
+
+  /** TB Gym's id for a set added on this phone once its add is answered; any other id as it is (CX34b3). */
+  pairedId(setPerformanceId: string): string {
+    return this.paired.get(setPerformanceId) ?? setPerformanceId;
+  }
+
+  /**
+   * How many sets of a workout have something waiting, a ✓, an add or a removal, which Finish and a change wait for: a
+   * set with two counts once.
+   */
   setsWaiting(workoutExecutionId: string): number {
     return new Set(
       this.state()
@@ -327,9 +476,16 @@ export class SetsWaiting {
     ).size;
   }
 
-  /** How many sets wait on this phone for the account, in every space: what a sign-out would lose. */
+  /**
+   * How many sets logged wait on this phone for the account, in every space: what a sign-out would lose. An empty set
+   * added, or a removal, is no set logged.
+   */
   setsWaitingAnywhere(): number {
-    return new Set(this.state().map((item) => `${item.tenantId}|${item.setPerformanceId}`)).size;
+    return new Set(
+      this.state()
+        .filter((item) => !isChange(item))
+        .map((item) => `${item.tenantId}|${item.setPerformanceId}`),
+    ).size;
   }
 
   /** Whether the waiting writes outlast the browser session: kept in local storage (a kept sign-in, L392). */
@@ -453,7 +609,7 @@ export class SetsWaiting {
           tokenFresh = true;
         }
         const sent = await this.send(next, run);
-        if (sent === 'saved') saved.push(next);
+        if (sent === 'saved' && !isChange(next)) saved.push(next);
         else if (sent === 'skip') resting.add(next.workoutExecutionId);
         else if (sent === 'stop') {
           stopped = true;
@@ -470,10 +626,11 @@ export class SetsWaiting {
     return stopped;
   }
 
-  /** The chosen space's next write: the oldest workout's first, passing over a workout held or resting this run. */
-  private nextWrite(tenant: string | null, resting: ReadonlySet<string>): WaitingWrite | null {
-    let next: WaitingWrite | null = null;
-    for (const write of this.waitingIn(tenant)) {
+  /** The chosen space's next item: the oldest workout's first, passing over a workout held or resting this run. */
+  private nextWrite(tenant: string | null, resting: ReadonlySet<string>): WaitingItem | null {
+    let next: WaitingItem | null = null;
+    for (const write of this.state()) {
+      if (write.tenantId !== tenant) continue;
       const workout = write.workoutExecutionId;
       if (resting.has(workout) || this.holds.has(workout)) continue;
       // The first write of each workout is its next one; the oldest of those goes first.
@@ -485,7 +642,7 @@ export class SetsWaiting {
     return next;
   }
 
-  private async send(write: WaitingWrite, run: Run): Promise<Sent> {
+  private async send(write: WaitingItem, run: Run): Promise<Sent> {
     const workoutId = write.workoutExecutionId;
     const out = this.sendNow(write, run);
     this.inFlight.set(workoutId, out);
@@ -496,24 +653,43 @@ export class SetsWaiting {
     }
   }
 
-  private async sendNow(write: WaitingWrite, run: Run): Promise<Sent> {
+  private async sendNow(head: WaitingItem, run: Run): Promise<Sent> {
     const { generation, conflicts } = run;
-    const workoutId = write.workoutExecutionId;
+    const workoutId = head.workoutExecutionId;
     // TB Gym may hold a write sent with no answer, or one read back from the phone: its workout is read first, once a
     // run, which gives the version TB Gym holds.
-    if ((write.sent || this.unsure.has(workoutId)) && !run.fresh.has(workoutId)) {
-      const read = await this.readWorkout(write, run);
+    if ((head.sent || this.unsure.has(workoutId)) && !run.fresh.has(workoutId)) {
+      const read = await this.readWorkout(head, run);
       if (read !== 'read') return read;
     }
-    if (!this.owns(generation, write.tenantId) || this.holds.has(workoutId)) return 'skip';
-    const current = this.state().find((item) => item.key === write.key);
-    if (!current) return 'dropped';
-    if (!current.sent) this.replace(current, { ...current, sent: true });
+    if (!this.owns(generation, head.tenantId) || this.holds.has(workoutId)) return 'skip';
+    // As it stands now: a stand-in's add answered meanwhile gave it TB Gym's id, a removal may have taken it out.
+    const write = this.state().find((item) => item.key === head.key);
+    if (!write) return 'dropped';
+    // A stand-in's id never leaves the phone: what names one waits behind its add, which went with it if it is gone.
+    if (write.kind !== 'add' && isStandInId(write.setPerformanceId)) {
+      return isChange(write) ? this.dropChange(write) : this.dropSet(write);
+    }
+    if (!write.sent) this.replace(write, { ...write, sent: true });
+    // The newer of the two: a change queued just after an answer carries a version the page's effect has not told yet.
+    const version = Math.max(this.versions.get(workoutId) ?? 0, write.version);
     try {
+      if (isChange(write)) {
+        const view = await within(
+          write.kind === 'add'
+            ? this.ownApi.addSet(workoutId, write.exercisePerformanceId, version, write.key)
+            : this.ownApi.removeSet(workoutId, write.setPerformanceId, version, write.key),
+        );
+        if (this.generation !== generation) return 'stop';
+        conflicts.delete(workoutId);
+        run.fresh.add(workoutId);
+        this.versions.set(workoutId, Number(view.version));
+        return this.changed(write, view);
+      }
       const answer = await within(
         this.api.recordMyTrainingSet(workoutId, write.setPerformanceId, {
           ...write.body,
-          version: this.versions.get(workoutId) ?? write.version,
+          version,
           idempotencyKey: write.key,
         }),
       );
@@ -531,8 +707,39 @@ export class SetsWaiting {
     }
   }
 
+  /**
+   * An add or a removal TB Gym answered (CX34b3): it goes, and for an add TB Gym's id replaces the stand-in on every item
+   * behind it (its ✓s, its removal), from `addedSetPerformanceId`, else the exercise's last set, where an add puts it.
+   * The answer, the whole workout, is handed to the player.
+   */
+  private changed(change: WaitingChange, view: OwnWorkoutView): Sent {
+    this.remove((item) => item.key === change.key);
+    if (change.kind === 'remove') {
+      this.emit({ kind: 'changed', change, view, setPerformanceId: null });
+      return 'done';
+    }
+    const added = view.addedSetPerformanceId ?? lastSetOf(view, change.exercisePerformanceId);
+    if (!added) {
+      // With no set to pair it with, what waits behind the stand-in cannot be sent: it goes, said as a refusal.
+      this.emit({ kind: 'changed', change, view, setPerformanceId: null });
+      return this.dropChange(change);
+    }
+    // Paired before the player hears it, so the set it draws under TB Gym's id already holds its waiting ✓.
+    this.paired.set(change.setPerformanceId, added);
+    const behind = (item: WaitingItem) =>
+      item.tenantId === change.tenantId && item.setPerformanceId === change.setPerformanceId;
+    if (this.state().some(behind)) {
+      this.state.update((all) =>
+        all.map((item) => (behind(item) ? { ...item, setPerformanceId: added } : item)),
+      );
+      this.persist();
+    }
+    this.emit({ kind: 'changed', change, view, setPerformanceId: added });
+    return 'done';
+  }
+
   /** Sorts a refusal (item 4): kept for the next run, sent again, or dropped for good. */
-  private async refused(write: WaitingWrite, error: unknown, run: Run): Promise<Sent> {
+  private async refused(write: WaitingItem, error: unknown, run: Run): Promise<Sent> {
     const { conflicts } = run;
     if (!(error instanceof HttpErrorResponse)) return 'stop';
     const status = error.status;
@@ -557,16 +764,55 @@ export class SetsWaiting {
     if (status === 409 && code === 'program_plan_closed')
       return this.dropWorkout(write, 'plan-closed', apiErrorMessage(error, ''));
     if (status === 403) return this.dropWorkout(write, 'closed');
-    if (status === 404) return this.dropWorkout(write, 'removed');
-    // A number TB Gym refuses, a key clash, anything else it refuses: that set's writes alone.
-    return this.dropSet(write);
+    if (status === 404)
+      return isChange(write) ? this.afterMissing(write, run) : this.dropWorkout(write, 'removed');
+    // A number TB Gym refuses, a key clash, a full exercise, a set no longer last, anything else it refuses: that set's
+    // writes alone, or that add or removal with what waits behind it for its set (CX34b3 item 1).
+    return isChange(write) ? this.dropChange(write) : this.dropSet(write);
+  }
+
+  /**
+   * An add or a removal answered 404 (CX34b3 item 1), which may only mean the exercise or the set it names is gone: the
+   * workout is read first. Gone, its writes drop as for a ✓; still running, that add or removal drops with its set's
+   * writes, but a removal whose set is gone already wanted nothing more, so it goes quietly, the read showing the rest.
+   */
+  private async afterMissing(change: WaitingChange, run: Run): Promise<Sent> {
+    const read = await this.readOnce(change, run);
+    if (typeof read === 'string') return read;
+    if (change.kind === 'remove' && !setsOf(read).includes(change.setPerformanceId)) {
+      this.remove((item) => item.key === change.key);
+      return 'done';
+    }
+    return this.dropChange(change);
   }
 
   /**
    * One read of a workout (`OwnWorkoutApi.get`), handed to the player: the version TB Gym holds, and whether the
-   * workout still runs and still holds the set.
+   * workout still runs and still holds the set, or for an add the exercise (CX34b3). An add sent before goes again under
+   * its key, whose replay names the set it added.
    */
-  private async readWorkout(write: WaitingWrite, run: Run): Promise<'read' | Sent> {
+  private async readWorkout(write: WaitingItem, run: Run): Promise<'read' | Sent> {
+    const read = await this.readOnce(write, run);
+    if (typeof read === 'string') return read;
+    if (isChange(write)) {
+      if (write.kind === 'remove') {
+        // Gone already, through this very removal sent before or from another phone: it wants nothing more, so it goes
+        // quietly, with nothing sent, the read showing the rest.
+        if (isStandInId(write.setPerformanceId) || setsOf(read).includes(write.setPerformanceId))
+          return 'read';
+        this.remove((item) => item.key === write.key);
+        return 'done';
+      }
+      const exercises = read.own?.exercises ?? [];
+      return exercises.some((exercise) => exercise.performanceId === write.exercisePerformanceId)
+        ? 'read'
+        : this.dropChange(write);
+    }
+    return setsOf(read).includes(write.setPerformanceId) ? 'read' : this.dropSet(write);
+  }
+
+  /** The read itself: a workout gone, closed or finished drops its writes; else the read, its version kept. */
+  private async readOnce(write: WaitingItem, run: Run): Promise<ClientWorkoutDetailResult | Sent> {
     const { generation } = run;
     const workoutId = write.workoutExecutionId;
     let read: ClientWorkoutDetailResult;
@@ -588,16 +834,10 @@ export class SetsWaiting {
     if (version !== null) this.versions.set(workoutId, Number(version));
     this.emit({ kind: 'read', workoutExecutionId: workoutId, read });
     if (status === 'Completed') return this.dropWorkout(write, 'finished');
-    const sets = [
-      ...(read.program?.exercises ?? []).flatMap((exercise) => exercise.sets),
-      ...(read.own?.exercises ?? []).flatMap((exercise) => exercise.sets),
-    ];
-    if (!sets.some((set) => set.performanceId === write.setPerformanceId))
-      return this.dropSet(write);
-    return 'read';
+    return read;
   }
 
-  private dropWorkout(write: WaitingWrite, reason: WaitingRefusal, message = ''): Sent {
+  private dropWorkout(write: WaitingItem, reason: WaitingRefusal, message = ''): Sent {
     const gone = this.remove((item) => item.workoutExecutionId === write.workoutExecutionId);
     this.dropped(gone, {
       reason,
@@ -617,6 +857,7 @@ export class SetsWaiting {
       (item) =>
         item.tenantId === write.tenantId && item.setPerformanceId === write.setPerformanceId,
     );
+    const ticks = gone.filter((item): item is WaitingWrite => !isChange(item));
     this.dropped(gone, {
       reason: 'refused',
       tenantId: write.tenantId,
@@ -624,13 +865,44 @@ export class SetsWaiting {
       sessionId: write.sessionId,
       sets: 1,
       setPerformanceId: write.setPerformanceId,
-      last: gone.at(-1) ?? write,
+      last: ticks.at(-1) ?? write,
       message: '',
     });
     return 'dropped';
   }
 
-  private dropped(gone: readonly WaitingWrite[], drop: WaitingDrop): void {
+  /**
+   * An add or a removal refused for good (CX34b3 item 1): it goes, with what waits behind it for its set, an added set's
+   * ✓s and removal above all; once said, a stand-in is gone from the page (L406).
+   */
+  private dropChange(change: WaitingChange): Sent {
+    const all = this.state();
+    const at = all.findIndex((item) => item.key === change.key);
+    const gone = new Set(
+      all.filter(
+        (item, index) =>
+          item.key === change.key ||
+          (index > at &&
+            item.tenantId === change.tenantId &&
+            item.setPerformanceId === change.setPerformanceId),
+      ),
+    );
+    const dropped = this.remove((item) => gone.has(item));
+    this.dropped(dropped, {
+      reason: change.kind === 'add' ? 'not-added' : 'not-removed',
+      tenantId: change.tenantId,
+      workoutExecutionId: change.workoutExecutionId,
+      sessionId: change.sessionId,
+      sets: 1,
+      setPerformanceId: change.setPerformanceId,
+      last: null,
+      message: '',
+      change,
+    });
+    return 'dropped';
+  }
+
+  private dropped(gone: readonly WaitingItem[], drop: WaitingDrop): void {
     for (const write of gone) this.settle(write.key, { kind: 'dropped', drop });
     this.drops = [...this.drops, drop];
     this.emit({ kind: 'dropped', drop });
@@ -664,7 +936,7 @@ export class SetsWaiting {
     this.timer = null;
     if (!this.browser || this.destroyed) return;
     const tenant = untracked(() => this.tenants.selectedTenantId());
-    if (this.waitingIn(tenant).length === 0) return;
+    if (!this.anyWaitingIn(tenant)) return;
     this.timer = setTimeout(() => {
       this.timer = null;
       const offline = globalThis.navigator?.onLine === false;
@@ -685,6 +957,7 @@ export class SetsWaiting {
     this.outcomes.clear();
     this.versions.clear();
     this.unsure.clear();
+    this.paired.clear();
     this.drops = [];
     this.notBefore = 0;
     this.unkeptState.set(false);
@@ -692,7 +965,7 @@ export class SetsWaiting {
     for (const write of this.state()) this.unsure.add(write.workoutExecutionId);
   }
 
-  private readBack(account: string): WaitingWrite[] {
+  private readBack(account: string): WaitingItem[] {
     const raw = this.kept.read(account, SETS_WAITING);
     if (raw === null) return [];
     const writes = parseKept(raw);
@@ -713,12 +986,12 @@ export class SetsWaiting {
     this.unkeptState.set(!this.kept.keep(account, SETS_WAITING, JSON.stringify({ v: 1, writes })));
   }
 
-  private replace(write: WaitingWrite, next: WaitingWrite): void {
+  private replace(write: WaitingItem, next: WaitingItem): void {
     this.state.update((all) => all.map((item) => (item === write ? next : item)));
     this.persist();
   }
 
-  private remove(matches: (write: WaitingWrite) => boolean): WaitingWrite[] {
+  private remove(matches: (write: WaitingItem) => boolean): WaitingItem[] {
     const gone = this.state().filter(matches);
     if (gone.length === 0) return gone;
     this.state.update((all) => all.filter((item) => !matches(item)));
@@ -776,8 +1049,26 @@ function within<T>(request: Observable<T> | Promise<T>): Promise<T> {
   });
 }
 
-/** The kept object, `{ "v": 1, "writes": [...] }`; null for anything else, which is dropped whole. */
-function parseKept(raw: string): WaitingWrite[] | null {
+/** Every set id a workout's read holds, a program's or one's own. */
+function setsOf(read: ClientWorkoutDetailResult): string[] {
+  return [
+    ...(read.program?.exercises ?? []).flatMap((exercise) => exercise.sets),
+    ...(read.own?.exercises ?? []).flatMap((exercise) => exercise.sets),
+  ].map((set) => set.performanceId ?? '');
+}
+
+/** The last set of an exercise in a workout of one's own, where Add set puts the set it adds. */
+function lastSetOf(view: OwnWorkoutView, exercisePerformanceId: string): string | null {
+  const exercise = view.exercises.find((item) => item.performanceId === exercisePerformanceId);
+  const sets = [...(exercise?.sets ?? [])].sort((a, b) => Number(a.position) - Number(b.position));
+  return sets.at(-1)?.performanceId ?? null;
+}
+
+/**
+ * The kept object, `{ "v": 1, "writes": [...] }`, its items ✓s as CX34b1 kept them or, since CX34b3, adds and removals
+ * with their kind; null for anything else, which is dropped whole.
+ */
+function parseKept(raw: string): WaitingItem[] | null {
   let value: unknown;
   try {
     value = JSON.parse(raw);
@@ -786,10 +1077,10 @@ function parseKept(raw: string): WaitingWrite[] | null {
   }
   if (!isRecord(value) || value['v'] !== 1 || !Array.isArray(value['writes'])) return null;
   const writes = value['writes'] as unknown[];
-  return writes.every(isWrite) ? (writes as WaitingWrite[]) : null;
+  return writes.every(isItem) ? (writes as WaitingItem[]) : null;
 }
 
-function isWrite(value: unknown): value is WaitingWrite {
+function isItem(value: unknown): value is WaitingItem {
   if (!isRecord(value)) return false;
   const text = [
     'key',
@@ -799,10 +1090,21 @@ function isWrite(value: unknown): value is WaitingWrite {
     'setPerformanceId',
     'queuedAt',
   ];
-  return (
+  const base =
     text.every((name) => typeof value[name] === 'string' && value[name] !== '') &&
     typeof value['version'] === 'number' &&
-    typeof value['sent'] === 'boolean' &&
+    typeof value['sent'] === 'boolean';
+  if (!base) return false;
+  if (value['kind'] === 'add' || value['kind'] === 'remove') {
+    return (
+      typeof value['exercisePerformanceId'] === 'string' &&
+      value['exercisePerformanceId'] !== '' &&
+      typeof value['setNumber'] === 'number' &&
+      typeof value['exerciseName'] === 'string'
+    );
+  }
+  return (
+    value['kind'] === undefined &&
     typeof value['optionsOpen'] === 'boolean' &&
     isRecord(value['body']) &&
     typeof value['body']['isCompleted'] === 'boolean'

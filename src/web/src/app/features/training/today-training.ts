@@ -171,6 +171,7 @@ import {
 import { UnitPlates } from './unit-plates';
 import {
   SetsWaiting,
+  type WaitingChange,
   type WaitingDrop,
   type WaitingEvent,
   type WaitingOutcome,
@@ -189,7 +190,6 @@ import {
   waitingLineWords,
 } from './waiting-sets.models';
 import {
-  holdsSet,
   isPlayerTimeout,
   newestOwnNote,
   PlayerDeadline,
@@ -518,15 +518,23 @@ export class TodayTraining implements HoldsUnsavedWork {
   /**
    * The day as drawn (CX34b1 item 7): TB Gym's, with each set still waiting on this phone drawn logged with its queued
    * numbers, in the space chosen; a set whose ✓ is within its eight seconds stays as TB Gym holds it. A write that is
-   * saved or dropped leaves it by itself.
+   * saved or dropped leaves it by itself. In a workout of one's own a set added on this phone is drawn at once under its
+   * stand-in id, and one whose removal waits is drawn gone (CX34b3).
    */
-  protected readonly day = computed(() =>
-    drawWaiting(
+  protected readonly day = computed(() => {
+    const tenant = this.tenants.selectedTenantId();
+    return drawWaiting(
       this.heldDay(),
-      this.sets.waitingIn(this.tenants.selectedTenantId()),
+      this.sets.waitingIn(tenant),
       this.savingSetIds(),
-    ),
-  );
+      this.sets.changesIn(tenant),
+    );
+  });
+  /**
+   * The first id each set added on this phone was drawn under, by TB Gym's id once its add is answered (CX34b3): the set
+   * keeps its place on screen, focus and typing included, when its stand-in takes TB Gym's id.
+   */
+  private readonly drawnAs = new Map<string, string>();
   /** The chosen space's sets drawn waiting: queued, and past their ✓'s eight seconds ("Saving…" until then). */
   protected readonly waitingSetIds = computed(() => {
     const saving = this.savingSetIds();
@@ -1275,16 +1283,26 @@ export class TodayTraining implements HoldsUnsavedWork {
     try {
       const before = new Set(workout.exercises.map((item) => item.performanceId));
       const rows = rowsOf(workout, exercise.id);
+      // This pick's own row: another pick queued before it may have answered with a new row of its own.
+      const freshIn = (now: ClientWorkoutView) =>
+        now.exercises
+          .filter(
+            (item) => item.actualExerciseId === exercise.id && !before.has(item.performanceId),
+          )
+          .at(-1);
       const added = await this.changeOwn(
         workoutId,
         (version) => this.ownApi.addExercise(workoutId, exercise.id, version),
         $localize`${exercise.name}:exercise: couldn’t be added. Try again.`,
         (now) => rowsOf(now, exercise.id) > rows,
+        (now) => {
+          // Its first set goes through the queue as Add set does (CX34b3): drawn at once, sent by itself, and kept
+          // before the change lets go, so a change picked after it waits for it.
+          const fresh = freshIn(now);
+          if (fresh?.performanceId && fresh.sets.length === 0) this.queueAddSet(now, fresh);
+        },
       );
-      // This pick's own row: another pick queued before it may have answered with a new row of its own.
-      const fresh = added?.exercises
-        .filter((item) => item.actualExerciseId === exercise.id && !before.has(item.performanceId))
-        .at(-1);
+      const fresh = added ? freshIn(added) : undefined;
       if (!added || !fresh?.performanceId) return;
       // The player shows the first exercise this visit added, so the picker closes on where to start (T5a).
       const first = this.pickerAdded().size === 0;
@@ -1292,15 +1310,6 @@ export class TodayTraining implements HoldsUnsavedWork {
         new Map(counts).set(exercise.id, (counts.get(exercise.id) ?? 0) + 1),
       );
       if (first) this.showExercise(added.exercises.indexOf(fresh));
-      const performanceId = fresh.performanceId;
-      if (fresh.sets.length === 0) {
-        await this.changeOwn(
-          workoutId,
-          (version) => this.ownApi.addSet(workoutId, performanceId, version),
-          $localize`${exercise.name}:exercise: was added without a set. Add one with Add set.`,
-          (now) => (setsOf(now, performanceId) ?? 0) > 0,
-        );
-      }
       this.tell(
         (this.pickerAdded().get(exercise.id) ?? 0) > 1
           ? $localize`${exercise.name}:exercise: added again.`
@@ -1311,21 +1320,52 @@ export class TodayTraining implements HoldsUnsavedWork {
     }
   }
 
-  protected async addSet(workout: ClientWorkoutView, exercise: ClientExerciseView): Promise<void> {
-    const workoutId = workout.workoutExecutionId;
-    const performanceId = exercise.performanceId;
-    if (!workoutId || !performanceId || !isOwnWorkout(workout)) return;
-    const sets = exercise.sets.length;
-    const done = await this.changeOwn(
-      workoutId,
-      (version) => this.ownApi.addSet(workoutId, performanceId, version),
-      $localize`The set couldn’t be added. Try again.`,
-      (now) => (setsOf(now, performanceId) ?? 0) > sets,
-    );
-    if (done) this.say($localize`Set added.`, true);
+  /**
+   * Add set (TRN-033) goes through the phone's queue (CX34b3, the lead's call L403), signal or none: the new set is drawn
+   * at once, empty, its boxes ready, and "Set added." is said as before; its ✓ waits behind the add.
+   */
+  protected addSet(workout: ClientWorkoutView, exercise: ClientExerciseView): void {
+    if (this.queueAddSet(workout, exercise)) this.say($localize`Set added.`, true);
   }
 
-  /** Only the last set goes, so the sets stay numbered as last time's (TRN-033); a logged one is asked about. */
+  /**
+   * An empty set at an exercise's end, kept and sent by the queue (CX34b3 item 2): drawn under a stand-in id until TB
+   * Gym answers the add with its own, its first numbers set as a set TB Gym added would start (TRN-029). The 20-set
+   * limit counts the sets drawn, stand-ins included. False, with nothing drawn, when the phone holds the most it keeps.
+   */
+  private queueAddSet(workout: ClientWorkoutView, exercise: ClientExerciseView): boolean {
+    const workoutId = workout.workoutExecutionId;
+    const performanceId = exercise.performanceId;
+    const tenantId = this.tenants.selectedTenantId();
+    if (!workoutId || !performanceId || tenantId === null || !isOwnWorkout(workout)) return false;
+    const drawn =
+      this.day()
+        ?.workouts.find((item) => item.workoutExecutionId === workoutId)
+        ?.exercises.find((item) => item.performanceId === performanceId) ?? exercise;
+    if (workout.status === 'Completed' || drawn.sets.length >= OWN_SET_LIMIT) return false;
+    const standIn = this.sets.enqueueAdd({
+      tenantId,
+      workoutExecutionId: workoutId,
+      sessionId: workout.sessionId,
+      exercisePerformanceId: performanceId,
+      version: numeric(this.versionOf(workoutId) ?? workout.executionVersion ?? 0),
+      setNumber: drawn.sets.length + 1,
+      exerciseName: exercise.actualExerciseName,
+    });
+    if (!standIn) {
+      this.reportChangeProblem(tooManyWaitingWords());
+      return false;
+    }
+    this.clearMessages();
+    this.followChanges(workoutId);
+    return true;
+  }
+
+  /**
+   * Only the last set goes, so the sets stay numbered as last time's (TRN-033); a logged one is asked about. It goes
+   * through the phone's queue (CX34b3 item 3): drawn gone at once, "Set removed." said as before, and sent by itself, a
+   * set added here after its add; a set added here whose add was never sent goes with nothing sent (L404).
+   */
   protected async removeLastSet(
     workout: ClientWorkoutView,
     exercise: ClientExerciseView,
@@ -1334,8 +1374,9 @@ export class TodayTraining implements HoldsUnsavedWork {
     const performanceId = exercise.performanceId;
     const last = exercise.sets.at(-1);
     const setId = last?.performanceId;
-    if (!workoutId || !performanceId || !last || !setId || !isOwnWorkout(workout)) return;
-    if (this.removing.has(performanceId)) return;
+    const tenantId = this.tenants.selectedTenantId();
+    if (!workoutId || !performanceId || !last || !setId || tenantId === null) return;
+    if (!isOwnWorkout(workout) || this.removing.has(performanceId)) return;
     this.removing.add(performanceId);
     try {
       if (
@@ -1348,21 +1389,48 @@ export class TodayTraining implements HoldsUnsavedWork {
       ) {
         return;
       }
-      const after = await this.changeOwn(
-        workoutId,
-        (version) => this.ownApi.removeSet(workoutId, setId, version),
-        $localize`The set couldn’t be removed. Try again.`,
-        (now) => !holdsSet(now, setId),
-      );
-      if (!after) return;
+      // The question may have stood while the set's add was answered: it goes under TB Gym's id then, if still last.
+      const id = this.sets.pairedId(setId);
+      const now = this.day()
+        ?.workouts.find((item) => item.workoutExecutionId === workoutId)
+        ?.exercises.find((item) => item.performanceId === performanceId);
+      if (!now || now.sets.at(-1)?.performanceId !== id) return;
+      const queued = this.sets.enqueueRemove({
+        tenantId,
+        workoutExecutionId: workoutId,
+        sessionId: workout.sessionId,
+        exercisePerformanceId: performanceId,
+        setPerformanceId: id,
+        version: numeric(this.versionOf(workoutId) ?? workout.executionVersion ?? 0),
+        setNumber: now.sets.length,
+        exerciseName: exercise.actualExerciseName,
+      });
+      if (!queued) {
+        this.reportChangeProblem(tooManyWaitingWords());
+        return;
+      }
+      this.clearMessages();
+      this.followChanges(workoutId);
       this.say($localize`Set removed.`, true);
       // With no set left its Remove button is gone: focus stays in the row, on Add set.
-      if (!after.exercises.find((item) => item.performanceId === performanceId)?.sets.length) {
-        this.focusSoon('[data-add-set]');
-      }
+      const left = this.day()
+        ?.workouts.find((item) => item.workoutExecutionId === workoutId)
+        ?.exercises.find((item) => item.performanceId === performanceId)?.sets.length;
+      if (!left) this.focusSoon('[data-add-set]');
     } finally {
       this.removing.delete(performanceId);
     }
+  }
+
+  /**
+   * The sets as drawn after an add or a removal of this phone's (CX34b3): a set added starts its numbers as a set TB Gym
+   * added would (TRN-029), one removed takes its draft away, and the workout's unit holds, as `applyOwnWorkout` does.
+   */
+  private followChanges(workoutId: string): void {
+    const day = this.day();
+    if (!day) return;
+    this.setDrafts.update((drafts) => reconcileWorkoutSetDrafts(day, drafts, this.chosenUnits));
+    this.settleOwnUnit(day.workouts.find((item) => item.workoutExecutionId === workoutId));
   }
 
   /**
@@ -1502,16 +1570,19 @@ export class TodayTraining implements HoldsUnsavedWork {
   }
 
   /**
-   * One change to a workout of one's own, queued behind any set still saving to it (each moves the
-   * version), sent on the version the page holds then. The answer is the whole workout, put in place.
+   * One change to a workout of one's own (an exercise added or removed), queued behind any set still saving to it
+   * (each moves the version), sent on the version the page holds then. The answer is the whole workout, put in place.
    * A refusal says why; when the workout moved on elsewhere it is read again first, so it shows as it is.
-   * Never sent twice by itself: adding is not idempotent.
+   * Never sent twice by itself: adding is not idempotent. What waits on the phone for the workout (✓s, sets added or
+   * removed) goes first, within the change's eight seconds; still waiting, nothing is sent and CX34b1's sentence says
+   * why (CX34b3 item 4, the lead's call L405). `then` runs on the workout changed before the next change may start.
    */
   private async changeOwn(
     workoutId: string,
     send: (version: number) => Observable<OwnWorkoutView>,
     fallback: string,
     landed: (workout: ClientWorkoutView) => boolean,
+    then?: (workout: OwnPlayedWorkout) => void,
   ): Promise<OwnPlayedWorkout | null> {
     return this.scope.run(
       `own:${++this.ownChanges}`,
@@ -1531,6 +1602,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           this.clearMessages();
           const slow = this.sayWhileSlow();
           try {
+            if (!(await this.queueSent(owner, workoutId, generation, true))) return 'failed';
             const behind = this.readFirst ? await owner.wait(this.readDay(false)) : NOT_READ;
             if (!this.ownsContext(generation)) return 'failed';
             if (behind.failed) throw behind.failure;
@@ -1543,6 +1615,7 @@ export class TodayTraining implements HoldsUnsavedWork {
             // The change whose wait ran out had landed: shown done, and nothing is sent for it again (CX05a).
             if (behind.read && isOwnWorkout(current) && landed(current)) {
               changed = current;
+              then?.(current);
               return 'saved';
             }
             const limit = new PlayerDeadline();
@@ -1555,6 +1628,7 @@ export class TodayTraining implements HoldsUnsavedWork {
             );
             if (!this.ownsContext(generation)) return 'failed';
             changed = this.applyOwnWorkout(view);
+            then?.(changed);
             return 'saved';
           } catch (error) {
             if (!owner.current || !this.ownsContext(generation)) return 'failed';
@@ -1598,9 +1672,31 @@ export class TodayTraining implements HoldsUnsavedWork {
     if (this.pickerRef) this.pickerProblem.set(words);
   }
 
+  /**
+   * Before an exercise is added or removed, or the workout discarded (CX34b3 item 4, L405): what waits on the phone for
+   * it is sent first, within eight seconds, as a swap and Finish wait (CX34b1). True once nothing of it waits; else
+   * "Sets are still waiting for a signal. Try again once they're saved." is said and the change sends nothing.
+   */
+  private async queueSent(
+    owner: TenantOperation,
+    workoutId: string,
+    generation: number,
+    change: boolean,
+  ): Promise<boolean> {
+    if (this.sets.setsWaiting(workoutId) === 0) return true;
+    const left = await owner.wait(this.sets.flush(workoutId));
+    if (!this.ownsContext(generation)) return false;
+    if (left === 0) return true;
+    if (change) this.reportChangeProblem(swapWaitingWords());
+    else this.reportError(swapWaitingWords(), true);
+    return false;
+  }
+
   /** The workout of one's own as the server answered it, in its place in the day, typed work kept (TRN-017). */
   private applyOwnWorkout(view: OwnWorkoutView): OwnPlayedWorkout {
     const played = ownWorkoutAsPlayed(view);
+    // Told at once, not on the next render: a set added during the change goes out on its version (CX34b3).
+    this.sets.saw(view.workoutExecutionId, numeric(view.version));
     this.heldDay.update((day) => {
       if (!day) return day;
       const at = day.workouts.findIndex(
@@ -1752,11 +1848,26 @@ export class TodayTraining implements HoldsUnsavedWork {
           outcome = { kind: 'waiting' };
         } finally {
           this.awaitedKeys.delete(queued.key);
+          // A set added here may have taken TB Gym's id while its ✓ waited (CX34b3).
           if (owner.current && this.ownsContext(generation))
-            this.markSaving(setId, workoutId, false);
+            this.markSaving(this.sets.pairedId(setId), workoutId, false);
         }
         if (!owner.current || !this.ownsContext(generation)) return 'failed';
         if (outcome.kind === 'dropped' || outcome.kind === 'replaced') return 'failed';
+        const nowId = this.sets.pairedId(setId);
+        // Removed while its ✓ was out (CX34b3): TB Gym's answer is kept, but no rest, word or moment for a set gone.
+        const removed = !this.day()?.workouts.some((item) =>
+          item.exercises.some((exercise) =>
+            exercise.sets.some((row) => row.performanceId === nowId),
+          ),
+        );
+        if (removed) {
+          if (outcome.kind === 'saved')
+            this.heldDay.update((day) =>
+              day ? applyWorkoutSetSaveToDay(day, outcome.answer) : day,
+            );
+          return 'failed';
+        }
         if (outcome.kind === 'waiting') {
           // Drawn logged with its queued numbers (the day draws them); its draft holds them too, so Edit set opens on
           // them and Finish and leaving wait for nothing typed.
@@ -1766,7 +1877,7 @@ export class TodayTraining implements HoldsUnsavedWork {
               applyWorkoutSetSave(drafts, waitingAsSaved(write, 0), snapshot.revision),
             );
           }
-          this.editingSetIds.update((ids) => new Set([...ids].filter((id) => id !== setId)));
+          this.editingSetIds.update((ids) => new Set([...ids].filter((id) => id !== nowId)));
           this.followLoggedSet(workoutId);
           return 'waiting';
         }
@@ -1777,10 +1888,10 @@ export class TodayTraining implements HoldsUnsavedWork {
         this.setDrafts.update((drafts) => applyWorkoutSetSave(drafts, recorded, snapshot.revision));
         this.followLoggedSet(workoutId);
         const record = savedRecordKind(recorded);
-        this.markRecord(setId, record);
+        this.markRecord(recorded.setPerformanceId, record);
         this.say(record ? recordToast(recorded, record, this.locale) : $localize`Set saved.`, true);
         buzzSet(record !== null, navigator);
-        this.editingSetIds.update((ids) => new Set([...ids].filter((id) => id !== setId)));
+        this.editingSetIds.update((ids) => new Set([...ids].filter((id) => id !== nowId)));
         if (moment) {
           afterNextRender(() => playSetMoment(this.host.nativeElement, moment, this.motion), {
             injector: this.injector,
@@ -1849,7 +1960,61 @@ export class TodayTraining implements HoldsUnsavedWork {
           void this.load(false);
         }
         return;
+      case 'changed':
+        if (event.change.tenantId === tenant)
+          this.applyChange(event.change, event.view, event.setPerformanceId);
+        return;
     }
+  }
+
+  /**
+   * An add or a removal TB Gym answered (CX34b3): a set added here takes TB Gym's id, its typed numbers, unit, open
+   * options and place on screen moving with it from the stand-in (item 2), then the workout takes the answer as a change
+   * of one's own does. Nothing is said: "Set added." and "Set removed." were said at the tap.
+   */
+  private applyChange(change: WaitingChange, view: OwnWorkoutView, setId: string | null): void {
+    if (change.kind === 'add' && setId) this.moveStandIn(change.setPerformanceId, setId);
+    const held = this.heldDay()?.workouts.find(
+      (item) => item.workoutExecutionId === change.workoutExecutionId,
+    );
+    // Shown only where the page holds the workout, and never over a newer read of it.
+    if (!held || numeric(view.version) < numeric(held.executionVersion ?? 0)) return;
+    this.applyOwnWorkout(view);
+  }
+
+  /** What the page holds of a set under its stand-in's id, moved to TB Gym's (CX34b3 item 2). */
+  private moveStandIn(from: string, to: string): void {
+    this.drawnAs.set(to, this.drawnAs.get(from) ?? from);
+    this.setDrafts.update((drafts) => {
+      const draft = drafts[from];
+      if (!draft) return drafts;
+      const moved: Record<string, WorkoutSetDraft> = { ...drafts, [to]: draft };
+      delete moved[from];
+      return moved;
+    });
+    const move = (ids: ReadonlySet<string>): ReadonlySet<string> =>
+      ids.has(from) ? new Set([...ids].map((id) => (id === from ? to : id))) : ids;
+    this.optionsOpen.update(move);
+    this.editingSetIds.update(move);
+    this.savingSetIds.update(move);
+    this.slowSetIds.update(move);
+    // "Saving…" not yet shown keeps counting its second under the new id.
+    if (this.slowSetTimers.has(from)) {
+      clearTimeout(this.slowSetTimers.get(from));
+      this.slowSetTimers.delete(from);
+      this.slowSet(to, true);
+    }
+    this.setErrors.update((errors) => {
+      if (!(from in errors)) return errors;
+      const moved: Record<string, string> = { ...errors, [to]: errors[from] };
+      delete moved[from];
+      return moved;
+    });
+  }
+
+  /** What tells a set apart on screen: the first id it was drawn under, so a stand-in keeps its place (CX34b3). */
+  protected setTrack(set: ClientSetView): string {
+    return this.drawnAs.get(set.prescriptionId) ?? set.prescriptionId;
   }
 
   /**
@@ -2041,11 +2206,12 @@ export class TodayTraining implements HoldsUnsavedWork {
             own,
           });
         }
-        this.restoreSetFocus(set.performanceId, 'edit', trigger, restoreFocus);
+        // A set added here may have taken TB Gym's id meanwhile (CX34b3).
+        this.restoreSetFocus(this.sets.pairedId(set.performanceId), 'edit', trigger, restoreFocus);
       } else if (set.performanceId) {
         // The ✓ was disabled while it saved, which leaves focus on the page: it goes back to the ✓ (CX05a). A refusal
         // that took focus to the page's line keeps it there.
-        this.restoreSetFocus(set.performanceId, 'tick', trigger, restoreFocus);
+        this.restoreSetFocus(this.sets.pairedId(set.performanceId), 'tick', trigger, restoreFocus);
       }
     });
   }
@@ -2716,7 +2882,8 @@ export class TodayTraining implements HoldsUnsavedWork {
   /**
    * The discard itself, queued behind any set still saving to the workout (each moves the version) and sent
    * on the version the page holds then. A refusal reads the workout again and says why, as every change to
-   * a workout of one's own does; asked again after it went, the server answers as done.
+   * a workout of one's own does; asked again after it went, the server answers as done. What waits on the phone for the
+   * workout goes first, and while it still waits nothing is sent (CX34b3 item 4, L405).
    */
   private async discardOwn(workoutId: string): Promise<boolean> {
     return this.scope.run(
@@ -2736,6 +2903,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           this.clearMessages();
           const slow = this.sayWhileSlow();
           try {
+            if (!(await this.queueSent(owner, workoutId, generation, false))) return 'failed';
             const behind = this.readFirst ? await owner.wait(this.readDay(false)) : NOT_READ;
             if (!this.ownsContext(generation)) return 'failed';
             if (behind.failed) throw behind.failure;
@@ -3002,13 +3170,17 @@ export class TodayTraining implements HoldsUnsavedWork {
     const present = new Set(
       workout.exercises.flatMap((exercise) => exercise.sets.map((set) => set.performanceId)),
     );
-    const drafts = Object.entries(kept.drafts).filter(([id]) => present.has(id));
+    // A set added here that TB Gym answered while the page was away is found under TB Gym's id (CX34b3).
+    const drafts = Object.entries(kept.drafts)
+      .map(([id, draft]) => [this.sets.pairedId(id), draft] as const)
+      .filter(([id]) => present.has(id));
     if (drafts.length > 0) {
       this.setDrafts.update((current) => ({ ...current, ...Object.fromEntries(drafts) }));
     }
     if (kept.unit) this.chosenUnits.set(workout.sessionId, kept.unit);
     if (kept.optionsOpen.length > 0) {
-      this.optionsOpen.update((ids) => new Set([...ids, ...kept.optionsOpen]));
+      const open = kept.optionsOpen.map((id) => this.sets.pairedId(id));
+      this.optionsOpen.update((ids) => new Set([...ids, ...open]));
     }
     if (kept.note.trim()) {
       this.workoutNotes[workout.sessionId] = kept.note;
@@ -3984,7 +4156,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           // The page shows what TB Gym holds again: the next write goes out without reading first.
           this.readFirst = false;
           // A read of the workout sends what waits for it, and says what was refused while the page was away (CX34b1).
-          if (this.sets.waitingIn(this.tenants.selectedTenantId()).length > 0) void this.sets.run();
+          if (this.sets.anyWaitingIn(this.tenants.selectedTenantId())) void this.sets.run();
           void this.sayDrops();
           return { read: true, failed: false };
         } catch (error) {

@@ -5,6 +5,7 @@ import type {
   ChangeWorkoutRoutineRequest,
   ClientWorkoutDetailResult,
   CorrectWorkoutSetRequest,
+  OwnWorkoutSetRequest,
   OwnWorkoutView,
   WorkoutRoutinesView,
   WorkoutRoutineView,
@@ -86,24 +87,31 @@ export class OwnWorkoutApi {
     );
   }
 
+  /**
+   * An empty set at the end of an exercise. Under a key (TRN-058, CX34b3) the phone's queue sends it again with no
+   * signal; a replay answers the workout as it reads now, naming the set the first command made.
+   */
   addSet(
     workoutId: string,
     exercisePerformanceId: string,
     version: number,
+    idempotencyKey?: string,
   ): Observable<OwnWorkoutView> {
     return this.http.post<OwnWorkoutView>(
       `${WORKOUTS}/${workoutId}/exercises/${exercisePerformanceId}/sets`,
-      { version },
+      setRequest(version, idempotencyKey),
     );
   }
 
+  /** The exercise's last set taken away; under a key as Add set is (CX34b3). */
   removeSet(
     workoutId: string,
     setPerformanceId: string,
     version: number,
+    idempotencyKey?: string,
   ): Observable<OwnWorkoutView> {
     return this.http.delete<OwnWorkoutView>(`${WORKOUTS}/${workoutId}/sets/${setPerformanceId}`, {
-      body: { version },
+      body: setRequest(version, idempotencyKey),
     });
   }
 
@@ -138,4 +146,9 @@ export class OwnWorkoutApi {
       request,
     );
   }
+}
+
+/** Add set's and Remove set's body: the version, and the key only when the queue sends one (CX34b3). */
+function setRequest(version: number, idempotencyKey?: string): OwnWorkoutSetRequest {
+  return idempotencyKey ? { version, idempotencyKey } : { version };
 }

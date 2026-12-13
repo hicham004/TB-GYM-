@@ -27,7 +27,11 @@ phone and when it goes.
   by itself when the signal returns, dropped at sign-out. Still no service worker, so the app does not open with no
   signal, and nothing else is queued. As built in CX34b1 (TRN-059): every ✓ goes through one root queue
   (`SetsWaiting`), answered or not; it outlives the browser at any kept sign-in under its own nameless mark,
-  `tb.kept-sets`, a coach's client's included (L392), and a space switch keeps it (L393).
+  `tb.kept-sets`, a coach's client's included (L392), and a space switch keeps it (L393). CX34b2 starts it from any
+  page. CX34b3 (TRN-060) puts Add set and Remove last set of a workout of one's own in the same queue, each under its
+  key: an added set is drawn at once under a stand-in id that never leaves the phone and takes TB Gym's id from the add's
+  answer (L403); a stand-in whose add was never sent is removed with nothing sent (L404). An exercise added or removed
+  and Discard still carry no key: they wait for the queue and, while it still holds something, send nothing (L405).
 
 The other ways were a key column on the set's row, as CX20a4's max holds its key, which a set written many times and a
 removed set's deleted row cannot carry, and the version in the fingerprint, which would make every resend after a read

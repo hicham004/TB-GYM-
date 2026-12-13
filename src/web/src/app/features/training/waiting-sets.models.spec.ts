@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientTrainingDayResult } from '../../core/api/generated';
-import type { WaitingDrop, WaitingWrite } from './sets-waiting';
+import { ownExerciseView, ownSetView, ownWorkoutView } from '../../../testing/own-workout-fixtures';
+import { ownWorkoutAsPlayed } from './own-workout.models';
+import type { WaitingChange, WaitingDrop, WaitingWrite } from './sets-waiting';
 import {
+  drawChanges,
   drawWaiting,
   dropWords,
   finishWaitingWords,
@@ -151,5 +154,92 @@ describe('sets waiting, drawn and said (trainee fix plan CX34b1)', () => {
     expect(dropWords(drop('refused', 1))).toBe(
       'This set wasn’t saved. Check its numbers and log it again.',
     );
+  });
+});
+
+/** A day holding a workout of one's own, own-1, whose one exercise holds own-set-1 and own-set-2. */
+function ownDayOf(status: 'InProgress' | 'Completed' = 'InProgress'): ClientTrainingDayResult {
+  const played = ownWorkoutAsPlayed(
+    ownWorkoutView({
+      status,
+      exercises: [
+        ownExerciseView({
+          sets: [ownSetView(), ownSetView({ performanceId: 'own-set-2', position: 2 })],
+        }),
+      ],
+    }),
+  );
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    localDate: '2026-12-13',
+    workouts: [played],
+  } as unknown as ClientTrainingDayResult;
+}
+
+function change(kind: 'add' | 'remove', setPerformanceId: string): WaitingChange {
+  return {
+    kind,
+    key: `key-${kind}-${setPerformanceId}`,
+    tenantId: 'tenant-1',
+    workoutExecutionId: 'own-1',
+    sessionId: 'own-1',
+    setPerformanceId,
+    exercisePerformanceId: 'own-exercise-1',
+    setNumber: 3,
+    exerciseName: 'Goblet squat',
+    version: 5,
+    queuedAt: '2026-12-13T08:00:00Z',
+    sent: false,
+  };
+}
+
+const ownSets = (shown: ClientTrainingDayResult | null) =>
+  shown!.workouts[0].exercises[0].sets.map((set) => [
+    set.performanceId,
+    set.position,
+    set.isCompleted,
+  ]);
+
+describe('sets added and removed with no signal, drawn (trainee fix plan CX34b3)', () => {
+  it('draws each set added at its exercise’s end, empty, in the order added, under its stand-in id', () => {
+    const shown = drawChanges(ownDayOf(), [change('add', 'waiting-a'), change('add', 'waiting-b')]);
+    expect(ownSets(shown)).toEqual([
+      ['own-set-1', 1, false],
+      ['own-set-2', 2, false],
+      ['waiting-a', 3, false],
+      ['waiting-b', 4, false],
+    ]);
+    expect(shown!.workouts[0].exercises[0].sets[2].actualRepetitions).toBeNull();
+  });
+
+  it('draws a set whose removal waits gone, and a set added and removed not at all', () => {
+    const shown = drawChanges(ownDayOf(), [
+      change('remove', 'own-set-2'),
+      change('add', 'waiting-a'),
+      change('remove', 'waiting-a'),
+    ]);
+    expect(ownSets(shown)).toEqual([['own-set-1', 1, false]]);
+  });
+
+  it('returns the same day when nothing of the kind waits in it, or its workout is finished', () => {
+    const read = ownDayOf();
+    expect(drawChanges(read, [])).toBe(read);
+    expect(
+      drawChanges(read, [{ ...change('add', 'waiting-a'), workoutExecutionId: 'own-9' }]),
+    ).toBe(read);
+    const finished = ownDayOf('Completed');
+    expect(drawChanges(finished, [change('add', 'waiting-a')])).toBe(finished);
+  });
+
+  it('draws a ✓ waiting on a set added here, logged with its numbers', () => {
+    const tick = { ...write('waiting-a', 9), workoutExecutionId: 'own-1', sessionId: 'own-1' };
+    const shown = drawWaiting(ownDayOf(), [tick], new Set(), [change('add', 'waiting-a')]);
+    const set = shown!.workouts[0].exercises[0].sets[2];
+    expect([set.performanceId, set.actualRepetitions, set.isCompleted]).toEqual([
+      'waiting-a',
+      9,
+      true,
+    ]);
   });
 });

@@ -1931,7 +1931,8 @@ Tokens are theme-ready from R1, so this costs little later.
   its own installability errors), and nothing is cached, so a client's health data and a coach's
   client list never sit in an offline cache. Nothing about a person is kept in browser storage either but by the phone
   rule (CLI-019, trainee fix plan CX08b): kept under the account, past the browser only for a trainee who stays signed
-  in (and the sets waiting for a signal, for anyone who stays signed in, CX34b1), and wiped at sign-out. A trainee's password page offers "Keep me signed in on this phone", ticked, with "Not your
+  in (and the sets waiting for a signal, for anyone who stays signed in, CX34b1, sets added or removed in a workout of
+  one's own among them since CX34b3), and wiped at sign-out. A trainee's password page offers "Keep me signed in on this phone", ticked, with "Not your
   phone? Untick this." under it; sign-in's "Keep me signed in" starts ticked, with the same line, on a phone that holds
   the mark, and its button reads "Getting ready…" until the app is live. At `/` such a phone, with nobody signed in, is
   greeted once the app is live by a "Welcome back." bar floating over the window's foot ("Open my week →" to sign-in, since CX14b,
@@ -3429,6 +3430,12 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   haven’t reached TB Gym yet. If you sign out now, they’re lost.", "Stay" and "Sign out anyway"); over the player its
   own question asks instead, never two. An ended session's notice, and the sign-in page after it, add "{n} sets you
   logged weren’t saved."
+- **Add set with no signal** (the trainee fix plan's CX34b3, TRN-060): in a workout of one's own Add set draws the empty
+  set at once and says "Set added.", signal or none, and its ✓ waits on the phone as any other; Remove last set draws the
+  set gone at once. Nothing new is drawn: an empty set added waits with no line of its own, and only logged sets count on
+  the workout's line and at a sign-out. While anything waits, adding or removing an exercise and Discard say "Sets are
+  still waiting for a signal. Try again once they’re saved." (in the picker while it is open); an add or removal TB Gym
+  refuses for good says "Set {n} of {exercise} wasn’t added. The workout changed on another phone or tab." once.
 - **Back closes the top one; typed numbers wait** (the trainee fix plan's CX05b1 and CX05b2): the phone's Back with
   the picker, Plates, a sheet, a question, a menu or the demo open closes that one alone, as its × does, focus going
   where the × sends it, and the player stays: each Back closes one (a demo over the picker, then the picker). With

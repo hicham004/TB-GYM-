@@ -253,6 +253,27 @@ describe('SessionExpiry', () => {
       expect(toast.show.mock.lastCall?.[0]).toContain('4 sets you logged weren’t saved.');
     });
 
+    it('counts the logged sets alone, not a set added or removed with no signal (CX34b3)', async () => {
+      sessionStorage.setItem(
+        KEPT,
+        JSON.stringify({
+          v: 1,
+          writes: [
+            { tenantId: 'tenant-1', setPerformanceId: 'waiting-a', kind: 'add' },
+            { tenantId: 'tenant-1', setPerformanceId: 'waiting-a' },
+            { tenantId: 'tenant-1', setPerformanceId: 'set-3', kind: 'remove' },
+          ],
+        }),
+      );
+      const { toast, router, expiry } = configure();
+      await router.navigateByUrl('/editor');
+      mayLeave = false;
+
+      await expiry.ended();
+
+      expect(toast.show.mock.lastCall?.[0]).toContain('1 set you logged wasn’t saved.');
+    });
+
     it('counts nothing from a copy it cannot read', async () => {
       sessionStorage.setItem(KEPT, '{not json');
       const { toast, router, expiry } = configure();

@@ -166,10 +166,3 @@ export function setsOf(workout: ClientWorkoutView, performanceId: string): numbe
     null
   );
 }
-
-/** Whether a set, by its performance id, is still in the workout. */
-export function holdsSet(workout: ClientWorkoutView, setId: string): boolean {
-  return workout.exercises.some((exercise) =>
-    exercise.sets.some((set) => set.performanceId === setId),
-  );
-}

@@ -4,7 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError, type Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
-import type { ClientWorkoutDetailResult, WorkoutSetSaveView } from '../../core/api/generated';
+import type {
+  ClientWorkoutDetailResult,
+  OwnWorkoutView,
+  WorkoutSetSaveView,
+} from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { KEPT_SETS } from '../../core/auth/kept-on-this-phone';
 import { SetsLostAtEnd } from '../../core/auth/session-expiry';
@@ -19,10 +23,13 @@ import {
   RUN_EVERY_MS,
   SEND_WAIT_MS,
   SetsWaiting,
+  isStandInId,
+  type NewWaitingAdd,
   type NewWaitingWrite,
   type WaitingEvent,
   type WaitingWrite,
 } from './sets-waiting';
+import { dropWords } from './waiting-sets.words';
 
 const RANA = 'user-rana';
 const STORED = `tb.me:${RANA}:sets-waiting`;
@@ -80,6 +87,52 @@ function readAt(version: number, sets = ['set-1', 'set-2'], status = 'InProgress
   } as unknown as ClientWorkoutDetailResult;
 }
 
+/** A workout of one’s own as TB Gym answers an add or a removal: its one exercise holding the sets named (CX34b3). */
+function ownView(version: number, sets: string[], added: string | null = null): OwnWorkoutView {
+  return {
+    workoutExecutionId: 'execution-1',
+    version,
+    addedSetPerformanceId: added,
+    exercises: [
+      {
+        performanceId: 'exercise-1',
+        sets: sets.map((performanceId, index) => ({ performanceId, position: index + 1 })),
+      },
+    ],
+  } as unknown as OwnWorkoutView;
+}
+
+/** The same workout’s read by its address, running unless told otherwise (CX34b3). */
+function ownReadAt(version: number, sets = ['set-1'], exercise = 'exercise-1') {
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    program: null,
+    own: {
+      workoutExecutionId: 'execution-1',
+      status: 'InProgress',
+      version,
+      exercises: [
+        { performanceId: exercise, sets: sets.map((performanceId) => ({ performanceId })) },
+      ],
+    },
+  } as unknown as ClientWorkoutDetailResult;
+}
+
+/** Add set as the player asks it of the queue: set 2 of Goblet squat. */
+function addOf(overrides: Partial<NewWaitingAdd> = {}): NewWaitingAdd {
+  return {
+    tenantId: 'tenant-1',
+    workoutExecutionId: 'execution-1',
+    sessionId: 'session-1',
+    exercisePerformanceId: 'exercise-1',
+    version: 3,
+    setNumber: 2,
+    exerciseName: 'Goblet squat',
+    ...overrides,
+  };
+}
+
 const refusal = (status: number, code?: string, headers?: HttpHeaders) =>
   throwError(
     () =>
@@ -93,20 +146,24 @@ const refusal = (status: number, code?: string, headers?: HttpHeaders) =>
 interface Setup {
   record?: (...args: unknown[]) => Observable<WorkoutSetSaveView>;
   get?: (...args: unknown[]) => Observable<ClientWorkoutDetailResult>;
+  add?: (...args: unknown[]) => Observable<OwnWorkoutView>;
+  remove?: (...args: unknown[]) => Observable<OwnWorkoutView>;
   account?: string | null;
   tenant?: string;
 }
 
-function setUp({ record, get, account = RANA, tenant = 'tenant-1' }: Setup = {}) {
+function setUp({ record, get, add, remove, account = RANA, tenant = 'tenant-1' }: Setup = {}) {
   const recordMyTrainingSet = vi.fn(record ?? (() => of(answer())));
   const read = vi.fn(get ?? (() => of(readAt(3))));
+  const addSet = vi.fn(add ?? (() => of(ownView(4, ['set-1', 'set-2'], 'set-2'))));
+  const removeSet = vi.fn(remove ?? (() => of(ownView(4, ['set-1']))));
   const refresh = vi.fn(() => Promise.resolve());
   const user = signal<{ id: string } | null>(account ? { id: account } : null);
   const selectedTenantId = signal<string | null>(tenant);
   TestBed.configureTestingModule({
     providers: [
       { provide: ApiClient, useValue: { recordMyTrainingSet } },
-      { provide: OwnWorkoutApi, useValue: { get: read } },
+      { provide: OwnWorkoutApi, useValue: { get: read, addSet, removeSet } },
       { provide: CsrfService, useValue: { refresh } },
       { provide: AuthStore, useValue: { user } },
       { provide: TenantStore, useValue: { selectedTenantId } },
@@ -117,7 +174,17 @@ function setUp({ record, get, account = RANA, tenant = 'tenant-1' }: Setup = {})
   TestBed.tick();
   const events: WaitingEvent[] = [];
   sets.listen((event) => events.push(event));
-  return { sets, recordMyTrainingSet, read, refresh, user, selectedTenantId, events };
+  return {
+    sets,
+    recordMyTrainingSet,
+    read,
+    addSet,
+    removeSet,
+    refresh,
+    user,
+    selectedTenantId,
+    events,
+  };
 }
 
 /** Lets every queued promise of the sender settle. */
@@ -635,5 +702,277 @@ describe('SetsWaiting from any page (trainee fix plan CX34b2)', () => {
 
     TestBed.resetTestingModule();
     expect(lost.count).toBeNull();
+  });
+});
+
+/**
+ * Sets in chalk, a workout of one's own (the trainee fix plan's CX34b3, TRN-060): Add set and Remove last set kept and
+ * sent in order with the ✓s, a stand-in id until TB Gym answers the add.
+ */
+describe('SetsWaiting, sets added and removed in a workout of one’s own (CX34b3)', () => {
+  const quiet = vi.fn();
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, method).mockImplementation(quiet);
+    }
+  });
+
+  afterEach(() => {
+    expect(quiet).not.toHaveBeenCalled();
+    quiet.mockReset();
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('sends an add under its key, and gives the ✓ waiting behind its stand-in TB Gym’s id', async () => {
+    const { sets, addSet, recordMyTrainingSet, events } = setUp({
+      record: () => of(answer({ setPerformanceId: 'set-2', executionVersion: 5 })),
+    });
+    const standIn = sets.enqueueAdd(addOf())!;
+    expect(isStandInId(standIn)).toBe(true);
+    expect(sets.setsWaitingAnywhere()).toBe(0);
+    const tick = sets.enqueue(write({ setPerformanceId: standIn }))!;
+    // The stand-in and its ✓ are one set: Finish counts it, a sign-out counts the logged ✓.
+    expect(sets.setsWaiting('execution-1')).toBe(1);
+    expect(sets.setsWaitingAnywhere()).toBe(1);
+
+    expect(await tick.outcome).toMatchObject({ kind: 'saved' });
+    await drain();
+
+    const key = standIn.slice('waiting-'.length);
+    expect(addSet).toHaveBeenCalledExactlyOnceWith('execution-1', 'exercise-1', 3, key);
+    expect(recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+      'execution-1',
+      'set-2',
+      expect.objectContaining({ version: 4, idempotencyKey: tick.key }),
+    );
+    expect(events.filter((event) => event.kind === 'changed')).toEqual([
+      expect.objectContaining({ setPerformanceId: 'set-2' }),
+    ]);
+    expect(sets.pairedId(standIn)).toBe('set-2');
+    expect(sets.writes()).toEqual([]);
+    expect(sessionStorage.getItem(STORED)).toBeNull();
+  });
+
+  it('takes a stand-in whose add was never sent away with its ✓s, and sends nothing for it (L404)', async () => {
+    const save = new Subject<WorkoutSetSaveView>();
+    const { sets, addSet, removeSet, recordMyTrainingSet } = setUp({ record: () => save });
+    sets.enqueue(write());
+    await drain();
+    const standIn = sets.enqueueAdd(addOf())!;
+    const tick = sets.enqueue(write({ setPerformanceId: standIn }))!;
+
+    expect(sets.enqueueRemove({ ...addOf(), setPerformanceId: standIn })).toBe('gone');
+    expect(await tick.outcome).toEqual({ kind: 'replaced' });
+    expect(sets.changesIn('tenant-1')).toEqual([]);
+    expect(sets.waitingIn('tenant-1').map((item) => item.setPerformanceId)).toEqual(['set-1']);
+
+    save.next(answer());
+    save.complete();
+    await drain();
+    expect(addSet).not.toHaveBeenCalled();
+    expect(removeSet).not.toHaveBeenCalled();
+    expect(recordMyTrainingSet).toHaveBeenCalledTimes(1);
+    expect(sets.writes()).toEqual([]);
+  });
+
+  it('sends a removal after the add it waits behind, under TB Gym’s id, and drops the unsent ✓ it makes moot', async () => {
+    const added = new Subject<OwnWorkoutView>();
+    const { sets, addSet, removeSet, recordMyTrainingSet } = setUp({
+      add: () => added,
+      remove: () => of(ownView(5, ['set-1'])),
+    });
+    const standIn = sets.enqueueAdd(addOf())!;
+    await drain();
+    expect(addSet).toHaveBeenCalledTimes(1);
+    const tick = sets.enqueue(write({ setPerformanceId: standIn }))!;
+
+    expect(sets.enqueueRemove({ ...addOf(), setPerformanceId: standIn })).toBe('queued');
+    expect(await tick.outcome).toEqual({ kind: 'replaced' });
+    added.next(ownView(4, ['set-1', 'set-2'], 'set-2'));
+    added.complete();
+    await drain();
+
+    expect(removeSet).toHaveBeenCalledExactlyOnceWith(
+      'execution-1',
+      'set-2',
+      4,
+      expect.any(String),
+    );
+    expect(recordMyTrainingSet).not.toHaveBeenCalled();
+    expect(sets.writes()).toEqual([]);
+  });
+
+  it.each([
+    ['a full exercise', 409, 'own_workout_limit'],
+    ['a workout not of one’s own', 409, 'own_workout_only'],
+    ['a refused request', 400, undefined],
+    ['a key spent on another command', 409, 'idempotency_conflict'],
+  ])(
+    'drops an add refused for %s with what waits behind its stand-in, in L406’s words',
+    async (_name, status, code) => {
+      const { sets, recordMyTrainingSet, events } = setUp({ add: () => refusal(status, code) });
+      const standIn = sets.enqueueAdd(addOf())!;
+      sets.enqueue(write({ setPerformanceId: standIn }));
+      await drain();
+
+      expect(recordMyTrainingSet).not.toHaveBeenCalled();
+      expect(sets.writes()).toEqual([]);
+      expect(events.some((event) => event.kind === 'dropped')).toBe(true);
+      const drops = sets.takeDrops('tenant-1');
+      expect(drops).toEqual([
+        expect.objectContaining({ reason: 'not-added', sets: 1, setPerformanceId: standIn }),
+      ]);
+      expect(dropWords(drops[0])).toBe(
+        'Set 2 of Goblet squat wasn’t added. The workout changed on another phone or tab.',
+      );
+    },
+  );
+
+  it('drops a removal refused for good, said in its own words, and sends the next set’s ✓', async () => {
+    const { sets, recordMyTrainingSet } = setUp({
+      remove: () => refusal(409, 'own_workout_not_last_set'),
+    });
+    sets.enqueueRemove({ ...addOf({ setNumber: 3 }), setPerformanceId: 'set-3' });
+    const tick = sets.enqueue(write())!;
+    expect(await tick.outcome).toMatchObject({ kind: 'saved' });
+    await drain();
+
+    const drops = sets.takeDrops('tenant-1');
+    expect(drops).toEqual([
+      expect.objectContaining({ reason: 'not-removed', setPerformanceId: 'set-3' }),
+    ]);
+    expect(dropWords(drops[0])).toBe(
+      'Set 3 of Goblet squat wasn’t removed. The workout changed on another phone or tab.',
+    );
+    expect(recordMyTrainingSet).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a removal answered 404 go quietly when the read shows its set gone already', async () => {
+    const { sets, read } = setUp({
+      remove: () => refusal(404),
+      get: () => of(ownReadAt(5, ['set-1'])),
+    });
+    sets.enqueueRemove({ ...addOf(), setPerformanceId: 'set-2' });
+    await drain();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(sets.takeDrops('tenant-1')).toEqual([]);
+    expect(sets.writes()).toEqual([]);
+  });
+
+  it('drops only the removal answered 404 when the read shows the workout and its set still there', async () => {
+    const { sets, recordMyTrainingSet } = setUp({
+      remove: () => refusal(404),
+      get: () => of(ownReadAt(5, ['set-1', 'set-2'])),
+      record: () => of(answer({ executionVersion: 6 })),
+    });
+    sets.enqueueRemove({ ...addOf(), setPerformanceId: 'set-2' });
+    const tick = sets.enqueue(write())!;
+    expect(await tick.outcome).toMatchObject({ kind: 'saved' });
+    await drain();
+
+    expect(sets.takeDrops('tenant-1')).toEqual([
+      expect.objectContaining({ reason: 'not-removed' }),
+    ]);
+    expect(recordMyTrainingSet.mock.calls[0][2]).toMatchObject({ version: 5 });
+  });
+
+  it('drops everything waiting for a workout gone, read 404 after a change’s 404', async () => {
+    const { sets } = setUp({ add: () => refusal(404), get: () => refusal(404) });
+    const standIn = sets.enqueueAdd(addOf())!;
+    sets.enqueue(write({ setPerformanceId: standIn }));
+    sets.enqueue(write());
+    await drain();
+
+    expect(sets.takeDrops('tenant-1')).toEqual([expect.objectContaining({ reason: 'removed' })]);
+    expect(sets.writes()).toEqual([]);
+  });
+
+  it('sends an add sent with no answer again under its key after a read, and pairs its replay once', async () => {
+    const { sets, addSet, read, events } = setUp({
+      get: () => of(ownReadAt(4, ['set-1', 'set-2'])),
+    });
+    addSet.mockReturnValueOnce(refusal(0));
+    const standIn = sets.enqueueAdd(addOf())!;
+    await drain();
+    expect(sets.changesIn('tenant-1')).toEqual([
+      expect.objectContaining({ kind: 'add', sent: true }),
+    ]);
+
+    await sets.run();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(addSet).toHaveBeenCalledTimes(2);
+    expect(addSet.mock.calls[1]).toEqual(['execution-1', 'exercise-1', 4, addSet.mock.calls[0][3]]);
+    expect(events.filter((event) => event.kind === 'changed')).toHaveLength(1);
+    expect(sets.pairedId(standIn)).toBe('set-2');
+    expect(sets.writes()).toEqual([]);
+  });
+
+  it('reads the workout after a conflict on an add, and sends it again under its key on the version read', async () => {
+    const { sets, addSet, read } = setUp({ get: () => of(ownReadAt(6)) });
+    addSet.mockReturnValueOnce(refusal(409, 'concurrency_conflict'));
+    sets.enqueueAdd(addOf());
+    await drain();
+    await sets.run();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(addSet.mock.calls.map((call) => call[2])).toEqual([3, 6]);
+    expect(addSet.mock.calls[1][3]).toBe(addSet.mock.calls[0][3]);
+    expect(sets.writes()).toEqual([]);
+  });
+
+  it('drops an add whose exercise is gone from the read, with what waits behind it', async () => {
+    const { sets, addSet } = setUp({ get: () => of(ownReadAt(5, ['set-9'], 'exercise-9')) });
+    addSet.mockReturnValueOnce(refusal(0));
+    const standIn = sets.enqueueAdd(addOf())!;
+    await drain();
+    sets.enqueue(write({ setPerformanceId: standIn }));
+    await sets.run();
+
+    expect(addSet).toHaveBeenCalledTimes(1);
+    expect(sets.takeDrops('tenant-1')).toEqual([expect.objectContaining({ reason: 'not-added' })]);
+    expect(sets.writes()).toEqual([]);
+  });
+
+  it('keeps adds and removals on the phone with their kind and words, and reads them back', async () => {
+    const { sets } = setUp({ add: () => new Subject<OwnWorkoutView>() });
+    const standIn = sets.enqueueAdd(addOf())!;
+    sets.enqueueRemove({ ...addOf({ setNumber: 1 }), setPerformanceId: 'set-1' });
+    await drain();
+    expect(stored()).toEqual([
+      expect.objectContaining({
+        kind: 'add',
+        setPerformanceId: standIn,
+        setNumber: 2,
+        exerciseName: 'Goblet squat',
+      }),
+      expect.objectContaining({ kind: 'remove', setPerformanceId: 'set-1', setNumber: 1 }),
+    ]);
+    TestBed.resetTestingModule();
+
+    const back = setUp({ add: () => new Subject<OwnWorkoutView>() });
+    expect(
+      back.sets.changesIn('tenant-1').map((item) => [item.kind, item.setPerformanceId]),
+    ).toEqual([
+      ['add', standIn],
+      ['remove', 'set-1'],
+    ]);
+    expect(back.sets.setsWaiting('execution-1')).toBe(2);
+    expect(back.sets.setsWaitingAnywhere()).toBe(0);
+  });
+
+  it('keeps no add or removal once the phone holds the most it keeps', () => {
+    const { sets } = setUp({ record: () => new Subject<WorkoutSetSaveView>() });
+    for (let index = 0; index < MOST_WAITING; index++) {
+      sets.enqueue(write({ setPerformanceId: `set-${index}` }));
+    }
+    expect(sets.enqueueAdd(addOf())).toBeNull();
+    expect(sets.enqueueRemove({ ...addOf(), setPerformanceId: 'set-x' })).toBeNull();
   });
 });

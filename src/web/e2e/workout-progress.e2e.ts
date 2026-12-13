@@ -1941,6 +1941,8 @@ const house = {
 };
 const OWN = 'own-1';
 const OWN_ROUTE = `/api/training/me/workouts/${OWN}`;
+/** Add set's and Remove last set's body: sent by the phone's queue under a key (CX34a, CX34b3). */
+const keyed = (version: number) => ({ version, idempotencyKey: expect.any(String) });
 const poolExercise = (
   id: string,
   name: string,
@@ -2145,6 +2147,9 @@ function ownServer(
   let todayReads = 0;
   let refuseNextAdd = false;
   let held: Promise<void> | null = null;
+  /** With no signal (CX34b3), a set’s add, removal and ✓ and the workout’s read meet none: refused by the browser. */
+  let signal = true;
+  const noSignal = (route: Route) => (signal ? null : route.abort('internetdisconnected'));
   /** The rows made of each exercise so far, so a row's id is never given twice. */
   const rowsMade = new Map<string, number>();
   for (const item of start?.exercises ?? []) {
@@ -2184,6 +2189,27 @@ function ownServer(
       });
     },
     'GET /api/training/me/upcoming': (route) => json(route, 200, noProgram),
+    // The workout by its address, which the phone’s queue reads before it sends again what met no signal (CX34b1).
+    [`GET ${OWN_ROUTE}`]: (route) =>
+      noSignal(route) ??
+      json(route, 200, {
+        isAllowed: true,
+        accessReason: 'Granted',
+        program: null,
+        own: current(),
+        programName: null,
+        startedOn: '2026-09-30',
+        plannedOn: null,
+        summary: null,
+        actions: {
+          canLog: true,
+          canFinish: true,
+          canDiscard: true,
+          canRemove: false,
+          canCorrect: false,
+        },
+        nextNotesSkip: null,
+      }),
     'GET /api/exercise-pool': (route) => {
       const asked = new URL(route.request().url()).searchParams;
       poolReads.push(asked.toString());
@@ -2270,6 +2296,7 @@ function ownServer(
   for (const row of known.flatMap((exercise) => [exercise.id, `${exercise.id}-2`])) {
     const performanceId = `perf-${row}`;
     handlers[`POST ${OWN_ROUTE}/exercises/${performanceId}/sets`] = (route) => {
+      if (!signal) return noSignal(route)!;
       written(route);
       return answer(
         route,
@@ -2292,6 +2319,7 @@ function ownServer(
     for (const position of [1, 2, 3]) {
       const setId = `set-${row}-${position}`;
       handlers[`DELETE ${OWN_ROUTE}/sets/${setId}`] = (route) => {
+        if (!signal) return noSignal(route)!;
         written(route);
         return answer(
           route,
@@ -2304,6 +2332,7 @@ function ownServer(
         );
       };
       handlers[`PUT ${OWN_ROUTE}/sets/${setId}`] = (route) => {
+        if (!signal) return noSignal(route)!;
         written(route);
         const sent = route.request().postDataJSON() as RecordSetActualRequest;
         const logged = {
@@ -2344,6 +2373,12 @@ function ownServer(
     refuseNextAdd: () => {
       refuseNextAdd = true;
     },
+    /** Cuts the signal, or brings it back (CX34b3). */
+    signal: (on: boolean) => {
+      signal = on;
+    },
+    /** The workout as TB Gym holds it now. */
+    workout: () => current(),
     /** Keeps the next exercise added unanswered; the function returned lets it go. */
     holdNextAdd: (): (() => void) => {
       let letGo: (() => void) | undefined;
@@ -2856,7 +2891,7 @@ test.describe('A workout of one’s own (N9b3)', () => {
       );
       expect(server.writes.slice(1)).toEqual([
         { route: `POST ${OWN_ROUTE}/exercises`, body: { exerciseId: 'goblet', version: 1 } },
-        { route: `POST ${OWN_ROUTE}/exercises/perf-goblet/sets`, body: { version: 2 } },
+        { route: `POST ${OWN_ROUTE}/exercises/perf-goblet/sets`, body: keyed(2) },
       ]);
       await sheet.getByRole('button', { name: 'Done' }).click();
       await expect(sheet).toHaveCount(0);
@@ -3202,9 +3237,9 @@ test.describe('A workout of one’s own (N9b3)', () => {
     await expect(said).toHaveText('Goblet squat added again.');
     expect(server.writes).toEqual([
       { route: `POST ${OWN_ROUTE}/exercises`, body: { exerciseId: 'goblet', version: 1 } },
-      { route: `POST ${OWN_ROUTE}/exercises/perf-goblet/sets`, body: { version: 2 } },
+      { route: `POST ${OWN_ROUTE}/exercises/perf-goblet/sets`, body: keyed(2) },
       { route: `POST ${OWN_ROUTE}/exercises`, body: { exerciseId: 'goblet', version: 3 } },
-      { route: `POST ${OWN_ROUTE}/exercises/perf-goblet-2/sets`, body: { version: 4 } },
+      { route: `POST ${OWN_ROUTE}/exercises/perf-goblet-2/sets`, body: keyed(4) },
     ]);
     await accessible(page);
     await sheet.getByRole('button', { name: 'Done' }).click();
@@ -3244,13 +3279,14 @@ test.describe('A workout of one’s own (N9b3)', () => {
     await sheet.getByRole('button', { name: 'Add Seated cable row', exact: true }).click();
     letGo();
 
-    // Each change waits for the one before it; each set goes to the row its own press added.
+    // Each change waits for the one before it, and for the set the phone’s queue adds to the row before (CX34b3);
+    // each set goes to the row its own press added.
     await expect.poll(() => server.writes.length).toBe(4);
     expect(server.writes).toEqual([
       { route: `POST ${OWN_ROUTE}/exercises`, body: { exerciseId: 'goblet', version: 1 } },
-      { route: `POST ${OWN_ROUTE}/exercises`, body: { exerciseId: 'row', version: 2 } },
-      { route: `POST ${OWN_ROUTE}/exercises/perf-goblet/sets`, body: { version: 3 } },
-      { route: `POST ${OWN_ROUTE}/exercises/perf-row/sets`, body: { version: 4 } },
+      { route: `POST ${OWN_ROUTE}/exercises/perf-goblet/sets`, body: keyed(2) },
+      { route: `POST ${OWN_ROUTE}/exercises`, body: { exerciseId: 'row', version: 3 } },
+      { route: `POST ${OWN_ROUTE}/exercises/perf-row/sets`, body: keyed(4) },
     ]);
     await expect(sheet.locator('.mark.added')).toHaveText(['Added', 'Added']);
     await expect(sheet.locator('p.tb-visually-hidden[role="status"]')).toHaveText(
@@ -3350,10 +3386,10 @@ test.describe('A workout of one’s own (N9b3)', () => {
     // Heard, not drawn, in the flow over nothing of the header (CX45a).
     await statusLineCovers(page, 'Set added.', '.player-top .eyebrow, .player-top h1');
     expect(server.writes).toEqual([
-      { route: `DELETE ${OWN_ROUTE}/sets/set-goblet-2`, body: { version: 5 } },
+      { route: `DELETE ${OWN_ROUTE}/sets/set-goblet-2`, body: keyed(5) },
       { route: `DELETE ${OWN_ROUTE}/exercises/perf-goblet`, body: { version: 6 } },
-      { route: `DELETE ${OWN_ROUTE}/sets/set-row-1`, body: { version: 7 } },
-      { route: `POST ${OWN_ROUTE}/exercises/perf-row/sets`, body: { version: 8 } },
+      { route: `DELETE ${OWN_ROUTE}/sets/set-row-1`, body: keyed(7) },
+      { route: `POST ${OWN_ROUTE}/exercises/perf-row/sets`, body: keyed(8) },
     ]);
     await accessible(page);
   });
@@ -3906,6 +3942,108 @@ test.describe('A workout of one’s own (N9b3)', () => {
     }
   });
 
+  // Trainee fix plan CX34b3 (TRN-060, the coachless review's B15): with no signal, Add set draws a set at once and it
+  // is logged on the phone; the last taken away goes with nothing sent; the signal back, one set is added and logged
+  // once. By keyboard, at 390 px, at 360 px with 200% text and dark.
+  test.describe('Add set with no signal (CX34b3)', () => {
+    // The browser logs each refused send itself; anything else still fails through the guard.
+    test.use({
+      allowedConsoleErrors: {
+        patterns: [/ERR_INTERNET_DISCONNECTED .*\/api\/training\/me\/workouts\/own-1/],
+      },
+    });
+    for (const { name, width, height, dark, large } of [
+      { name: '390', width: 390, height: 844, dark: false, large: false },
+      { name: '360-200', width: 360, height: 800, dark: false, large: true },
+      { name: '390-dark', width: 390, height: 844, dark: true, large: false },
+    ]) {
+      test(`at ${name} two sets added with no signal are drawn at once, the last goes with nothing sent, and the other is added and logged once`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+        const goblet = POOL[0];
+        const server = ownServer(
+          ownWorkout([ownExercise(goblet, 1, [ownSet('goblet', 1, true)])], 2),
+        );
+        await traineeSession(page, server.handlers, { weightUnitChosen: true });
+        await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+        await page.goto(`/training/today?sessionId=${OWN}`);
+        await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+        if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+        server.signal(false);
+        const cards = page.locator('.set-card');
+
+        const addSet = page.getByRole('button', { name: 'Add set' });
+        await addSet.focus();
+        await page.keyboard.press('Enter');
+        await expect(cards).toHaveCount(2);
+        await addSet.focus();
+        await page.keyboard.press('Enter');
+        await expect(cards).toHaveCount(3);
+        await expect(page.locator('.save-status')).toContainText('Set added.');
+        await expect(page.locator('#training-error-summary')).toHaveText('');
+
+        for (const card of [cards.nth(1), cards.nth(2)]) {
+          await card.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('8');
+          await card.getByRole('spinbutton', { name: 'Actual weight', exact: true }).fill('22');
+          await card.getByRole('button', { name: 'Log set' }).focus();
+          await page.keyboard.press('Enter');
+          await expect(card.locator('[data-set-waiting]')).toHaveText(
+            'Waiting for a signal. It’s sent by itself.',
+          );
+        }
+        await expect(page.locator('[data-waiting-line]')).toHaveText(
+          '2 sets are waiting for a signal. They’re sent by themselves.',
+        );
+        await accessible(page);
+        expect(await pastTheEdge(page, '.set-card, [data-waiting-line]')).toEqual([]);
+        // Nothing scrolls sideways.
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+          ),
+        ).toBe(true);
+        await page.screenshot({ path: test.info().outputPath(`cx34b3-waiting-${name}.png`) });
+
+        await page.getByRole('button', { name: 'Remove last set' }).click();
+        const ask = page.getByRole('dialog', { name: 'Remove set 3?' });
+        await ask.getByRole('button', { name: 'Remove set' }).click();
+        await expect(cards).toHaveCount(2);
+        await expect(page.locator('[data-waiting-line]')).toHaveText(
+          '1 set is waiting for a signal. It’s sent by itself.',
+        );
+        expect(server.writes).toEqual([]);
+
+        server.signal(true);
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        await expect(page.locator('[data-waiting-line]')).toHaveCount(0);
+        await expect(cards.nth(1).locator('[data-set-waiting]')).toHaveCount(0);
+        await expect(cards.nth(1)).toHaveAttribute('data-set-id', 'set-goblet-2');
+        await expect(cards.nth(1).locator('.logged-set')).toHaveText('22 kg × 8');
+        // One set added and logged once, under the add's one key: the set taken away never went.
+        await expect.poll(() => server.writes.length).toBe(2);
+        expect(server.writes).toEqual([
+          { route: `POST ${OWN_ROUTE}/exercises/perf-goblet/sets`, body: keyed(2) },
+          {
+            route: `PUT ${OWN_ROUTE}/sets/set-goblet-2`,
+            body: expect.objectContaining({
+              repetitions: 8,
+              load: 22,
+              isCompleted: true,
+              version: 3,
+            }),
+          },
+        ]);
+        expect(server.workout().exercises[0].sets.map((set) => set.isCompleted)).toEqual([
+          true,
+          true,
+        ]);
+        await accessible(page);
+      });
+    }
+  });
+
   test.describe('a change the server refuses', () => {
     test.use({
       allowedConsoleErrors: { patterns: [/status of 409 .*\/api\/training\/me\/workouts\//] },
@@ -3950,7 +4088,7 @@ test.describe('A workout of one’s own (N9b3)', () => {
       expect(server.writes.map((write) => write.body)).toEqual([
         { exerciseId: 'row', version: 1 },
         { exerciseId: 'row', version: 2 },
-        { version: 3 },
+        keyed(3),
       ]);
     });
   });
@@ -5280,7 +5418,7 @@ test.describe('Demo clips in a workout of one’s own (N9b4)', () => {
     await expect.poll(() => server.writes.length).toBe(2);
     expect(server.writes).toEqual([
       { route: `POST ${OWN_ROUTE}/exercises`, body: { exerciseId: 'lunge', version: 1 } },
-      { route: `POST ${OWN_ROUTE}/exercises/perf-lunge/sets`, body: { version: 2 } },
+      { route: `POST ${OWN_ROUTE}/exercises/perf-lunge/sets`, body: keyed(2) },
     ]);
     await sheet.getByRole('button', { name: 'Done' }).click();
     await expect(sheet).toHaveCount(0);

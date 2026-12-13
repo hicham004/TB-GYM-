@@ -575,7 +575,8 @@ set, `CK_StrengthMaxHistory_Key`), so a retry reads the first record. Since CX34
 every space and Add set and Remove set of a workout of one's own take an optional key, spent in Training's own
 `training."WorkoutSetCommands"` (`UX_WorkoutSetCommands_OneCommandPerKey` per tenant, append-only by trigger), read under
 a row lock on the workout tagged `workout-set-key` that moves no version, in one transaction with the write. Since
-CX34b1 every ✓ of the player sends one, through the phone's queue (TRN-059). Following TB Gym's starter (TRN-038, CX11a1) is Training's too: its record
+CX34b1 every ✓ of the player sends one, through the phone's queue (TRN-059), and since CX34b3 Add set and Remove last
+set do too, a set added drawn under a stand-in id until the add's `addedSetPerformanceId` names TB Gym's (TRN-060). Following TB Gym's starter (TRN-038, CX11a1) is Training's too: its record
 (`StarterFollow`, `training."StarterFollows"`, beside the listings), its rule (`StarterFollowRule`) and its routes
 (`/api/training/me/starter`, `.../{followId}/stop`), under the same row lock as Start. A follow names no enrollment and
 no mesocycle, so `TrainingCoveragePolicy` never weighs it. Its table carries `tenancy.assert_house_row()` and a guard

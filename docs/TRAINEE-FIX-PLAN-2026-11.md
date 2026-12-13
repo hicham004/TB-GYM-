@@ -10903,6 +10903,22 @@ back with no signal still waits for the owner. Four lines added to section 3.
 - Playwright, mocked: `workout-progress.e2e.ts` (Add set and a ✓ with the requests aborted, then answered; at 390 px, 360 px at 200% text and dark; axe; by keyboard).
 - Live: `live/journey-gym-floor.e2e.ts` gains B15's step: with the network cut, Add set adds a row and the set is logged; with the network back, one set is added and logged once (the server's read shows one more set, logged).
 
+**As built, CX34b3** (13 December 2026). The queue's items gain a `kind` (`'add'` or `'remove'`, none for a ✓, so a
+copy CX34b1 kept still reads) with `exercisePerformanceId`, `setNumber` and `exerciseName`. `enqueueAdd` returns the
+stand-in id (`waiting-<key>`); `enqueueRemove` answers `'gone'` (L404) or `'queued'`, a set's unsent ✓s dropped as moot;
+`changesIn`, `anyWaitingIn` and `pairedId` are new, and a `'changed'` event hands the player an add's or a removal's
+answer with TB Gym's id. They go through `OwnWorkoutApi.addSet` and `removeSet` with the key; an answer with no
+`addedSetPerformanceId` pairs with the exercise's last set. Every write now goes on the newer of the queue's version and
+its own, and the player tells the queue a change's version at once (`applyOwnWorkout`), so a set added during a change
+meets no 409. A removal whose set a read shows gone already (its own send landed, or another phone's) goes quietly with
+nothing sent, after a 404 too. The player draws stand-ins and waiting removals through `drawChanges`
+(`waiting-sets.models.ts`) before CX34b1's overlay; a set keeps its place through `setTrack` (the first id it was drawn
+under), and `moveStandIn` moves its draft, open options, editing, saving and errors to TB Gym's id. A picked exercise's
+first set is queued from inside its change (`changeOwn`'s new `then`), so the next pick waits for it. A ✓ that lands for
+a set removed meanwhile is kept with no word, rest or moment. CX05a's `holdsSet` went with Remove last set's old path.
+Today's line and the sign-out and ended-session counts take logged sets only. First download 484.78 kB before, 484.81 kB
+after. Three lines added to section 3.
+
 ### CX29a · Calendar file and install moment, the server: the weekly calendar file and the first finish
 
 **Fixes** the coachless review's L36 in part (nothing invites a return: no reminder), on the server. It builds the coachless plan's 3.9 "Chosen days" ("Training · TB Gym" events; on an iPhone a weekly .ics file with a 30-minute alarm) and the fact its "End of the first workout" needs. Server only, after CX14d and CX34. TB Gym sends nothing and keeps nothing: the trainee's own calendar keeps the events and rings the alarm, so NOT-035 and ADR 0036 (training notices stay in the app) do not change. Coaches' spaces do not change: the file answers 404 outside the house, and a coach's client's finish carries nothing new. On Max: no file, since a trainee Max coaches keeps no answers (CLI-032) and their coach plans their week; their finish carries `firstWorkout`, for CX29b2's install moment.
@@ -14550,6 +14566,18 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   signal. They’re sent by themselves.": it counts what TB Gym holds. Built: as the row, the card unchanged. The other
   way: the card counts waiting sets as logged, as the player draws them. Recommendation: the other way, in the sweep
   (CX48c), since the player already shows them logged. To see it: `artifacts/trainee-plan/CX34b2/stills/jana-today.png`.
+
+- **CX34b3 · Remove last set tapped twice.** Each removal is drawn at once, so a second tap finds the set before it last
+  and takes that one too (an empty set goes unasked; a logged one asks). Before, a second tap while the first was on its
+  way did nothing. Built: each tap takes the set last at that moment. The other way: let a tap go by for a second after
+  one. Recommendation: keep, since only empty sets go unasked and Add set brings one back.
+- **CX34b3 · The words when a removal is refused for good.** L406 gives the words for an add. Built: "Set {n} of
+  {exercise} wasn’t removed. The workout changed on another phone or tab.", once, the workout read again. The other way:
+  say nothing, since the read shows the set back. Recommendation: keep.
+- **CX34b3 · An empty set added with no signal has no line.** The workout's line and a sign-out count logged sets only,
+  so an empty set added offline shows no waiting line, yet Finish waits for its add and says "A set is still waiting for
+  a signal. Finish once it’s saved." Built: as said. The other way: the workout's line counts sets added and removed too.
+  Recommendation: the other way in the sweep (CX48c), worded for a set added, so Finish's sentence never comes unwarned.
 
 ## 4. Where each finding went
 

@@ -11,7 +11,6 @@ import {
 } from '../../../testing/own-workout-fixtures';
 import { ownWorkoutAsPlayed } from './own-workout.models';
 import {
-  holdsSet,
   isPlayerTimeout,
   newestOwnNote,
   PLAYER_WAIT_MS,
@@ -150,7 +149,5 @@ describe('what a read shows of a note whose wait ran out (CX05a)', () => {
     expect(setsOf(workout, 'own-exercise-1')).toBe(2);
     expect(setsOf(workout, 'own-exercise-2')).toBe(0);
     expect(setsOf(workout, 'gone')).toBeNull();
-    expect(holdsSet(workout, 'own-set-2')).toBe(true);
-    expect(holdsSet(workout, 'gone')).toBe(false);
   });
 });

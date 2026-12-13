@@ -80,8 +80,12 @@ import { OwnWorkoutApi } from './own-workout-api';
 import { PLAYER_WAIT_MS, SAVING_SHOWN_AFTER_MS } from './player-limit';
 import { RestClock } from './rest-clock';
 import { RestLengths } from './rest-lengths';
+import { SetsWaiting } from './sets-waiting';
 import { TodayTraining } from './today-training';
 import { WorkoutMemory } from './workout-memory';
+
+/** The idempotency key the phone's queue sends Add set and Remove last set under (CX34a, CX34b3). */
+const KEY = expect.any(String);
 
 /** TB Gym's own space, the only one with workouts of one's own: the player's words are plain there (CX03b2). */
 const HOUSE: TenantMembership = {
@@ -218,6 +222,21 @@ function stillThere(): ClientWorkoutDetailResult {
       canCorrect: true,
     },
     nextNotesSkip: null,
+  };
+}
+
+/** A read of the workout still running, as the phone’s queue reads it before sending again what it sent with no answer (CX34b3). */
+function runningRead(own: OwnWorkoutView = gobletWorkout()): ClientWorkoutDetailResult {
+  return {
+    ...stillThere(),
+    own,
+    actions: {
+      canLog: true,
+      canFinish: true,
+      canDiscard: true,
+      canRemove: false,
+      canCorrect: false,
+    },
   };
 }
 
@@ -600,8 +619,9 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       await settle(fixture);
 
       expect(addExercise).toHaveBeenCalledExactlyOnceWith('own-1', POOL_BENCH_PRESS.id, 5);
-      // The server adds no set: the player adds the one to type into, on the version just answered.
-      expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-2', 6);
+      // The server adds no set: the player adds the one to type into, on the version just answered, through the
+      // phone's queue under a key (CX34b3).
+      expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-2', 6, KEY);
       expect(textOf(pick('Add Bench press again').querySelector('.mark.added'))).toBe('Added');
       expect(textOf(query(sheet(), 'p.tb-visually-hidden[role="status"]'))).toBe(
         'Bench press added.',
@@ -660,7 +680,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       await settle(fixture);
 
       expect(addExercise).toHaveBeenCalledTimes(1);
-      expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-2', 6);
+      expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-2', 6, KEY);
       expect(sheet().querySelector('.problem')).toBeNull();
       expect(textOf(pick('Add Bench press again').querySelector('.mark.added'))).toBe('Added');
       expect(pickerSaid()).toBe('Bench press added.');
@@ -673,15 +693,20 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         .fn<OwnWorkoutApi['addExercise']>()
         .mockReturnValueOnce(answer)
         .mockReturnValueOnce(
-          of(gobletWorkout({ version: 7, exercises: [goblet(), bench([]), plank([])] })),
+          of(
+            gobletWorkout({
+              version: 8,
+              exercises: [goblet(), bench([ownSetView({ performanceId: 'own-set-9' })]), plank([])],
+            }),
+          ),
         );
       const addSet = vi
         .fn<OwnWorkoutApi['addSet']>()
         .mockReturnValueOnce(
           of(
             gobletWorkout({
-              version: 8,
-              exercises: [goblet(), bench([ownSetView({ performanceId: 'own-set-9' })]), plank([])],
+              version: 7,
+              exercises: [goblet(), bench([ownSetView({ performanceId: 'own-set-9' })])],
             }),
           ),
         )
@@ -712,14 +737,15 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       answer.complete();
       await settle(fixture);
 
+      // Each pick's own row gets its one set: never the first new row twice and the second none. The first row's set
+      // goes through the phone's queue before the second exercise is added (CX34b3, L405).
       expect(addExercise.mock.calls).toEqual([
         ['own-1', POOL_BENCH_PRESS.id, 5],
-        ['own-1', POOL_PLANK.id, 6],
+        ['own-1', POOL_PLANK.id, 7],
       ]);
-      // Each pick's own row gets its one set: never the first new row twice and the second none.
       expect(addSet.mock.calls).toEqual([
-        ['own-1', 'own-exercise-2', 7],
-        ['own-1', 'own-exercise-3', 8],
+        ['own-1', 'own-exercise-2', 6, KEY],
+        ['own-1', 'own-exercise-3', 8, KEY],
       ]);
       expect(textOf(pick('Add Bench press again').querySelector('.mark.added'))).toBe('Added');
       expect(textOf(pick('Add Plank again').querySelector('.mark.added'))).toBe('Added');
@@ -776,8 +802,8 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(addExercise).toHaveBeenLastCalledWith('own-1', POOL_BENCH_PRESS.id, 7);
       // The new row gets its set, not the Bench press added first.
       expect(addSet.mock.calls).toEqual([
-        ['own-1', 'own-exercise-2', 6],
-        ['own-1', 'own-exercise-3', 8],
+        ['own-1', 'own-exercise-2', 6, KEY],
+        ['own-1', 'own-exercise-3', 8, KEY],
       ]);
       expect(textOf(pick('Add Bench press again').querySelector('.mark.added'))).toBe('Added ×2');
       expect(pickerSaid()).toBe('Bench press added again.');
@@ -976,7 +1002,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       press(host, 'Add set');
       await settle(fixture);
-      expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-1', 5);
+      expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-1', 5, KEY);
       expect(setCards(host)).toHaveLength(2);
       expect(saidLine(host)).toBe('Set added.');
       // The new set starts at last time's second set (TRN-029).
@@ -987,7 +1013,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       press(host, 'Remove last set');
       await settle(fixture);
       expect(dialog()).toBeNull();
-      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-2', 6);
+      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-2', 6, KEY);
       expect(setCards(host)).toHaveLength(1);
       expect(saidLine(host)).toBe('Set removed.');
     });
@@ -1019,7 +1045,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       await settle(fixture);
       press(dialog()!, 'Remove set');
       await settle(fixture);
-      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-2', 5);
+      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-2', 5, KEY);
       expect(setCards(host)).toHaveLength(1);
     });
 
@@ -1030,7 +1056,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       press(host, 'Remove last set');
       await settle(fixture);
 
-      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-1', 5);
+      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-1', 5, KEY);
       expect(setCards(host)).toHaveLength(0);
       expect(textOf(query(host, '.own-no-sets'))).toBe('No sets yet. Add one to log it.');
       expect(host.querySelector('[data-remove-set]')).toBeNull();
@@ -1067,7 +1093,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(saidLine(host)).toBe('Set saved.');
     });
 
-    it('waits for a set still saving before a change, then sends the change on the version the save answered', async () => {
+    it('draws a set added while a ✓ is saving at once, and sends the add after it on the version the save answered', async () => {
       const save = new Subject<WorkoutSetSaveView>();
       const recordMyTrainingSet = vi.fn(() => save);
       const addSet = vi.fn<OwnWorkoutApi['addSet']>(() =>
@@ -1078,20 +1104,24 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       press(setCards(host)[0], 'Log set');
       await settle(fixture);
       expect(recordMyTrainingSet).toHaveBeenCalledTimes(1);
-      // Pressed while the ✓ is on its way, which moves the workout's version: it waits for it.
+      // Pressed while the ✓ is on its way, which moves the workout's version: drawn at once, sent after it (CX34b3).
       press(host, 'Add set');
       await settle(fixture);
       expect(addSet).not.toHaveBeenCalled();
+      expect(setCards(host)).toHaveLength(2);
+      expect(saidLine(host)).toBe('Set added.');
 
       save.next(saved());
       save.complete();
       await settle(fixture);
 
-      expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-1', 7);
-      // Nothing changed elsewhere: no conflict is said, and the set and the new one are both there.
+      expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-1', 7, KEY);
+      // Nothing changed elsewhere: no conflict is said, and the set and the new one, under TB Gym's id, are both there.
       expect(errorLine(host)).toBe('');
-      expect(setCards(host)).toHaveLength(2);
-      expect(saidLine(host)).toBe('Set added.');
+      expect(setCards(host).map((card) => card.dataset['setId'])).toEqual([
+        'own-set-1',
+        'own-set-2',
+      ]);
     });
 
     it('asks before taking away a set whose ✓ is still saving, or its exercise, and removes it only after the save', async () => {
@@ -1132,27 +1162,29 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(removeSet).not.toHaveBeenCalled();
       expect(removeExercise).not.toHaveBeenCalled();
 
-      // Taken away on the answer to the question, once the save is in, on the version it answered.
+      // Drawn gone on the answer to the question (CX34b3), and sent once the save is in, on the version it answered.
       press(host, 'Remove last set');
       await settle(fixture);
       press(dialog()!, 'Remove set');
       await settle(fixture);
       expect(removeSet).not.toHaveBeenCalled();
+      expect(setCards(host)).toHaveLength(0);
+      expect(saidLine(host)).toBe('Set removed.');
 
       save.next(saved());
       save.complete();
       await settle(fixture);
 
-      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-1', 7);
+      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-1', 7, KEY);
       expect(removeExercise).not.toHaveBeenCalled();
       expect(errorLine(host)).toBe('');
       expect(setCards(host)).toHaveLength(0);
+      // The ✓ of a set taken away says nothing when it lands: the removal said last.
       expect(saidLine(host)).toBe('Set removed.');
     });
 
-    it('takes the last set away once however often it is pressed while that is on its way', async () => {
+    it('takes away the set last at each press, drawn gone at once and sent in order (CX34b3)', async () => {
       const removed = new Subject<OwnWorkoutView>();
-      // A second press that got through would be sent once the first is answered, and answered too.
       const removeSet = vi
         .fn<OwnWorkoutApi['removeSet']>()
         .mockReturnValueOnce(removed)
@@ -1164,16 +1196,23 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       press(host, 'Remove last set');
       await settle(fixture);
-      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-2', 5);
+      expect(removeSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-2', 5, KEY);
+      expect(setCards(host)).toHaveLength(1);
+      // The second press finds set 1 last: it goes too, sent once set 2's removal is answered.
       press(host, 'Remove last set');
       await settle(fixture);
+      expect(setCards(host)).toHaveLength(0);
+      expect(removeSet).toHaveBeenCalledTimes(1);
 
       removed.next(gobletWorkout({ version: 6, exercises: [goblet([ownSetView()])] }));
       removed.complete();
       await settle(fixture);
 
-      expect(removeSet).toHaveBeenCalledTimes(1);
-      expect(setCards(host)).toHaveLength(1);
+      expect(removeSet.mock.calls).toEqual([
+        ['own-1', 'own-set-2', 5, KEY],
+        ['own-1', 'own-set-1', 6, KEY],
+      ]);
+      expect(setCards(host)).toHaveLength(0);
       expect(errorLine(host)).toBe('');
       expect(saidLine(host)).toBe('Set removed.');
     });
@@ -1811,11 +1850,14 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         .fn()
         .mockReturnValueOnce(of(ownDay()))
         .mockReturnValue(of(ownDay(null)));
-      const addSet = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 })));
+      const removeExercise = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 })));
       const get = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 })));
-      const { fixture, host } = await render({ api: { getMyTrainingToday }, own: { addSet, get } });
+      const { fixture, host } = await render({
+        api: { getMyTrainingToday },
+        own: { removeExercise, get },
+      });
 
-      press(host, 'Add set');
+      press(host, 'Remove exercise');
       await settle(fixture);
 
       expect(get).toHaveBeenCalledExactlyOnceWith('own-1');
@@ -1826,54 +1868,47 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
   });
 
   describe('when it changed or closed elsewhere', () => {
-    it('reads it again when it changed on another phone, says so, and adds on the version it has now', async () => {
+    it('reads it again when it changed on another phone, says so, and removes on the version it has now', async () => {
+      const left = deadlift([ownSetView({ performanceId: 'own-set-2' })]);
       const getMyTrainingToday = vi
         .fn()
-        .mockReturnValueOnce(of(ownDay()))
+        .mockReturnValueOnce(of(ownDay(gobletWorkout({ exercises: [goblet(), left] }))))
         .mockReturnValue(
           of(
-            ownDay(gobletWorkout({ version: 8, exercises: [goblet([ownSetView(), secondSet()])] })),
+            ownDay(
+              gobletWorkout({ version: 8, exercises: [goblet([ownSetView(), secondSet()]), left] }),
+            ),
           ),
         );
-      const addSet = vi
+      const removeExercise = vi
         .fn()
         .mockReturnValueOnce(
           throwError(() =>
             refused('concurrency_conflict', 'Training data was changed by another request.'),
           ),
         )
-        .mockReturnValueOnce(
-          of(
-            gobletWorkout({
-              version: 9,
-              exercises: [
-                goblet([
-                  ownSetView(),
-                  secondSet(),
-                  ownSetView({ performanceId: 'own-set-3', position: 3 }),
-                ]),
-              ],
-            }),
-          ),
-        );
-      const { fixture, host } = await render({ api: { getMyTrainingToday }, own: { addSet } });
+        .mockReturnValueOnce(of(gobletWorkout({ version: 9, exercises: [left] })));
+      const { fixture, host } = await render({
+        api: { getMyTrainingToday },
+        own: { removeExercise },
+      });
 
-      press(host, 'Add set');
+      press(host, 'Remove exercise');
       await settle(fixture);
 
       expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
-      // Adding is not idempotent, so it is never sent again by itself.
-      expect(addSet).toHaveBeenCalledTimes(1);
+      // A change of an exercise is never sent again by itself.
+      expect(removeExercise).toHaveBeenCalledTimes(1);
       expect(errorLine(host)).toBe(
         'This workout changed on another phone or tab. It’s up to date now, so try again.',
       );
       expect(host.textContent).not.toContain('Training data was changed by another request.');
       expect(setCards(host)).toHaveLength(2);
 
-      press(host, 'Add set');
+      press(host, 'Remove exercise');
       await settle(fixture);
-      expect(addSet).toHaveBeenLastCalledWith('own-1', 'own-exercise-1', 8);
-      expect(setCards(host)).toHaveLength(3);
+      expect(removeExercise).toHaveBeenLastCalledWith('own-1', 'own-exercise-1', 8);
+      expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Romanian deadlift']);
       expect(errorLine(host)).toBe('');
     });
 
@@ -1883,12 +1918,15 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         .mockReturnValueOnce(of(ownDay()))
         // Today's read carries only an unfinished workout of one's own.
         .mockReturnValue(of(ownDay(null)));
-      const addSet = vi.fn(() =>
+      const removeExercise = vi.fn(() =>
         throwError(() => refused('workout_immutable', 'Completed workout history is immutable.')),
       );
-      const { fixture, host, api } = await render({ api: { getMyTrainingToday }, own: { addSet } });
+      const { fixture, host, api } = await render({
+        api: { getMyTrainingToday },
+        own: { removeExercise },
+      });
 
-      press(host, 'Add set');
+      press(host, 'Remove exercise');
       await settle(fixture);
 
       expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
@@ -1975,13 +2013,13 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         .mockReturnValueOnce(of(upcoming()))
         .mockReturnValue(of(upcoming({ isAllowed: false, accessReason: 'MembershipInactive' })));
       // The own-workout routes forbid with no body.
-      const addSet = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 403 })));
+      const removeExercise = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 403 })));
       const { fixture, host, api } = await render({
         api: { getMyUpcomingTraining },
-        own: { addSet },
+        own: { removeExercise },
       });
 
-      press(host, 'Add set');
+      press(host, 'Remove exercise');
       await settle(fixture);
 
       expect(getMyUpcomingTraining).toHaveBeenCalledTimes(2);
@@ -4243,8 +4281,11 @@ describe('TodayTraining, exercises of one’s own in the picker (the trainee fix
   });
 
   const SLED = keptOwnExercise('Sled push', { type: 'Conditioning' });
-  /** The workout once the trainee's own Sled push is in it, with no set yet: the player adds its one empty set. */
-  const withSled = (version: number) =>
+  /**
+   * The workout once the trainee's own Sled push is in it, with no set yet: the player adds its one empty set, and TB
+   * Gym answers that add with the set given.
+   */
+  const withSled = (version: number, sets: OwnWorkoutSetView[] = []) =>
     gobletWorkout({
       version,
       exercises: [
@@ -4257,14 +4298,15 @@ describe('TodayTraining, exercises of one’s own in the picker (the trainee fix
           mediaAssetIds: [],
           instructions: null,
           previousPerformance: null,
-          sets: [],
+          sets,
         }),
       ],
     });
+  const sledSet = () => [ownSetView({ performanceId: 'own-set-9' })];
 
   it('adds one of one’s own as any exercise, through the same route, with its one empty set and no demo or instructions', async () => {
     const addExercise = vi.fn<OwnWorkoutApi['addExercise']>(() => of(withSled(6)));
-    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() => of(withSled(7)));
+    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() => of(withSled(7, sledSet())));
     const { fixture, host } = await render({
       own: { addExercise, addSet },
       ownExercises: { list: vi.fn(() => of(ownExercisesList([SLED]))) },
@@ -4277,7 +4319,7 @@ describe('TodayTraining, exercises of one’s own in the picker (the trainee fix
     await settle(fixture);
 
     expect(addExercise).toHaveBeenCalledExactlyOnceWith('own-1', 'own-sled-push', 5);
-    expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-2', 6);
+    expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-2', 6, KEY);
     expect(pickerSaid()).toBe('Sled push added.');
     press(sheet(), 'Done');
     await settle(fixture);
@@ -4287,7 +4329,7 @@ describe('TodayTraining, exercises of one’s own in the picker (the trainee fix
 
   it('adds one made in the sheet to the workout at once, as a press does', async () => {
     const addExercise = vi.fn<OwnWorkoutApi['addExercise']>(() => of(withSled(6)));
-    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() => of(withSled(7)));
+    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() => of(withSled(7, sledSet())));
     const add = vi.fn<OwnExerciseApi['add']>(() => of(SLED));
     const { fixture, host, refresh } = await render({
       own: { addExercise, addSet },
@@ -4353,13 +4395,17 @@ describe('TodayTraining, a workout of one’s own when TB Gym doesn’t answer (
       sets,
     });
 
-  it('says Saving… on the page after a second, and after Add set ran out of time adds nothing twice', async () => {
+  it('says Saving… on the page after a second, and after Remove exercise ran out of time removes nothing twice', async () => {
     const hung = new Subject<OwnWorkoutView>();
-    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() => hung);
-    const { fixture, host, api } = await render({ own: { addSet } });
+    const removeExercise = vi.fn<OwnWorkoutApi['removeExercise']>(() => hung);
+    const left = deadlift([ownSetView({ performanceId: 'own-set-2' })]);
+    const { fixture, host, api } = await render({
+      today: ownDay(gobletWorkout({ exercises: [goblet(), left] })),
+      own: { removeExercise },
+    });
 
     fakeClocks();
-    press(host, 'Add set');
+    press(host, 'Remove exercise');
     await pass(fixture, SAVING_SHOWN_AFTER_MS);
     expect(saidLine(host)).toBe('Saving…');
     // Still drawn, on a line of its own in the flow under the header, until the write ends (CX45a): nothing pinned.
@@ -4373,32 +4419,81 @@ describe('TodayTraining, a workout of one’s own when TB Gym doesn’t answer (
     expect(hung.observed).toBe(false);
     expect(errorLine(host)).toBe(CHANGE_TIMED_OUT);
     expect(saidLine(host)).toBe('');
-    expect(setCards(host)).toHaveLength(1);
-    expect(button(host, 'Add set').disabled).toBe(false);
+    expect(shown(host)).toEqual(['EXERCISE 1 OF 2', 'Goblet squat']);
+    expect(button(host, 'Remove exercise').disabled).toBe(false);
     expect(api.getMyTrainingToday).toHaveBeenCalledTimes(1);
 
-    // TB Gym had added it: the tap again reads first, shows both sets, and sends nothing.
+    // TB Gym had taken it away: the tap again reads first, shows it gone, and sends nothing.
     vi.mocked(api.getMyTrainingToday).mockReturnValue(
-      of(ownDay(gobletWorkout({ version: 6, exercises: [goblet([ownSetView(), secondSet()])] }))),
+      of(ownDay(gobletWorkout({ version: 6, exercises: [left] }))),
     );
-    press(host, 'Add set');
+    press(host, 'Remove exercise');
     await settle(fixture);
 
     expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
-    expect(addSet).toHaveBeenCalledTimes(1);
-    expect(setCards(host)).toHaveLength(2);
+    expect(removeExercise).toHaveBeenCalledTimes(1);
+    expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Romanian deadlift']);
     expect(errorLine(host)).toBe('');
-    expect(saidLine(host)).toBe('Set added.');
+    expect(saidLine(host)).toBe('Goblet squat removed.');
   });
 
-  it('after Remove last set ran out of time and had not landed, reads first and sends it on the version read', async () => {
+  it('keeps an Add set TB Gym never answered on the phone, the set drawn, and sends it again under its key (CX34b3)', async () => {
+    const addSet = vi
+      .fn<OwnWorkoutApi['addSet']>()
+      .mockReturnValueOnce(new Subject<OwnWorkoutView>())
+      .mockReturnValue(
+        of(gobletWorkout({ version: 6, exercises: [goblet([ownSetView(), secondSet()])] })),
+      );
+    // TB Gym had not added it: the read before it is sent again shows the one set.
+    const get = vi.fn<OwnWorkoutApi['get']>(() => of(runningRead()));
+    const { fixture, host } = await render({ own: { addSet, get } });
+
+    fakeClocks();
+    press(host, 'Add set');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    // Not a time-out to the player: the set stays drawn, ready to type into, and nothing is said against it.
+    expect(errorLine(host)).toBe('');
+    expect(setCards(host)).toHaveLength(2);
+    expect(saidLine(host)).toBe('Set added.');
+    expect(addSet).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event('online'));
+    await settle(fixture);
+
+    expect(get).toHaveBeenCalledWith('own-1');
+    expect(addSet).toHaveBeenCalledTimes(2);
+    const [first, again] = addSet.mock.calls;
+    expect(again).toEqual(['own-1', 'own-exercise-1', 5, first[3]]);
+    expect(setCards(host).map((card) => card.dataset['setId'])).toEqual(['own-set-1', 'own-set-2']);
+    expect(errorLine(host)).toBe('');
+  });
+
+  it('keeps a Remove last set TB Gym never answered, drawn gone, and sends it again under its key on the version read (CX34b3)', async () => {
     const removeSet = vi
       .fn<OwnWorkoutApi['removeSet']>()
       .mockReturnValueOnce(new Subject<OwnWorkoutView>())
       .mockReturnValue(of(gobletWorkout({ version: 8 })));
-    const { fixture, host, api } = await render({
-      today: ownDay(gobletWorkout({ exercises: [goblet([ownSetView(), secondSet()])] })),
-      own: { removeSet },
+    // Still there, at version 7 (a set logged on another phone meanwhile): it goes out on that.
+    const get = vi.fn<OwnWorkoutApi['get']>(() =>
+      of(
+        runningRead(
+          gobletWorkout({ version: 7, exercises: [goblet([ownSetView(), secondSet()])] }),
+        ),
+      ),
+    );
+    // The day read once the run ends, since the workout moved on elsewhere, shows TB Gym’s workout after the removal.
+    const getMyTrainingToday = vi
+      .fn()
+      .mockReturnValueOnce(
+        of(ownDay(gobletWorkout({ exercises: [goblet([ownSetView(), secondSet()])] }))),
+      )
+      .mockReturnValue(of(ownDay(gobletWorkout({ version: 8 }))));
+    const { fixture, host } = await render({
+      api: { getMyTrainingToday },
+      own: { removeSet, get },
     });
 
     fakeClocks();
@@ -4406,23 +4501,20 @@ describe('TodayTraining, a workout of one’s own when TB Gym doesn’t answer (
     await pass(fixture, PLAYER_WAIT_MS);
     vi.useRealTimers();
     await settle(fixture);
-    expect(errorLine(host)).toBe(CHANGE_TIMED_OUT);
-    expect(setCards(host)).toHaveLength(2);
-
-    // Still there, at version 7 (a set logged on another phone meanwhile): it goes out on that.
-    vi.mocked(api.getMyTrainingToday).mockReturnValue(
-      of(ownDay(gobletWorkout({ version: 7, exercises: [goblet([ownSetView(), secondSet()])] }))),
-    );
-    press(host, 'Remove last set');
-    await settle(fixture);
-
-    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
-    expect(removeSet.mock.calls).toEqual([
-      ['own-1', 'own-set-2', 5],
-      ['own-1', 'own-set-2', 7],
-    ]);
+    expect(errorLine(host)).toBe('');
     expect(setCards(host)).toHaveLength(1);
     expect(saidLine(host)).toBe('Set removed.');
+
+    window.dispatchEvent(new Event('online'));
+    await settle(fixture);
+
+    expect(get).toHaveBeenCalledWith('own-1');
+    const [first, again] = removeSet.mock.calls;
+    expect(removeSet).toHaveBeenCalledTimes(2);
+    expect(first).toEqual(['own-1', 'own-set-2', 5, KEY]);
+    expect(again).toEqual(['own-1', 'own-set-2', 7, first[3]]);
+    expect(setCards(host)).toHaveLength(1);
+    expect(errorLine(host)).toBe('');
   });
 
   it('says on the picker’s line when an exercise’s add ran out of time, and adds it once when it had landed', async () => {
@@ -4461,7 +4553,7 @@ describe('TodayTraining, a workout of one’s own when TB Gym doesn’t answer (
     await settle(fixture);
 
     expect(addExercise).toHaveBeenCalledTimes(1);
-    expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-3', 6);
+    expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-3', 6, KEY);
     expect(pickerSaid()).toBe('Plank added.');
     expect(sheet().querySelector('.problem')).toBeNull();
   });
@@ -4602,31 +4694,40 @@ describe('TodayTraining, a workout of one’s own when TB Gym doesn’t answer (
     expect(errorLine(host)).toBe('');
   });
 
-  it('after Remove last set ran out of time and had landed, reads first, shows it gone and sends nothing', async () => {
+  it('after a Remove last set TB Gym never answered had landed, reads first and sends nothing more (CX34b3)', async () => {
     const removeSet = vi.fn<OwnWorkoutApi['removeSet']>(() => new Subject<OwnWorkoutView>());
-    const { fixture, host, api } = await render({
-      today: ownDay(gobletWorkout({ exercises: [goblet([ownSetView(), secondSet()])] })),
-      own: { removeSet },
+    // TB Gym had taken it away: the read shows one set.
+    const get = vi.fn<OwnWorkoutApi['get']>(() =>
+      of(runningRead(gobletWorkout({ version: 6, exercises: [goblet([ownSetView()])] }))),
+    );
+    const getMyTrainingToday = vi
+      .fn()
+      .mockReturnValueOnce(
+        of(ownDay(gobletWorkout({ exercises: [goblet([ownSetView(), secondSet()])] }))),
+      )
+      .mockReturnValue(
+        of(ownDay(gobletWorkout({ version: 6, exercises: [goblet([ownSetView()])] }))),
+      );
+    const { fixture, host } = await render({
+      api: { getMyTrainingToday },
+      own: { removeSet, get },
     });
     fakeClocks();
     press(host, 'Remove last set');
     await pass(fixture, PLAYER_WAIT_MS);
     vi.useRealTimers();
     await settle(fixture);
-    expect(errorLine(host)).toBe(CHANGE_TIMED_OUT);
+    expect(errorLine(host)).toBe('');
+    expect(setCards(host)).toHaveLength(1);
 
-    // TB Gym had taken it away: the tap again reads first, shows one set, and sends nothing.
-    vi.mocked(api.getMyTrainingToday).mockReturnValue(
-      of(ownDay(gobletWorkout({ version: 6, exercises: [goblet([ownSetView()])] }))),
-    );
-    press(host, 'Remove last set');
+    window.dispatchEvent(new Event('online'));
     await settle(fixture);
 
-    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenCalledWith('own-1');
     expect(removeSet).toHaveBeenCalledTimes(1);
     expect(setCards(host)).toHaveLength(1);
     expect(errorLine(host)).toBe('');
-    expect(saidLine(host)).toBe('Set removed.');
+    expect(TestBed.inject(SetsWaiting).changesIn(HOUSE.tenantId)).toEqual([]);
   });
 
   it('opens the finish TB Gym holds when Finish is tapped again after one that ran out of time had landed', async () => {
@@ -5866,5 +5967,272 @@ describe('TodayTraining, holds and cardio in a workout of one’s own (the train
       document.body.replaceChildren();
       TestBed.resetTestingModule();
     }
+  });
+});
+
+/**
+ * Sets in chalk, a workout of one's own (the trainee fix plan's CX34b3, TRN-060): Add set and Remove last set with no
+ * signal, through the phone's queue, a set added drawn at once under a stand-in id until TB Gym answers with its own.
+ */
+describe('TodayTraining, Add set and Remove last set with no signal (CX34b3)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  const noSignal = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+  /** TB Gym's own answers while `bars.on`, no signal otherwise: the add makes own-set-2, the ✓ on it saves. */
+  function gymFloor(bars: { on: boolean }) {
+    return {
+      addSet: vi.fn<OwnWorkoutApi['addSet']>(() =>
+        bars.on
+          ? of(gobletWorkout({ version: 6, exercises: [goblet([ownSetView(), secondSet()])] }))
+          : noSignal(),
+      ),
+      removeSet: vi.fn<OwnWorkoutApi['removeSet']>(() =>
+        bars.on ? of(gobletWorkout({ version: 7 })) : noSignal(),
+      ),
+      get: vi.fn<OwnWorkoutApi['get']>(() => (bars.on ? of(runningRead()) : noSignal())),
+      recordMyTrainingSet: vi.fn(() =>
+        bars.on
+          ? of(saved({ setPerformanceId: 'own-set-2', executionVersion: 7, actualRepetitions: 9 }))
+          : noSignal(),
+      ),
+    };
+  }
+
+  it('draws two sets added with no signal at once, logs them, takes the last away with nothing sent, and sends the rest once (B15)', async () => {
+    const bars = { on: false };
+    const { addSet, removeSet, get, recordMyTrainingSet } = gymFloor(bars);
+    const { fixture, host } = await render({
+      own: { addSet, removeSet, get },
+      api: { recordMyTrainingSet },
+    });
+
+    press(host, 'Add set');
+    await settle(fixture);
+    press(host, 'Add set');
+    await settle(fixture);
+    expect(setCards(host)).toHaveLength(3);
+    expect(saidLine(host)).toBe('Set added.');
+    expect(errorLine(host)).toBe('');
+    const [, second, third] = setCards(host);
+    expect(second.dataset['setId']).toMatch(/^waiting-/);
+    // It starts at last time's second set, as a set TB Gym added would (TRN-029).
+    expect(textOf(query(second, '.set-previous'))).toBe('Last time 24 kg × 8');
+
+    fill(second, 'Actual repetitions', '9');
+    await settle(fixture);
+    press(second, 'Log set');
+    await settle(fixture);
+    press(third, 'Log set');
+    await settle(fixture);
+    // Logged on the phone, each waiting behind its add.
+    expect(host.querySelectorAll('[data-set-waiting]')).toHaveLength(2);
+    expect(textOf(query(host, '[data-waiting-line]'))).toContain(
+      '2 sets are waiting for a signal.',
+    );
+
+    press(host, 'Remove last set');
+    await settle(fixture);
+    expect(textOf(query(dialog()!, 'h2'))).toBe('Remove set 3?');
+    press(dialog()!, 'Remove set');
+    await settle(fixture);
+    expect(setCards(host)).toHaveLength(2);
+    expect(saidLine(host)).toBe('Set removed.');
+
+    bars.on = true;
+    window.dispatchEvent(new Event('online'));
+    await settle(fixture);
+
+    // The first add went once with no signal and once after the read, under one key; the second never went.
+    expect(get).toHaveBeenCalledWith('own-1');
+    expect(addSet).toHaveBeenCalledTimes(2);
+    expect(addSet.mock.calls[0]).toEqual(['own-1', 'own-exercise-1', 5, KEY]);
+    expect(addSet.mock.calls[1]).toEqual(['own-1', 'own-exercise-1', 5, addSet.mock.calls[0][3]]);
+    expect(removeSet).not.toHaveBeenCalled();
+    expect(recordMyTrainingSet).toHaveBeenCalledTimes(1);
+    expect(recordMyTrainingSet).toHaveBeenCalledWith(
+      'own-1',
+      'own-set-2',
+      expect.objectContaining({ repetitions: 9, isCompleted: true, version: 6 }),
+    );
+    expect(setCards(host).map((card) => card.dataset['setId'])).toEqual(['own-set-1', 'own-set-2']);
+    expect(host.querySelector('[data-set-waiting]')).toBeNull();
+    expect(saidLine(host)).toBe('Set saved.');
+    expect(TestBed.inject(SetsWaiting).writes()).toEqual([]);
+  });
+
+  it('keeps an exercise added or removed, and a discard, from going while sets wait, in CX34b1’s words (L405)', async () => {
+    const bars = { on: false };
+    const { addSet, get } = gymFloor(bars);
+    const removeExercise = vi.fn<OwnWorkoutApi['removeExercise']>();
+    const addExercise = vi.fn<OwnWorkoutApi['addExercise']>();
+    const discard = vi.fn<OwnWorkoutApi['discard']>();
+    const { fixture, host } = await render({
+      own: { addSet, get, removeExercise, addExercise, discard },
+    });
+    press(host, 'Add set');
+    await settle(fixture);
+
+    press(host, 'Remove exercise');
+    await settle(fixture);
+    expect(errorLine(host)).toBe(
+      'Sets are still waiting for a signal. Try again once they’re saved.',
+    );
+    expect(removeExercise).not.toHaveBeenCalled();
+
+    press(host, 'Add an exercise');
+    await settle(fixture);
+    pick('Add Plank').click();
+    await settle(fixture);
+    expect(textOf(query(sheet(), 'p.problem[role="alert"]'))).toBe(
+      'Sets are still waiting for a signal. Try again once they’re saved.',
+    );
+    expect(addExercise).not.toHaveBeenCalled();
+    press(sheet(), 'Done');
+    await settle(fixture);
+
+    host
+      .querySelector<HTMLButtonElement>('.player-top button[aria-label="More for this workout"]')!
+      .click();
+    await settle(fixture);
+    menuChoices(
+      host.querySelector<HTMLButtonElement>(
+        '.player-top button[aria-label="More for this workout"]',
+      )!,
+    )[0].click();
+    await settle(fixture);
+    press(dialog()!, 'Discard workout');
+    await settle(fixture);
+    expect(errorLine(host)).toBe(
+      'Sets are still waiting for a signal. Try again once they’re saved.',
+    );
+    expect(discard).not.toHaveBeenCalled();
+    expect(setCards(host)).toHaveLength(2);
+  });
+
+  it('counts a set added with no signal toward the 20 an exercise holds', async () => {
+    const bars = { on: false };
+    const { addSet, get } = gymFloor(bars);
+    const nineteen = Array.from({ length: 19 }, (_, index) =>
+      ownSetView({ performanceId: `own-set-${index + 1}`, position: index + 1 }),
+    );
+    const { fixture, host } = await render({
+      today: ownDay(gobletWorkout({ exercises: [goblet(nineteen)] })),
+      own: { addSet, get },
+    });
+
+    press(host, 'Add set');
+    await settle(fixture);
+    expect(setCards(host)).toHaveLength(20);
+    expect(button(host, 'Add set').disabled).toBe(true);
+    expect(host.textContent).toContain('An exercise holds at most 20 sets.');
+  });
+
+  it('draws a set added before a reload, its ✓ waiting with its numbers, and TB Gym’s set once it is sent', async () => {
+    const queuedAt = '2026-11-13T07:00:00.000Z';
+    const base = {
+      tenantId: 'house',
+      workoutExecutionId: 'own-1',
+      sessionId: 'own-1',
+      setPerformanceId: 'waiting-key-add',
+      version: 5,
+      queuedAt,
+      sent: false,
+    };
+    sessionStorage.setItem(
+      'tb.me:trainee-1:sets-waiting',
+      JSON.stringify({
+        v: 1,
+        writes: [
+          {
+            ...base,
+            key: 'key-add',
+            kind: 'add',
+            exercisePerformanceId: 'own-exercise-1',
+            setNumber: 2,
+            exerciseName: 'Goblet squat',
+          },
+          {
+            ...base,
+            key: 'key-tick',
+            optionsOpen: false,
+            body: {
+              repetitions: 9,
+              load: 24,
+              loadUnit: 'Kilogram',
+              rpe: null,
+              rir: null,
+              isCompleted: true,
+              clientNote: null,
+            },
+          },
+        ],
+      }),
+    );
+    const bars = { on: false };
+    const { addSet, get, recordMyTrainingSet } = gymFloor(bars);
+    const { fixture, host } = await render({
+      own: { addSet, get },
+      api: { recordMyTrainingSet },
+      providers: [
+        {
+          provide: AuthStore,
+          useValue: { user: signal({ id: 'trainee-1' }), ended: () => false },
+        },
+      ],
+    });
+
+    expect(setCards(host)).toHaveLength(2);
+    const second = setCards(host)[1];
+    expect(second.dataset['setId']).toBe('waiting-key-add');
+    expect(second.querySelector('[data-set-waiting]')).not.toBeNull();
+    expect(textOf(second)).toContain('9');
+
+    bars.on = true;
+    window.dispatchEvent(new Event('online'));
+    await settle(fixture);
+
+    expect(addSet).toHaveBeenLastCalledWith('own-1', 'own-exercise-1', 5, 'key-add');
+    expect(recordMyTrainingSet).toHaveBeenCalledWith(
+      'own-1',
+      'own-set-2',
+      expect.objectContaining({ repetitions: 9, version: 6, idempotencyKey: 'key-tick' }),
+    );
+    expect(setCards(host).map((card) => card.dataset['setId'])).toEqual(['own-set-1', 'own-set-2']);
+    expect(sessionStorage.getItem('tb.me:trainee-1:sets-waiting')).toBeNull();
+  });
+
+  it('takes a set TB Gym refused to add away, with its ✓, and says so once (L406)', async () => {
+    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'own_workout_limit', message: 'An exercise holds at most 20 sets.' },
+          }),
+      ),
+    );
+    const recordMyTrainingSet = vi.fn();
+    const { fixture, host, api } = await render({
+      own: { addSet },
+      api: { recordMyTrainingSet },
+    });
+
+    press(host, 'Add set');
+    await settle(fixture);
+
+    expect(addSet).toHaveBeenCalledTimes(1);
+    expect(recordMyTrainingSet).not.toHaveBeenCalled();
+    expect(errorLine(host)).toBe(
+      'Set 2 of Goblet squat wasn’t added. The workout changed on another phone or tab.',
+    );
+    // The day is read again, so the page shows what TB Gym holds.
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(setCards(host)).toHaveLength(1);
   });
 });

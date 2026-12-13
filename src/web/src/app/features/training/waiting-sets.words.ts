@@ -57,6 +57,17 @@ export function dropWords(drop: WaitingDrop): string {
         : $localize`This workout was removed, so ${count}:count: sets waiting here weren’t saved.`;
     case 'refused':
       return $localize`This set wasn’t saved. Check its numbers and log it again.`;
+    // A set added or removed with no signal that TB Gym refused for good (CX34b3 item 6, the lead's call L406).
+    case 'not-added': {
+      const number = drop.change?.setNumber ?? 1;
+      const exercise = drop.change?.exerciseName ?? '';
+      return $localize`Set ${number}:number: of ${exercise}:exercise: wasn’t added. The workout changed on another phone or tab.`;
+    }
+    case 'not-removed': {
+      const number = drop.change?.setNumber ?? 1;
+      const exercise = drop.change?.exerciseName ?? '';
+      return $localize`Set ${number}:number: of ${exercise}:exercise: wasn’t removed. The workout changed on another phone or tab.`;
+    }
   }
 }
 

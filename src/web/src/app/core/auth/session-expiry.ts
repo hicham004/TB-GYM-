@@ -139,15 +139,20 @@ export class SessionExpiry {
     );
   }
 
-  /** The sets waiting on this phone for the person (TRN-059), in every space: a set with two writes counts once. */
+  /**
+   * The sets logged waiting on this phone for the person (TRN-059), in every space: a set with two writes counts once,
+   * and a set added or removed with no signal (CX34b3) is no set logged.
+   */
   private waitingSets(): number {
     if (this.lostSets.count) return this.lostSets.count();
     try {
       const kept = JSON.parse(this.kept.read(this.auth.user()?.id, SETS_WAITING) ?? '{}') as {
-        writes?: { tenantId?: unknown; setPerformanceId?: unknown }[];
+        writes?: { tenantId?: unknown; setPerformanceId?: unknown; kind?: unknown }[];
       };
       return new Set(
-        (kept.writes ?? []).map((write) => `${write.tenantId}|${write.setPerformanceId}`),
+        (kept.writes ?? [])
+          .filter((write) => write.kind === undefined)
+          .map((write) => `${write.tenantId}|${write.setPerformanceId}`),
       ).size;
     } catch {
       return 0;

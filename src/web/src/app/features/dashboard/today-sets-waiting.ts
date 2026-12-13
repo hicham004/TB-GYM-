@@ -130,7 +130,9 @@ export class TodaySetsWaiting {
         if (this.saved > 0) this.say(savedLateWords(this.saved));
         this.saved = 0;
         return;
+      // A set added or removed in a workout of one's own, answered (CX34b3): no set logged, so nothing is said.
       case 'read':
+      case 'changed':
         return;
     }
   }

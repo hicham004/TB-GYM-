@@ -323,7 +323,8 @@ so a new house day starts at none), are the only such things; that "Not now" is
 T4b's card's, a Max trainee's alone since CX13c1, and the first run at `/start` keeps nothing on the phone). A page
 drops one name of its own with `forget(accountId, name)`, which removes it for that account from both storages and
 nothing else: Food's "One applies" drops the check's answer as it turns numbers off (NUT-016). Sets waiting for a
-signal (`sets-waiting`, TRN-059) are kept the same way, but outlive the browser at any kept sign-in, a coach's client's
+signal (`sets-waiting`, TRN-059; since CX34b3 sets added and removed there too, with the exercise's name and the set's
+number, TRN-060) are kept the same way, but outlive the browser at any kept sign-in, a coach's client's
 too: a second mark, `tb.kept-sets` ("1", no name), is set at every sign-in with the box ticked and removed by any other,
 and with the first mark at a wipe and at Hide; it moves only `sets-waiting` to local storage (the lead's call L392).
 A sign-out from the account menu asks first while they wait, from any page (TRN-059, CX34b2); Sign out everywhere and
@@ -1828,7 +1829,8 @@ soon.", after the unfinished one's answer and before the day's count, with nothi
 locked, with its demos and its instructions read from the pool (MED-017, TRN-012), adds empty sets, logs them through the set route (typed
 weights only, each with its unit, TRN-016), and takes away an exercise with its sets, unless a note names it, or an
 exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). Add set and Remove set take
-an optional idempotency key, and Add set's answer names the set it made (`addedSetPerformanceId`, TRN-058, CX34a). A set ticked done with neither
+an optional idempotency key, and Add set's answer names the set it made (`addedSetPerformanceId`, TRN-058, CX34a); the
+player sends both through the phone's queue, signal or none (TRN-060, CX34b3). A set ticked done with neither
 reps nor a weight (0 counts as typed) answers 400 `set`, "Type your reps or a weight before logging this set.", with
 nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed, a mobility set, stays valid. Since
 CX36a2 the check is by the way the exercise was added with (TRN-055): reps as above, a hold its seconds ("Type the
@@ -2591,8 +2593,29 @@ once, then "{n} sets saved." once, and a refusal for good that came off the play
 waits, a sign-out from the account menu asks from any page, "Sign out with sets not saved?" ("{n} sets you logged
 haven't reached TB Gym yet. If you sign out now, they're lost.", "Sign out anyway", "Stay"); over the player its own
 question asks instead, one question. An ended session counts them before its wipe (the queue's count once loaded, else
-the stored copy's), and its notice and the sign-in page after it say "{n} sets you logged weren't saved." Add set and
-Remove set offline are CX34b3.
+the stored copy's), and its notice and the sign-in page after it say "{n} sets you logged weren't saved." Since
+CX34b3 the queue holds two more kinds, an added set and a removed one, in a workout of one's own alone (TRN-060); that
+count and the sign-out's count logged sets only.
+
+**TRN-060** Add set and Remove last set with no signal (the trainee fix plan's CX34b3; the owner's Q13 (a) of 13
+December 2026; the lead's calls L403 to L406). In a workout of one's own (TRN-033, a coach's workout of TRN-038
+included) both go through TRN-059's queue, signal or none, each under a key of its own (TRN-058), in order with the
+✓s. Add set draws the empty set at once under a stand-in id made on the phone (`waiting-<key>`), says "Set added." and
+its boxes start as a set TB Gym adds would (TRN-029); a ✓ on it waits behind its add. The add's answer names TB Gym's
+set (`addedSetPerformanceId`, else the exercise's last set): every item waiting for the stand-in takes that id, and its
+typed numbers, unit, open options and place on screen move to it. A stand-in's id never leaves the phone. Remove last
+set (a logged set still asked about) draws the set gone at once and says "Set removed."; a stand-in whose add was never
+sent goes with its add and its ✓s and nothing is sent; any other is sent in order, a stand-in's after its add under TB
+Gym's id, its unsent ✓s dropped as moot; one a read shows gone already goes quietly. The 20-set limit counts stand-ins.
+`own_workout_limit`, `own_workout_not_last_set`, `own_workout_only`, a 400 or a key clash drop that add or removal with
+what waits behind it for its set, said once, "Set {n} of {exercise} wasn't added. The workout changed on another phone
+or tab." (or "wasn't removed."), the day read again; a 404 reads the workout first: gone, all its writes drop as TRN-059
+says; still running, only that add or removal and its set's writes. A reload draws stand-ins in place with any waiting
+✓'s numbers, and sets whose removal waits stay gone. Adding or removing an exercise and Discard run the queue first,
+within 8 seconds; still waiting they send nothing and say "Sets are still waiting for a signal. Try again once they're
+saved." They carry no key and are never sent twice by themselves. Finish waits for adds and removals too. The kept copy
+stays `{ "v": 1, "writes": [...] }`, an add or removal marked by its `kind` and carrying the exercise performance, the
+set's number and the exercise's name for its refusal's words (CLI-019).
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

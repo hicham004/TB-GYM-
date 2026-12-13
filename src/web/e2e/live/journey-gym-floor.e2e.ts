@@ -1,4 +1,4 @@
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Dialog, Locator, Page, Route } from '@playwright/test';
 import { api, expect, requireLive, test } from './support';
 import { biggerText, checkPage, newTrainee, PHONE } from './journey-support';
 
@@ -16,6 +16,9 @@ import { biggerText, checkPage, newTrainee, PHONE } from './journey-support';
  * - Sets kept on the phone and sent from any page (CX34b2): two sets logged with no signal, Today's line naming them, Me
  *   reloaded with the signal back sends them with no player (TB Gym's read shows each once); a set waiting at a sign-out
  *   from Me asks first, "Stay" keeps it and it is sent once the signal is back, and signing out then asks nothing.
+ * - Add set with no signal (CX34b3, the coachless review's B15): two rows drawn at once and logged on the phone, the last
+ *   taken away with nothing sent; the signal back, one set added and logged once (TB Gym's read shows it); one added
+ *   before a reload, its add held, drawn in its place waiting with its numbers, then TB Gym's set.
  * - At 200% text, the phone's Back closes the picker, the rest chip's list and "Finish workout?" and the player
  *   stays; with nothing open the next Back is Today, inside TB Gym (CX05b1, its computed resolution); numbers typed
  *   and not logged wait across ×, asking nothing, and the player opens on the exercise holding them (CX05b2).
@@ -394,6 +397,159 @@ test('sets kept on the phone are sent from Me after a reload, with no player; a 
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.waitForURL((url) => url.pathname === '/auth/sign-in');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(crashes).toEqual([]);
+  } finally {
+    await trainee.context.close();
+  }
+});
+
+test('with no signal Add set draws a row at once and its set is logged on the phone; the last taken away goes with nothing sent; the signal back, one set is added and logged once, and one added before a reload is drawn, then TB Gym’s (CX34b3, B15)', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const trainee = await newTrainee(browser, { firstName: 'Basement' });
+  const { page, context, tenantId } = trainee;
+  const crashes = uncaught(page);
+  // A set removed is a DELETE on …/sets/{id}: none goes in this test, the set taken away never having reached TB Gym.
+  const removals: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE' && isSetSave(new URL(request.url())))
+      removals.push(request.url());
+  });
+  const setSaved = () =>
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        isSetSave(new URL(response.url())) &&
+        response.status() === 200,
+    );
+  try {
+    await startOwnWorkout(page);
+    await addExercises(page, ['Back Squat']);
+    await chooseKilograms(page);
+    const first = setCards(page).first();
+    await weightOf(first).fill('40');
+    await repsOf(first).fill('5');
+    const firstSaved = setSaved();
+    await tickOf(first).click();
+    await firstSaved;
+    await skipRest(page);
+
+    // The basement: no signal at all. Add set twice, by keyboard: two rows at once, each logged on the phone.
+    await context.setOffline(true);
+    const addSet = page.getByRole('button', { name: 'Add set' });
+    await addSet.focus();
+    await page.keyboard.press('Enter');
+    await expect(setCards(page)).toHaveCount(2);
+    await addSet.focus();
+    await page.keyboard.press('Enter');
+    await expect(setCards(page)).toHaveCount(3);
+    await expect(page.locator('#training-error-summary')).toHaveText('');
+    for (const [index, weight, reps] of [
+      [1, '42.5', '5'],
+      [2, '45', '3'],
+    ] as const) {
+      const card = setCards(page).nth(index);
+      await weightOf(card).fill(weight);
+      await repsOf(card).fill(reps);
+      await tickOf(card).focus();
+      await page.keyboard.press('Enter');
+      await expect(card.locator('[data-set-waiting]')).toHaveText(
+        'Waiting for a signal. It’s sent by itself.',
+      );
+      await skipRest(page);
+    }
+    await expect(page.locator('[data-waiting-line]')).toHaveText(
+      '2 sets are waiting for a signal. They’re sent by themselves.',
+    );
+    await checkPage(page, 'j3-cx34b3-two-added-offline');
+
+    // The last taken away, asked since it is logged: gone at once, and nothing goes for it.
+    await page.getByRole('button', { name: 'Remove last set' }).click();
+    const ask = page.getByRole('dialog', { name: 'Remove set 3?' });
+    await ask.getByRole('button', { name: 'Remove set' }).click();
+    await expect(setCards(page)).toHaveCount(2);
+    await expect(page.locator('[data-waiting-line]')).toHaveText(
+      '1 set is waiting for a signal. It’s sent by itself.',
+    );
+
+    // The signal back: one set added and logged once, under TB Gym's id.
+    const saved = setSaved();
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await saved;
+    await expect(page.locator('[data-waiting-line]')).toHaveCount(0);
+    const second = setCards(page).nth(1);
+    await expect(second.locator('[data-set-waiting]')).toHaveCount(0);
+    await expect(second.locator('.logged-set')).toHaveText('42.5 kg × 5');
+    await expect
+      .poll(async () =>
+        (await ownWorkout(page, tenantId)).exercises[0].sets.map((set) => [
+          set.isCompleted,
+          Number(set.actualLoad),
+        ]),
+      )
+      .toEqual([
+        [true, 40],
+        [true, 42.5],
+      ]);
+    const ids = (await ownWorkout(page, tenantId)).exercises[0].sets.map(
+      (set) => set.performanceId,
+    );
+    await expect(second).toHaveAttribute('data-set-id', ids[1]);
+    await checkPage(page, 'j3-cx34b3-sent');
+
+    // One more added and logged offline, then a reload with the signal back while its add is held: the set added
+    // before the reload is drawn in its place, waiting with its numbers, then TB Gym's set once the add goes.
+    await context.setOffline(true);
+    await addSet.click();
+    const third = setCards(page).nth(2);
+    await weightOf(third).fill('45');
+    await repsOf(third).fill('3');
+    await tickOf(third).click();
+    await expect(third.locator('[data-set-waiting]')).toBeVisible();
+    await skipRest(page);
+    let release = (): void => undefined;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route(isSetAdd, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await released;
+      await route.continue().catch(() => undefined);
+    });
+    try {
+      await context.setOffline(false);
+      // Waiting in this browser session alone (an unticked sign-in), the set makes the browser ask before a reload.
+      const leave = (dialog: Dialog) => void dialog.accept();
+      page.on('dialog', leave);
+      await page.reload();
+      page.off('dialog', leave);
+      await expect(setCards(page)).toHaveCount(3);
+      await expect(setCards(page).nth(2)).toHaveAttribute('data-set-id', /^waiting-/);
+      await expect(setCards(page).nth(2).locator('[data-set-waiting]')).toBeVisible();
+      await expect(setCards(page).nth(2).locator('.logged-set')).toHaveText('45 kg × 3');
+      await checkPage(page, 'j3-cx34b3-reload-drawn');
+      const thirdSaved = setSaved();
+      release();
+      await thirdSaved;
+    } finally {
+      release();
+      await page.unroute(isSetAdd);
+    }
+    await expect(setCards(page).nth(2).locator('[data-set-waiting]')).toHaveCount(0);
+    await expect(setCards(page).nth(2)).not.toHaveAttribute('data-set-id', /^waiting-/);
+    await expect
+      .poll(async () =>
+        (await ownWorkout(page, tenantId)).exercises[0].sets.map((set) => [
+          set.isCompleted,
+          Number(set.actualLoad),
+        ]),
+      )
+      .toEqual([
+        [true, 40],
+        [true, 42.5],
+        [true, 45],
+      ]);
+    expect(removals).toEqual([]);
     expect(crashes).toEqual([]);
   } finally {
     await trainee.context.close();

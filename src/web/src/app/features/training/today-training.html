@@ -508,7 +508,8 @@
                       <p class="own-no-sets" i18n>No sets yet. Add one to log it.</p>
                     }
                     <div class="sets">
-                      @for (set of exercise.sets; track set.prescriptionId; let setIndex = $index) {
+                      <!-- A set added with no signal keeps its place when TB Gym's id replaces its stand-in (CX34b3). -->
+                      @for (set of exercise.sets; track setTrack(set); let setIndex = $index) {
                         @let draft = setDraft(set);
                         @let priorSet = previousSet(exercise, set);
                         <section
