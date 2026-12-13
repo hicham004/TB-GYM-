@@ -51,6 +51,7 @@ import {
   useRtl,
   waitForFonts,
 } from './support';
+import { expectWordsWhole } from './words-whole';
 
 /**
  * TB Gym's exercise pool (notes plan N9b4, LIB-006) in a real browser: a trainee of the house
@@ -1491,6 +1492,81 @@ test.describe('Exercises of one’s own on the library page (T11b)', () => {
       path: test.info().outputPath('t11b-pool-own-390-dark-200.png'),
       fullPage: true,
     });
+  });
+
+  // CX47c2 (L329): at 200% text on a phone an own tile's name and type take the tile's whole width, and the letters'
+  // square and the menu go on the line under them, the square at the start and the menu at the end.
+  const LARGE_TEXT_OWN = ownExercisesList([
+    keptOwnExercise('Battle ropes', { type: 'Conditioning' }),
+    keptOwnExercise('Conditioning circuit', { type: 'Conditioning' }),
+    keptOwnExercise('Couch stretch', { type: 'Mobility' }),
+  ]);
+  for (const mode of ['light', 'dark'] as const) {
+    test(`at 360px with 200% text, ${mode}, each tile’s name and type are whole across it, the square and the menu under them`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: mode });
+      await openPool(page, 360, 800, { own: LARGE_TEXT_OWN });
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+      const tiles = page.locator('li.own-exercise');
+      await expect(tiles).toHaveCount(3);
+      await expectWordsWhole(tiles.locator('.name, .detail'));
+      for (const one of await tiles.all()) {
+        const edge = (await one.boundingBox())!;
+        const body = (await one.locator('.body').boundingBox())!;
+        const square = (await one.locator('.letters').boundingBox())!;
+        const menu = (await one.getByRole('button', { name: /^More for / }).boundingBox())!;
+        expect(body.width, 'the name takes the tile’s width').toBeGreaterThan(edge.width * 0.9);
+        expect(square.y, 'the square under the name').toBeGreaterThanOrEqual(
+          body.y + body.height - 1,
+        );
+        expect(menu.y, 'the menu under the name').toBeGreaterThanOrEqual(body.y + body.height - 1);
+        expect(square.x - edge.x, 'the square at the start').toBeLessThan(2.5 * 16 + 2);
+        expect(edge.x + edge.width - (menu.x + menu.width), 'the menu at the end').toBeLessThan(16);
+        expect(
+          Math.abs(square.y + square.height / 2 - (menu.y + menu.height / 2)),
+          'the square and the menu on one line',
+        ).toBeLessThan(4);
+        expect(menu.width).toBeGreaterThanOrEqual(44);
+        expect(menu.height).toBeGreaterThanOrEqual(44);
+      }
+      expect.soft(await pastTheEdge(page, OWN_PARTS), 'one’s own at 200% text').toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx47c2-pool-own-360-200-${mode}.png`),
+        fullPage: true,
+      });
+
+      // By keyboard: Tab reaches each tile's menu in the list's order, the square and the name taking no stop.
+      const first = tile(page, 'Battle ropes').getByRole('button', {
+        name: 'More for Battle ropes',
+      });
+      const second = tile(page, 'Conditioning circuit').getByRole('button', {
+        name: 'More for Conditioning circuit',
+      });
+      await first.focus();
+      await expect(first).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(second).toBeFocused();
+    });
+  }
+
+  test('at 390px with 100% text the square, the name and the menu stay on one line (CX47c2)', async ({
+    page,
+  }) => {
+    await openPool(page, 390, 844, { own: LARGE_TEXT_OWN });
+    for (const one of await page.locator('li.own-exercise').all()) {
+      const body = (await one.locator('.body').boundingBox())!;
+      const square = (await one.locator('.letters').boundingBox())!;
+      const menu = (await one.getByRole('button', { name: /^More for / }).boundingBox())!;
+      expect(square.x + square.width, 'the square before the name').toBeLessThanOrEqual(body.x + 1);
+      expect(body.x + body.width, 'the name before the menu').toBeLessThanOrEqual(menu.x + 1);
+      const middle = body.y + body.height / 2;
+      expect(Math.abs(square.y + square.height / 2 - middle)).toBeLessThan(body.height / 2);
+      expect(Math.abs(menu.y + menu.height / 2 - middle)).toBeLessThan(body.height / 2);
+    }
   });
 
   test('lists none of one’s own under a muscle filter, and only those the search holds', async ({

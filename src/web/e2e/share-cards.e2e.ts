@@ -14,6 +14,7 @@ import {
   useRtl,
   waitForFonts,
 } from './support';
+import { expectWordsWhole } from './words-whole';
 
 /**
  * Share cards (R6.1a, M9): the finish summary offers the program a workout finished and its records,
@@ -353,6 +354,36 @@ test('a trainee on Free shares a PR without its number, and the heaviest weight 
   await page.screenshot({ path: 'test-results/t12b-share-free-390.png' });
 });
 
+// CX47c2 (L331): a record's kicker wraps whole at 200% text on a phone too, the mark at the card's end.
+for (const [kind, kicker] of [
+  ['StrongestSet', 'New PR'],
+  ['HeaviestWeight', 'Heaviest weight'],
+] as const) {
+  test(`at 360px with 200% text a record’s card says “${kicker}” with its words whole (CX47c2)`, async ({
+    page,
+  }) => {
+    await finishWorkout(page, 360, 780, {
+      trainee: true,
+      program: false,
+      records: [personalRecord({ kind, load: 120, repetitions: 5, estimatedMax: null })],
+    });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const teaser = page.locator('app-share-teaser');
+    await expect(teaser.locator('.kicker')).toHaveText(kicker);
+    await expectWordsWhole(teaser.locator('.kicker'));
+    const row = (await teaser.locator('.top').boundingBox())!;
+    const mark = (await teaser.locator('.mark').boundingBox())!;
+    expect(row.x + row.width - (mark.x + mark.width), 'the mark at the end').toBeLessThan(1);
+    await expectNoHorizontalOverflow(page);
+    await page.waitForTimeout(1400);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx47c2-record-card-${kind}-360-200.png`),
+      fullPage: true,
+    });
+  });
+}
+
 test('the starter’s last finish offers no program card, and a record’s card still opens (CX22b, M9)', async ({
   page,
 }) => {
@@ -555,6 +586,25 @@ test.describe('a house program completed (CX22c)', () => {
       // No coach's sentence: that is the starter's.
       await expect(summary.locator('[data-end-coach]')).toHaveCount(0);
       await expect(page.locator('app-share-teaser .kicker')).toHaveText('Program complete');
+      // CX47c2 (L331): at 200% text the kicker takes its line alone and breaks between words only, the mark under it
+      // at the card's end; at 100% text the two share one line, as before.
+      const top = page.locator('app-share-teaser .top');
+      const row = (await top.boundingBox())!;
+      const kicker = (await top.locator('.kicker').boundingBox())!;
+      const mark = (await top.locator('.mark').boundingBox())!;
+      if (look === '200%') {
+        await expectWordsWhole(top.locator('.kicker'));
+        expect(mark.y, 'the mark under the kicker').toBeGreaterThanOrEqual(
+          kicker.y + kicker.height - 1,
+        );
+        expect(row.x + row.width - (mark.x + mark.width), 'the mark at the end').toBeLessThan(1);
+      } else {
+        expect(
+          Math.abs(mark.y + mark.height / 2 - (kicker.y + kicker.height / 2)),
+          'the kicker and the mark on one line',
+        ).toBeLessThan(mark.height / 2);
+        expect(kicker.x + kicker.width).toBeLessThanOrEqual(mark.x);
+      }
       expect(await endParts(page)).toEqual([]);
       await expectNoHorizontalOverflow(page);
       await page.waitForTimeout(1400);

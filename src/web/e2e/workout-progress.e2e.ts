@@ -4400,6 +4400,53 @@ test.describe('Exercises of one’s own in the picker (T11b)', () => {
       await accessible(page);
     });
   }
+
+  // CX47c2 (L330): the picker's box says "Search", which 200% text no longer cuts at 360 px; its name stays whole.
+  test('at 360px with 200% text the picker’s box says “Search”, whole, and keeps its name', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 3), {
+      own: [SLED],
+    });
+    await traineeSession(page, {
+      ...server.handlers,
+      'GET /api/exercise-library/me/own': (route) =>
+        json(
+          route,
+          200,
+          ownExercisesList([
+            keptOwnExercise('Sled push', { exerciseId: 'sled', type: 'Conditioning' }),
+          ]),
+        ),
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto('/training/today');
+    await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+    await waitForFonts(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+    await page.getByRole('button', { name: 'Add an exercise' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add an exercise' });
+    const search = sheet.getByRole('searchbox', { name: 'Search exercises' });
+    await expect(search).toHaveAttribute('placeholder', 'Search');
+    // The placeholder drawn in the box's font fits inside its padding.
+    const room = await search.evaluate((input: HTMLInputElement) => {
+      const style = getComputedStyle(input);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = style.font;
+      return {
+        text: context.measureText(input.placeholder).width,
+        box:
+          input.clientWidth -
+          parseFloat(style.paddingInlineStart) -
+          parseFloat(style.paddingInlineEnd),
+      };
+    });
+    expect(room.text, '“Search” fits its box').toBeLessThanOrEqual(room.box);
+    await accessible(page);
+    await page.screenshot({ path: test.info().outputPath('cx47c2-picker-search-360-200.png') });
+  });
 });
 
 // The trainee fix plan's CX21b3: at the limit of exercises of one's own, "Manage your exercises" under the limit's
@@ -5066,8 +5113,16 @@ test.describe('A workout left open when its plan stopped (the trainee fix plan�
   const TARGET =
     'Target: 5 reps · 97.5 kg · 70% of your 140 kg max · RPE 8 · about 2 reps left · rest 1:00';
 
-  /** The player at Day B's address, as Upcoming's first page marks it finish-only (CX20a2); the finishes sent. */
-  async function openLeftOpen(page: Page, width: number, height: number): Promise<unknown[]> {
+  /**
+   * The player at Day B's address, as Upcoming's first page marks it finish-only (CX20a2); the finishes sent. Day B
+   * starts today unless told when (CX47c2: one started two days before shows no time).
+   */
+  async function openLeftOpen(
+    page: Page,
+    width: number,
+    height: number,
+    startedAtUtc = leftOpen.startedAtUtc,
+  ): Promise<unknown[]> {
     await page.setViewportSize({ width, height });
     const finishes: unknown[] = [];
     await traineeSession(page, {
@@ -5088,7 +5143,7 @@ test.describe('A workout left open when its plan stopped (the trainee fix plan�
             {
               date: '2026-09-28',
               timeZoneId: 'Asia/Beirut',
-              workout: leftOpen,
+              workout: { ...leftOpen, startedAtUtc },
               hasMoreNotes: false,
               finishOnly: true,
               programName: 'Strength Base 1',
@@ -5251,5 +5306,39 @@ test.describe('A workout left open when its plan stopped (the trainee fix plan�
     expect(finishes).toEqual([{ version: 1 }]);
     await accessible(page);
     await page.screenshot({ path: test.info().outputPath('cx20b3-finished-390.png') });
+  });
+
+  // CX47c2 (L332): a workout started on an earlier day shows no time; its "Started for {day}" says enough.
+  for (const [width, height, large] of [
+    [390, 844, false],
+    [360, 780, true],
+  ] as const) {
+    test(`at ${width}px${large ? ' with 200% text' : ''}, dark, started two days before it shows no time in the header and says “Started for Mon 28 Sep”`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await openLeftOpen(page, width, height, '2026-09-28T08:00:00Z');
+      if (large) await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      await expect(page.locator('.started-date')).toHaveText('Started for Mon 28 Sep');
+      await expect(page.locator('.player-top .clock')).toHaveCount(0);
+      await expect(page.locator('.player-top')).not.toContainText(/\d+:\d\d/);
+      await expect(page.locator('[data-finish-only]')).toHaveText(BANNER);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx47c2-earlier-day-${width}${large ? '-200' : ''}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('started today, its clock runs in the header as built (CX47c2)', async ({ page }) => {
+    await openLeftOpen(page, 390, 844);
+    const clock = page.locator('.player-top .clock');
+    // Started at 08:00 and opened at 08:30 under the page's clock.
+    await expect(clock).toHaveText(/^Workout time 30:[0-5]\d\s*$/);
+    const before = (await clock.textContent())!;
+    await page.clock.runFor(5000);
+    await expect(clock).not.toHaveText(before);
+    await expect(clock).toHaveText(/^Workout time 30:\d\d\s*$/);
   });
 });

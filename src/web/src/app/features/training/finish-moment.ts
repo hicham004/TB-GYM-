@@ -114,11 +114,16 @@ export function finishTimeWords(seconds: number | string): string {
 
 /**
  * The finish's one line in TB Gym's own space (CX14d, the lead's call L91), in place of the tiles: "34 min · 8 sets ·
- * 4 moves", the sets logged and the moves with a set logged, with no volume.
+ * 4 moves", the sets logged and the moves with a set logged, with no volume. A workout started on an earlier day starts
+ * at its sets ("8 sets · 4 moves"): its time would count the days it stayed open (CX47c2, the lead's call L332).
  */
-export function finishLine(summary: WorkoutFinishSummaryView, moves: number): string {
+export function finishLine(
+  summary: WorkoutFinishSummaryView,
+  moves: number,
+  startedEarlier = false,
+): string {
   return [
-    finishTimeWords(summary.durationSeconds),
+    ...(startedEarlier ? [] : [finishTimeWords(summary.durationSeconds)]),
     setsWords(Number(summary.completedSetCount)),
     movesWords(moves),
   ].join(' · ');

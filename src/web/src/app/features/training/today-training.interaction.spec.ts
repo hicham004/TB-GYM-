@@ -2830,6 +2830,127 @@ describe('TodayTraining, the audit’s player fixes', () => {
       const { host } = await render({}, day({ workouts: [workout({ status: 'Completed' })] }));
       expect(host.querySelector('.clock')).toBeNull();
     });
+
+    /** Upcoming's read in a zone, with a workout left open on an earlier day (TRN-040) in its own zone, or none. */
+    function upcomingWith(
+      started: ClientWorkoutView | null,
+      ownZone: string,
+      upcomingZone: string,
+    ) {
+      return vi.fn(() =>
+        of({
+          isAllowed: true,
+          accessReason: 'Granted',
+          localDate: '2026-08-25',
+          timeZoneId: upcomingZone,
+          hasAssignedProgram: true,
+          hasVisibleSessions: true,
+          searchThrough: '2026-11-23',
+          nextSession: null,
+          unfinishedWorkouts: started
+            ? [{ date: '2026-08-24', timeZoneId: ownZone, workout: started, hasMoreNotes: false }]
+            : [],
+          nextSkip: null,
+          todayCoverage: null,
+        }),
+      );
+    }
+
+    async function finishShown(fixture: ComponentFixture<TodayTraining>, host: HTMLElement) {
+      press(host, 'Log set');
+      await settle(fixture);
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      return query<HTMLElement>(host, '.finish-summary');
+    }
+
+    it('shows no time for a workout started on an earlier day, its "Started for" saying enough (CX47c2, L332)', async () => {
+      // 08:00 UTC on 24 August is 11:00 that day in Beirut, a day before the read's 25 August.
+      const earlier = workout({ sessionId: 'yesterday', startedAtUtc: '2026-08-24T08:00:00Z' });
+      const { host } = await render(
+        { getMyUpcomingTraining: upcomingWith(earlier, 'Asia/Beirut', 'Asia/Beirut') },
+        day({ workouts: [] }),
+      );
+      expect(host.textContent).toContain('Started for Mon 24 Aug');
+      expect(host.querySelector('.clock')).toBeNull();
+    });
+
+    it('reads the start on the listed workout’s own clock before Upcoming’s (CX47c2)', async () => {
+      // 21:30 UTC on 24 August is 00:30 on the 25th in Beirut: today on the workout's clock, not on UTC's.
+      const late = workout({ sessionId: 'yesterday', startedAtUtc: '2026-08-24T21:30:00Z' });
+      const { host } = await render(
+        { getMyUpcomingTraining: upcomingWith(late, 'Asia/Beirut', 'UTC') },
+        day({ workouts: [] }),
+      );
+      expect(textOf(query(host, '.clock'))).toMatch(/^Workout time \d+:\d\d$/);
+    });
+
+    it('shows no "Workout took" for a finished workout that started on an earlier day (CX47c2)', async () => {
+      const done = day({
+        workouts: [
+          workout({
+            status: 'Completed',
+            startedAtUtc: '2026-08-23T10:00:00Z',
+            durationSeconds: 134540,
+          }),
+        ],
+      });
+      const { host } = await render({}, done);
+      expect(host.querySelector('.clock')).toBeNull();
+      expect(host.textContent).not.toContain('Workout took');
+    });
+
+    it('draws a coach’s space’s tiles with no time tile after a workout started on an earlier day (CX47c2)', async () => {
+      const earlier = workout({ sessionId: 'yesterday', startedAtUtc: '2026-08-24T08:00:00Z' });
+      const { fixture, host } = await render(
+        {
+          getMyUpcomingTraining: upcomingWith(earlier, 'Asia/Beirut', 'Asia/Beirut'),
+          completeMyWorkout: finishedWith({ durationSeconds: 134540 }),
+        },
+        day({ workouts: [] }),
+      );
+      const summary = await finishShown(fixture, host);
+      expect(summary.querySelector('[data-stat="time"]')).toBeNull();
+      expect(textOf(query(summary, '.summary-stats > div:first-child strong'))).toBe('1 / 1');
+      expect(summary.textContent).not.toContain('2242:20');
+      expect(host.querySelector('.clock')).toBeNull();
+    });
+
+    it('starts the house’s one line at its sets after a workout started on an earlier day (CX47c2)', async () => {
+      // A workout of today's read started two days before, in Upcoming's zone.
+      const started = workout({ startedAtUtc: '2026-08-23T08:00:00Z' });
+      const { fixture, host } = await render(
+        {
+          getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))),
+          getMyUpcomingTraining: upcomingWith(null, 'Asia/Beirut', 'Asia/Beirut'),
+          completeMyWorkout: finishedWith({ durationSeconds: 134540 }),
+        },
+        day({ workouts: [started] }),
+        signal<string | null>('tenant-1'),
+        accountUnit(),
+        HOUSE,
+      );
+      expect(host.querySelector('.clock')).toBeNull();
+      const summary = await finishShown(fixture, host);
+      expect(textOf(query(summary, '.finish-line'))).toBe('1 set · 1 move');
+    });
+
+    it('keeps the clock and the summary’s time of a workout started today (CX47c2)', async () => {
+      const today = workout({ startedAtUtc: '2026-08-25T06:00:00Z' });
+      const { fixture, host } = await render(
+        {
+          getMyUpcomingTraining: upcomingWith(null, 'Asia/Beirut', 'Asia/Beirut'),
+          completeMyWorkout: finishedWith(),
+        },
+        day({ workouts: [today] }),
+      );
+      expect(textOf(query(host, '.clock'))).toMatch(/^Workout time \d+:\d\d$/);
+      const summary = await finishShown(fixture, host);
+      expect(textOf(query(summary, '[data-stat="time"] strong'))).toBe('50:00');
+      expect(textOf(query(host, '.clock'))).toBe('Workout took 50:00');
+    });
   });
 
   describe('effort (CLIENT-5, CLIENT-9)', () => {

@@ -14154,7 +14154,9 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   whole there. The other way: at large text the name takes the tile's width and the square or the menu goes under it.
   Recommendation: one fix with CX20b5's, CX20b9's and CX42b's in the walk's sweep (CX46c). To see it:
   `artifacts/trainee-plan/CX21b3/stills/09-library-360-200.png`. The walk (CX46a to CX46c) changed no app code, so
-  the tiles are as seen.
+  the tiles are as seen. CX47c2 (13 December 2026) built the other way (L329): where the library page is under 15rem
+  wide (a phone at 200% text, never at 100% from 320 px) an own tile's name and type take its whole width and the
+  letters' square and the menu go on the line under them, the square at the start and the menu at the end.
 - **CX22c · "Run it again, heavier" raises no weight by itself.** Built: a program run to its end reads "Run it again,
   heavier" on its card and on its page. TB Gym raises nothing (TRN-051): the start sheet opens with the maxes of the
   last run and says "These are the maxes you ran it with last time, so every weight will be the same. To run it
@@ -14226,7 +14228,10 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   a workout started on an earlier day shows no running clock, its "Started for {day}" line saying enough.
   Recommendation: no running clock for a workout started on an earlier day, in the walk's sweep (CX46c). To see it:
   `artifacts/trainee-plan/CX46b1b/stills/final/j4-17-tony-player.png`. CX46c changed no app code: Tony's clock still
-  counts minutes alone, and the sweep reads Tony's player and leaves it unfinished (L311).
+  counts minutes alone, and the sweep reads Tony's player and leaves it unfinished (L311). CX47c2 (13 December 2026)
+  built the recommendation and took it to the finish (L332): a workout started on an earlier day on the house's clock
+  shows no time in the header, running or finished, and its finish's summary leaves the time out (the house's one line
+  from its sets, a coach's space with no time tile), in every space; "Started for {day}" stays.
 - **CX46b2a · The picker's search box cuts its placeholder at 200% text (seen, outside the row).** At 360 × 800 with
   200% text, "Add an exercise" shows "Search by" in its box, the rest of "Search by name" cut at the box's edge
   (`features/training/pool-picker.html:10`). The box still works and is heard by its whole name; the walk's word
@@ -14234,7 +14239,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   shorter placeholder ("Search"), or one that wraps. Recommendation: "Search" in the picker, in the sweep (CX46c),
   which reads every open sheet at 200% text. To see it:
   `artifacts/trainee-plan/CX46b2a/stills/final/j6-12-picker-limit-200-3.png`. CX46c changed no app code, so the
-  placeholder is as seen.
+  placeholder is as seen. CX47c2 (13 December 2026) built it: the picker's box says "Search", its name still "Search
+  exercises"; the library page's box keeps "Search by name" until CX35b1 (L330).
 - **CX46b2b · The share card's kicker breaks inside its words at 200% text (seen, outside the row).** At 360 × 800
   with 200% text, the completing finish's share card reads "PROG / RAM / COMPL / ETE" over four lines: the kicker
   shares its line with the 2.5rem mark and may break anywhere (`overflow-wrap: anywhere`,
@@ -14245,7 +14251,9 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   line alone, the mark under it, and breaks between words only; at 100% nothing moves. Recommendation: that wrap, in
   the sweep (CX46c), with `share-cards.e2e.ts` at 200% text. To see it:
   `artifacts/trainee-plan/CX46b2b/stills/final/j7-16-roula-finish-200.png`. CX46c changed no app code and does not
-  sweep a paid program's completing finish (L309), so the kicker is as seen.
+  sweep a paid program's completing finish (L309), so the kicker is as seen. CX47c2 (13 December 2026) built that
+  wrap: the top row wraps with a row gap of 0.5rem and the mark keeps the card's end edge on its own line (L331), so
+  "PROGRAM COMPLETE" and a record's "HEAVIEST WEIGHT" break between words only; `share-cards.e2e.ts` pins it at 200%.
 
 ## 4. Where each finding went
 

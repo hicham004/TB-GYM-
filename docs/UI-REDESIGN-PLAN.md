@@ -3381,6 +3381,12 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   train?" (2, 3, 4, "Not sure yet", 48 px rows; CLI-032), sent with the profile's version, a conflict read again and
   sent once more, the answer becoming one focused line. The finish's heading is held to 21vw so "Workout" stays whole
   at 200% text on a narrow phone. A coach's client's finish is as before.
+  Since CX47c2 (the lead's call L332), a workout started on an earlier day on the house's clock (one a trainee can only
+  finish, TRN-040, or one left open overnight) shows no time, in every space: the header has no clock, neither
+  "Workout time" nor "Workout took", its "Started for {day}" saying enough, and its finish's summary leaves the time
+  out (the house's one line starts at its sets, "8 sets · 4 moves"; a coach's space draws no time tile, the other tiles
+  in their order). Today is the day the page read, so a workout started today keeps its clock past midnight until the
+  page reads again. Only the number is hidden: the finish, its duration and the past workout's page keep their minutes.
   Since CX21b2 (TRN-036), on Free a quiet "Routines saved: 2 of 3" stands under "Save as a routine" while one more
   fits (L271); at the limit the sentence takes the button's place, "Free keeps 3 routines. Remove one to save another.
   Pro keeps 50.", with the shelf's price line under it ("With Pro · USD 10 for 5 weeks · paying opens soon"; "Get Pro",
@@ -3419,6 +3425,12 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   "Remove"; a refusal is said under its row. The sheet removes and nothing else (L275), and stays open with "Done"
   (L277); closed, "Add your own exercise" is back with focus and starts with the name searched for, else focus returns
   to "Manage your exercises". Below the limit the picker is as before, and the library page manages them (L274).
+- **"Search" in the picker, and the library page's own tiles at large text** (the trainee fix plan's CX47c2): the
+  picker's box says "Search" (heard "Search exercises"), which 200% text no longer cuts at 360 px; the library page's
+  box keeps "Search by name" until CX35b1 (L330). On the library page, where its width is under 15rem (a phone at
+  200% text, never at 100% from 320 px), an own tile's name and type take the tile's whole width and the letters'
+  square and the 44 px menu go on the line under them, the square at the start and the menu at the end (L329); a
+  refusal under a tile still takes its whole width, and the menu is still the tile's one stop.
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).
@@ -3859,6 +3871,9 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   it." Over the player the sheet is dark; on Training it follows the person's mode. A record's card says
   the load in the unit lifted, never converted. A program's card gives its weeks, the workouts finished in
   it and the records they set, read from the server (TRN-030).
+  Since the trainee fix plan's CX47c2 (L331), the card's top row wraps: a kicker too wide beside the mark at large
+  text ("PROGRAM COMPLETE", "HEAVIEST WEIGHT" at 360 px with 200% text) takes its line alone and breaks between words,
+  the mark under it keeping the card's end edge; at 100% text nothing moves, and the shared picture is drawn apart.
 - Built in R6.1b (before and after): Share a before and after sits under Progress's photos and beside Add
   photos on Your entries, for the client only, once a pose has photos on two days. Its sheet reads every
   year of the client's photos and starts at the pose's first photo and its latest (a choice of pose when
@@ -4144,6 +4159,9 @@ exercises of your own. Remove one to add another.": "Manage your exercises", whi
 {7} used" and, on each row, "Remove" (heard "Remove {name}"); its question, in the row's place, is the library page's:
 "Remove {name}?", "Workouts you did with it stay in your history.", "Routines that have it start without it.", "Remove
 exercise" and "Keep it"; then "Exercise removed." and "Done". These words live once, in `own-exercises.models.ts`.
+
+**Search in the picker** (trainee fix plan CX47c2, 13 Dec 2026). The picker's box says "Search", heard "Search
+exercises"; the exercise library page's box keeps "Search by name" until CX35b1 gives it "Search" too (L330, L343).
 
 **A program's end** (trainee fix plan CX22b, 12 Dec 2026). The starter's last finish and Today that day: "{Full Body
 Starter} *finished.*"; "{lift}: {first} on day 1, {last} today", each set as the app writes sets ("{8 kg × 10}",

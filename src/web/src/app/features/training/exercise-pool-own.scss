@@ -87,3 +87,34 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// A phone at large text (the trainee fix plan's CX47c2, L329): the name and its type take the tile's whole width, the
+// square and the menu go on the line under them, the square at the start and the menu at the end. 15rem follows the
+// text's size: 240 px at 100% text, which no phone of 320 px reaches. Only the menu takes focus, so its order holds.
+@container (max-width: 15rem) {
+  .own-exercise {
+    display: grid;
+    grid-template-areas:
+      'body body'
+      'letters menu'
+      'problem problem';
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .own-exercise .body {
+    grid-area: body;
+    padding-block-end: 0.5rem;
+  }
+  .own-exercise .letters {
+    grid-area: letters;
+    justify-self: start;
+    margin-block-end: 0.75rem;
+    margin-inline-start: 1rem;
+  }
+  .own-exercise app-menu {
+    grid-area: menu;
+    margin-block-end: 0.75rem;
+  }
+  .own-exercise .own-problem {
+    grid-area: problem;
+  }
+}

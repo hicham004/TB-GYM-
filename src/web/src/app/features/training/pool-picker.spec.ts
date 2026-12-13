@@ -288,6 +288,14 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('says "Search" in its box, which keeps its whole name for a screen reader (CX47c2, L330)', async () => {
+    const { host } = await render();
+
+    const search = field(host, 'Search exercises');
+    expect(search.placeholder).toBe('Search');
+    expect(search.getAttribute('aria-label')).toBe('Search exercises');
+  });
+
   it('searches the pool as typed and lists its answer', async () => {
     const { fixture, host, pool } = await render({
       search: (asked) => of(poolPage(asked?.query ? [POOL_GOBLET_SQUAT] : WHOLE_POOL)),

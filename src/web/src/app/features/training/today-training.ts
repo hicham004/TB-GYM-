@@ -123,6 +123,7 @@ import { mapProgramEnd, type ProgramEnd } from './program-end.models';
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
 import { RestClock } from './rest-clock';
+import { startedOnEarlierDay } from './workout-clock';
 import { REST_CHOICES, RestLengths } from './rest-lengths';
 import { Fasting } from '../fasting/fasting';
 import { HealthCheck } from './health-check';
@@ -541,6 +542,11 @@ export class TodayTraining implements HoldsUnsavedWork {
   );
   /** The moves the finished workout logged a set of, which the finish's one line counts in the house (CX14d). */
   protected readonly finishedMoves = signal(0);
+  /**
+   * The finished workout began on an earlier day (CX47c2, the lead's call L332): its summary leaves its time out, the
+   * house's one line starting at its sets and a coach's space drawing no time tile.
+   */
+  protected readonly finishedEarlier = signal(false);
   /**
    * A logger's days a week are asked at this finish (CX14d item 2, CLI-032): settled when the workout is finished, so
    * the question stays to become its line once answered.
@@ -1929,9 +1935,11 @@ export class TodayTraining implements HoldsUnsavedWork {
 
   /**
    * The header's time: counting from the start while the workout runs, and once it is finished the
-   * time it took, as its finish summary says, which stays put (UIQ-1). Null when there is none.
+   * time it took, as its finish summary says, which stays put (UIQ-1). Null when there is none, and for a
+   * workout started on an earlier day, running or finished: its "Started for {day}" says enough (CX47c2, L332).
    */
   protected workoutSeconds(workout: ClientWorkoutView): number | null {
+    if (this.startedEarlier(workout)) return null;
     if (workout.status === 'Completed') {
       return workout.durationSeconds == null ? null : numeric(workout.durationSeconds);
     }
@@ -2215,9 +2223,9 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.wakeLock = null;
   }
 
-  /** The finish's one line in TB Gym's own space (CX14d): "34 min · 8 sets · 4 moves". */
+  /** The finish's one line in TB Gym's own space (CX14d): "34 min · 8 sets · 4 moves", from its sets when begun earlier. */
   protected finishLineOf(summary: WorkoutFinishSummaryView): string {
-    return finishLine(summary, this.finishedMoves());
+    return finishLine(summary, this.finishedMoves(), this.finishedEarlier());
   }
 
   /** "Your starting line: 4 moves, 8 sets." in TB Gym's own space (CX14d). */
@@ -2778,6 +2786,19 @@ export class TodayTraining implements HoldsUnsavedWork {
     return workoutNoteTime(value, this.locale, timeZone);
   }
 
+  /**
+   * The workout began on a day before the house's today (CX47c2, the lead's call L332): today is the day read's, the
+   * zone the listed workout's own, else Upcoming's, else the device's. Today moves only when the page reads again, so a
+   * workout started today keeps its clock past midnight.
+   */
+  protected startedEarlier(workout: ClientWorkoutView): boolean {
+    return startedOnEarlierDay(
+      workout.startedAtUtc,
+      this.day()?.localDate ?? this.upcoming()?.localDate,
+      this.noteTimeZone(workout.sessionId),
+    );
+  }
+
   protected noteTimeZone(sessionId: string): string | undefined {
     return (
       this.upcoming()?.unfinishedWorkouts.find((item) => item.workout.sessionId === sessionId)
@@ -3218,6 +3239,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           const own = isOwnWorkout(shown);
           this.finishedOwn.set(own);
           this.finishedMoves.set(movesLogged(shown.exercises));
+          this.finishedEarlier.set(this.startedEarlier(shown));
           this.daysAsked.set(this.asksDays());
           this.finishedWorkoutName.set(name ?? shown.name);
           this.finishedWorkout.set(
@@ -3797,6 +3819,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishedOwn.set(false);
     this.finishedWorkout.set(null);
     this.finishedMoves.set(0);
+    this.finishedEarlier.set(false);
     this.daysAsked.set(false);
     this.routines.set(null);
     this.routinesReadFor = null;
@@ -4004,6 +4027,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishedOwn.set(false);
     this.finishedWorkout.set(null);
     this.finishedMoves.set(0);
+    this.finishedEarlier.set(false);
     this.daysAsked.set(false);
     this.routines.set(null);
     this.routinesReadFor = null;

@@ -170,10 +170,13 @@ import { ShareSheet, shareSheetTitle } from './share-sheet';
       }
     }
 
+    /* At large text a kicker too wide beside the mark takes its line alone and breaks between words, the mark
+       keeping the card's end edge on the line under it (the trainee fix plan's CX47c2, L331). */
     .top {
       align-items: center;
       display: flex;
-      gap: 1rem;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
       justify-content: space-between;
     }
 
@@ -196,6 +199,7 @@ import { ShareSheet, shareSheetTitle } from './share-sheet';
       font-size: 0.85rem;
       font-weight: 700;
       inline-size: 2.5rem;
+      margin-inline-start: auto;
       overflow: hidden;
       place-items: center;
     }

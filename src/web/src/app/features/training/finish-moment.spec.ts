@@ -210,6 +210,13 @@ describe('the finish in TB Gym’s own space (trainee fix plan CX14d)', () => {
     );
   });
 
+  it('leaves the time out of a workout started on an earlier day, as built otherwise (CX47c2, L332)', () => {
+    const days = summary({ durationSeconds: 134540, completedSetCount: '8' });
+    expect(finishLine(days, 4, true)).toBe('8 sets · 4 moves');
+    expect(finishLine(days, 4, false)).toBe('37 h 22 min · 8 sets · 4 moves');
+    expect(finishLine(days, 4)).toBe('37 h 22 min · 8 sets · 4 moves');
+  });
+
   it('counts the moves with a set logged, an exercise once however many rows it took', () => {
     const set = (isCompleted: boolean) => ({ isCompleted });
     expect(

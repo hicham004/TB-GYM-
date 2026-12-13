@@ -100,10 +100,13 @@
         <p class="finish-line" data-finish-line>{{ finishLineOf(summary) }}</p>
       } @else {
         <div class="summary-stats">
-          <div data-stat="time">
-            <strong>{{ clockLabel(summary.durationSeconds) }}</strong
-            ><span i18n>time</span>
-          </div>
+          <!-- A workout started on an earlier day has no time tile: it would count the days it stayed open (CX47c2). -->
+          @if (!finishedEarlier()) {
+            <div data-stat="time">
+              <strong>{{ clockLabel(summary.durationSeconds) }}</strong
+              ><span i18n>time</span>
+            </div>
+          }
           <div data-stat="sets">
             <strong>{{ setsFigure(summary) }}</strong
             ><span i18n>sets logged</span>
