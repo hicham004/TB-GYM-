@@ -13,6 +13,9 @@ import { biggerText, checkPage, newTrainee, PHONE } from './journey-support';
  *   the tick reads the workout first and logs the set once. Then a set TB Gym logged whose answer never came back
  *   (the PUT sent on, its answer held): the same words, and the next tap finds it logged and sends nothing (CX05a,
  *   its item 6; TRN-017).
+ * - Sets kept on the phone and sent from any page (CX34b2): two sets logged with no signal, Today's line naming them, Me
+ *   reloaded with the signal back sends them with no player (TB Gym's read shows each once); a set waiting at a sign-out
+ *   from Me asks first, "Stay" keeps it and it is sent once the signal is back, and signing out then asks nothing.
  * - At 200% text, the phone's Back closes the picker, the rest chip's list and "Finish workout?" and the player
  *   stays; with nothing open the next Back is Today, inside TB Gym (CX05b1, its computed resolution); numbers typed
  *   and not logged wait across ×, asking nothing, and the player opens on the exercise holding them (CX05b2).
@@ -270,6 +273,127 @@ test('a ✓ whose save is held says Saving…, then at eight seconds waits on th
     const logged = (await ownWorkout(page, tenantId)).exercises[0].sets;
     expect(logged.map((one) => one.isCompleted)).toEqual([true, true]);
     await skipRest(page);
+    expect(crashes).toEqual([]);
+  } finally {
+    await trainee.context.close();
+  }
+});
+
+test('sets kept on the phone are sent from Me after a reload, with no player; a sign-out with one waiting asks first, Stay keeps it, and it is sent once the signal is back (CX34b2)', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const trainee = await newTrainee(browser, { firstName: 'Chalk' });
+  const { page, tenantId } = trainee;
+  const crashes = uncaught(page);
+  // No signal for a set's save alone: the picker, Add set and the reads still go, so the pages can be walked.
+  const noSignal = (route: Route) =>
+    route.request().method() === 'PUT' ? route.abort('internetdisconnected') : route.fallback();
+  const setSaved = () =>
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        isSetSave(new URL(response.url())) &&
+        response.status() === 200,
+    );
+  try {
+    const sessionId = await startOwnWorkout(page);
+    await addExercises(page, ['Back Squat']);
+    await chooseKilograms(page);
+    await weightOf(setCards(page).first()).fill('40');
+    await repsOf(setCards(page).first()).fill('5');
+
+    // Two sets logged with no signal: each waits on the phone, drawn logged.
+    await page.route(isSetSave, noSignal);
+    await tickOf(setCards(page).first()).click();
+    await expect(setCards(page).first().locator('[data-set-waiting]')).toBeVisible();
+    await skipRest(page);
+    await page.getByRole('button', { name: 'Add set' }).click();
+    const second = setCards(page).nth(1);
+    await weightOf(second).fill('42.5');
+    await repsOf(second).fill('5');
+    await tickOf(second).click();
+    await expect(second.locator('[data-set-waiting]')).toBeVisible();
+    await skipRest(page);
+    await expect(page.locator('[data-waiting-line]')).toHaveText(
+      '2 sets are waiting for a signal. They’re sent by themselves.',
+    );
+
+    // Today names them above its card, in the player's words.
+    await page.locator('.player-top').getByRole('link', { name: 'Back to Today' }).click();
+    await expect(page.locator('[data-sets-waiting]')).toHaveText(
+      '2 sets are waiting for a signal. They’re sent by themselves.',
+    );
+    await checkPage(page, 'j3-cx34b2-today-two-waiting');
+
+    // Me, reloaded there with the signal back: the client's bar starts the queue, which sends both with no player.
+    await page.locator('a.today-me').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Me' })).toBeVisible();
+    await page.unroute(isSetSave);
+    const both = Promise.all([setSaved(), setSaved()]);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Me' })).toBeVisible();
+    await both;
+    expect(new URL(page.url()).pathname).toBe('/me');
+    await expect(page.locator('app-today-training')).toHaveCount(0);
+    await expect
+      .poll(async () =>
+        (await ownWorkout(page, tenantId)).exercises[0].sets.map((set) => [
+          set.isCompleted,
+          Number(set.actualLoad),
+        ]),
+      )
+      .toEqual([
+        [true, 40],
+        [true, 42.5],
+      ]);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Object.keys(localStorage).filter((key) => key.endsWith(':sets-waiting')),
+        ),
+      )
+      .toEqual([]);
+
+    // One more set with no signal, then a sign-out from Me: asked first; Stay keeps it, and the person signed in.
+    await page.goto(`/training/today?sessionId=${sessionId}`);
+    await expect(setCards(page)).toHaveCount(2);
+    await page.getByRole('button', { name: 'Add set' }).click();
+    const third = setCards(page).nth(2);
+    await weightOf(third).fill('45');
+    await repsOf(third).fill('3');
+    await page.route(isSetSave, noSignal);
+    await tickOf(third).click();
+    await expect(third.locator('[data-set-waiting]')).toBeVisible();
+    await skipRest(page);
+    await page.locator('.player-top').getByRole('link', { name: 'Back to Today' }).click();
+    await expect(page.locator('[data-sets-waiting]')).toHaveText(
+      '1 set is waiting for a signal. It’s sent by itself.',
+    );
+    await page.locator('a.today-me').click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    const question = page.getByRole('dialog', { name: 'Sign out with sets not saved?' });
+    await expect(question).toContainText(
+      '1 set you logged hasn’t reached TB Gym yet. If you sign out now, it’s lost.',
+    );
+    await checkPage(page, 'j3-cx34b2-sign-out-question');
+    await question.getByRole('button', { name: 'Stay' }).click();
+    await expect(question).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/me');
+
+    // The signal back, it is sent by itself; signing out then asks nothing.
+    await page.unroute(isSetSave);
+    const thirdSaved = setSaved();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await thirdSaved;
+    await expect
+      .poll(async () =>
+        (await ownWorkout(page, tenantId)).exercises[0].sets.map((set) => set.isCompleted),
+      )
+      .toEqual([true, true, true]);
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.waitForURL((url) => url.pathname === '/auth/sign-in');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(crashes).toEqual([]);
   } finally {
     await trainee.context.close();

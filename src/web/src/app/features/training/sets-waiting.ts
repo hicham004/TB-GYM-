@@ -1,15 +1,23 @@
 import { isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  createComponent,
   DestroyRef,
   effect,
+  EnvironmentInjector,
   inject,
   Injectable,
+  input,
   PLATFORM_ID,
   signal,
+  TemplateRef,
   untracked,
+  viewChild,
 } from '@angular/core';
-import type { Observable, Subscription } from 'rxjs';
+import { firstValueFrom, type Observable, type Subscription } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type {
@@ -18,14 +26,19 @@ import type {
   WorkoutSetSaveView,
 } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
-import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
+import { KeptOnThisPhone, SETS_WAITING } from '../../core/auth/kept-on-this-phone';
+import { SetsLostAtEnd } from '../../core/auth/session-expiry';
+import type { LeaveReason } from '../../core/forms/leave-guard';
+import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { CsrfService } from '../../core/security/csrf.service';
 import { newIdempotencyKey } from '../../core/security/idempotency-key';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { UiConfirm } from '../../ui/confirm';
+import { UiDialog } from '../../ui/dialog';
 import { OwnWorkoutApi } from './own-workout-api';
 
 /** The name the waiting writes are kept under on this phone (CLI-019, TRN-059). */
-export const SETS_WAITING = 'sets-waiting';
+export { SETS_WAITING };
 /** How long each request waits on TB Gym: the player's eight seconds (`PLAYER_WAIT_MS`, CX05a). */
 export const SEND_WAIT_MS = 8_000;
 /** A run every this long while the page is in view and something of the chosen space waits. */
@@ -108,6 +121,40 @@ interface Run {
 
 class SendTimeout extends Error {}
 
+/** A sign-out's sentence while sets wait, off the player (the lead's call L402). */
+export function signOutWaitingWords(sets: number): string {
+  return sets === 1
+    ? $localize`1 set you logged hasn’t reached TB Gym yet. If you sign out now, it’s lost.`
+    : $localize`${sets}:count: sets you logged haven’t reached TB Gym yet. If you sign out now, they’re lost.`;
+}
+
+/**
+ * The question a sign-out asks while sets wait, from any page but the player's (CX34b2 item 2): made by the queue only
+ * as it asks, in the kit's dialog, light, with "Stay" as the safe answer.
+ */
+@Component({
+  selector: 'app-sign-out-waiting',
+  imports: [UiConfirm],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <ng-template #question let-dialog>
+      <app-confirm
+        size="touch"
+        [message]="message()"
+        [confirmLabel]="signOut"
+        [cancelLabel]="stay"
+        (answer)="dialog.close($event)"
+      />
+    </ng-template>
+  `,
+})
+export class SignOutWaiting {
+  readonly message = input('');
+  readonly question = viewChild.required<TemplateRef<unknown>>('question');
+  protected readonly signOut = $localize`Sign out anyway`;
+  protected readonly stay = $localize`Stay`;
+}
+
 /**
  * Sets in chalk (the trainee fix plan's CX34b1, Q13 (a), TRN-059): every ✓'s write waits here, in the page and on the
  * phone, until TB Gym answers it, and is sent again by itself under its idempotency key (TRN-058) when the signal
@@ -117,9 +164,11 @@ class SendTimeout extends Error {}
  * every wipe (Q8 (a)). A space switch keeps the writes; only the chosen space's are sent (the tenant interceptor sends
  * its id) and shown (L393).
  *
- * Provided in root and imported by the player alone (CX34b2 adds the client's bar), from `core/` and the own-workout
- * API only: it lives on once loaded, so sets are sent from any page until a reload. Nothing of a write (its numbers,
- * its note, its key) goes into a log line, an analytics event, a notice or an error report.
+ * Provided in root and imported by the player and Today's line, from `core/`, the kit's dialog and the own-workout API
+ * only; the client's bar loads its file on any page when the phone holds writes for the account, and starts it (CX34b2,
+ * L399). It lives on once loaded, so sets are sent from any page. While anything waits a sign-out asks first, but over
+ * the player, whose own question names them (L400); an ended session counts them for its notice (L401). Nothing of a
+ * write (its numbers, its note, its key) goes into a log line, an analytics event, a notice or an error report.
  */
 @Injectable({ providedIn: 'root' })
 export class SetsWaiting {
@@ -129,6 +178,9 @@ export class SetsWaiting {
   private readonly auth = inject(AuthStore);
   private readonly kept = inject(KeptOnThisPhone);
   private readonly tenants = inject(TenantStore);
+  private readonly unsavedWork = inject(UnsavedWork);
+  private readonly dialogs = inject(UiDialog);
+  private readonly environment = inject(EnvironmentInjector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly state = signal<readonly WaitingWrite[]>([]);
@@ -159,6 +211,9 @@ export class SetsWaiting {
   private notBefore = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
+  /** Players on screen: each asks its own question at a sign-out, naming the waiting sets (CX34b1). */
+  private players = 0;
+  private readonly anyWaiting = computed(() => this.state().length > 0);
 
   constructor() {
     // The account served follows the session: a sign-out, a new session or another account empties the memory.
@@ -173,12 +228,22 @@ export class SetsWaiting {
         if (tenant !== null && this.waitingIn(tenant).length > 0) void this.run();
       });
     });
+    // While anything waits a sign-out from any page asks first; a space switch keeps them (CX34b2 item 2, L393, L400).
+    effect((onCleanup) => {
+      if (!this.anyWaiting()) return;
+      onCleanup(this.unsavedWork.register({ canLeave: (why) => this.askAtSignOut(why) }));
+    });
+    // An ended session counts what waits here, the page's alone included, before the wipe (L401).
+    const lost = inject(SetsLostAtEnd);
+    const count = () => this.setsWaitingAnywhere();
+    lost.count = count;
     // Gone with its injector (a test's end): an answer still out changes nothing and keeps nothing.
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => {
       this.destroyed = true;
       ++this.generation;
       this.account = null;
+      if (lost.count === count) lost.count = null;
     });
     if (!this.browser) return;
     const online = () => void this.run();
@@ -194,6 +259,30 @@ export class SetsWaiting {
       this.timer = null;
       this.listeners.clear();
     });
+  }
+
+  /**
+   * Starts the queue where a page loads it off the player (the client's bar, Today; CX34b2, L399): the writes kept for
+   * the account are read back, and the sender runs when the chosen space has some.
+   */
+  start(): void {
+    this.follow();
+    if (this.waitingIn(untracked(() => this.tenants.selectedTenantId())).length > 0)
+      void this.run();
+  }
+
+  /**
+   * The player is on screen (CX34b1): its own leave question names the waiting sets, so a sign-out asks nothing more
+   * here, one question, never two (L400). The returned call says it has gone.
+   */
+  playerAsks(): () => void {
+    this.players++;
+    let gone = false;
+    return () => {
+      if (gone) return;
+      gone = true;
+      this.players--;
+    };
   }
 
   /** Keeps a ✓'s write and starts the sender; null when the phone already holds the most it keeps. */
@@ -545,6 +634,28 @@ export class SetsWaiting {
     for (const write of gone) this.settle(write.key, { kind: 'dropped', drop });
     this.drops = [...this.drops, drop];
     this.emit({ kind: 'dropped', drop });
+  }
+
+  /**
+   * A sign-out from the account menu while sets wait, from any page (L400): "Stay" keeps everything and the person
+   * signed in; "Sign out anyway" lets the sign-out wipe them. A space switch keeps them and asks nothing (L393).
+   */
+  private async askAtSignOut(why?: LeaveReason): Promise<boolean> {
+    if (why !== 'sign-out' || this.players > 0) return true;
+    const sets = this.setsWaitingAnywhere();
+    if (sets === 0) return true;
+    const host = createComponent(SignOutWaiting, { environmentInjector: this.environment });
+    host.setInput('message', signOutWaitingWords(sets));
+    host.changeDetectorRef.detectChanges();
+    try {
+      const dialog = this.dialogs.open<boolean>(host.instance.question(), {
+        title: $localize`Sign out with sets not saved?`,
+        closeLabel: $localize`Close`,
+      });
+      return (await firstValueFrom(dialog.closed, { defaultValue: undefined })) === true;
+    } finally {
+      host.destroy();
+    }
   }
 
   /** Next run in 15 seconds while something of the chosen space waits; the timer skips offline and out of view. */

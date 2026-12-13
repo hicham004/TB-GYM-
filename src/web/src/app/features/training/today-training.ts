@@ -1032,6 +1032,8 @@ export class TodayTraining implements HoldsUnsavedWork {
     const unregister = inject(UnsavedWork).register({
       canLeave: (why?: LeaveReason) => this.confirmLosingWork(why ?? 'switch'),
     });
+    // Its question names the waiting sets, so the queue's own question off the player asks nothing over it (CX34b2).
+    this.destroyRef.onDestroy(this.sets.playerAsks());
     // The queue's answers and refusals reach the page while it shows the space they belong to (CX34b1).
     const unlisten = this.sets.listen((event) => this.onWaiting(event));
     this.destroyRef.onDestroy(unlisten);

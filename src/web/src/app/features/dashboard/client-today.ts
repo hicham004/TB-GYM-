@@ -97,6 +97,7 @@ import { riseTodaySteps, type TodayStep } from './today-moment';
 import type { OfferAnswer } from './today-offer';
 import { TodayPlanLine } from './today-plan-line';
 import { TodayRenewal } from './today-renewal';
+import { TodaySetsWaiting } from './today-sets-waiting';
 import {
   beforeStart,
   coachLineOf,
@@ -151,6 +152,7 @@ export const TODAY_ROUTINES = 3;
     TodayFirstRun,
     TodayPlanLine,
     TodayRenewal,
+    TodaySetsWaiting,
     WeekBar,
   ],
   templateUrl: './client-today.html',

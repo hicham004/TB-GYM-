@@ -315,7 +315,10 @@ The SPA uses ASP.NET Core Identity with a same-origin server cookie:
   its offer's put-aways, read by a root store in a lazy file that Me, Today, the player and the first run import.
   The sets waiting for a signal (`features/training/sets-waiting.ts`, TRN-059, CX34b1) are kept this way too, under a
   second nameless mark (`tb.kept-sets`) that any kept sign-in sets, so a coach's client's outlast the browser as well;
-  the root queue is imported by the player alone and reads only `core/` and the own-workout API.
+  the root queue is imported by the player and Today's line (`features/dashboard/today-sets-waiting.ts`, deferred) and
+  reads only `core/`, the kit's dialog and the own-workout API. The client's bar loads its file from any page when the
+  phone keeps sets for the account, and starts it (`START_SETS_WAITING`, CX34b2); staff never load it. An ended session
+  counts them through `SetsLostAtEnd` (`core/auth/session-expiry.ts`) before the wipe.
 - State-changing requests validate ASP.NET Core antiforgery tokens. The framework cookie
   (`tb-gym-antiforgery`) is HTTP-only; `/api/auth/csrf` publishes the paired request token
   in the readable `XSRF-TOKEN` cookie, which Angular sends as `X-XSRF-TOKEN`. A missing or invalid

@@ -221,6 +221,8 @@ async function openToday(
     plans?: object[];
     /** No coach for now (N9d1b): the coach's read answers 404 after the profile's. */
     waitingForCoach?: boolean;
+    /** More answers, or other ones (CX34b2: a workout's read that never comes, as with no signal). */
+    extra?: Record<string, (route: Route) => unknown>;
   } = {},
 ) {
   const state = options.ended
@@ -266,6 +268,7 @@ async function openToday(
           plans: options.plans ?? [],
           coachName: 'Hicham Haddad',
         }),
+      ...(options.extra ?? {}),
     },
   });
   await page.goto(options.path ?? '/');
@@ -4011,5 +4014,109 @@ test.describe('TB Gym’s offers in a trainee’s Today (the trainee fix plan’
       await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
       await expect(card(page)).toHaveCount(0);
     });
+  });
+});
+
+/**
+ * Sets in chalk, everywhere (the trainee fix plan's CX34b2): sets logged with no signal and kept on this phone are named
+ * on Today above the day's card, and a sign-out from Me asks first. The phone's copy is put in before the app loads; the
+ * workout's read, which the queue makes before sending a write it sent before, never answers, as with no signal.
+ */
+test.describe('sets waiting on this phone (CX34b2)', () => {
+  const WAITING_WORKOUT = '00000000-0000-4000-8000-0000000000e9';
+  const LINE = '2 sets are waiting for a signal. They’re sent by themselves.';
+
+  async function keepTwoSets(page: Page): Promise<void> {
+    const kept = (setPerformanceId: string) => ({
+      key: `00000000-0000-4000-8000-${setPerformanceId.padStart(12, '0')}`,
+      tenantId: CLIENT_MEMBERSHIP.tenantId,
+      workoutExecutionId: WAITING_WORKOUT,
+      sessionId: '00000000-0000-4000-8000-0000000000ea',
+      setPerformanceId,
+      body: {
+        repetitions: 8,
+        load: 60,
+        loadUnit: 'Kilogram',
+        rpe: 8,
+        rir: null,
+        isCompleted: true,
+      },
+      version: 3,
+      queuedAt: '2026-09-20T07:50:00.000Z',
+      sent: true,
+      optionsOpen: false,
+    });
+    const value = JSON.stringify({ v: 1, writes: [kept('a1'), kept('a2')] });
+    await page.addInitScript(
+      ([key, copy]) => {
+        // Put in once: a page shown again keeps what the app left.
+        if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, copy);
+      },
+      [`tb.me:${MAYA.id}:sets-waiting`, value],
+    );
+  }
+
+  const noSignal = {
+    // Held unanswered, as a request with no signal is: the queue keeps the sets and says nothing more.
+    [`GET /api/training/me/workouts/${WAITING_WORKOUT}`]: () => new Promise<void>(() => undefined),
+  };
+
+  for (const look of [
+    { name: '390px', width: 390, zoom: false, dark: false },
+    { name: '360px with 200% text', width: 360, zoom: true, dark: false },
+    { name: '390px in dark', width: 390, zoom: false, dark: true },
+  ]) {
+    test(`at ${look.name} Today names them in one line above the day’s card, and passes the scan`, async ({
+      page,
+    }) => {
+      if (look.dark) await page.emulateMedia({ colorScheme: 'dark' });
+      await keepTwoSets(page);
+      await openToday(page, { width: look.width, height: 800, extra: noSignal });
+      if (look.zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+      const line = page.locator('[data-sets-waiting]');
+      await expect(line).toHaveText(LINE);
+      // Heard once on its status line, which is not the line itself.
+      await expect(page.locator('app-today-sets-waiting [role="status"]')).toHaveText(LINE);
+      const lineBox = (await line.boundingBox())!;
+      const cardBox = (await page.locator('[data-day-card]').boundingBox())!;
+      expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(cardBox.y);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(
+            `cx34b2-today-${look.width}${look.zoom ? '-200' : ''}${look.dark ? '-dark' : ''}.png`,
+          ),
+      });
+    });
+  }
+
+  test('a sign-out from Me asks first; Stay keeps the sets and the person signed in', async ({
+    page,
+  }) => {
+    await keepTwoSets(page);
+    await openToday(page, { path: '/me', extra: noSignal });
+    await expect(page.getByRole('heading', { level: 1, name: 'Me' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    const question = page.getByRole('dialog', { name: 'Sign out with sets not saved?' });
+    await expect(question).toBeVisible();
+    await expect(question).toContainText(
+      '2 sets you logged haven’t reached TB Gym yet. If you sign out now, they’re lost.',
+    );
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx34b2-sign-out-question.png') });
+
+    await question.getByRole('button', { name: 'Stay' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(page).toHaveURL(/\/me$/);
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeFocused();
+    const kept = await page.evaluate(
+      (key) => sessionStorage.getItem(key),
+      `tb.me:${MAYA.id}:sets-waiting`,
+    );
+    expect(JSON.parse(kept ?? '{}').writes).toHaveLength(2);
   });
 });

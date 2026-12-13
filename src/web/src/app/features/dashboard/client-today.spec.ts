@@ -5652,3 +5652,50 @@ describe('ClientToday: a workout of one’s own beside a program (TRN-045, CX20b
     expect(none.host.querySelector('[data-also-today]')).toBeNull();
   });
 });
+
+/**
+ * Sets in chalk, everywhere (the trainee fix plan's CX34b2 item 4): Today names the chosen space's sets waiting on this
+ * phone in one line above the day's card, and starts the queue as it loads. The line's states are its own spec's
+ * (today-sets-waiting.spec.ts).
+ */
+describe('ClientToday, sets waiting on this phone (trainee fix plan CX34b2)', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    sessionStorage.clear();
+  });
+
+  it('names them in one line above the day’s card, another space’s not counted, and starts the queue', async () => {
+    const kept = (setPerformanceId: string, tenantId = 'tenant-1') => ({
+      key: `key-${setPerformanceId}-${tenantId}`,
+      tenantId,
+      workoutExecutionId: 'execution-1',
+      sessionId: 'session-1',
+      setPerformanceId,
+      body: {
+        repetitions: 8,
+        load: 60,
+        loadUnit: 'Kilogram',
+        rpe: 8,
+        rir: null,
+        isCompleted: true,
+      },
+      version: 3,
+      queuedAt: '2026-12-13T10:00:00.000Z',
+      sent: true,
+      optionsOpen: false,
+    });
+    sessionStorage.setItem(
+      'tb.me:maya:sets-waiting',
+      JSON.stringify({ v: 1, writes: [kept('set-1'), kept('set-2'), kept('set-1', 'tenant-2')] }),
+    );
+    // The queue reads the workout before sending a write it sent before; the read never answers here.
+    const get = vi.fn(() => new Subject<never>());
+    const { host } = await render({ ownApi: { get } });
+
+    const line = host.querySelector('[data-sets-waiting]');
+    expect(textOf(line)).toBe('2 sets are waiting for a signal. They’re sent by themselves.');
+    const dayCard = host.querySelector('[data-day-card]')!;
+    expect(line!.compareDocumentPosition(dayCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(get).toHaveBeenCalledWith('execution-1');
+  });
+});

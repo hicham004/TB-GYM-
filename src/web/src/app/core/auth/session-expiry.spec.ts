@@ -6,7 +6,7 @@ import { UiToast } from '../../ui/toast';
 import type { CurrentUser } from '../api/api.models';
 import { authGuard, signedOutGuard } from './auth.guards';
 import { AuthStore } from './auth.store';
-import { RECHECK_AFTER_HIDDEN_MS, SessionExpiry } from './session-expiry';
+import { RECHECK_AFTER_HIDDEN_MS, SessionExpiry, SetsLostAtEnd } from './session-expiry';
 
 @Component({ template: '' })
 class Blank {}
@@ -160,6 +160,111 @@ describe('SessionExpiry', () => {
     expect(auth.expire).toHaveBeenCalledTimes(1);
     TestBed.tick();
     expect(notice.dismiss).toHaveBeenCalled();
+  });
+
+  /**
+   * Sets in chalk (the trainee fix plan's CX34b2, L401): an ended session wipes the sets waiting on the phone, and its
+   * notice says how many were lost, counted before the wipe; the sign-in page takes the same count.
+   */
+  describe('with sets waiting on the phone', () => {
+    const KEPT = 'tb.me:user-maya:sets-waiting';
+    const writes = (...sets: [tenant: string, set: string][]) =>
+      JSON.stringify({
+        v: 1,
+        writes: sets.map(([tenantId, setPerformanceId]) => ({ tenantId, setPerformanceId })),
+      });
+
+    afterEach(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+
+    it('names them on the notice, a set with two writes once, every space’s', async () => {
+      sessionStorage.setItem(
+        KEPT,
+        writes(
+          ['tenant-1', 'set-1'],
+          ['tenant-1', 'set-1'],
+          ['tenant-1', 'set-2'],
+          ['tenant-2', 'set-1'],
+        ),
+      );
+      const { toast, router, expiry } = configure();
+      await router.navigateByUrl('/editor');
+      mayLeave = false;
+
+      await expiry.ended();
+
+      expect(toast.show).toHaveBeenCalledWith(
+        'You were signed out. Copy anything you want to keep, then sign in again. 3 sets you logged weren’t saved.',
+        expect.anything(),
+      );
+    });
+
+    it('says “1 set” for one, and nothing more with none', async () => {
+      localStorage.setItem(KEPT, writes(['tenant-1', 'set-1']));
+      const first = configure();
+      await first.router.navigateByUrl('/editor');
+      mayLeave = false;
+      await first.expiry.ended();
+      expect(first.toast.show.mock.lastCall?.[0]).toBe(
+        'You were signed out. Copy anything you want to keep, then sign in again. 1 set you logged wasn’t saved.',
+      );
+      TestBed.resetTestingModule();
+      localStorage.clear();
+
+      const second = configure();
+      await second.router.navigateByUrl('/editor');
+      await second.expiry.ended();
+      expect(second.toast.show.mock.lastCall?.[0]).toBe(
+        'You were signed out. Copy anything you want to keep, then sign in again.',
+      );
+      expect(TestBed.inject(SetsLostAtEnd).take()).toBe(0);
+    });
+
+    it('counts them before the wipe, for the sign-in page to say once', async () => {
+      sessionStorage.setItem(KEPT, writes(['tenant-1', 'set-1'], ['tenant-1', 'set-2']));
+      const { auth, router, expiry } = configure();
+      // The session cleared at sign-in wipes the phone, as AuthStore.expire does.
+      auth.expire.mockImplementation(() => {
+        sessionStorage.clear();
+        auth.ended.set(false);
+        auth.user.set(null);
+      });
+      await router.navigateByUrl('/clients');
+
+      await expiry.ended();
+
+      expect(where(router).path).toBe('/auth/sign-in');
+      expect(sessionStorage.getItem(KEPT)).toBeNull();
+      const lost = TestBed.inject(SetsLostAtEnd);
+      expect(lost.take()).toBe(2);
+      expect(lost.take()).toBe(0);
+    });
+
+    it('takes the queue’s own count once it is loaded, the page’s alone included', async () => {
+      const { toast, router, expiry } = configure();
+      TestBed.inject(SetsLostAtEnd).count = () => 4;
+      await router.navigateByUrl('/editor');
+      mayLeave = false;
+
+      await expiry.ended();
+
+      expect(toast.show.mock.lastCall?.[0]).toContain('4 sets you logged weren’t saved.');
+    });
+
+    it('counts nothing from a copy it cannot read', async () => {
+      sessionStorage.setItem(KEPT, '{not json');
+      const { toast, router, expiry } = configure();
+      await router.navigateByUrl('/editor');
+      mayLeave = false;
+
+      await expiry.ended();
+
+      expect(toast.show.mock.lastCall?.[0]).toBe(
+        'You were signed out. Copy anything you want to keep, then sign in again.',
+      );
+    });
   });
 
   /**

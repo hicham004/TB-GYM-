@@ -204,6 +204,12 @@
       <app-today-first-run [profile]="profile" (done)="firstRunDone($event)" />
     }
 
+    <!-- Sets logged with no signal, waiting on this phone (CX34b2): one quiet line above the day's card, from a file
+         of its own that starts the queue as Today loads. -->
+    @defer (on immediate) {
+      <app-today-sets-waiting />
+    }
+
     @let current = card();
     @if (planEnded() && !loading()) {
       <app-today-renewal [status]="renewal()!" (statusChange)="renewal.set($event)" />

@@ -12,8 +12,8 @@ export const KEPT_SIGNED_IN = 'tb.kept-signed-in';
  * logged and not yet sent; every other name stays where the mark above puts it.
  */
 export const KEPT_SETS = 'tb.kept-sets';
-/** The one name the queue's mark keeps past the browser (TRN-059). */
-const SETS_WAITING = 'sets-waiting';
+/** The one name the queue's mark keeps past the browser (TRN-059), which the client's bar reads to start it (CX34b2). */
+export const SETS_WAITING = 'sets-waiting';
 /** Everything kept about a person: `tb.me:<account id>:<name>`. */
 const PERSON = 'tb.me:';
 /** What earlier builds kept about a person outside this helper, never wiped: removed once (CX08b). */

@@ -5421,6 +5421,33 @@ describe('TodayTraining, sets waiting for a signal (trainee fix plan CX34b1)', (
     expect(unload.defaultPrevented).toBe(true);
   });
 
+  it('asks one question at a sign-out with the player on screen: the queue’s own asks nothing over it (CX34b2, L400)', async () => {
+    const record = vi.fn<ApiClient['recordMyTrainingSet']>(offline);
+    const { fixture, host } = await render(
+      { recordMyTrainingSet: record },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      readsBy(),
+    );
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(host.querySelector('[data-set-waiting]')).not.toBeNull();
+
+    const signOut = TestBed.inject(UnsavedWork).confirmLeave('sign-out');
+    await settle(fixture);
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(textOf(dialog()?.querySelector('h2'))).toBe('Leave without saving?');
+    press(dialog()!, 'Leave without saving');
+    expect(await signOut).toBe(true);
+    await settle(fixture);
+    // No second question followed the player's.
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(0);
+  });
+
   it('keeps a coach’s client’s waiting set in local storage after a kept sign-in, so a reload asks nothing for it (L392)', async () => {
     localStorage.setItem(KEPT_SETS, '1');
     try {

@@ -3,6 +3,7 @@ import { DestroyRef, effect, inject, Injectable, Injector, PLATFORM_ID } from '@
 import { Router, UrlTree } from '@angular/router';
 import type { ToastHandle } from '../../ui/toast';
 import { AuthStore } from './auth.store';
+import { KeptOnThisPhone, SETS_WAITING } from './kept-on-this-phone';
 
 /** The kit's toast stays out of the first download, as `NavigationFailure` keeps it (about 90 kB). */
 const loadToast = () => import('../../ui/toast').then((module) => module.UiToast);
@@ -31,6 +32,30 @@ export function signInAfter(router: Router, returnUrl: string, ended: boolean): 
 }
 
 /**
+ * The sets logged and not yet sent when a session ends (TRN-059, the trainee fix plan's CX34b2, L401): the queue counts
+ * its own once it is loaded (`count`), else the phone's copy is counted, before the wipe takes them; the notice and the
+ * sign-in page say how many were lost, the sign-in page taking the count once.
+ */
+@Injectable({ providedIn: 'root' })
+export class SetsLostAtEnd {
+  count: (() => number) | null = null;
+  lost = 0;
+
+  take(): number {
+    const lost = this.lost;
+    this.lost = 0;
+    return lost;
+  }
+}
+
+/** The ended session's sentence for the sets it lost (the lead's call L402). */
+export function lostSetsWords(sets: number): string {
+  return sets === 1
+    ? $localize`1 set you logged wasn’t saved.`
+    : $localize`${sets}:count: sets you logged weren’t saved.`;
+}
+
+/**
  * Notices a session that ended while the app was open (audit WEB-1): the sign-in ran out, or Sign
  * out everywhere or a password change on another device ended it. Until now the shell stayed up and
  * every screen failed in its own wrong words ("Clients could not be loaded. Check your connection")
@@ -46,6 +71,8 @@ export class SessionExpiry {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly kept = inject(KeptOnThisPhone);
+  private readonly lostSets = inject(SetsLostAtEnd);
   private hiddenSince: number | null = null;
   private heldNotice: ToastHandle | null = null;
 
@@ -63,6 +90,8 @@ export class SessionExpiry {
   /** The API refused a signed-in request with 401, or the session check found nobody. */
   async ended(): Promise<void> {
     if (this.auth.user() === null || this.auth.ended()) return;
+    // Counted before the phone rule's wipe takes them, as the session is cleared at sign-in (L401).
+    this.lostSets.lost = this.waitingSets();
     this.auth.markEnded();
     // The 401 usually answers the person's own save, whose handlers settle within this task. The
     // next task starts the route change, so a form that was saving knows it failed before the
@@ -90,8 +119,12 @@ export class SessionExpiry {
       .then((type) => this.injector.get(type))
       .catch(() => null);
     if (!toasts || !this.auth.ended() || this.heldNotice !== null) return;
+    const lost = this.lostSets.lost;
     this.heldNotice = toasts.show(
-      $localize`You were signed out. Copy anything you want to keep, then sign in again.`,
+      [
+        $localize`You were signed out. Copy anything you want to keep, then sign in again.`,
+        ...(lost > 0 ? [lostSetsWords(lost)] : []),
+      ].join(' '),
       {
         durationMs: 0,
         action: {
@@ -104,6 +137,21 @@ export class SessionExpiry {
         },
       },
     );
+  }
+
+  /** The sets waiting on this phone for the person (TRN-059), in every space: a set with two writes counts once. */
+  private waitingSets(): number {
+    if (this.lostSets.count) return this.lostSets.count();
+    try {
+      const kept = JSON.parse(this.kept.read(this.auth.user()?.id, SETS_WAITING) ?? '{}') as {
+        writes?: { tenantId?: unknown; setPerformanceId?: unknown }[];
+      };
+      return new Set(
+        (kept.writes ?? []).map((write) => `${write.tenantId}|${write.setPerformanceId}`),
+      ).size;
+    } catch {
+      return 0;
+    }
   }
 
   private watchVisibility(): void {

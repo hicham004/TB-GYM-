@@ -7,8 +7,11 @@ import { ApiClient } from '../../core/api/api-client';
 import type { ClientWorkoutDetailResult, WorkoutSetSaveView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { KEPT_SETS } from '../../core/auth/kept-on-this-phone';
+import { SetsLostAtEnd } from '../../core/auth/session-expiry';
+import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { press } from '../../../testing/dom';
 import { OwnWorkoutApi } from './own-workout-api';
 import { PLAYER_WAIT_MS } from './player-limit';
 import {
@@ -475,5 +478,162 @@ describe('SetsWaiting (trainee fix plan CX34b1, TRN-059)', () => {
     expect(sets.version('execution-1')).toBe(7);
     sets.saw('execution-1', 8);
     expect(sets.version('execution-1')).toBe(8);
+  });
+});
+
+/** The kit's dialog open last, if any. */
+const dialog = () => {
+  const open = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+  return open.length ? open[open.length - 1] : null;
+};
+const textOf = (element: Element | null | undefined) =>
+  (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/** Lets the app draw what changed (the dialog) and every promise settle. */
+async function drawn(): Promise<void> {
+  await drain();
+  TestBed.tick();
+  await drain();
+}
+
+/**
+ * Sets in chalk, everywhere (the trainee fix plan's CX34b2): started from any page, a sign-out asking first from any page
+ * while sets wait (one question with the player on screen), and an ended session's count.
+ */
+describe('SetsWaiting from any page (trainee fix plan CX34b2)', () => {
+  const quiet = vi.fn();
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, method).mockImplementation(quiet);
+    }
+  });
+
+  afterEach(() => {
+    expect(quiet).not.toHaveBeenCalled();
+    quiet.mockReset();
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('starts from a page that is not the player: the writes kept are read back and sent', async () => {
+    sessionStorage.setItem(
+      STORED,
+      JSON.stringify({
+        v: 1,
+        writes: [
+          { ...write(), key: 'key-kept', queuedAt: '2026-12-13T10:00:00.000Z', sent: false },
+        ],
+      }),
+    );
+    const { sets, recordMyTrainingSet, read } = setUp();
+    sets.start();
+    await drain();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(recordMyTrainingSet).toHaveBeenCalledWith(
+      'execution-1',
+      'set-1',
+      expect.objectContaining({ idempotencyKey: 'key-kept', version: 3 }),
+    );
+    expect(sets.writes()).toEqual([]);
+    expect(sessionStorage.getItem(STORED)).toBeNull();
+  });
+
+  it('starts nothing when nothing waits', async () => {
+    const { sets, recordMyTrainingSet, refresh, events } = setUp();
+    sets.start();
+    await drain();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(recordMyTrainingSet).not.toHaveBeenCalled();
+    expect(events).toEqual([]);
+  });
+
+  it('asks at a sign-out while sets wait, from any page: Stay keeps everything, and the person signed in', async () => {
+    const { sets } = setUp({ record: () => new Subject<WorkoutSetSaveView>() });
+    sets.enqueue(write());
+    sets.enqueue(write({ setPerformanceId: 'set-2' }));
+    sets.enqueue(write({ setPerformanceId: 'set-3', tenantId: 'tenant-2' }));
+    await drawn();
+    const work = TestBed.inject(UnsavedWork);
+
+    const asked = work.confirmLeave('sign-out');
+    await drawn();
+    // Every space's sets go with a sign-out, so it names all three.
+    expect(textOf(dialog()?.querySelector('h2'))).toBe('Sign out with sets not saved?');
+    expect(textOf(dialog())).toContain(
+      '3 sets you logged haven’t reached TB Gym yet. If you sign out now, they’re lost.',
+    );
+    press(dialog()!, 'Stay');
+    expect(await asked).toBe(false);
+    expect(sets.writes()).toHaveLength(3);
+    expect(stored()).toHaveLength(3);
+  });
+
+  it('lets the sign-out go on after “Sign out anyway”, and says “1 set” for one', async () => {
+    const { sets } = setUp({ record: () => new Subject<WorkoutSetSaveView>() });
+    sets.enqueue(write());
+    await drawn();
+
+    const asked = TestBed.inject(UnsavedWork).confirmLeave('sign-out');
+    await drawn();
+    expect(textOf(dialog())).toContain(
+      '1 set you logged hasn’t reached TB Gym yet. If you sign out now, it’s lost.',
+    );
+    press(dialog()!, 'Sign out anyway');
+    expect(await asked).toBe(true);
+  });
+
+  it('asks nothing at a space switch, which keeps them, and nothing once they are saved', async () => {
+    const out = new Subject<WorkoutSetSaveView>();
+    const { sets } = setUp({ record: () => out });
+    const queued = sets.enqueue(write())!;
+    await drawn();
+    const work = TestBed.inject(UnsavedWork);
+
+    expect(await work.confirmLeave('switch')).toBe(true);
+    expect(dialog()).toBeNull();
+
+    out.next(answer());
+    out.complete();
+    expect((await queued.outcome).kind).toBe('saved');
+    await drawn();
+    expect(await work.confirmLeave('sign-out')).toBe(true);
+    expect(dialog()).toBeNull();
+  });
+
+  it('asks nothing more while the player is on screen, whose own question names them: one question', async () => {
+    const { sets } = setUp({ record: () => new Subject<WorkoutSetSaveView>() });
+    sets.enqueue(write());
+    await drawn();
+    const gone = sets.playerAsks();
+
+    expect(await TestBed.inject(UnsavedWork).confirmLeave('sign-out')).toBe(true);
+    expect(dialog()).toBeNull();
+
+    // The player gone, a sign-out from another page asks again; a second goodbye changes nothing.
+    gone();
+    gone();
+    const asked = TestBed.inject(UnsavedWork).confirmLeave('sign-out');
+    await drawn();
+    expect(dialog()).not.toBeNull();
+    press(dialog()!, 'Stay');
+    expect(await asked).toBe(false);
+  });
+
+  it('counts its own for an ended session, the page’s alone included, and stops counting once gone', async () => {
+    const { sets } = setUp({ record: () => new Subject<WorkoutSetSaveView>() });
+    const lost = TestBed.inject(SetsLostAtEnd);
+    sets.enqueue(write());
+    sets.enqueue(write({ setPerformanceId: 'set-2' }));
+    expect(lost.count?.()).toBe(2);
+
+    TestBed.resetTestingModule();
+    expect(lost.count).toBeNull();
   });
 });

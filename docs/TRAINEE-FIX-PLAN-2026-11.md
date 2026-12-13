@@ -10830,6 +10830,29 @@ back shows "Your workout couldn’t be loaded" (the day's read needs a signal; s
 - Playwright, mocked: `client-today.e2e.ts` (the line at 390 px, 360 px at 200% text and dark; axe); a sign-out from Me with sets waiting asks, and "Stay" keeps them.
 - Live: `live/journey-gym-floor.e2e.ts` gains the reload on Me (two sets sent with no player) and the sign-out question.
 
+**As built, CX34b2** (13 December 2026), for CX34b3. The client's bar starts the queue through
+`START_SETS_WAITING` (an injection token in `shell/client-tabs.ts` whose root factory loads
+`features/training/sets-waiting` and calls `SetsWaiting.start()`; a test provides a counter), on the account and the
+chosen space, reading `KeptOnThisPhone.read(account, SETS_WAITING)` (`SETS_WAITING` now exported from
+`core/auth/kept-on-this-phone.ts`). `SetsWaiting` gains `start()` (reads the writes back, runs when the chosen space
+has some) and `playerAsks()` (the player says it is on screen until destroyed; the queue's question then asks nothing),
+and registers with `UnsavedWork` while anything waits, asking only at `'sign-out'`. The question lives in the queue's
+file: `SignOutWaiting` (`app-sign-out-waiting`, the kit's `UiConfirm` in `UiDialog`), made with `createComponent`
+only as it asks; it counts every space's sets (`setsWaitingAnywhere`). Once loaded the queue lives on, so a person who
+is staff in another space and switches there is asked at a sign-out from the coach's shell too, since the sets would go;
+staff who never open a client's page never load it. An ended session's count is `SetsLostAtEnd` (root, in
+`core/auth/session-expiry.ts`): the queue's own count once loaded, else the stored copy's writes counted a set once,
+taken before `markEnded`; the held notice adds `lostSetsWords`, and the sign-in page (`reason=session-ended`) takes
+the count once and says it after its own sentence (section 3), since someone with no typed work goes straight there and
+never sees the notice. First download 484.07 kB before (CX34b1 left it there, not 483.46 kB), 484.78 kB after. Today's
+line is `TodaySetsWaiting` (`features/dashboard/today-sets-waiting.ts`), drawn by Today in `@defer (on immediate)`
+above the day's card; it starts the queue and has a status line of its own; a refusal stays on the line ahead of the
+waiting words until Today is left or another space chosen (section 3). The queue's words moved to
+`features/training/waiting-sets.words.ts` (re-exported by `waiting-sets.models.ts`), so Today's file carries no
+drafts. The line's tests are `today-sets-waiting.spec.ts`, with one in `client-today.spec.ts` drawing it from a kept
+copy. Not built: a session found ended as the app opens says nothing of the sets it wipes (section 3); CX34b1's × and
+back with no signal still waits for the owner. Four lines added to section 3.
+
 ### CX34b3 · Sets in chalk, a workout of one's own: Add set and Remove last set with no signal
 
 **Fixes** the second half of the coachless review's B15 (with no signal, "Add set" adds no row) and the rest of L42 for a workout of one's own: a set added and logged in a basement is kept and sent like any ✓. Web only, after CX34b1, on CX34a's `addedSetPerformanceId`. Add set and Remove last set exist only in a workout of one's own (TRN-033, the house alone), so only trainees' players change: a coach's client's player and coaches' screens do not. A Max trainee's workout of one's own the same.
@@ -14505,6 +14528,28 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   last read of a running workout in the page's memory (not on the phone) so the player can draw it and its waiting sets
   with no signal. Recommendation: the other way, in CX34b2, which already starts the queue off the player. To see it:
   `artifacts/trainee-plan/CX34b1/stills/jana-again-back-offline.png`.
+
+- **CX34b2 · The lost sets on the sign-in page.** The row puts "{n} sets you logged weren’t saved." on the ended
+  session's notice, but the notice shows only while a page with typed work holds the person; anyone else is sent
+  straight to sign-in, where the notice never shows. Built: the sentence on the notice and on the sign-in page, after
+  "You were signed out. Sign in again to carry on where you left off.", said once (a reload of the page drops it). The
+  other way: the notice alone, so most people are never told. Recommendation: keep. To see it:
+  `artifacts/trainee-plan/CX34b2/stills/ended-sign-in.png`.
+- **CX34b2 · A session found ended as the app opens.** When the session ended while the app was closed (a reload after
+  Sign out everywhere elsewhere, a tab the phone reopens after 30 days), the app's first read finds nobody and wipes the
+  phone (CX08b) with nothing said, sets waiting included, since no session ended while the app was open (WEB-1). Built:
+  as the row, nothing said. The other way: that first read counts the stored sets before the wipe, and the sign-in
+  page says "{n} sets you logged weren’t saved." Recommendation: the other way, as a small row of its own, since it
+  touches `AuthStore`'s first read in the first download.
+- **CX34b2 · How long Today's refusal stays.** The row says a refusal that comes off the player is said on Today's line,
+  once, but not for how long. Built: it stays on the line in the ink colour, ahead of any waiting words, until Today is
+  left or another space chosen; it is heard once. The other way: it goes when the next sets are saved, or after a few
+  seconds. Recommendation: keep, since a person glancing back at the phone should still find why a set went.
+- **CX34b2 · Today's card while sets wait.** The row adds a line above the card and leaves the card as it is, so with
+  two sets of a running workout waiting the card reads "In progress · 0 of 2 sets logged" under "2 sets are waiting for a
+  signal. They’re sent by themselves.": it counts what TB Gym holds. Built: as the row, the card unchanged. The other
+  way: the card counts waiting sets as logged, as the player draws them. Recommendation: the other way, in the sweep
+  (CX48c), since the player already shows them logged. To see it: `artifacts/trainee-plan/CX34b2/stills/jana-today.png`.
 
 ## 4. Where each finding went
 

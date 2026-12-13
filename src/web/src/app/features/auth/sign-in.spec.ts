@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TenantMembership } from '../../core/api/api.models';
 import type { ConfirmationLinkRequest } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import { SetsLostAtEnd } from '../../core/auth/session-expiry';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { button, field, fill, press, query, settle, tick } from '../../../testing/dom';
@@ -392,6 +393,44 @@ describe('SignIn', () => {
     await settle(fixture);
 
     expect(navigate).toHaveBeenCalledWith('/clients/42');
+  });
+
+  /** Sets in chalk (the trainee fix plan's CX34b2, L401): the ended session's lost sets, counted before its wipe. */
+  it('says how many sets logged and not yet sent the ended session lost, once', async () => {
+    const lost = new SetsLostAtEnd();
+    lost.lost = 3;
+    TestBed.overrideProvider(SetsLostAtEnd, { useValue: lost });
+    const { host } = await render({}, '/auth/sign-in?reason=session-ended');
+
+    expect(
+      host.querySelector('.auth-message--notice')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe(
+      'You were signed out. Sign in again to carry on where you left off. 3 sets you logged weren’t saved.',
+    );
+    expect(lost.lost).toBe(0);
+  });
+
+  it('says “1 set” for one, and nothing of sets when none were lost or the session did not end', async () => {
+    const lost = new SetsLostAtEnd();
+    lost.lost = 1;
+    TestBed.overrideProvider(SetsLostAtEnd, { useValue: lost });
+    const one = await render({}, '/auth/sign-in?reason=session-ended');
+    expect(one.host.querySelector('[data-lost-sets]')?.textContent?.trim()).toBe(
+      '1 set you logged wasn’t saved.',
+    );
+    TestBed.resetTestingModule();
+
+    const none = await render({}, '/auth/sign-in?reason=session-ended');
+    expect(none.host.querySelector('[data-lost-sets]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    // Not sent here by an ended session: a count left over is not taken.
+    const kept = new SetsLostAtEnd();
+    kept.lost = 2;
+    TestBed.overrideProvider(SetsLostAtEnd, { useValue: kept });
+    const plain = await render({}, '/auth/sign-in');
+    expect(plain.host.querySelector('[data-lost-sets]')).toBeNull();
+    expect(kept.lost).toBe(2);
   });
 
   /** CX08b: signing in from `/train` opens Today in the house, one tap sooner than `/train`'s own Open Today. */

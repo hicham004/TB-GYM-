@@ -9,8 +9,15 @@
         Your TB Gym account is closed and your details are erased.
       </p>
     } @else if (sessionEnded) {
-      <p class="auth-message auth-message--notice" i18n>
-        You were signed out. Sign in again to carry on where you left off.
+      <!-- Sets logged and not yet sent that the ended session lost are counted after it (TRN-059, CX34b2). -->
+      <p class="auth-message auth-message--notice">
+        <ng-container i18n
+          >You were signed out. Sign in again to carry on where you left off.</ng-container
+        >
+        @if (lostSetsLine) {
+          <!-- The space is the span's own: the line between the two is dropped with the template's whitespace. -->
+          <span data-lost-sets> {{ lostSetsLine }}</span>
+        }
       </p>
     }
 

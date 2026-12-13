@@ -5,7 +5,9 @@ import {
   computed,
   DestroyRef,
   effect,
+  EnvironmentInjector,
   inject,
+  InjectionToken,
   linkedSignal,
   LOCALE_ID,
   signal,
@@ -15,11 +17,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ClientAccessStore } from '../core/access/client-access.store';
+import { AuthStore } from '../core/auth/auth.store';
+import { KeptOnThisPhone, SETS_WAITING } from '../core/auth/kept-on-this-phone';
 import { ClientDayStore, ClientDayStatus, KeptDay } from '../core/client-day/client-day.store';
 import { ClientCoachStore } from '../core/client-self/client-coach.store';
 import { ClientSelfStore, voiceOf } from '../core/client-self/client-self.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
 import { rowSwitchedOff } from '../core/motion/motion-switch';
+import { TenantStore } from '../core/tenancy/tenant.store';
 import { startsFullScreen } from '../core/theme/redesigned-route';
 import { DRAWN_TOGETHER_PATIENCE_MS, drawnTogether } from '../ui/drawn-together';
 import { CLIENT_TABS, ClientTab, clientTabState, visibleClientTabs } from './client-navigation';
@@ -35,6 +40,21 @@ import {
   RIM_WORDS,
   TodayPlate,
 } from './today-plate';
+
+/**
+ * Loads the queue of sets waiting to be sent and starts it (the trainee fix plan's CX34b2, the lead's call L399): its
+ * file is fetched only then, never with the bar. A test provides a counter in its place.
+ */
+export const START_SETS_WAITING = new InjectionToken<() => Promise<void>>('START_SETS_WAITING', {
+  providedIn: 'root',
+  factory: () => {
+    const injector = inject(EnvironmentInjector);
+    return () =>
+      import('../features/training/sets-waiting').then(({ SetsWaiting }) =>
+        injector.get(SetsWaiting).start(),
+      );
+  },
+});
 
 /** How long the dock's hidden "Rest is over" stays, as the card's does in the player (R7.3). */
 const REST_OVER_SAID_MS = 6_000;
@@ -92,7 +112,8 @@ export const RIM_WORDS_FIT = plateForm(Object.values(RIM_WORDS)) === 'round';
  * whatever the plan says. Food is not one either: every trainee of TB Gym's own space, Max's included, has it
  * in place of Nutrition (CX17b1). Presentation only: every page keeps its guard and every API its own access
  * decision. It is a file of its own, outside the first download (plan R7.1a): App draws it in a deferred
- * block, and nothing that starts with the app may import it.
+ * block, and nothing that starts with the app may import it. It starts the queue of sets waiting to be sent on any
+ * page when the phone keeps some for the account (CX34b2).
  */
 @Component({
   selector: 'app-client-tabs',
@@ -111,6 +132,12 @@ export class ClientTabs {
   private readonly selves = inject(ClientSelfStore);
   private readonly coaches = inject(ClientCoachStore);
   private readonly days = inject(ClientDayStore);
+  private readonly auth = inject(AuthStore);
+  private readonly tenants = inject(TenantStore);
+  private readonly kept = inject(KeptOnThisPhone);
+  private readonly startSetsWaiting = inject(START_SETS_WAITING);
+  /** The account signed in, whose sets this phone may keep (CX34b2). */
+  private readonly account = computed(() => this.auth.user()?.id ?? null);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -348,6 +375,17 @@ export class ClientTabs {
   });
 
   constructor() {
+    // Sets kept on this phone are sent from whatever page opens (CX34b2, L399): once the session is known, and again in
+    // each space chosen, the bar reads one storage name, parsing nothing, and only when it holds something loads the
+    // queue's file and starts it. With nothing kept nothing loads.
+    effect(() => {
+      const account = this.account();
+      this.tenants.selectedTenantId();
+      untracked(() => {
+        if (account === null || this.kept.read(account, SETS_WAITING) === null) return;
+        this.startSetsWaiting().catch(() => undefined);
+      });
+    });
     // The dock's tick while a rest counts (R7.3): just past each second's edge of the time left, and at
     // once when the app is shown again, since a hidden page's timers sleep.
     effect((onCleanup) => {

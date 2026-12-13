@@ -14,7 +14,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { AuthStore } from '../../core/auth/auth.store';
 import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
-import { ACCOUNT_CLOSED_REASON, SESSION_ENDED_REASON } from '../../core/auth/session-expiry';
+import {
+  ACCOUNT_CLOSED_REASON,
+  lostSetsWords,
+  SESSION_ENDED_REASON,
+  SetsLostAtEnd,
+} from '../../core/auth/session-expiry';
 import { FormAttempt } from '../../core/forms/form-attempt';
 import { houseClientMembership } from '../../core/tenancy/house-client';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -59,6 +64,12 @@ export class SignIn implements OnInit {
   /** Sent here because the session ended while the app was open (WEB-1). */
   protected readonly sessionEnded =
     this.route.snapshot.queryParamMap.get('reason') === SESSION_ENDED_REASON;
+  /**
+   * The sets logged and not yet sent that the ended session lost (TRN-059, the trainee fix plan's CX34b2, L401),
+   * counted before its wipe and said once here, after why the person is here.
+   */
+  private readonly lostSets = this.sessionEnded ? inject(SetsLostAtEnd).take() : 0;
+  protected readonly lostSetsLine = this.lostSets > 0 ? lostSetsWords(this.lostSets) : null;
   /** Sent here after closing their own account from Me (notes plan N9e). */
   protected readonly accountClosed =
     this.route.snapshot.queryParamMap.get('reason') === ACCOUNT_CLOSED_REASON;

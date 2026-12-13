@@ -3,6 +3,8 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../core/access/client-access.store';
+import { AuthStore } from '../core/auth/auth.store';
+import { TenantStore } from '../core/tenancy/tenant.store';
 import { ClientDayStore, type KeptDay, type PlateRest } from '../core/client-day/client-day.store';
 import { ClientCoachStore } from '../core/client-self/client-coach.store';
 import { ClientSelfStore } from '../core/client-self/client-self.store';
@@ -18,7 +20,7 @@ import {
 import { settle } from '../../testing/dom';
 import { fakeClientAccess } from '../../testing/today-fixtures';
 import { CLIENT_TABS, clientTabState } from './client-navigation';
-import { ClientTabs, dockSides, RIM_WORDS_FIT } from './client-tabs';
+import { ClientTabs, dockSides, RIM_WORDS_FIT, START_SETS_WAITING } from './client-tabs';
 import { RIM_WORDS } from './today-plate';
 import { CLIENT_TABS_BLOCK_SIZE } from './client-tabs-block-size';
 import { DRAWN_TOGETHER_PATIENCE_MS } from '../ui/drawn-together';
@@ -38,6 +40,10 @@ async function render(
     day?: ReturnType<typeof fakeClientDay>;
   } = {},
 ) {
+  // The signed-in account and the chosen space, which the bar's check for sets waiting reads (CX34b2).
+  const user = signal<{ id: string } | null>({ id: 'user-maya' });
+  const selectedTenantId = signal<string | null>('tenant-1');
+  const startSetsWaiting = vi.fn(() => Promise.resolve());
   const messages = typeof unread === 'number' ? fakeUnread(unread) : unread;
   const self = people.self ?? fakeClientSelf();
   const coach = people.coach ?? fakeClientCoach();
@@ -51,6 +57,9 @@ async function render(
       { provide: ClientSelfStore, useValue: self },
       { provide: ClientCoachStore, useValue: coach },
       { provide: ClientDayStore, useValue: day },
+      { provide: AuthStore, useValue: { user } },
+      { provide: TenantStore, useValue: { selectedTenantId } },
+      { provide: START_SETS_WAITING, useValue: startSetsWaiting },
     ],
   }).compileComponents();
   await TestBed.inject(Router).navigateByUrl(url);
@@ -64,11 +73,65 @@ async function render(
   const tabs = () => [plate(), ...places()].filter((link) => link !== null);
   /** A place by its address, wherever the dock puts it. */
   const place = (href: string) => host.querySelector<HTMLAnchorElement>(`nav a[href="${href}"]`);
-  return { fixture, host, tabs, places, place, plate, access, messages, self, coach, day };
+  return {
+    fixture,
+    host,
+    tabs,
+    places,
+    place,
+    plate,
+    access,
+    messages,
+    self,
+    coach,
+    day,
+    user,
+    selectedTenantId,
+    startSetsWaiting,
+  };
 }
 
 describe('ClientTabs', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  /** Sets in chalk, everywhere (the trainee fix plan's CX34b2, L399): the bar starts the queue on any page. */
+  describe('the sets waiting on this phone', () => {
+    afterEach(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+
+    it('loads and starts the queue when the phone keeps sets for the account signed in', async () => {
+      sessionStorage.setItem('tb.me:user-maya:sets-waiting', '{"v":1,"writes":[]}');
+      const { startSetsWaiting } = await render(fakeClientAccess(), 0, '/me');
+      expect(startSetsWaiting).toHaveBeenCalledTimes(1);
+    });
+
+    it('loads nothing when nothing is kept, nor for another account’s', async () => {
+      sessionStorage.setItem('tb.me:user-rana:sets-waiting', '{"v":1,"writes":[]}');
+      const { startSetsWaiting, fixture, user } = await render(fakeClientAccess(), 0, '/me');
+      expect(startSetsWaiting).not.toHaveBeenCalled();
+
+      // Nobody signed in, nothing is read either.
+      user.set(null);
+      await settle(fixture);
+      expect(startSetsWaiting).not.toHaveBeenCalled();
+    });
+
+    it('checks again in each space chosen', async () => {
+      const { startSetsWaiting, fixture, selectedTenantId } = await render(
+        fakeClientAccess(),
+        0,
+        '/progress/dashboard',
+      );
+      expect(startSetsWaiting).not.toHaveBeenCalled();
+
+      localStorage.setItem('tb.me:user-maya:sets-waiting', '{"v":1,"writes":[]}');
+      selectedTenantId.set('tenant-2');
+      await settle(fixture);
+      expect(startSetsWaiting).toHaveBeenCalledTimes(1);
+    });
+  });
 
   it('offers Training and Nutrition before Today’s plate, and Progress and Messages after it, in a labelled navigation', async () => {
     const { host } = await render();

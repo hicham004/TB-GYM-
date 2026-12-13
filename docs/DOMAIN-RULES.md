@@ -326,6 +326,8 @@ nothing else: Food's "One applies" drops the check's answer as it turns numbers 
 signal (`sets-waiting`, TRN-059) are kept the same way, but outlive the browser at any kept sign-in, a coach's client's
 too: a second mark, `tb.kept-sets` ("1", no name), is set at every sign-in with the box ticked and removed by any other,
 and with the first mark at a wipe and at Hide; it moves only `sets-waiting` to local storage (the lead's call L392).
+A sign-out from the account menu asks first while they wait, from any page (TRN-059, CX34b2); Sign out everywhere and
+closing the account keep their own questions and wipe them with the rest.
 "I'm fasting" keeps the house day it was turned on (or "off"), the Hijri year Today's offer was put away and the
 `since` its end question kept on for; none of it is ever sent, logged, counted or put in a notice, since whether a
 person fasts can tell their faith, and it shows in TB Gym's own space alone. It is wiped, with the mark, at
@@ -2578,11 +2580,19 @@ write was never sent replaces it (a fresh key); one already sent is followed. At
 logs nothing and says so. They are kept for the signed-in account under CLI-019's phone rule (`sets-waiting`,
 `{ "v": 1, "writes": [...] }`), in local storage at a kept sign-in; where the browser refuses, they wait in the page
 alone and the line says so. A space switch keeps them (only the chosen space's are sent and shown); a sign-out, an
-ended session or another account's sign-in drops them, the player asking first with how many would be lost, and a
+ended session or another account's sign-in drops them, a sign-out asking first with how many would be lost, and a
 reload asks the browser's question unless they outlive it. Finish and a swap run the queue first and, with sets still
 waiting, finish or swap nothing and say why; a change to a workout of one's own waits for the request out and goes on
-the newest version heard. No time limit; nothing of a write is logged, counted or put in a notice. Sending from any
-page after a reload, and Add set and Remove set offline, are CX34b2 and CX34b3.
+the newest version heard. No time limit; nothing of a write is logged, counted or put in a notice. Since CX34b2 (the
+lead's calls L399 to L402) they are sent from whatever page opens: the client's bar reads the one stored name once the
+session is known and in each space chosen, and only when it holds something loads the queue and starts it; Today starts
+it too, and while the chosen space's sets wait shows one line above its training card in the player's words, heard
+once, then "{n} sets saved." once, and a refusal for good that came off the player on that line, once. While anything
+waits, a sign-out from the account menu asks from any page, "Sign out with sets not saved?" ("{n} sets you logged
+haven't reached TB Gym yet. If you sign out now, they're lost.", "Sign out anyway", "Stay"); over the player its own
+question asks instead, one question. An ended session counts them before its wipe (the queue's count once loaded, else
+the stored copy's), and its notice and the sign-in page after it say "{n} sets you logged weren't saved." Add set and
+Remove set offline are CX34b3.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

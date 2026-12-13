@@ -1938,7 +1938,7 @@ Tokens are theme-ready from R1, so this costs little later.
   Hide), and the reset page reads its link ("Checking your link…") before it asks a password. Not built: iPhone startup images (iOS shows its own
   launch screen until the page paints; not tested without a device), push and opening the app with no signal. Pages and
   reads are still never cached; the one thing the phone keeps until TB Gym has it is the sets logged and not yet received
-  (TRN-059, ADR 0050, CX34b1).
+  (TRN-059, ADR 0050, CX34b1), sent from any page once one loads (CX34b2).
 
 ---
 
@@ -3304,6 +3304,11 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   it" (unlabelled while the coach card names nobody or cannot be read), and the outlined "See {Strength Base 1}" to the
   program's page (L288). None of {Coach}'s three lines that day; the plate, the bar and its line as built. The part is
   `app-program-end` (`features/training/program-end.*`); {Coach}'s line rules are shared in `ui/_coach-line.scss`.
+- Trainee fix plan CX34b2 (2026-12-13, TRN-059): while sets of the chosen space wait on this phone, one quiet line in
+  the muted colour above the day's card, "{n} sets are waiting for a signal. They’re sent by themselves." (the player's
+  words, "1 set is waiting… It’s sent by itself." for one), heard once on its own status line; saved, the line goes and
+  "{n} sets saved." is heard once; a refusal for good that came off the player is said on the line, in ink, once. The
+  card, the plate and the bar do not change. The part is `app-today-sets-waiting`, deferred, and it starts the queue.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3419,7 +3424,11 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   under the header, "{n} sets are waiting for a signal. They’re sent by themselves.", heard once, with "This phone isn’t
   keeping sets, so keep this page open until they’re saved." where the browser refuses to keep them. Its rest starts
   and the next set can be logged. Sent by itself, saved late with one polite "{n} sets saved." and no moment; Finish
-  and a swap wait for them and say so; a sign-out and an ended session ask with how many would be lost.
+  and a swap wait for them and say so; a sign-out and an ended session ask with how many would be lost. Since CX34b2 a
+  sign-out from Me asks from any page while sets wait, light, "Sign out with sets not saved?" ("{n} sets you logged
+  haven’t reached TB Gym yet. If you sign out now, they’re lost.", "Stay" and "Sign out anyway"); over the player its
+  own question asks instead, never two. An ended session's notice, and the sign-in page after it, add "{n} sets you
+  logged weren’t saved."
 - **Back closes the top one; typed numbers wait** (the trainee fix plan's CX05b1 and CX05b2): the phone's Back with
   the picker, Plates, a sheet, a question, a menu or the demo open closes that one alone, as its × does, focus going
   where the × sends it, and the player stays: each Back closes one (a demo over the picker, then the picker). With
