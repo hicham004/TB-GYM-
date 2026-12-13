@@ -49,6 +49,15 @@ public static class TrainingCalendarFile
 
     public const string DaysNeededMessage = "Choose your training days on Me first.";
 
+    /// <summary>The file's address, as a plain link opens it (the trainee fix plan's CX29b1).</summary>
+    public const string RoutePath = "/api/client-profile/me/training-calendar";
+
+    /// <summary>
+    /// The query field a plain link names its workspace in, since a link cannot send the <c>X-Tenant-Id</c> header; read
+    /// on this route's GET alone, and verified as the header is (NOT-037).
+    /// </summary>
+    public const string LinkTenantField = "tenantId";
+
     public const int EventMinutes = 60;
 
     public const int AlarmMinutesBefore = 30;

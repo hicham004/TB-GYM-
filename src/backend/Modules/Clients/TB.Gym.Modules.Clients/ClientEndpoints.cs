@@ -327,7 +327,8 @@ public static class ClientEndpoints
 
         // A trainee's weekly calendar file (NOT-037, the trainee fix plan's CX29a): the days the profile keeps at the time
         // the address carries, in the house's zone. The same trainee as the answers' routes; anyone else reads 404. A read
-        // that writes nothing, so no antiforgery and no limiter, as the group's other reads.
+        // that writes nothing, so no antiforgery and no limiter, as the group's other reads. Its address is
+        // TrainingCalendarFile.RoutePath: a plain link names its workspace in `tenantId` (CX29b1), checked as the header is.
         selfGroup.MapGet("/me/training-calendar", async (
             string? at,
             HttpContext context,

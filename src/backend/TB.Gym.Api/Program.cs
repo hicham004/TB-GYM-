@@ -102,6 +102,9 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+// Before authorization: a plain link to the trainee's calendar file names its workspace in the address, since a link
+// cannot send X-Tenant-Id; the tenant check verifies it as it verifies the header (NOT-037).
+app.UseTbGymCalendarLinkTenant();
 app.UseAuthentication();
 
 // After authentication, deliberately. The per-actor policies partition on the signed-in user, and

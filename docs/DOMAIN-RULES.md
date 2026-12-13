@@ -4199,7 +4199,9 @@ client, a client the house invited and a trainee Max coaches; 400 on `at`, "Pick
 `HH:mm` from 00:00 to 23:59; 409 `training_days_needed`, "Choose your training days on Me first.", while the profile
 keeps no weekday. Only the time travels in the address; the days are read from the profile, and nothing is kept or
 written. TB Gym sends nothing: the trainee's own calendar keeps the events and rings the alarm, so the file is no
-notice and NOT-035 and ADR 0036 stand. A later change of days reaches the next file only.
+notice and NOT-035 and ADR 0036 stand. A later change of days reaches the next file only. A plain link (CX29b1), which
+cannot send `X-Tenant-Id`, names the space in the address's `tenantId` instead: on this route's GET alone, and only
+when no header came, it stands where the header goes, and the tenant check verifies membership as for the header.
 
 **NOT-038** The moments after the first finish (CX29a; CX29b1 and CX29b2 add the screens). A finish of the house's
 self-directed trainee, Max included, carries `firstWorkout`: true when their current profile holds no other finished

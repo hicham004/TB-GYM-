@@ -1283,6 +1283,9 @@ CX29a adds a trainee's weekly calendar file (NOT-037) behind `ITrainingCalendarS
 zone and today from `WorkspaceCalendarReader`; it reads BCL zone data only (no package) and writes nothing. The finish's
 `firstWorkout` (NOT-038) is one command tagged `finish-first` in `WithWhatComesNextAsync`, for the house's
 self-directed trainees alone.
+A plain link to the file cannot send `X-Tenant-Id`, so `CalendarLinkTenantMiddleware` (Infrastructure/Security, before
+authentication) copies the address's `tenantId` into that header on the file's GET alone when none came; the tenant
+authorization handler then verifies membership unchanged, as the chat hub verifies its address's workspace (CX29b1).
 
 On the web (B4a) every screen shows the server's ending-soon flag and counts no days of its own: the list
 reads `planStatus`, the chat panel and the client's record the `PlanEndingSoon` item. The record's header

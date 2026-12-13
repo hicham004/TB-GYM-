@@ -12,8 +12,8 @@ namespace TB.Gym.Api.IntegrationTests;
 /// address carries, in the house's zone, its first event on the first chosen day after the house's today; a time not
 /// <c>HH:mm</c> is refused on <c>at</c>, a profile with no weekday is asked for its days, anyone else is refused as the
 /// answers' routes refuse, and the read writes nothing. A trainee's finish says whether it is their first finished
-/// workout, Max included; a coach's client's finish and the past workout's read say nothing. Every name and address here
-/// is invented.
+/// workout, Max included; a coach's client's finish and the past workout's read say nothing. A plain link names its
+/// workspace in the address (CX29b1), checked as the header is. Every name and address here is invented.
 /// </summary>
 public sealed partial class Phase3TrainingWorkflowTests
 {
@@ -211,6 +211,55 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(await stranger.GetAsync($"{CX29aUrl}?at=18:30"), HttpStatusCode.Unauthorized);
         await AssertStatusAsync(await house.Owner.GetAsync($"{CX29aUrl}?at=18:30"), HttpStatusCode.Forbidden);
         Assert.AreEqual(rows, await CX22EveryRowAsync(), "The read wrote nothing.");
+    }
+
+    [TestMethod]
+    public async Task CX29b1APlainLinkNamesItsWorkspaceInTheAddressAndIsCheckedAsTheHeaderIs()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("cx29b1-link");
+        using var talia = await N9a1TraineeAsync(house.TenantId, "cx29b1-link-talia@example.test", "Talia", "Wexford", address: "198.51.100.281");
+        await CX29aChooseAsync(talia.Client, DayOfWeek.Tuesday, DayOfWeek.Saturday);
+        var withHeader = await CX29aFileAsync(talia.Client, "18:30");
+        using var coach = CreateClient();
+        var outside = await RegisterCoachAsync(coach, "cx29b1-link-zeina@example.test", "Zeina Aoun", "CX29b1 Link Gym");
+        using var karim = CreateClient();
+        await InviteAndAcceptAsync(coach, karim, "cx29b1-link-karim@example.test", true);
+        var link = $"{TrainingCalendarFile.RoutePath}?at=18:30&{TrainingCalendarFile.LinkTenantField}=";
+
+        // A link sends no header: the house named in its address reads the same file the header reads.
+        talia.Client.DefaultRequestHeaders.Remove("X-Tenant-Id");
+        var linked = await talia.Client.GetAsync($"{link}{house.TenantId}");
+        await AssertStatusAsync(linked, HttpStatusCode.OK);
+        Assert.AreEqual(TrainingCalendarFile.ContentType, linked.Content.Headers.ContentType?.ToString());
+        Assert.AreEqual(withHeader, await linked.Content.ReadAsStringAsync());
+
+        // No workspace, one that is no id, two of them, or a space she is nobody in: refused by the tenant check.
+        foreach (var (what, address) in new[]
+                 {
+                     ("none", $"{TrainingCalendarFile.RoutePath}?at=18:30"),
+                     ("not an id", $"{link}house"),
+                     ("two", $"{link}{house.TenantId}&{TrainingCalendarFile.LinkTenantField}={house.TenantId}"),
+                     ("another space", $"{link}{outside}"),
+                 })
+        {
+            Assert.AreEqual(HttpStatusCode.Forbidden, (await talia.Client.GetAsync(address)).StatusCode, what);
+        }
+
+        // The address stands in on the calendar file alone: her own profile read is refused without the header.
+        Assert.AreEqual(
+            HttpStatusCode.Forbidden,
+            (await talia.Client.GetAsync($"/api/client-profile/me?{TrainingCalendarFile.LinkTenantField}={house.TenantId}")).StatusCode);
+
+        // A header sent wins over the address.
+        SetTenant(talia.Client, outside);
+        Assert.AreEqual(HttpStatusCode.Forbidden, (await talia.Client.GetAsync($"{link}{house.TenantId}")).StatusCode);
+
+        // A coach's client naming the house in the address, and someone signed out.
+        karim.DefaultRequestHeaders.Remove("X-Tenant-Id");
+        Assert.AreEqual(HttpStatusCode.Forbidden, (await karim.GetAsync($"{link}{house.TenantId}")).StatusCode);
+        using var stranger = CreateClient();
+        Assert.AreEqual(HttpStatusCode.Unauthorized, (await stranger.GetAsync($"{link}{house.TenantId}")).StatusCode);
     }
 
     // ---------- 2. the first finish ----------
