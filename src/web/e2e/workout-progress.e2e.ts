@@ -2133,10 +2133,13 @@ function ownServer(
     /** The lines the finish says the workout started (CX04); none unless a test says so. */
     startingLines?: readonly WorkoutStartingLineView[];
     /**
-     * What the finish says comes next (CX14a's letter, next and came back) and the program it ends (CX22a); nothing
-     * unless a test says so.
+     * What the finish says comes next (CX14a's letter, next and came back), the program it ends (CX22a) and whether it
+     * is the trainee's first (CX29b1); nothing unless a test says so.
      */
-    finish?: Pick<WorkoutFinishSummaryView, 'starterLetter' | 'next' | 'cameBack' | 'programEnd'>;
+    finish?: Pick<
+      WorkoutFinishSummaryView,
+      'starterLetter' | 'next' | 'cameBack' | 'programEnd' | 'firstWorkout'
+    >;
   } = {},
 ) {
   const pool = options.pool ?? POOL;
@@ -4263,6 +4266,206 @@ test.describe('The finish says what comes next (the trainee fix plan’s CX14d)'
         path: test.info().outputPath(`cx14d-logger-answered-${width}${text ? '-200' : ''}.png`),
         fullPage: true,
       });
+    });
+  }
+});
+
+// The trainee fix plan's CX29b1: a trainee's first finish in TB Gym's own space asks once to put their chosen days in
+// their calendar, the file on every browser but Android's, Google's link on Android.
+test.describe('The calendar ask at a first finish (the trainee fix plan’s CX29b1)', () => {
+  const ANDROID =
+    'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+  /** Goblet squat with both sets logged, ready to finish. */
+  const logged = () =>
+    ownWorkout(
+      [ownExercise(POOL[0], 1, [ownSet('goblet', 1, true), ownSet('goblet', 2, true)])],
+      3,
+    );
+  /** A logger on Free who chose Saturday and Monday. */
+  const chose = finishedProfile({
+    selfDirected: true,
+    answers: {
+      experience: 'UnderAYear',
+      place: null,
+      days: ['Monday', 'Saturday'],
+      daysPerWeek: 2,
+      daysPerWeekNotSure: false,
+      goal: 'GetStronger',
+    },
+  });
+  const summary = (page: Page) => page.getByRole('region', { name: 'Workout summary' });
+  const ask = (page: Page) =>
+    summary(page).getByRole('group', { name: 'Want a reminder before Saturday’s session?' });
+  const FILE = `/api/client-profile/me/training-calendar?at=11:00&tenantId=${house.tenantId}`;
+  const askParts =
+    '.finish-summary h2, app-finish-calendar h3, app-finish-calendar label, app-finish-calendar input, app-finish-calendar a, app-finish-calendar button, app-finish-calendar p, .finish-home';
+
+  /** The workout's finish on Wednesday 30 September 2026: it began at 08:00 UTC, 11:00 in Beirut. */
+  async function finishFirst(
+    page: Page,
+    width: number,
+    height: number,
+    options: { firstWorkout?: boolean; profile?: ReturnType<typeof finishedProfile> } = {},
+  ): Promise<string[]> {
+    await page.setViewportSize({ width, height });
+    const server = ownServer(logged(), { finish: { firstWorkout: options.firstWorkout ?? true } });
+    const files: string[] = [];
+    await traineeSession(page, {
+      ...server.handlers,
+      'GET /api/client-profile/me': (route) => json(route, 200, options.profile ?? chose),
+      'GET /api/client-profile/me/training-calendar': (route) => {
+        files.push(new URL(route.request().url()).search);
+        return route.fulfill({
+          status: 200,
+          headers: {
+            'Content-Type': 'text/calendar; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="training.ics"',
+            'Cache-Control': 'no-store',
+          },
+          body: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n',
+        });
+      },
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto(`/training/today?sessionId=${OWN}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+    return files;
+  }
+
+  async function finish(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    await page.getByRole('button', { name: 'Confirm finish' }).click();
+    await expect(summary(page).getByRole('heading', { level: 2 })).toBeFocused();
+  }
+
+  for (const [width, height, look] of [
+    [390, 844, 'light'],
+    [390, 844, 'dark'],
+    [360, 780, '200%'],
+  ] as const) {
+    test(`at ${width}px, ${look}, a first finish asks before Saturday’s session from when the workout began, axe clean`, async ({
+      page,
+    }) => {
+      if (look === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+      await finishFirst(page, width, height);
+      if (look === '200%')
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+      await finish(page);
+
+      const group = ask(page);
+      await expect(group).toBeVisible();
+      await expect(group.getByLabel('Session time')).toHaveValue('11:00');
+      const add = group.getByRole('link', { name: 'Add to my calendar' });
+      await expect(add).toHaveAttribute('href', FILE);
+      expect(await add.getAttribute('target')).toBeNull();
+      expect(await add.getAttribute('download')).toBeNull();
+      await expect(group.getByRole('button', { name: 'Not now' })).toBeVisible();
+      // A logger who chose weekdays is never asked a count.
+      await expect(summary(page).locator('[data-days-question]')).toHaveCount(0);
+      if (look === '200%') {
+        // The two stack under the heading, wrapped whole.
+        const [first, second] = [
+          (await add.boundingBox())!,
+          (await group.getByRole('button', { name: 'Not now' }).boundingBox())!,
+        ];
+        expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+      }
+      for (const control of [add, group.getByRole('button', { name: 'Not now' })]) {
+        expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+      }
+      await waitForFonts(page);
+      expect.soft(await pastTheEdge(page, askParts)).toEqual([]);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx29b1-ask-${width}-${look}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('by keyboard: from “Workout done.” to the box, the button and “Not now”, which goes on to Back to Today', async ({
+    page,
+  }) => {
+    await finishFirst(page, 390, 844);
+    await finish(page);
+    const group = ask(page);
+    const box = group.getByLabel('Session time');
+    const add = group.getByRole('link', { name: 'Add to my calendar' });
+
+    await page.keyboard.press('Tab');
+    await expect(box).toBeFocused();
+    // The kit's typed time is one stop (plan §2 rule 8: no picker the browser draws).
+    await page.keyboard.press('Tab');
+    await expect(add).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(group.getByRole('button', { name: 'Not now' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(group).toHaveCount(0);
+    await expect(summary(page).getByRole('link', { name: 'Back to Today' })).toBeFocused();
+    await accessible(page);
+  });
+
+  test('the box’s time travels in the address; the press hands the file over and the ask becomes one line', async ({
+    page,
+  }) => {
+    const files = await finishFirst(page, 390, 844);
+    await finish(page);
+    const group = ask(page);
+    const add = group.getByRole('link', { name: 'Add to my calendar' });
+
+    // Typed as a number pad types it, read as the kit reads a time before the box is left.
+    await group.getByLabel('Session time').fill('730');
+    await expect(add).toHaveAttribute(
+      'href',
+      `/api/client-profile/me/training-calendar?at=07:30&tenantId=${house.tenantId}`,
+    );
+    const download = page.waitForEvent('download');
+    await add.click();
+    expect((await download).suggestedFilename()).toBe('training.ics');
+
+    const line = summary(page).locator('[data-calendar-added]');
+    await expect(line).toHaveText('Save the events in your calendar.');
+    await expect(line).toBeFocused();
+    await expect(group).toHaveCount(0);
+    expect(files).toEqual([`?at=07:30&tenantId=${house.tenantId}`]);
+    await accessible(page);
+    await page.screenshot({ path: test.info().outputPath('cx29b1-added.png'), fullPage: true });
+  });
+
+  test.describe('on Android', () => {
+    test.use({ userAgent: ANDROID });
+
+    test('the button opens Google’s “add event” link in a new tab', async ({ page }) => {
+      await finishFirst(page, 390, 844);
+      await finish(page);
+
+      const add = ask(page).getByRole('link', { name: 'Add to my calendar' });
+      await expect(add).toHaveAttribute('target', '_blank');
+      await expect(add).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(add).toHaveAttribute(
+        'href',
+        'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Training%20%C2%B7%20TB%20Gym' +
+          '&dates=20261003T110000%2F20261003T120000&ctz=Asia%2FBeirut' +
+          '&recur=RRULE%3AFREQ%3DWEEKLY%3BBYDAY%3DMO%2CSA',
+      );
+    });
+  });
+
+  for (const [who, options] of [
+    ['at a second finish', { firstWorkout: false }],
+    [
+      'of a trainee Max coaches',
+      { profile: finishedProfile({ ...chose, coachedByTheHouse: true }) },
+    ],
+  ] as const) {
+    test(`nothing is asked ${who}`, async ({ page }) => {
+      await finishFirst(page, 390, 844, options);
+      await finish(page);
+      await expect(summary(page).getByRole('heading', { level: 2 })).toHaveText('Workout done.');
+      await expect(summary(page).locator('app-finish-calendar')).toHaveCount(0);
+      await expect(summary(page).locator('[data-days-question]')).toHaveCount(0);
     });
   }
 });

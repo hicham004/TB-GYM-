@@ -6362,6 +6362,7 @@ export type WorkoutFinishSummaryView = {
   next?: null | WorkoutFinishNextView;
   cameBack?: null | boolean;
   programEnd?: null | ProgramEndView;
+  firstWorkout?: null | boolean;
 };
 
 export type WorkoutNoteAuthorRole = 'Coach' | 'Client';
@@ -8955,6 +8956,40 @@ export type AskForHomeProgramResponses = {
 
 export type AskForHomeProgramResponse =
   AskForHomeProgramResponses[keyof AskForHomeProgramResponses];
+
+export type GetOwnTrainingCalendarData = {
+  body?: never;
+  path?: never;
+  query?: {
+    at?: string;
+  };
+  url: '/api/client-profile/me/training-calendar';
+};
+
+export type GetOwnTrainingCalendarErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type GetOwnTrainingCalendarError =
+  GetOwnTrainingCalendarErrors[keyof GetOwnTrainingCalendarErrors];
+
+export type GetOwnTrainingCalendarResponses = {
+  /**
+   * OK
+   */
+  200: unknown;
+};
 
 export type GetOwnFirstRunData = {
   body?: never;

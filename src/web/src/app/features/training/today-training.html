@@ -198,6 +198,17 @@
           >
         </p>
       }
+      <!-- A trainee's first finish asks once to put the chosen days in their calendar (CX29b1, L414). It never meets the
+           days question, which is for a trainee with no weekdays. Imported plainly, as the days question is. -->
+      @if (calendarAsk(); as ask) {
+        <app-finish-calendar
+          [days]="ask.days"
+          [today]="ask.today"
+          [zone]="ask.zone"
+          [time]="ask.time"
+          (answered)="calendarAnswered($event)"
+        />
+      }
       <!-- A logger's days a week, asked at a finish until answered (CX14d item 2). Not deferred: a deferred file that
            imports back from the player's chunk puts the bundler's namespace helper in the first download. -->
       @if (daysAsked()) {

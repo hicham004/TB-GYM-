@@ -42,6 +42,7 @@ import type {
   ClientSetView,
   ClientTrainingDayResult,
   ClientWorkoutView,
+  DayOfWeek,
   MediaAccessView,
   OwnWorkoutView,
   PreviousExercisePerformanceView,
@@ -119,6 +120,8 @@ import {
   playFinishMoment,
 } from './finish-moment';
 import { FinishDays } from './finish-days';
+import { FinishCalendar, type CalendarAnswer } from './finish-calendar';
+import { calendarAsked, defaultSessionTime } from './finish-calendar.models';
 import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { DRAWN_TOGETHER_PATIENCE_MS } from '../../ui/drawn-together';
 import { ProgramEndPart } from './program-end';
@@ -295,11 +298,20 @@ type SetEnd = 'saved' | 'waiting' | 'failed';
 
 const NOT_READ: DayRead = { read: false, failed: false };
 
+/** What the calendar ask at a first finish draws from (CX29b1). */
+interface FinishCalendarAsk {
+  readonly days: readonly DayOfWeek[];
+  readonly today: string;
+  readonly zone: string;
+  readonly time: string;
+}
+
 @Component({
   selector: 'app-today-training',
   imports: [
     Button,
     DemoClip,
+    FinishCalendar,
     FinishDays,
     FinishQuestion,
     FinishRoutine,
@@ -648,6 +660,11 @@ export class TodayTraining implements HoldsUnsavedWork {
    * the question stays to become its line once answered.
    */
   protected readonly daysAsked = signal(false);
+  /**
+   * The calendar ask at a trainee's first finish (CX29b1, NOT-038): its days, the house's today and zone and the box's
+   * first time, settled when the workout is finished; null where nothing is asked, and once "Not now" closes it.
+   */
+  protected readonly calendarAsk = signal<FinishCalendarAsk | null>(null);
   /**
    * The finish of a coach's workout says its day (CX14d): "Day A done." from the starter session it was started from,
    * in TB Gym's own space only.
@@ -2672,6 +2689,44 @@ export class TodayTraining implements HoldsUnsavedWork {
     );
   }
 
+  /**
+   * The calendar ask at this finish (CX29b1, the lead's calls L414, L415 and L419): a first finish in TB Gym's own space
+   * for a trainee whom Max does not coach, whose answers keep weekdays, with no next session or one on a chosen day. The
+   * box starts at when the workout started, to the nearest half hour in the house's zone; without the house's today or
+   * zone nothing is asked.
+   */
+  private calendarAskFor(response: WorkoutExecutionView): FinishCalendarAsk | null {
+    const summary = response.finishSummary ?? null;
+    const answers = this.self.profile()?.answers;
+    const today = this.day()?.localDate;
+    const zone = this.upcoming()?.timeZoneId;
+    if (!summary || !answers || !today || !zone) return null;
+    if (!calendarAsked(summary, this.voice(), answers, this.plainWords())) return null;
+    return {
+      days: answers.days,
+      today,
+      zone,
+      time: defaultSessionTime(
+        response.completedAtUtc ?? new Date().toISOString(),
+        Number(summary.durationSeconds),
+        zone,
+      ),
+    };
+  }
+
+  /** "Not now" closes the ask and focus goes on to Back to Today; after the press the ask keeps its line (L417). */
+  protected calendarAnswered(answer: CalendarAnswer): void {
+    if (answer !== 'not-now') return;
+    this.calendarAsk.set(null);
+    afterNextRender(
+      () => {
+        const host: HTMLElement = this.host.nativeElement;
+        host.querySelector<HTMLElement>('.finish-home')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** The summary's sets logged: "3 / 3" after a program's workout, "3" after one's own (T5a). */
   protected setsFigure(summary: WorkoutFinishSummaryView): string {
     return finishSetsFigure(
@@ -3745,6 +3800,7 @@ export class TodayTraining implements HoldsUnsavedWork {
         this.finishedMoves.set(movesLogged(shown.exercises));
         this.finishedEarlier.set(this.startedEarlier(shown));
         this.daysAsked.set(this.asksDays());
+        this.calendarAsk.set(this.calendarAskFor(response));
         this.finishedWorkoutName.set(name ?? shown.name);
         this.finishedWorkout.set(
           isOwnWorkout(shown) ? { ...shown, name: name ?? shown.name } : null,
@@ -4342,6 +4398,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishedMoves.set(0);
     this.finishedEarlier.set(false);
     this.daysAsked.set(false);
+    this.calendarAsk.set(null);
     this.routines.set(null);
     this.routinesReadFor = null;
     this.routinesPending = null;
@@ -4550,6 +4607,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishedMoves.set(0);
     this.finishedEarlier.set(false);
     this.daysAsked.set(false);
+    this.calendarAsk.set(null);
     this.routines.set(null);
     this.routinesReadFor = null;
     this.routinesPending = null;

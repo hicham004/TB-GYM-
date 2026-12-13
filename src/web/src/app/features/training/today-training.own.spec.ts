@@ -5241,6 +5241,63 @@ describe('TodayTraining, the finish says what comes next (the trainee fix plan�
     expect(fake.change).not.toHaveBeenCalled();
   });
 
+  it('asks a logger with no weekdays their days a week at a first finish, and never the calendar (CX29b1)', async () => {
+    const { provider } = answersApi();
+    const { fixture, host } = await render({
+      today: oneLogged(),
+      api: {
+        getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, answers: noDays }))),
+        completeMyWorkout: vi.fn(() =>
+          of({
+            ...finished(),
+            finishSummary: { ...finished().finishSummary!, firstWorkout: true },
+          }),
+        ),
+      },
+      providers: [provider],
+    });
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    expect(question(summary)).not.toBeNull();
+    expect(summary.querySelector('app-finish-calendar')).toBeNull();
+  });
+
+  it('asks a logger who chose weekdays to put them in their calendar at a first finish of their own (CX29b1)', async () => {
+    const { fake, provider } = answersApi();
+    const { fixture, host } = await render({
+      today: oneLogged(),
+      api: {
+        getSelfProfile: vi.fn(() =>
+          of(
+            finishedProfile({
+              selfDirected: true,
+              answers: { ...noDays, days: ['Monday', 'Thursday'], daysPerWeek: 2 },
+            }),
+          ),
+        ),
+        completeMyWorkout: vi.fn(() =>
+          of({
+            ...finished(),
+            finishSummary: { ...finished().finishSummary!, firstWorkout: true },
+          }),
+        ),
+      },
+      providers: [provider],
+    });
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    // Friday 13 November 2026; the workout began at 09:00 in Beirut.
+    const ask = query<HTMLElement>(summary, 'app-finish-calendar');
+    expect(textOf(query(ask, 'h3'))).toBe('Want a reminder before Monday’s session?');
+    expect(query<HTMLInputElement>(ask, 'input[data-calendar-time]').value).toBe('09:00');
+    expect(question(summary)).toBeNull();
+    expect(fake.change).not.toHaveBeenCalled();
+  });
+
   it('asks a logger with no days kept, and sends each answer alone under the profile’s version', async () => {
     for (const [key, sent, line] of [
       [

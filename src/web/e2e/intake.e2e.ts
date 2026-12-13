@@ -662,7 +662,9 @@ for (const view of TRAINEE_VIEWS) {
     await expect(page.locator('[data-answer]')).toHaveCount(4);
     await expect(yourAnswer(page, 'experience').locator('.value')).toHaveText('Under a year');
     await expect(yourAnswer(page, 'days').locator('.value')).toHaveText('3 days a week');
-    await expect(yourAnswer(page, 'days').locator('.use')).toHaveText('Used for your week');
+    await expect(yourAnswer(page, 'days').locator('.use')).toHaveText(
+      'Used for your week and reminders',
+    );
     await expect(yourAnswer(page, 'goal').locator('.value')).toHaveText('To lose fat');
     await expect(yourAnswer(page, 'unit').locator('.value')).toHaveText('Not chosen yet');
     // The first run may run again (CX13c2): its line, and the outlined way to its first question.

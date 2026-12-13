@@ -4208,7 +4208,13 @@ self-directed trainee, Max included, carries `firstWorkout`: true when their cur
 workout (a program's, a coach's or one's own; one discarded or removed is out of the record, ADR 0042), this one set
 aside, else false, asked in one command tagged `finish-first`. A coach's client's finish and the past workout's read
 carry null. A finish sent again is refused as finished (409), and since the rule sets the workout itself aside its
-answer stands. A returning trainee's new profile (CLI-024) has a first finish of its own.
+answer stands. A returning trainee's new profile (CLI-024) has a first finish of its own. At that first finish, in
+TB Gym's own space, a trainee whom Max does not coach and whose answers keep weekdays is asked once (CX29b1) "Want a
+reminder before {day}'s session?" ("tomorrow's" or the first chosen weekday after the house's today), unless a program
+or the starter runs whose next session falls on a day they did not choose. "Session time" starts at when the workout
+started, to the nearest half hour in the house's zone. "Add to my calendar" is Google's "add event" link on Android
+(the days and the time, nothing else) and NOT-037's file everywhere else; after it the ask becomes "Save the events in
+your calendar.", and "Not now" closes it. Nothing is kept: no later finish carries `firstWorkout` true.
 
 **MED-001** Object bytes live in object storage; the database owns metadata, tenant, purpose,
 content type, size, checksum, status, and retention. Upload authorization validates type and

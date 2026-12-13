@@ -292,7 +292,8 @@ export function yourAnswerRows(
       key: 'days',
       label: $localize`Your days`,
       value: daysAnswerWords(answers, options.weekStartsOn, options.locale),
-      use: $localize`Used for your week`,
+      // The chosen weekdays also make the calendar file (CX29b1, L420).
+      use: $localize`Used for your week and reminders`,
       changeName: $localize`your days`,
     },
     {

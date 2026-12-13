@@ -4,7 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
-import type { TenantMembership } from '../../core/api/api.models';
+import type {
+  ClientSelfProfile,
+  TenantMembership,
+  TraineeAnswers,
+} from '../../core/api/api.models';
 import type {
   ClientExerciseView,
   ClientSetView,
@@ -450,6 +454,8 @@ async function renderDayB(
     membership?: TenantMembership;
     /** What Finish answers (CX22c): the workout completed with this summary. */
     finishSummary?: Partial<WorkoutFinishSummaryView>;
+    /** The reader's own profile beyond who they are (CX29b1): their answers, Max. */
+    profile?: Partial<ClientSelfProfile>;
   } = {},
 ) {
   const workout = options.workout ?? dayB();
@@ -487,7 +493,8 @@ async function renderDayB(
                   ]
                 : [],
             }),
-          getSelfProfile: () => of(finishedProfile({ selfDirected: membership.isHouse === true })),
+          getSelfProfile: () =>
+            of(finishedProfile({ selfDirected: membership.isHouse === true, ...options.profile })),
           completeMyWorkout: vi.fn(() =>
             of({
               id: workout.workoutExecutionId,
@@ -786,6 +793,119 @@ describe('TodayTraining, the finish that completes a program (the trainee fix pl
     expect(summary.querySelector('app-program-end')).toBeNull();
     // The program's card is offered as before.
     expect(textOf(query(summary, 'app-share-teaser .kicker'))).toBe('Program complete');
+  });
+});
+
+describe('TodayTraining, the calendar ask at a first finish (the trainee fix plan’s CX29b1)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** Monday and Thursday chosen on the first run. */
+  const chosen: TraineeAnswers = {
+    experience: 'UnderAYear',
+    place: 'Gym',
+    days: ['Monday', 'Thursday'],
+    daysPerWeek: 2,
+    daysPerWeekNotSure: false,
+    goal: 'GetStronger',
+  };
+
+  async function finishIt(fixture: Awaited<ReturnType<typeof renderDayB>>['fixture']) {
+    const host = fixture.nativeElement as HTMLElement;
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(document.querySelector<HTMLElement>('[role="dialog"]')!, 'Confirm finish');
+    await settle(fixture);
+    await settle(fixture);
+    return query<HTMLElement>(host, '.finish-summary');
+  }
+
+  const ask = (summary: HTMLElement) => summary.querySelector<HTMLElement>('app-finish-calendar');
+
+  it('asks a trainee’s first finish in TB Gym’s own space, from when the workout started, and “Not now” goes on to Back to Today', async () => {
+    // Day B finished on Friday 11 December 2026 at 09:40 in Beirut, after 40 minutes: it began at 09:00.
+    const { fixture, host } = await renderDayB({
+      profile: { answers: chosen },
+      finishSummary: { firstWorkout: true },
+    });
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    const part = ask(summary)!;
+    expect(textOf(query(part, 'h3'))).toBe('Want a reminder before Monday’s session?');
+    expect(field(part, 'Session time').value).toBe('09:00');
+    expect(query(part, 'a[data-calendar-add]').getAttribute('href')).toBe(
+      '/api/client-profile/me/training-calendar?at=09:00&tenantId=tenant-1',
+    );
+    // The heading keeps focus; the ask sits before the way back and asks no days a week.
+    expect(document.activeElement).toBe(query(summary, 'h2'));
+    expect(
+      part.compareDocumentPosition(query(summary, '.finish-home')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(summary.querySelector('[data-days-question]')).toBeNull();
+
+    press(part, 'Not now');
+    await settle(fixture);
+
+    expect(ask(summary)).toBeNull();
+    expect(document.activeElement).toBe(query(summary, '.finish-home'));
+  });
+
+  it('asks under "Next:" when the next session falls on a chosen day, never when it falls on another', async () => {
+    for (const [date, asked] of [
+      ['2026-12-14', true],
+      ['2026-12-15', false],
+    ] as const) {
+      const { fixture, host } = await renderDayB({
+        profile: { answers: chosen },
+        finishSummary: {
+          firstWorkout: true,
+          next: { date, name: 'Strength Base 1 · Day A', letter: null },
+        },
+      });
+      document.body.append(host);
+
+      const summary = await finishIt(fixture);
+
+      const next = query<HTMLElement>(summary, '[data-finish-next]');
+      if (asked) {
+        expect(next.nextElementSibling?.tagName.toLowerCase()).toBe('app-finish-calendar');
+      } else {
+        expect(ask(summary)).toBeNull();
+      }
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('never asks at a second finish, a trainee Max coaches, or in a coach’s space', async () => {
+    for (const options of [
+      { profile: { answers: chosen }, finishSummary: { firstWorkout: false } },
+      { profile: { answers: chosen }, finishSummary: {} },
+      {
+        profile: { answers: chosen, coachedByTheHouse: true },
+        finishSummary: { firstWorkout: true },
+      },
+      {
+        membership: { ...HOUSE, tenantId: 'atlas', isHouse: false },
+        profile: { answers: chosen },
+        finishSummary: { firstWorkout: true },
+      },
+    ]) {
+      const { fixture, host } = await renderDayB(options);
+      document.body.append(host);
+
+      const summary = await finishIt(fixture);
+
+      expect(ask(summary)).toBeNull();
+      expect(summary.querySelector('[data-calendar-ask]')).toBeNull();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+    }
   });
 });
 

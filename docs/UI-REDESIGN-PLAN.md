@@ -3394,6 +3394,14 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   train?" (2, 3, 4, "Not sure yet", 48 px rows; CLI-032), sent with the profile's version, a conflict read again and
   sent once more, the answer becoming one focused line. The finish's heading is held to 21vw so "Workout" stays whole
   at 200% text on a narrow phone. A coach's client's finish is as before.
+  Since CX29b1 (NOT-038), a trainee's first finish (`firstWorkout`) in TB Gym's own space, Max aside, with weekdays
+  answered, asks once under "Next:" (`app-finish-calendar`): "Want a reminder before **Saturday's** session?"
+  ("tomorrow's" when it is), the kit's typed "Session time" box (rule 8; when the workout started, to the half hour,
+  "On the 24-hour clock, such as 18:30.", "7pm" read as 19:00 as it is typed) and "Add to my
+  calendar" (filled, 48 px; Google's "add event" link in a new tab on Android, a plain link to the weekly file
+  everywhere else, its address following the box) beside "Not now" (text; focus to Back to Today). After the press the
+  ask becomes one focused line, "Save the events in your calendar." A program's or the starter's next session on a day
+  not chosen asks nothing. At 200% text the two buttons stack.
   Since CX47c2 (the lead's call L332), a workout started on an earlier day on the house's clock (one a trainee can only
   finish, TRN-040, or one left open overnight) shows no time, in every space: the header has no clock, neither
   "Workout time" nor "Workout took", its "Started for {day}" saying enough, and its finish's summary leaves the time
@@ -4083,10 +4091,15 @@ three years"; "A gym" ("At a gym" after Trains), "At home, with dumbbells", "At 
 order ("Thu, Sat", all seven "Every day"), "{n} days a week" for a count alone, "Not sure yet" for the mark, and
 "Not answered yet" for none.
 
+**The calendar ask** (trainee fix plan CX29b1, 13 Dec 2026). At a trainee's first finish: "Want a reminder before
+{Saturday}'s session?" ("tomorrow's"), "Session time" with "On the 24-hour clock, such as 18:30.", "Add to my
+calendar", "Not now", and after the press "Save the
+events in your calendar."; the event is "Training · TB Gym". "30 minutes" is said nowhere (Google's link sets no alarm).
+
 **Your answers** (trainee fix plan CX13b2, 5 Dec 2026). Me's row "Your answers" / "What you told TB Gym, and your
 details"; the page's lede "What you told TB Gym, and what each answer is used for."; the rows "You've trained" ·
 "Used to pick your program", "Where you train" · "Used to pick your program's moves", "Your days" · "Used for your
-week", "You want" · "Used to explain your program", "Your gym's plates" · Me's line or "Asked at your first weighted
+week and reminders" (since CX29b1), "You want" · "Used to explain your program", "Your gym's plates" · Me's line or "Asked at your first weighted
 set"; Change, named "Change your days" and so on. The sheets are titled by their question ("How long have you
 trained?", "Where will you train?", "Which days suit you?", "What do you want most?", "Your gym's plates: kg or lb");
 the days add "Tap two or more. You can move them any week.", "Pick a second day: two days at least." for one and the

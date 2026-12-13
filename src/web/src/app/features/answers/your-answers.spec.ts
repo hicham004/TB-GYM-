@@ -215,7 +215,7 @@ describe('YourAnswers', () => {
     expect(rowText(host, 'experience')).toBe(
       'You’ve trained: Under a year. Used to pick your program',
     );
-    expect(rowText(host, 'days')).toBe('Your days: Thu, Sat. Used for your week');
+    expect(rowText(host, 'days')).toBe('Your days: Thu, Sat. Used for your week and reminders');
     expect(rowText(host, 'goal')).toBe('You want: To lose fat. Used to explain your program');
     expect(rowText(host, 'unit')).toBe(
       'Your gym’s plates: Not chosen yet. Asked at your first weighted set',

@@ -11053,6 +11053,27 @@ workouts with status `Completed`, so discarded and removed ones do not count. On
   - `answers.models.spec.ts` and `your-answers.spec.ts`: "Used for your week and reminders".
 - Playwright, mocked: `workout-progress.e2e.ts` (the first finish with the ask at 390 px, 360 px at 200% text and dark; axe; by keyboard to the box, the button and "Not now").
 
+**As built, CX29b1** (13 December 2026). The live pass found that CX29a's route could not be reached by a plain
+link: the tenant check reads `X-Tenant-Id`, which a link cannot send, so every press outside Android would have read
+403. That was fixed first in its own commit (b42d6a2a, server only): the address carries the space too,
+`?at={time}&tenantId={id}`, and on that GET alone, with no header sent, `CalendarLinkTenantMiddleware` puts it where
+the header goes, so the tenant check verifies membership as for the header (NOT-037). `calendarFileAddress` therefore
+takes the space as well as the time. Two facts differ from the spec's words. The box is the kit's typed time
+(`appTimeInput`, with "On the 24-hour clock, such as 18:30."), not a native `type="time"`, since plan §2 rule 8 and
+`lint:styles` refuse a picker the browser draws; the address reads the box as each key is typed (`parseTime`, so
+"7pm" is 19:00). And a logger who chose a count meets CX14d's count line rather than the days question, which is
+only for no answer at all; neither is asked about the calendar. A link taken out of the page while its click is
+handled goes nowhere, so the ask becomes its line in the next task. A logger's finish has no "Next:", so there the
+ask stands under the starting line. Live on a throwaway demo (tbgym_cx29b1, the scratch API on 5376, the production
+build on 4476): a trainee signed up through the API whose first run chose today and Thursday followed the starter
+and finished Day A ("Want a reminder before Thursday’s session?", the box at the start's half hour), downloaded
+training.ics (its DTSTART, BYDAY, title, 30-minute alarm and Beirut VTIMEZONE read) and the line took focus; a
+logger with an Android phone's agent opened Google's link in a new tab (its address read, Google stood in for); a
+logger with an iPhone's agent went by keyboard to the box, typed "7pm" (19:00 in the box and the address), the
+button and "Not now", and focus went on to Back to Today; a count logger and Mira (Max) met no ask. The first four
+passed again on the final build (Mira's, unchanged by the box, passed on the first one and her day was then
+finished). Stills in artifacts/trainee-plan/CX29b1/stills. No lines added to section 3.
+
 ### CX29b2 · Calendar file and install moment, the install moment: at the first finish, with the iOS 26 and 27 steps
 
 **Fixes** the coachless review's L36 in part (the install offer only at the foot of Today and on Me). It builds the coachless plan's 3.4 "The first finish" ("then once: 'Keep TB Gym on your home screen. It opens straight to your week.'") and its 3.9 ("After the first finish | install, with the iOS 26/27 steps | the built install card, moved"). Web only, after CX29b1. Coaches' spaces change in one thing: the install card's iPhone steps, on Me and at the foot of a coach's client's Today, become iOS 26 and 27's; where the card shows there does not change. On Max: the same as any trainee of the house, since the app is the same.
@@ -12040,7 +12061,8 @@ Phase B's specs leave these out (registered on 4 December 2026):
 - **CX14b · a coach's client's session missed this week, on Today:** coaches' spaces do not change in this phase, and
   their Training shows it.
 - **CX14d · a memory line in Today's ask slot:** the coachless plan names it with no words.
-- **CX14d · the calendar line and the install moment after the first finish (CX29).**
+- **CX14d · the install moment after the first finish (CX29b2).** The calendar line is built as the first finish's
+  ask (CX29b1).
 - **CX42b** · renaming a finished workout from the logbook, and sharing a record from the logbook or a past workout's
   page (the coachless review's L33 parts); for CX37 or a later row.
 - **CX42c** · a lift's line over time, and "and N more" past the twelve exercises the records list names (the
@@ -13557,7 +13579,8 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   reminders" left out until Food and reminders read an answer ("Used to explain your program", "Used for your week").
   Your gym's plates reads Me's own line, "Body weight and lifting weights start in this unit. You can switch inside a
   workout." The other way: the plan's words now. Recommendation: keep; CX17c, whose plate guide reads the goal, adds
-  "and your plate" to the goal's line on Pro, and CX29 adds "and reminders" with the reminders.
+  "and your plate" to the goal's line on Pro, and CX29 adds "and reminders" with the reminders. Built since CX29b1:
+  the days line reads "Used for your week and reminders".
 - **CX13b · the bar's drawing.** Built from the coachless plan's 3.3 rule (a pair of plates a session, chalk letters
   along the shaft, the collars open). {Coach} checks it could exist before it is final (the plan's risk 8).
 - **CX13b · Your answers shows the cards a trainee's profile already holds (Your goal, Your day and food, a height),

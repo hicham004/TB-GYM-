@@ -183,7 +183,7 @@ describe('Your answers (CX13b2)', () => {
         key: 'days',
         label: 'Your days',
         value: 'Thu, Sat',
-        use: 'Used for your week',
+        use: 'Used for your week and reminders',
         changeName: 'your days',
       },
       {
