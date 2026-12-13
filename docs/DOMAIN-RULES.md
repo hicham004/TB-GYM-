@@ -4404,9 +4404,10 @@ media in one save. Rows the save adds are written as new: before, a second video
 save answer `concurrency_conflict`, because the database was asked to update rows that did not exist yet.
 
 **LIB-003** Searching the exercise or recipe library finds every word typed, in any order and any case, up to
-the first eight words: an exercise by its name or a tag, a recipe by its name (audit A13c); the house's pool (LIB-006)
-by name alone, since a trainee never reads the staff's tags (the trainee fix plan's T11a). Accents count and
-equipment, pattern and muscle words are not searched. The Exercises page, the strength picker and the builders
+the first eight words: an exercise by its name or a tag, a recipe by its name (audit A13c); TB Gym's exercise library,
+the house's pool (LIB-006), never by a tag, since a trainee never reads the staff's tags (the trainee fix plan's T11a),
+and since CX35a in plain words by LIB-010. Accents count and, in a coach's library, equipment, pattern and muscle words
+are not searched. The Exercises page, the strength picker and the builders
 all ask the server, a page at a time in natural order of name; the builders' chips ask for a movement group.
 
 **LIB-004** An archived exercise (critique B9) is offered by no picker, builder panel, swap list, max
@@ -4426,7 +4427,7 @@ The tags in use are a filter of their own, each with how many exercises carry it
 **LIB-006** The house's exercise pool (notes plan N9b1; MED-002's library grant, built for the house alone). Any
 current client of the house reads the house's exercise library while Training is open to them (`GET
 /api/exercise-pool` and `GET /api/exercise-pool/{exerciseId}`): the exercises in use alone (LIB-004), never a
-trainee's own (LIB-008), searched by name alone (LIB-003; since T11a a staff tag's word finds nothing here) and filtered by equipment, movement, muscle and type, each with its name, type,
+trainee's own (LIB-008), searched in plain words (LIB-010 since CX35a; a staff tag's word finds nothing here) and filtered by equipment, movement, muscle, type and part (Legs or Arms, LIB-010), each with its name, its other names (LIB-009), type,
 equipment, movement, muscles, instructions and the demos that open now (MED-017), never the staff's tags, swaps or
 notes. Only the request's own workspace counts: a coach's workspace has no pool (404), so a coach's client still reads
 no library. With Training locked the read says why, as the Training reads do, and lists nothing. Nobody writes to the
@@ -4467,6 +4468,12 @@ goes right after the exercise's first uploaded clip, the line's own new clip inc
 inline (MED-018), or first when it has none. A link the house's staff added is never replaced or removed, and the ten
 demos hold. A sheet whose lines name no clip uploads nothing, so it skips the storage check and loads without the photos
 set-up; the dry run registers nothing and asks no provider.
+Amended by the trainee fix plan's CX35a: an optional seventh word column, `other names`, holds an exercise's other names
+(LIB-009) separated by semicolons, each trimmed and empty ones dropped; a sheet without it loads as before. Names outside
+LIB-009's limits refuse their line alone, with LIB-009's sentence. They are given once the rest of the line is saved,
+through the library's internal `SetOtherNamesAsync` under the exercise's version, as the house's Coach, which no route
+reaches; an empty cell keeps the names an exercise has; a change is said as "other names", so the dry run says it, and
+the same sheet again changes nothing.
 
 **LIB-008** An exercise of one's own (the trainee fix plan's T11a; decision D4, which changes ADR 0041's "nobody but the
 house's staff adds"; the lead's call L11). A current client of the house, as for a workout of one's own (TRN-033), adds
@@ -4501,6 +4508,36 @@ limit's sentence: a sheet, "Your exercises", removes one through the same `DELET
 ("Remove {name}?", what history keeps and, when a routine names it, that the routine starts without it), and nothing
 else; one removed leaves the picker at once and "Add your own exercise" comes back. One in the running workout stays in
 it with its sets.
+
+**LIB-009** Other names (the trainee fix plan's CX35a; the coachless plan's CX35 and its default 15). An exercise of TB
+Gym's library may carry the other names people call it ("سكوات", "skwat"), kept in order: at most 10, each 2 to 80
+characters once trimmed, one line with no control or direction-override marks, no two alike by `SearchFold` with case
+aside and none alike the exercise's name, else "Other names hold at most 10 names of 2 to 80 characters, each once."
+Two exercises may share one. `SearchFold` 1.0 (`PlainSearch.cs`, named, versioned, with fixed reference tests) joins
+Arabic letter forms (أ, إ, آ and ٱ read as ا; ة as ه; ى and ی as ي; ک as ك), drops Arabic marks (U+064B to U+065F,
+U+0670) and the tatweel, reads Arabic-Indic digits as 0 to 9, turns runs of spaces into one and trims; it changes no
+case and keeps Latin accents. The exercise keeps `SearchNames`, the fold of its name and of each other name, one a line,
+which the aggregate sets whenever either changes, so a staff edit or rename keeps the names and refreshes it; it is a
+search key sent to no one (the migration `ExerciseOtherNames` filled it for the library's rows with SQL that folds
+alike). An exercise of one's own (LIB-008) keeps no other names, which the database holds (`CK_Exercises_OwnExercise`)
+as it holds the ten (`CK_Exercises_OtherNames`), and an empty key, since the library's search never reads one. Only the house library's sheet gives them (LIB-007); the library's views carry them in
+order, empty for none (LIB-006); a coach's requests, views and search (LIB-003) do not change.
+
+**LIB-010** TB Gym's exercise library searched in plain words (the trainee fix plan's CX35a; LIB-006's `GET
+/api/exercise-pool`). Filler words are dropped ("exercise", "exercises", "workout", "workouts", "for", "the", "my";
+"تمرين", "تمارين", "عضلة", "عضلات"; "tamrin", "tamarin"), so fillers alone are a search of no words. Each word left, up
+to the first eight, is folded (LIB-009) and must match one of: inside the name or an other name (`SearchNames`,
+wildcards taken literally); a body word of `PlainSearchWords` 1.0 (`PlainSearch.cs`, compared folded and lower-cased, a
+whole word of the list: legs, belly, arms, back, chest, shoulders, glutes and calves in English, Arabic and Arabizi)
+whose muscles hold the exercise's main muscle (the lead's call L333); a kind word whose kind is the exercise's ("cardio",
+"كارديو": Conditioning). Words combine with AND, as LIB-003's. An Arabic word of more than three letters that starts
+with "ال" is tried as typed and without it, for names and words alike ("البطن" finds the belly, "السكوات" finds
+"سكوات"). `part` keeps the exercises whose main muscle is in it (`Legs`: quadriceps, hamstrings, glutes, calves,
+adductors and abductors; `Arms`: biceps, triceps and forearms; any other value answers 400, as an unknown muscle does)
+and combines with the other filters. Results stay in natural order of name. One statement counts and one reads the page
+with its muscles, tagged `exercise-pool-count` and `exercise-pool-page`, whatever the words: no command a word and none a
+row; a trigram index on `SearchNames` serves the names and the muscles' index the body words. "lose weight" and
+"treadmill" find nothing. A coach's library search stays LIB-003's.
 
 ## 9. Theme and gamification
 

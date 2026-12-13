@@ -20,6 +20,10 @@ public sealed partial class GymDbContext
             entity.Property(item => item.MovementPattern).HasConversion<string>().HasMaxLength(40);
             entity.Property(item => item.Classification).HasConversion<string>().HasMaxLength(32);
             entity.Property(item => item.TypeName).HasMaxLength(ExerciseTypes.MaximumOwnNameLength);
+            // Other names (LIB-009) and the search key the house's exercise library reads (LIB-010; the trigram index
+            // on it is the migration ExerciseOtherNames' own SQL, as the name's is).
+            entity.PrimitiveCollection(item => item.OtherNames).HasDefaultValueSql("'{}'::text[]").IsRequired();
+            entity.Property(item => item.SearchNames).IsRequired();
             // The seven types (critique B9; General became Other), and Other's own name on Other alone.
             entity.ToTable(table =>
             {
@@ -33,7 +37,11 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_Exercises_OwnExercise",
                     "\"OwnerClientProfileId\" IS NULL OR (char_length(\"Name\") BETWEEN 2 AND 80 AND \"Name\" = btrim(\"Name\") " +
-                    "AND \"TypeName\" IS NULL AND \"Instructions\" IS NULL AND \"Equipment\" = 'Other' AND \"MovementPattern\" = 'Other')");
+                    "AND \"TypeName\" IS NULL AND \"Instructions\" IS NULL AND \"Equipment\" = 'Other' AND \"MovementPattern\" = 'Other' " +
+                    "AND cardinality(\"OtherNames\") = 0)");
+                table.HasCheckConstraint(
+                    "CK_Exercises_OtherNames",
+                    $"cardinality(\"OtherNames\") <= {ExerciseOtherNames.MostNames}");
             });
             // A library name once per workspace among the library's rows alone: a trainee's own exercise may share one.
             entity.HasIndex(item => new { item.TenantId, item.NormalizedName })

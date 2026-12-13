@@ -55,6 +55,20 @@ public sealed class Exercise : TenantEntity
 
     public bool IsOwn => OwnerClientProfileId is not null;
 
+    /// <summary>
+    /// The names people also call it (LIB-009, the trainee fix plan's CX35a), in order: set by the house library's loader
+    /// alone (<see cref="SetOtherNames"/>), read by TB Gym's exercise library and never by the coach's API. An exercise
+    /// of one's own keeps none.
+    /// </summary>
+    public string[] OtherNames { get; private set; } = [];
+
+    /// <summary>
+    /// The fold of the name and of each other name, one a line (<see cref="ExerciseOtherNames.SearchNames"/>), which TB
+    /// Gym's exercise library searches (LIB-010). Kept whenever the name or the names change; a search key sent to no one.
+    /// An exercise of one's own keeps it empty, since the library's search never reads one (LIB-008).
+    /// </summary>
+    public string SearchNames { get; private set; } = string.Empty;
+
     public IReadOnlyCollection<ExerciseMuscle> Muscles => muscles;
 
     public IReadOnlyCollection<ExerciseTag> Tags => tags;
@@ -112,6 +126,34 @@ public sealed class Exercise : TenantEntity
         Name = kept;
         NormalizedName = OwnExerciseRule.NameKey(kept);
         Classification = wanted;
+        return true;
+    }
+
+    /// <summary>
+    /// Gives an exercise of TB Gym's library its other names (LIB-009), replacing the ones it had; returns whether
+    /// anything changed. The house library's loader alone calls it (the lead's call L338).
+    /// </summary>
+    /// <exception cref="ArgumentException">The names break a limit (<see cref="ExerciseOtherNames.Message"/>).</exception>
+    public bool SetOtherNames(IReadOnlyList<string> names)
+    {
+        if (IsOwn)
+        {
+            throw new InvalidOperationException("An exercise of one's own keeps no other names.");
+        }
+
+        if (IsArchived)
+        {
+            throw new InvalidOperationException("An archived exercise cannot be edited.");
+        }
+
+        var kept = ExerciseOtherNames.Read(names, Name);
+        if (kept.SequenceEqual(OtherNames, StringComparer.Ordinal))
+        {
+            return false;
+        }
+
+        OtherNames = kept;
+        SearchNames = ExerciseOtherNames.SearchNames(Name, kept);
         return true;
     }
 
@@ -188,6 +230,14 @@ public sealed class Exercise : TenantEntity
 
         Name = name;
         NormalizedName = name.ToUpperInvariant();
+        // A staff edit or a rename keeps the other names (LIB-009); one a rename makes alike the name says nothing more.
+        var nameKey = SearchFold.Comparable(name);
+        if (OtherNames.Any(other => SearchFold.Comparable(other) == nameKey))
+        {
+            OtherNames = [.. OtherNames.Where(other => SearchFold.Comparable(other) != nameKey)];
+        }
+
+        SearchNames = ExerciseOtherNames.SearchNames(name, OtherNames);
         Instructions = instructions;
         Equipment = definition.Equipment;
         MovementPattern = definition.MovementPattern;

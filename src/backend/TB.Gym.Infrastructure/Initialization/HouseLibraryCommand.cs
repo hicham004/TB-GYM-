@@ -34,7 +34,9 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// and the house's storage allowance apply. An exercise is matched by its name in the house: a new one is made with its
 /// clip, then its link, or with no demo when its line names neither (the owner, 12 December 2026); one already there
 /// takes the sheet's type, equipment, movement, muscles and instructions (an empty instructions cell leaves them as they
-/// are) and keeps its tags, swaps and other demos. A clip whose bytes one
+/// are) and keeps its tags, swaps and other demos. A sheet with the optional "other names" column gives the exercise its
+/// other names (LIB-009, the trainee fix plan's CX35a) through the library's internal write no route reaches, after the
+/// rest of the line is saved; an empty cell keeps the names it has. A clip whose bytes one
 /// of its demos already has is left as it is; else the clip this loader uploaded before under the same file name (its
 /// title ends "(library clip)", which no screen gives an upload by itself) is replaced in its place and deleted as the
 /// library deletes one; else the clip goes first, the demo the pool plays, and a demo the house's staff uploaded is
@@ -278,6 +280,8 @@ public static class HouseLibraryCommand
     }
 
     /// <summary>What a line comes to: a new exercise, a change to one, nothing, or a refusal.</summary>
+    /// <param name="OtherNames">The other names to give the exercise once the rest is saved (CX35a); null to leave them.</param>
+    /// <param name="WritesDefinition">Whether the exercise itself is saved: a new one, or one whose words, clip or link change.</param>
     private sealed record LinePlan(
         ExerciseView? Existing,
         IReadOnlyList<string> Changes,
@@ -286,7 +290,9 @@ public static class HouseLibraryCommand
         LinkStep Link,
         LinkedDemo? ReplacedLink,
         IReadOnlyList<LinkedDemo> ReadyDemos,
-        string? Refusal)
+        string? Refusal,
+        IReadOnlyList<string>? OtherNames = null,
+        bool WritesDefinition = true)
     {
         public bool IsUnchanged =>
             Existing is not null && Changes.Count == 0 && Clip == ClipStep.None && Link == LinkStep.None;
@@ -507,7 +513,9 @@ public static class HouseLibraryCommand
 
             var demos = Demos(plan, uploaded, registered?.Asset);
             var muscles = line.Muscles.Select(muscle => new ExerciseMuscleRequest(muscle.Muscle, muscle.Role)).ToList();
-            var result = await requests.AsAsync<IExerciseLibraryApplicationService, ExerciseCommandResult>(
+            var result = !plan.WritesDefinition
+                ? new ExerciseCommandResult(ExerciseCommandStatus.Success, existing)
+                : await requests.AsAsync<IExerciseLibraryApplicationService, ExerciseCommandResult>(
                 loader,
                 library => existing is null
                     ? library.CreateAsync(
@@ -542,6 +550,25 @@ public static class HouseLibraryCommand
                 await UndoAsync(uploaded, registered);
                 await RefuseAsync(entry, Reason(result));
                 return;
+            }
+
+            // The other names go through the library's internal write (LIB-009), under the version the save left.
+            if (plan.OtherNames is { } otherNames && result.Exercise is { } saved)
+            {
+                var named = await requests.AsAsync<IExerciseLibraryApplicationService, ExerciseCommandResult>(
+                    loader,
+                    library => ((ExerciseLibraryApplicationService)library).SetOtherNamesAsync(
+                        saved.Id,
+                        otherNames,
+                        saved.Version,
+                        cancellationToken));
+                if (named.Status != ExerciseCommandStatus.Success)
+                {
+                    await RefuseAsync(
+                        entry,
+                        $"{Reason(named)} Its other names were not saved; the rest of the line was. Run the sheet again.");
+                    return;
+                }
             }
 
             if (registered is not null)
@@ -612,12 +639,13 @@ public static class HouseLibraryCommand
             {
                 var dbContext = provider.GetRequiredService<GymDbContext>();
                 var key = ExerciseSheet.NameKey(line.Name);
-                var id = await dbContext.Exercises.AsNoTracking()
+                // The coach's view carries no other names (the lead's call L338), so they are read here.
+                var found = await dbContext.Exercises.AsNoTracking()
                     .Where(exercise => exercise.NormalizedName == key)
-                    .Select(exercise => (Guid?)exercise.Id)
+                    .Select(exercise => new { exercise.Id, exercise.OtherNames })
                     .SingleOrDefaultAsync(cancellationToken);
-                var existing = id is { } exerciseId
-                    ? await provider.GetRequiredService<IExerciseLibraryApplicationService>().GetAsync(exerciseId, cancellationToken)
+                var existing = found is not null
+                    ? await provider.GetRequiredService<IExerciseLibraryApplicationService>().GetAsync(found.Id, cancellationToken)
                     : null;
                 if (existing is { IsArchived: true })
                 {
@@ -640,7 +668,8 @@ public static class HouseLibraryCommand
                         link is null ? LinkStep.None : LinkStep.AddAfterClip,
                         null,
                         [],
-                        null);
+                        null,
+                        line.OtherNames);
                 }
 
                 var linked = existing.MediaAssetIds.ToList();
@@ -722,6 +751,7 @@ public static class HouseLibraryCommand
                     }
                 }
 
+                // The swaps are saved again only with the exercise itself, which other names alone do not save.
                 var archivedSwaps = existing.Alternatives.Where(swap => swap.IsArchived).Select(swap => swap.ExerciseName).ToList();
                 if (changes.Count > 0 && archivedSwaps.Count > 0)
                 {
@@ -730,7 +760,27 @@ public static class HouseLibraryCommand
                         : $"The house's {existing.Name} has swaps that are archived, {string.Join(", ", archivedSwaps)}, which the library will not save. Take them off or restore them in the house's library, then run the sheet again.");
                 }
 
-                return new LinePlan(existing, changes, clipStep, replaced, linkStep, replacedLink, ready, null);
+                // An empty cell, or a sheet without the column, keeps the names the exercise has (the lead's call L337).
+                var writesDefinition = changes.Count > 0 || clipStep != ClipStep.None || linkStep != LinkStep.None;
+                var otherNames = line.OtherNames is { } names && !names.SequenceEqual(found!.OtherNames, StringComparer.Ordinal)
+                    ? names
+                    : null;
+                if (otherNames is not null)
+                {
+                    changes.Add("other names");
+                }
+
+                return new LinePlan(
+                    existing,
+                    changes,
+                    clipStep,
+                    replaced,
+                    linkStep,
+                    replacedLink,
+                    ready,
+                    null,
+                    otherNames,
+                    writesDefinition);
             });
 
         private static LinePlan Refusal(string reason) =>
@@ -744,7 +794,7 @@ public static class HouseLibraryCommand
         {
             try
             {
-                Exercise.Create(
+                var exercise = Exercise.Create(
                     house.Id,
                     new ExerciseDefinition(
                         existing?.Name ?? line.Name,
@@ -756,6 +806,12 @@ public static class HouseLibraryCommand
                         [],
                         [],
                         []));
+                // The names against the name the house keeps, which the sheet's may differ from in case alone.
+                if (line.OtherNames is { } otherNames)
+                {
+                    exercise.SetOtherNames(otherNames);
+                }
+
                 return null;
             }
             catch (ArgumentException exception)

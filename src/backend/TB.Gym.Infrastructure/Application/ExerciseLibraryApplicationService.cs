@@ -53,8 +53,7 @@ internal sealed class ExerciseLibraryApplicationService(
             request.Classification,
             request.TypeName,
             request.Muscle,
-            request.Tag,
-            matchTags: true);
+            request.Tag);
         var total = await query.CountAsync(cancellationToken);
         var items = await InNameOrder(query)
             .Skip(skip)
@@ -75,9 +74,9 @@ internal sealed class ExerciseLibraryApplicationService(
     }
 
     /// <summary>
-    /// LIB-003's search over a library: every word typed found in the name, or in a tag too when
-    /// <paramref name="matchTags"/>, in any order and any case, up to the first eight, then the filters. The coach's
-    /// library matches tags; the house's pool (LIB-006) matches names only, since a trainee never reads the staff's tags.
+    /// LIB-003's search over a coach's library: every word typed found in the name or a tag, in any order and any case, up
+    /// to the first eight, then the filters. The house's pool (LIB-006) passes no words and matches its own in plain words
+    /// (LIB-010, <c>ExercisePoolService</c>), since a trainee never reads the staff's tags.
     /// </summary>
     internal static IQueryable<Exercise> Search(
         IQueryable<Exercise> query,
@@ -87,16 +86,13 @@ internal sealed class ExerciseLibraryApplicationService(
         ExerciseClassification? classification,
         string? typeName,
         MuscleGroup? muscle,
-        string? tag,
-        bool matchTags)
+        string? tag)
     {
         foreach (var pattern in LikePattern.EachWord(text))
         {
-            query = matchTags
-                ? query.Where(item =>
-                    EF.Functions.ILike(item.Name, pattern, LikePattern.EscapeCharacter) ||
-                    item.Tags.Any(link => EF.Functions.ILike(link.Value, pattern, LikePattern.EscapeCharacter)))
-                : query.Where(item => EF.Functions.ILike(item.Name, pattern, LikePattern.EscapeCharacter));
+            query = query.Where(item =>
+                EF.Functions.ILike(item.Name, pattern, LikePattern.EscapeCharacter) ||
+                item.Tags.Any(link => EF.Functions.ILike(link.Value, pattern, LikePattern.EscapeCharacter)));
         }
 
         if (equipment is { } wantedEquipment)
@@ -292,6 +288,54 @@ internal sealed class ExerciseLibraryApplicationService(
         }
         catch (DbUpdateConcurrencyException)
         {
+            return Conflict("concurrency_conflict", "The exercise was changed by another request.");
+        }
+    }
+
+    /// <summary>
+    /// Gives an exercise its other names (LIB-009) under its version, for the house library's loader alone (LIB-007): no
+    /// route reaches it, and the coach's requests and views do not carry the names (the lead's call L338). It finds the
+    /// exercise in the caller's workspace as <see cref="UpdateAsync"/> does, so a coach of another space finds none; the
+    /// names the exercise has already write nothing.
+    /// </summary>
+    internal async Task<ExerciseCommandResult> SetOtherNamesAsync(
+        Guid exerciseId,
+        IReadOnlyList<string> names,
+        uint version,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var exercise = await LoadAsync(exerciseId, tracking: true, cancellationToken);
+        if (exercise is null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            dbContext.Entry(exercise).Property(item => item.Version).OriginalValue = version;
+            if (exercise.SetOtherNames(names))
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            return Success(await GetRequiredViewAsync(exercise.Id, cancellationToken));
+        }
+        catch (ArgumentException exception)
+        {
+            return Invalid("otherNames", exception.PersonMessage());
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Invalid("exercise", exception.PersonMessage());
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            LogExerciseConcurrencyConflict(
+                logger,
+                exerciseId,
+                string.Join(",", exception.Entries.Select(item => item.Metadata.ClrType.Name)),
+                exception);
             return Conflict("concurrency_conflict", "The exercise was changed by another request.");
         }
     }

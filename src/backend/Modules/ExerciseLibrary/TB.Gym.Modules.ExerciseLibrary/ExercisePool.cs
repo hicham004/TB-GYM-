@@ -2,9 +2,10 @@ namespace TB.Gym.Modules.ExerciseLibrary;
 
 /// <summary>
 /// The house's exercise pool (LIB-006, notes plan N9b1): the house's own library as a client of the house reads it
-/// while they have Training access, the exercises in use alone, searched by name only (LIB-003's words, never the
-/// staff's tags). It is the library grant MED-002 names, built for the house alone: a coach's client still reads no
-/// library, and nobody writes to the pool through it. A trainee's exercises of their own (LIB-008) are never in it.
+/// while they have Training access, the exercises in use alone, searched in plain words (LIB-010: names, other names,
+/// body words and kinds, never the staff's tags). It is the library grant MED-002 names, built for the house alone: a
+/// coach's client still reads no library, and nobody writes to the pool through it. A trainee's exercises of their own
+/// (LIB-008) are never in it.
 /// </summary>
 public interface IExercisePoolService
 {
@@ -18,8 +19,10 @@ public interface IExercisePoolService
     Task<ExercisePoolExerciseResult?> GetAsync(Guid exerciseId, CancellationToken cancellationToken);
 }
 
+/// <param name="Query">Plain words (LIB-010): each, fillers aside, in a name or an other name, a body word or a kind word.</param>
 /// <param name="MovementPatterns">Any of these patterns; none asks for every pattern.</param>
 /// <param name="TypeName">Only exercises of type Other that carry this name of the house's own, in any case.</param>
+/// <param name="Part">Only exercises whose main muscle is in the part (<see cref="PlainSearchWords.Parts"/>).</param>
 public sealed record ExercisePoolSearchRequest(
     string? Query = null,
     ExerciseEquipment? Equipment = null,
@@ -28,7 +31,8 @@ public sealed record ExercisePoolSearchRequest(
     ExerciseClassification? Classification = null,
     string? TypeName = null,
     int Skip = 0,
-    int Take = 50);
+    int Take = 50,
+    BodyPart? Part = null);
 
 /// <summary>
 /// A page of the pool, in the library's natural order of name. While Training is not open to the caller it says why,
@@ -52,10 +56,12 @@ public sealed record ExercisePoolExerciseResult(
 /// One exercise of the pool as a trainee reads it: what it is and how it is done, never the staff's tags, swaps or
 /// notes. Its demos are the ones that can be opened now, in the house's order; each opens through the media grant.
 /// </summary>
+/// <param name="OtherNames">The names it is also called by (LIB-009), in their order; empty for none.</param>
 /// <param name="TypeName">Other's own name; null on every other type.</param>
 public sealed record PoolExerciseView(
     Guid Id,
     string Name,
+    IReadOnlyList<string> OtherNames,
     ExerciseClassification Classification,
     string? TypeName,
     ExerciseEquipment Equipment,

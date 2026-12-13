@@ -17,7 +17,8 @@ namespace TB.Gym.Api.IntegrationTests;
 /// checks, the scan and the house's storage allowance apply), as the house's Coach; run again with nothing doubled; a
 /// changed line updated and a changed clip replaced, the staff's own tags, swaps and demos kept; a refused line said
 /// with its reason while the rest load; any other workspace refused; a full allowance stopping the run; a dry run
-/// writing nothing. Every clip is a few bytes the test writes itself, and every name is invented.
+/// writing nothing; a sheet's other names (CX35a) given and kept. Every clip is a few bytes the test writes itself, and
+/// every name is invented.
 /// </summary>
 public sealed partial class Phase3TrainingWorkflowTests
 {
@@ -53,6 +54,18 @@ public sealed partial class Phase3TrainingWorkflowTests
     private const string CX10aLinkHeader = "name,type,equipment,movement,muscles,instructions,link";
 
     private const string CX10aBothHeader = "name,type,equipment,movement,muscles,instructions,clip,link";
+
+    /// <summary>A sheet of links with the optional column of other names (CX35a).</summary>
+    private const string CX35SheetHeader = "name,type,equipment,movement,muscles,instructions,link,other names";
+
+    private static readonly string[] CX35SheetBefore = ["Back Squat: "];
+
+    private static readonly string[] CX35SheetNames =
+    [
+        "Back Squat: \u0633\u0643\u0648\u0627\u062A; skwat",
+        "Dead bug: ",
+        "Goblet squat: gobelet; \u0643\u0648\u0628\u0644\u062A",
+    ];
 
     private static readonly string[] CX10aLinksLoaded =
     [
@@ -927,6 +940,116 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsEmpty(await N9b6AssetsAsync(house.TenantId));
     }
 
+    [TestMethod]
+    public async Task CX35aASheetsOtherNamesLoadAndAnEmptyCellASheetWithoutThemAndAStaffRenameKeepThem()
+    {
+        using var house = await N9a1OpenHouseAsync("cx35a-sheet", withCoach: true, withExercise: false);
+        var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
+        var squat = await N9b1PExerciseAsync(house.Owner, N9b1PBody(
+            "Back Squat", "Strength", "Barbell", "Squat", [("Quadriceps", "Primary")], null, []));
+        var folder = N9b6Folder();
+        var sheet = CX10aSheet(
+            folder,
+            CX35SheetHeader,
+            "Goblet squat,Strength,Kettlebell,Squat,Quadriceps,,,gobelet; \u0643\u0648\u0628\u0644\u062A",
+            "Back Squat,Strength,Barbell,Squat,Quadriceps,,, \u0633\u0643\u0648\u0627\u062A ;skwat;",
+            "Dead bug,Mobility and flexibility,No equipment,Rotation,Abdominals,,,",
+            "Plank,Strength,Bodyweight,Isolation,Abdominals,,,front plank; PLANK");
+
+        // The dry run says the new names as a change and writes none; a line whose names break the limits is refused
+        // alone, as any line LIB-007 refuses.
+        var dry = await N9b6RunAsync(slug, sheet, HouseLibraryCommand.DryRunFlag);
+        Assert.AreEqual(1, dry.Code, dry.Said);
+        foreach (var said in new[]
+                 {
+                     "Line 2, Goblet squat: would be added.",
+                     "Line 3, Back Squat: would be updated (other names).",
+                     "Line 4, Dead bug: would be added.",
+                     $"Line 5, Plank: refused. {ExerciseOtherNames.Message}",
+                     "Would be added: 2",
+                     "Would be updated: 1",
+                     "Refused: 1",
+                 })
+        {
+            StringAssert.Contains(dry.Said, said);
+        }
+
+        CollectionAssert.AreEqual(CX35SheetBefore, await CX35OtherNamesInAsync(house.TenantId));
+
+        // The run gives the new exercises their names and the house's own Back Squat its, trimmed, in order.
+        var run = await N9b6RunAsync(slug, sheet);
+        Assert.AreEqual(1, run.Code, run.Said);
+        foreach (var said in new[]
+                 {
+                     "Line 2, Goblet squat: added.",
+                     "Line 3, Back Squat: updated (other names).",
+                     "Line 4, Dead bug: added.",
+                     $"Line 5, Plank: refused. {ExerciseOtherNames.Message}",
+                     "Added: 2",
+                     "Updated: 1",
+                     "Refused: 1",
+                 })
+        {
+            StringAssert.Contains(run.Said, said);
+        }
+
+        CollectionAssert.AreEqual(CX35SheetNames, await CX35OtherNamesInAsync(house.TenantId));
+
+        // The same sheet again, the cells emptied, and a sheet without the column: nothing changes, the names stay.
+        var again = await N9b6RunAsync(slug, sheet);
+        StringAssert.Contains(again.Said, "Unchanged: 3");
+        StringAssert.Contains(again.Said, "Updated: 0");
+        CX10aSheet(
+            folder,
+            CX35SheetHeader,
+            "Goblet squat,Strength,Kettlebell,Squat,Quadriceps,,,",
+            "Back Squat,Strength,Barbell,Squat,Quadriceps,,, ; ",
+            "Dead bug,Mobility and flexibility,No equipment,Rotation,Abdominals,,,");
+        var emptied = await N9b6RunAsync(slug, sheet);
+        Assert.AreEqual(0, emptied.Code, emptied.Said);
+        StringAssert.Contains(emptied.Said, "Unchanged: 3");
+        CX10aSheet(
+            folder,
+            CX10aLinkHeader,
+            "Goblet squat,Strength,Kettlebell,Squat,Quadriceps,,",
+            "Back Squat,Strength,Barbell,Squat,Quadriceps,,",
+            "Dead bug,Mobility and flexibility,No equipment,Rotation,Abdominals,,");
+        var without = await N9b6RunAsync(slug, sheet);
+        Assert.AreEqual(0, without.Code, without.Said);
+        StringAssert.Contains(without.Said, "Unchanged: 3");
+        CollectionAssert.AreEqual(CX35SheetNames, await CX35OtherNamesInAsync(house.TenantId));
+
+        // The staff rename Back Squat: its names stay and its search key follows the new name, so a trainee finds it by
+        // either.
+        var current = await ReadSlicePayloadAsync<ExerciseView>(await house.Owner.GetAsync($"/api/exercises/{squat.Id}"));
+        await RefreshCsrfAsync(house.Owner);
+        await AssertStatusAsync(
+            await house.Owner.PutAsJsonAsync($"/api/exercises/{squat.Id}", new
+            {
+                name = "High Bar Squat",
+                instructions = (string?)null,
+                equipment = "Barbell",
+                movementPattern = "Squat",
+                classification = "Strength",
+                muscles = new[] { new { muscle = "Quadriceps", role = "Primary" } },
+                tags = Array.Empty<string>(),
+                alternatives = Array.Empty<object>(),
+                mediaAssetIds = Array.Empty<Guid>(),
+                version = current.Version,
+            }),
+            HttpStatusCode.OK);
+        Assert.AreEqual(
+            "High Bar Squat: \u0633\u0643\u0648\u0627\u062A; skwat",
+            (await CX35OtherNamesInAsync(house.TenantId)).Single(line => line.StartsWith("High", StringComparison.Ordinal)));
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "cx35a-sheet-trainee@example.test", address: "198.51.100.44");
+        foreach (var query in new[] { "skwat", "high bar", "\u0627\u0644\u0633\u0643\u0648\u0627\u062A" })
+        {
+            Assert.AreEqual("High Bar Squat", N9b1PNames(await N9b1PPageAsync(trainee.Client, $"?query={Uri.EscapeDataString(query)}")), query);
+        }
+
+        Assert.AreEqual(0, (await N9b1PPageAsync(trainee.Client, "?query=back")).Total, "The old name finds it no more.");
+    }
+
     private async Task<(int Code, string Said)> N9b6RunAsync(params string[] words)
     {
         var output = new StringWriter();
@@ -970,6 +1093,23 @@ public sealed partial class Phase3TrainingWorkflowTests
         var path = Path.Combine(folder, "exercises.csv");
         File.WriteAllText(path, string.Join("\r\n", [header, .. lines]) + "\r\n", new UTF8Encoding(false));
         return path;
+    }
+
+    /// <summary>A workspace's library exercises, one line each: "name: other names", in order of name (CX35a).</summary>
+    private async Task<string[]> CX35OtherNamesInAsync(Guid tenantId)
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+        var exercises = await dbContext.Exercises.IgnoreQueryFilters().AsNoTracking()
+            .Where(exercise => exercise.TenantId == tenantId)
+            .Select(exercise => new { exercise.Name, exercise.NormalizedName, exercise.OtherNames })
+            .ToListAsync();
+        return
+        [
+            .. exercises
+                .OrderBy(exercise => exercise.NormalizedName, StringComparer.Ordinal)
+                .Select(exercise => $"{exercise.Name}: {string.Join("; ", exercise.OtherNames)}"),
+        ];
     }
 
     /// <summary>

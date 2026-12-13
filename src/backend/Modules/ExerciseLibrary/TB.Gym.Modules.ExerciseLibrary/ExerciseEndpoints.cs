@@ -138,7 +138,8 @@ public static class ExerciseEndpoints
             .RequireAuthorization(AuthorizationPolicies.TenantClient)
             .WithTags(ExerciseLibraryModule.Name);
 
-        // movementPattern repeats as the library's does; nothing reads archived exercises here.
+        // movementPattern repeats as the library's does; nothing reads archived exercises here. The query is read in
+        // plain words and part is Legs or Arms (LIB-010); a part it does not know answers 400, as a muscle does.
         pool.MapGet("/", async (
             string? query,
             ExerciseEquipment? equipment,
@@ -146,11 +147,20 @@ public static class ExerciseEndpoints
             MuscleGroup? muscle,
             ExerciseClassification? classification,
             string? typeName,
+            BodyPart? part,
             int? skip,
             int? take,
             IExercisePoolService service,
             CancellationToken cancellationToken) =>
         {
+            if (part is { } asked && !PlainSearchWords.Parts.ContainsKey(asked))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["part"] = ["Ask for Legs or Arms."],
+                });
+            }
+
             var page = await service.SearchAsync(
                 new ExercisePoolSearchRequest(
                     query,
@@ -160,13 +170,15 @@ public static class ExerciseEndpoints
                     classification,
                     typeName,
                     skip ?? 0,
-                    take is null or 0 ? 50 : take.Value),
+                    take is null or 0 ? 50 : take.Value,
+                    part),
                 cancellationToken);
             return page is null ? Results.NotFound() : Results.Ok(page);
         })
         .WithName("SearchExercisePool")
         .Produces<ExercisePoolPage>()
-        .Produces(StatusCodes.Status404NotFound);
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesValidationProblem();
 
         pool.MapGet("/{exerciseId:guid}", async (
             Guid exerciseId,

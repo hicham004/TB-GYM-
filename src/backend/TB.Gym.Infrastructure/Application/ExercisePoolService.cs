@@ -14,8 +14,9 @@ namespace TB.Gym.Infrastructure.Application;
 /// <remarks>
 /// Only the request's own workspace counts: a person who is a client of the house and of a coach reads nothing of the
 /// pool under the coach's header, and the coach's workspace has no pool. The library's exercises in use alone, never a
-/// trainee's own (LIB-008), searched by name only (LIB-006: a trainee never reads the staff's tags); every demo the read
-/// names is one that opens now (ready, an exercise's media), in the house's order. Nothing here writes.
+/// trainee's own (LIB-008), searched in plain words (LIB-010: never the staff's tags, which a trainee does not read);
+/// every demo the read names is one that opens now (ready, an exercise's media), in the house's order. Nothing here
+/// writes.
 /// </remarks>
 internal sealed class ExercisePoolService(
     GymDbContext dbContext,
@@ -24,6 +25,12 @@ internal sealed class ExercisePoolService(
     ICoachingFeatureAccessService featureAccess)
     : IExercisePoolService
 {
+    /// <summary>The search's count, one statement whatever the words (LIB-010; ARCHITECTURE's tagged commands).</summary>
+    internal const string CountTag = "exercise-pool-count";
+
+    /// <summary>The search's page with its muscles, one statement whatever the words.</summary>
+    internal const string PageTag = "exercise-pool-page";
+
     public async Task<ExercisePoolPage?> SearchAsync(
         ExercisePoolSearchRequest request,
         CancellationToken cancellationToken)
@@ -40,23 +47,59 @@ internal sealed class ExercisePoolService(
             return new ExercisePoolPage(false, access.Reason.ToString(), 0, []);
         }
 
-        var query = ExerciseLibraryApplicationService.Search(
-            InUse(),
-            request.Query,
-            request.Equipment,
-            request.MovementPatterns,
-            request.Classification,
-            request.TypeName,
-            request.Muscle,
-            tag: null,
-            matchTags: false);
-        var total = await query.CountAsync(cancellationToken);
+        var query = PlainWordsMatch(
+            ExerciseLibraryApplicationService.Search(
+                InUse(),
+                text: null,
+                request.Equipment,
+                request.MovementPatterns,
+                request.Classification,
+                request.TypeName,
+                request.Muscle,
+                tag: null),
+            request.Query);
+        if (request.Part is { } part && PlainSearchWords.Parts.TryGetValue(part, out var partMuscles))
+        {
+            MuscleGroup[] inPart = [.. partMuscles];
+            query = query.Where(item =>
+                item.Muscles.Any(link => link.Role == MuscleRole.Primary && inPart.Contains(link.Muscle)));
+        }
+
+        var total = await query.TagWith(CountTag).CountAsync(cancellationToken);
+        // One statement for the page and its muscles: a single query joins them, where a split one sends two.
         var items = await ExerciseLibraryApplicationService.InNameOrder(query)
             .Skip(Math.Max(request.Skip, 0))
             .Take(Math.Clamp(request.Take, 1, 100))
-            .AsSplitQuery()
+            .TagWith(PageTag)
+            .AsSingleQuery()
             .ToListAsync(cancellationToken);
         return new ExercisePoolPage(true, access.Reason.ToString(), total, await ToViewsAsync(items, cancellationToken));
+    }
+
+    /// <summary>
+    /// LIB-010's match, every word with AND as LIB-003's: each word left once the fillers are dropped, up to eight, is
+    /// found inside the exercise's name or an other name (folded, <see cref="Exercise.SearchNames"/>, wildcards taken
+    /// literally), or, for a body word, in its main muscle (the lead's call L333), or, for a kind word, in its kind. The
+    /// words never add a statement: each is a condition of the one count and the one page.
+    /// </summary>
+    private static IQueryable<Exercise> PlainWordsMatch(IQueryable<Exercise> query, string? text)
+    {
+        foreach (var term in PlainSearchWords.Terms(text))
+        {
+            // The word as typed and, for an Arabic word the "ال" rule tries without it, the word without it; the same
+            // pattern twice for any other word.
+            var typed = LikePattern.Containing(term.Forms[0]);
+            var bare = LikePattern.Containing(term.Forms[^1]);
+            MuscleGroup[] mainMuscles = [.. term.MainMuscles];
+            ExerciseClassification[] kinds = [.. term.Kinds];
+            query = query.Where(item =>
+                EF.Functions.ILike(item.SearchNames, typed, LikePattern.EscapeCharacter) ||
+                EF.Functions.ILike(item.SearchNames, bare, LikePattern.EscapeCharacter) ||
+                kinds.Contains(item.Classification) ||
+                item.Muscles.Any(link => link.Role == MuscleRole.Primary && mainMuscles.Contains(link.Muscle)));
+        }
+
+        return query;
     }
 
     public async Task<ExercisePoolExerciseResult?> GetAsync(Guid exerciseId, CancellationToken cancellationToken)
@@ -120,6 +163,7 @@ internal sealed class ExercisePoolService(
             .. exercises.Select(item => new PoolExerciseView(
                 item.Id,
                 item.Name,
+                [.. item.OtherNames],
                 item.Classification,
                 item.TypeName,
                 item.Equipment,

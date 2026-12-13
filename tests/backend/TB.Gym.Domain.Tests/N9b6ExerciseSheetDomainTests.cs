@@ -13,6 +13,17 @@ public sealed class N9b6ExerciseSheetDomainTests
 
     private static readonly string[] CX10aBothRead = ["goblet.mp4 | vimeo.com/76979871", " | youtu.be/dQw4w9WgXcQ", "plank.mp4 | "];
 
+    private static readonly string[] CX35OtherNamesRead =
+    [
+        "2 Back squat | سكوات, skwat",
+        "3 Front squat | none",
+        "4 Goblet squat | none",
+        "5 Box squat | Other names hold at most 10 names of 2 to 80 characters, each once.",
+        "6 Hack squat | Other names hold at most 10 names of 2 to 80 characters, each once.",
+        "8 Zercher squat | Other names hold at most 10 names of 2 to 80 characters, each once.",
+        "9 Sissy squat | Other names hold at most 10 names of 2 to 80 characters, each once.",
+    ];
+
     private static readonly string[] CX10aNeitherSaid =
     [
         "2 Hollow hold | ",
@@ -190,8 +201,9 @@ public sealed class N9b6ExerciseSheetDomainTests
     [TestMethod]
     public void N9b6TheWholeSheetIsRefusedWhenItsFirstLineCannotBeRead()
     {
-        // Since CX10a the first line names the clip, the link or both, so every refusal of it names the columns so.
-        const string Columns = "name, type, equipment, movement, muscles, instructions, and clip, link or both";
+        // Since CX10a the first line names the clip, the link or both, so every refusal of it names the columns so; since
+        // CX35a it says the other names are optional.
+        const string Columns = "name, type, equipment, movement, muscles, instructions, and clip, link or both (other names is optional)";
         foreach (var (text, refusal) in new[]
                  {
                      (string.Empty, $"The sheet is empty. Its first line names the columns: {Columns}."),
@@ -273,6 +285,38 @@ public sealed class N9b6ExerciseSheetDomainTests
             Assert.IsNull(entry.Refusal, text);
             Assert.AreEqual(((string?)null, (string?)null), (entry.Exercise!.Clip, entry.Exercise.Link), text);
         }
+    }
+
+    [TestMethod]
+    public void CX35AnOtherNamesColumnIsReadWithItsNamesAndASheetWithoutItReadsAsBefore()
+    {
+        Assert.AreEqual(
+            "name, type, equipment, movement, muscles, instructions, and clip, link or both (other names is optional)",
+            ExerciseSheet.ColumnList);
+        var eleven = string.Join(';', Enumerable.Range(1, 11).Select(number => $"box {number}"));
+        var reading = Read(
+            "name,type,equipment,movement,muscles,instructions,clip,Other Names\n" +
+            "Back squat,Strength,Barbell,Squat,Quadriceps,,, سكوات ; skwat ;\n" +
+            "Front squat,Strength,Barbell,Squat,Quadriceps,,,\n" +
+            "Goblet squat,Strength,Kettlebell,Squat,Quadriceps,,, ; \n" +
+            $"Box squat,Strength,Barbell,Squat,Quadriceps,,,{eleven}\n" +
+            "Hack squat,Strength,Machine,Squat,Quadriceps,,,\"hack\nsquat\"\n" +
+            "Zercher squat,Strength,Barbell,Squat,Quadriceps,,,ZERCHER SQUAT\n" +
+            "Sissy squat,Strength,Bodyweight,Squat,Quadriceps,,,s;sissy\n");
+
+        // Each name trimmed and in order, an empty one dropped; an empty cell, or one of empty names alone, is none (null),
+        // which leaves the house's names as they are; names outside the limits refuse their line alone.
+        Assert.IsNull(reading.Refusal);
+        CollectionAssert.AreEqual(
+            CX35OtherNamesRead,
+            reading.Entries
+                .Select(entry => $"{entry.Line} {entry.Name} | {entry.Refusal ?? (entry.Exercise!.OtherNames is { } names ? string.Join(", ", names) : "none")}")
+                .ToArray());
+
+        // A sheet without the column reads as before: no other names on any line.
+        var without = Read($"{Header}\nBack squat,Strength,Barbell,Squat,Quadriceps,,back-squat.mp4\n");
+        Assert.IsNull(without.Refusal);
+        Assert.IsNull(without.Entries.Single().Exercise!.OtherNames);
     }
 
     [TestMethod]

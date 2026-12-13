@@ -25,12 +25,15 @@ public sealed partial class Phase3TrainingWorkflowTests
              WHERE indexname = 'IX_Exercises_TenantId_NormalizedName' AND indexdef LIKE '%OwnerClientProfileId%')
         """;
 
-    /// <summary>A copy of the row <c>@id</c> names under another id, its other columns as <paramref name="columns"/> says.</summary>
+    /// <summary>
+    /// A copy of the row <c>@id</c> names under another id, its other columns as <paramref name="columns"/> says, and its
+    /// search key (CX35a) as it is.
+    /// </summary>
     private static string T11aDCopy(string columns) => $"""
         INSERT INTO exercise_library."Exercises"
             ("Id", "TenantId", "Name", "NormalizedName", "Instructions", "Equipment", "MovementPattern", "Classification",
-             "TypeName", "IsArchived", "OwnerClientProfileId")
-        SELECT gen_random_uuid(), {columns}
+             "TypeName", "IsArchived", "OwnerClientProfileId", "SearchNames")
+        SELECT gen_random_uuid(), {columns}, "SearchNames"
         FROM exercise_library."Exercises" WHERE "Id" = @id
         """;
 

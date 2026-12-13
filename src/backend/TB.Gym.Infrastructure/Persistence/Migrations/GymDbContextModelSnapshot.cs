@@ -1273,8 +1273,18 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.PrimitiveCollection<string[]>("OtherNames")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<Guid?>("OwnerClientProfileId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("SearchNames")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -1314,7 +1324,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Exercises_Classification", "\"Classification\" IN ('Strength', 'Power', 'Conditioning', 'Mobility', 'Balance', 'WarmUp', 'Other')");
 
-                            t.HasCheckConstraint("CK_Exercises_OwnExercise", "\"OwnerClientProfileId\" IS NULL OR (char_length(\"Name\") BETWEEN 2 AND 80 AND \"Name\" = btrim(\"Name\") AND \"TypeName\" IS NULL AND \"Instructions\" IS NULL AND \"Equipment\" = 'Other' AND \"MovementPattern\" = 'Other')");
+                            t.HasCheckConstraint("CK_Exercises_OtherNames", "cardinality(\"OtherNames\") <= 10");
+
+                            t.HasCheckConstraint("CK_Exercises_OwnExercise", "\"OwnerClientProfileId\" IS NULL OR (char_length(\"Name\") BETWEEN 2 AND 80 AND \"Name\" = btrim(\"Name\") AND \"TypeName\" IS NULL AND \"Instructions\" IS NULL AND \"Equipment\" = 'Other' AND \"MovementPattern\" = 'Other' AND cardinality(\"OtherNames\") = 0)");
 
                             t.HasCheckConstraint("CK_Exercises_TypeName", "\"TypeName\" IS NULL OR (\"Classification\" = 'Other' AND \"TypeName\" = btrim(\"TypeName\") AND \"TypeName\" <> '')");
                         });

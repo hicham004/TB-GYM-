@@ -9956,6 +9956,27 @@ Extended:
 
 The architecture tests stay as they are: the rules live in ExerciseLibrary and read its own types.
 
+**As built, CX35a** (13 December 2026), for CX35b1. Server only; the web client is not regenerated (CX35b1 does it):
+`PoolExerciseView` gains `otherNames` right after `name` (in order, empty for none), and `GET /api/exercise-pool` takes
+`part` (`Legs` or `Arms`; another word answers 400 as an unknown muscle does, and a number the enum does not hold answers
+400 with `part`'s error "Ask for Legs or Arms."). The rules live in `Modules/ExerciseLibrary/PlainSearch.cs`
+(`SearchFold`, `PlainSearchWords` with its 76 words, `BodyPart`, `ExerciseOtherNames`); `PlainSearchWords.Terms` gives
+each word left its forms (as typed, and without "ال") and its muscles or kind, so `ExercisePoolService` adds one condition
+a word to its count and its page, the page now one statement with its muscles (`AsSingleQuery`). The coach's `Search`
+lost its `matchTags` switch, since the pool passes it no words; the coach's answers do not change. The loader saves a
+line's other names after the rest of the line through `SetOtherNamesAsync`, so a line whose names alone change saves
+nothing else; should that second write fail, the line is said refused with "Its other names were not saved; the rest
+of the line was. Run the sheet again." A line whose names break the limits is refused alone, "Line {n}, {name}:
+refused. Other names hold at most 10 names of 2 to 80 characters, each once.", as LIB-007 refuses any line (section 3's
+Waiting line says the other way). The migration `20261213045053_ExerciseOtherNames` folds with `translate` and
+`regexp_replace` (`ExerciseOtherNames.SearchFoldSql`, pinned against `SearchFold` on PostgreSQL), for the library's rows
+alone: an exercise of one's own keeps an empty key, the column arriving through a constant default that rewrites no
+row, so reverting an earlier migration and rolling forward never changes an own exercise's version (T11a's migration
+test caught it). A released trainee is
+refused 403 by the tenant check before the library is read, as CX21a pins, where the row's tests said 404. For CX35b1: a
+body word matches the main muscle alone and only as a whole word of the list; `part`'s two values are the filter's; the
+partner's sheets hold no other names, so every exercise reads `otherNames: []` until a sheet gives some.
+
 ### CX35b1 · Search in plain words, on screen: "Legs" and "Arms" in the filter, "Search", the no-match line and "Also called"
 
 **Fixes** the coachless review's L28 in part (the search reads names only; the filter speaks anatomy), on screen. It builds the coachless plan's CX35 ("Legs") over CX35a's search, and gives the library page's own box the word CX47c2 gave the picker (CX46b2a's Waiting line). Web only, after CX35a and CX47c2. Coaches' spaces do not change: the coach's exercise library and the program builder keep their search, their placeholders and their filters. On Max: the same, since a trainee Max coaches reads TB Gym's exercise library.
@@ -14254,6 +14275,11 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   sweep a paid program's completing finish (L309), so the kicker is as seen. CX47c2 (13 December 2026) built that
   wrap: the top row wraps with a row gap of 0.5rem and the mark keeps the card's end edge on its own line (L331), so
   "PROGRAM COMPLETE" and a record's "HEAVIEST WEIGHT" break between words only; `share-cards.e2e.ts` pins it at 200%.
+- **CX35a · A sheet line whose other names break the limits is refused alone.** The row says such a cell "refuses the
+  sheet on its line". Built: that line alone is refused and said with LIB-009's sentence ("Line 5, Plank: refused.
+  Other names hold at most 10 names of 2 to 80 characters, each once."), the other lines load, and the run ends 1, as
+  for any line LIB-007 refuses (a bad muscle, a missing clip). The other way: one such cell refuses the whole sheet
+  before anything loads. Recommendation: keep; the trainer partner's other lines should not wait on one cell.
 
 ## 4. Where each finding went
 

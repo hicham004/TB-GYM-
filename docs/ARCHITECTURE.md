@@ -499,7 +499,10 @@ row lock ending a relationship now also takes before it cancels plans. `HouseTie
 client's plan read through the access port. The pool (LIB-006) is the ExerciseLibrary module's contract and route
 (`/api/exercise-pool`, TenantClient); `ExercisePoolService` in Infrastructure composes it from the library, the
 house's mark, the caller's `CurrentFor` profile and the access port, and the media grant reads the same mark (MED-017),
-so neither ExerciseLibrary nor Media references Tenancy or Clients. A trainee's own exercises (LIB-008, T11a) are the
+so neither ExerciseLibrary nor Media references Tenancy or Clients. Its search in plain words (LIB-010, CX35a) keeps
+ExerciseLibrary's pure rules (`SearchFold` 1.0, `PlainSearchWords` 1.0) in the module and sends two commands whatever
+the words, a count tagged `exercise-pool-count` and the page with its muscles tagged `exercise-pool-page` (a single
+query), then the demos; the coach's search stays `ExerciseLibraryApplicationService.Search`. A trainee's own exercises (LIB-008, T11a) are the
 same module's contract and routes (`/api/exercise-library/me/own`, TenantClient); `OwnExerciseService` composes them
 the same way with the house's `OwnExercisesPerTrainee` setting, and the owner's composite key to `ClientProfiles` is
 configured in Infrastructure, so the module still references neither.

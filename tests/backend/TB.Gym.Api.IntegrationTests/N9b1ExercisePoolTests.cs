@@ -37,9 +37,9 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static readonly string[] N9b1POneFields = ["isAllowed", "accessReason", "exercise"];
 
-    /// <summary>All a trainee reads of an exercise: no tags, swaps, notes, version or archived flag.</summary>
+    /// <summary>All a trainee reads of an exercise, its other names too (CX35a): no tags, swaps, notes, version or archived flag.</summary>
     private static readonly string[] N9b1PExerciseFields =
-        ["id", "name", "classification", "typeName", "equipment", "movementPattern", "muscles", "instructions", "demos"];
+        ["id", "name", "otherNames", "classification", "typeName", "equipment", "movementPattern", "muscles", "instructions", "demos"];
 
     private static readonly string[] N9b1PMuscleFields = ["muscle", "role"];
 
@@ -861,6 +861,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     private sealed record N9b1PItem(
         Guid Id,
         string Name,
+        string[] OtherNames,
         string Classification,
         string? TypeName,
         string Equipment,
