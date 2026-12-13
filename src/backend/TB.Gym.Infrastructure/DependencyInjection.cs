@@ -201,6 +201,8 @@ public static class DependencyInjection
         services.AddScoped<ITraineeFirstWeeksService, TraineeCohortReader>();
         // A trainee's answers and first run (CLI-032, trainee plan CX13a): Clients' answers with Training's StarterMatch.
         services.AddScoped<IFirstRunService, FirstRunService>();
+        // A trainee's weekly calendar file (NOT-037, trainee plan CX29a): their days, the house's zone, nothing kept.
+        services.AddScoped<ITrainingCalendarService, TrainingCalendarService>();
         services.AddScoped<ICoachingFeatureAccessService, CoachingFeatureAccessService>();
         // Which of the house's tiers a client is on today (SUB-019, notes plan N9b1).
         services.AddScoped<HouseTierReader>();

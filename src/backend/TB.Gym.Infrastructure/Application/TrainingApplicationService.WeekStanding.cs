@@ -33,6 +33,9 @@ internal sealed partial class TrainingApplicationService
     /// <summary>The tag of the finish's read of a coach's workout's own follow when it is not the live one.</summary>
     internal const string FinishFollowTag = "finish-follow";
 
+    /// <summary>The tag of the finish's one look for another finished workout of the trainee's profile (CX29a).</summary>
+    internal const string FinishFirstTag = "finish-first";
+
     /// <summary>
     /// The plate's facts (CX14a item 4): the workouts finished today and earlier this house week (`WorkoutDay` v1), in one
     /// grouped read, and the day the week's standing was reached.
@@ -220,6 +223,8 @@ internal sealed partial class TrainingApplicationService
     /// then the starter; a logger none). Anyone else's finish, and the past workout's read, keep them null. Since CX22a
     /// (TRN-050) the finish that completes a program (<paramref name="completedProgram"/>), or a coach's workout of a live
     /// follow once every session of it is done, carries the end's facts for a trainee whom nobody coaches: asked only then.
+    /// Since CX29a (NOT-038) it says whether this is the trainee's first finished workout, Max included: true when their
+    /// current profile holds no other, this one set aside (the lead's call L412), so a finish read again answers the same.
     /// </summary>
     private async Task<WorkoutFinishSummaryView> WithWhatComesNextAsync(
         WorkoutFinishSummaryView summary,
@@ -279,7 +284,23 @@ internal sealed partial class TrainingApplicationService
                 : await StarterEndOfAsync(endedFollow!, client.Id, today, cancellationToken);
         }
 
-        return summary with { StarterLetter = letter, Next = next, CameBack = cameBack, ProgramEnd = end };
+        // Every finished workout of the current profile counts, a program's, a coach's and one's own alike; one discarded
+        // or removed is out of the record (ADR 0042) and does not.
+        var executionId = execution.Id;
+        var firstWorkout = !await dbContext.WorkoutExecutions.AsNoTracking()
+            .TagWith(FinishFirstTag)
+            .AnyAsync(
+                item => item.ClientProfileId == client.Id && item.Id != executionId &&
+                        item.Status == WorkoutExecutionStatus.Completed,
+                cancellationToken);
+        return summary with
+        {
+            StarterLetter = letter,
+            Next = next,
+            CameBack = cameBack,
+            ProgramEnd = end,
+            FirstWorkout = firstWorkout,
+        };
     }
 
     /// <summary>The starter's session after a finish: today's if one is still to do today, else the first placed after today.</summary>

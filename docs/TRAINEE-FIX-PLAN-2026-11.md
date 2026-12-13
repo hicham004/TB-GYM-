@@ -10986,6 +10986,20 @@ Extended:
 
 The architecture tests stay as they are: the rule lives in Clients and reads BCL types only.
 
+**As built, CX29a** (13 December 2026). The rule is `Modules/Clients/TrainingCalendarFile.cs` (`TryReadTime`,
+`FirstDay`, `Write`, `EscapeText`, `Fold`; input `TrainingCalendarInput`); `ITrainingCalendarService` and its result are
+in `TrainingCalendarContracts.cs`, implemented by `Application/TrainingCalendarService.cs`. No place on the server wrote
+the product's name before, so the rule's `ProductName` is that place for now (the title and `PRODID`). The zone's parts
+are one per kind of change (`STANDARD` or `DAYLIGHT` with its two offsets): the first change is its `DTSTART` and each
+later one an `RDATE`, as RFC 5545's own example writes them. Changes are searched from a year before the first day, and
+a zone with none in that year writes its offset as it stands first (`DTSTART:19700101T000000`), so Asia/Dubai has one
+`STANDARD` part. The Beirut reference file matched on Windows, and Python's IANA data agreed with each of its five
+changes. Two facts differ from the spec's words, both tested as built: a released trainee is a former client, refused
+403 by the tenant check before the route (as CX19c, CX21a and CX35a pin), not 404; and a finish sent again is refused
+409 (a finish has no replay), so "the same `firstWorkout`" holds because the rule sets the workout itself aside.
+`firstWorkout` is read after the finish is saved, in one `AnyAsync` tagged `finish-first` over the profile's other
+workouts with status `Completed`, so discarded and removed ones do not count. One line added to section 3.
+
 ### CX29b1 · Calendar file and install moment, on screen: "Want a reminder before Saturday's session?" at the first finish
 
 **Fixes** the coachless review's L36 in part (nothing invites a return: no reminder), on screen. It builds the coachless plan's 3.4 "The first finish" ("Want a reminder before Saturday's session? **Add to my calendar**") and its 3.9 (asked once; on an iPhone the weekly file, on Android Google's "add event" link). Web only, after CX29a. Coaches' spaces do not change: a coach's client's finish carries no `firstWorkout` and shows nothing new. On Max: not asked, since their coach plans their week.
@@ -14578,6 +14592,12 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   so an empty set added offline shows no waiting line, yet Finish waits for its add and says "A set is still waiting for
   a signal. Finish once it’s saved." Built: as said. The other way: the workout's line counts sets added and removed too.
   Recommendation: the other way in the sweep (CX48c), worded for a set added, so Finish's sentence never comes unwarned.
+
+- **CX29a · A workout finished, then removed.** L412 counts every finished workout of the trainee's current profile, but
+  the row does not say whether one removed since (T9b) still counts. Built: it does not, since a removed workout leaves
+  the record and every count (ADR 0042), so a trainee who removes their only finished workout meets the first finish's
+  moments (CX29b1, CX29b2) again at their next finish. The other way: count removed workouts too, so those moments come
+  strictly once a profile. Recommendation: keep, since a person who removed all they logged is starting again.
 
 ## 4. Where each finding went
 

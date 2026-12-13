@@ -736,6 +736,7 @@ no count are kept). Days sent replace a count or the mark, and a count and the m
 are the person's alone: no staff route writes them (ADR 0004), and they never move `OnboardingStatus` (CLI-004).
 They read on the trainee's own profile (`answers`, null for anyone but a self-directed trainee) and on the staff's
 details as the private side (CLI-013: null for a reader who may not coach them), the days Monday first.
+The chosen weekdays also make the trainee's weekly calendar file (NOT-037).
 `PUT /api/client-profile/me/answers` sends all of them as they now stand, under the profile's version (409
 `concurrency_conflict`, even for a send that would change nothing); `POST /api/client-profile/me/home-program` keeps
 the first tap on "I want one", a program at home (204; a second tap changes nothing). Both serve a current trainee of
@@ -4182,6 +4183,30 @@ password-recovery answers carry `emailAvailable`, which describes the deployment
 so NOT-029 still holds; `GET /api/system/status` carries the same fact for the screens that would
 promise one before anyone acts (Invitations, Team, End coaching). No confirmation, reset or invitation
 link is shown to anyone instead, owner or admin included: that security trade-off was not taken.
+
+**NOT-037** The calendar file (the trainee fix plan's CX29a; the coachless plan's 3.9 "Chosen days").
+`GET /api/client-profile/me/training-calendar?at=HH:mm` gives a current trainee of the house whom Max does not coach
+`TrainingCalendarFile` 1.0 (Clients, pure, with reference files): one `VCALENDAR` holding one `VEVENT`, "Training · TB
+Gym", an hour long from the time in the address, repeating weekly with no end on the weekdays their profile keeps
+(CLI-032), Monday first (`RRULE:FREQ=WEEKLY;BYDAY=`), its first event on the first chosen weekday after the house's today,
+with a `VALARM` 30 minutes before. Its times carry the house's zone (`TZID`) with that zone's `VTIMEZONE`: the changes of
+offset from the last one before the first day to 24 months after it, found with `GetUtcOffset` day by day and then to
+the minute. `DTSTAMP` is the instant it is made; `UID` the first 32 hex characters of the SHA-256 of the profile's id,
+the days and the time, naming nobody. Lines end in CRLF and fold at 75 octets, never inside a character. It answers
+`text/calendar; charset=utf-8` as the attachment `training.ics`, `no-store`. Refused in this order: 401 signed out; 403
+for staff, outside the trainee's space and for a former client (the tenant check); 404 with no body for a coach's
+client, a client the house invited and a trainee Max coaches; 400 on `at`, "Pick a time, such as 18:30.", for a time not
+`HH:mm` from 00:00 to 23:59; 409 `training_days_needed`, "Choose your training days on Me first.", while the profile
+keeps no weekday. Only the time travels in the address; the days are read from the profile, and nothing is kept or
+written. TB Gym sends nothing: the trainee's own calendar keeps the events and rings the alarm, so the file is no
+notice and NOT-035 and ADR 0036 stand. A later change of days reaches the next file only.
+
+**NOT-038** The moments after the first finish (CX29a; CX29b1 and CX29b2 add the screens). A finish of the house's
+self-directed trainee, Max included, carries `firstWorkout`: true when their current profile holds no other finished
+workout (a program's, a coach's or one's own; one discarded or removed is out of the record, ADR 0042), this one set
+aside, else false, asked in one command tagged `finish-first`. A coach's client's finish and the past workout's read
+carry null. A finish sent again is refused as finished (409), and since the rule sets the workout itself aside its
+answer stands. A returning trainee's new profile (CLI-024) has a first finish of its own.
 
 **MED-001** Object bytes live in object storage; the database owns metadata, tenant, purpose,
 content type, size, checksum, status, and retention. Upload authorization validates type and

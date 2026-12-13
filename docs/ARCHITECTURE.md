@@ -1277,6 +1277,12 @@ the answers, the end and the follow commit together. Clients keeps its own fit c
 the pairs). The own profile's `firstRunDue` takes the house's today from the tier read it already makes
 (`HouseTierReader.TraineeTierTodayAsync`) and adds one tagged query (`FirstRunStandingReader`) only while the profile's
 fields leave the run possible.
+CX29a adds a trainee's weekly calendar file (NOT-037) behind `ITrainingCalendarService` in Clients, which
+`TrainingCalendarService` in Infrastructure implements (`/api/client-profile/me/training-calendar`): Clients' pure
+`TrainingCalendarFile` 1.0 over the profile's days, with the same gate as the answers (the tier read) and the house's
+zone and today from `WorkspaceCalendarReader`; it reads BCL zone data only (no package) and writes nothing. The finish's
+`firstWorkout` (NOT-038) is one command tagged `finish-first` in `WithWhatComesNextAsync`, for the house's
+self-directed trainees alone.
 
 On the web (B4a) every screen shows the server's ending-soon flag and counts no days of its own: the list
 reads `planStatus`, the chat panel and the client's record the `PlanEndingSoon` item. The record's header

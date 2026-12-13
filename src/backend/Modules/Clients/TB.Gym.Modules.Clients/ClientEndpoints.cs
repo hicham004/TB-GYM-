@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -323,6 +324,44 @@ public static class ClientEndpoints
         .Produces(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)
         .RequireRateLimiting(RateLimitPolicies.RoutineWrite);
+
+        // A trainee's weekly calendar file (NOT-037, the trainee fix plan's CX29a): the days the profile keeps at the time
+        // the address carries, in the house's zone. The same trainee as the answers' routes; anyone else reads 404. A read
+        // that writes nothing, so no antiforgery and no limiter, as the group's other reads.
+        selfGroup.MapGet("/me/training-calendar", async (
+            string? at,
+            HttpContext context,
+            ITrainingCalendarService service,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await service.GetOwnAsync(at, cancellationToken);
+            switch (result.Status)
+            {
+                case TrainingCalendarStatus.Success:
+                    context.Response.Headers.CacheControl = "no-store";
+                    context.Response.Headers.ContentDisposition =
+                        $"attachment; filename=\"{TrainingCalendarFile.FileName}\"";
+                    return Results.Bytes(Encoding.UTF8.GetBytes(result.File!), TrainingCalendarFile.ContentType);
+                case TrainingCalendarStatus.InvalidTime:
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        [TrainingCalendarFile.TimeField] = [TrainingCalendarFile.TimeMessage],
+                    });
+                case TrainingCalendarStatus.DaysNeeded:
+                    return Results.Conflict(new
+                    {
+                        code = TrainingCalendarFile.DaysNeededCode,
+                        message = TrainingCalendarFile.DaysNeededMessage,
+                    });
+                default:
+                    return Results.NotFound();
+            }
+        })
+        .WithName("GetOwnTrainingCalendar")
+        .Produces(StatusCodes.Status200OK, contentType: "text/calendar")
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status409Conflict);
 
         // The first run (CLI-032, the trainee fix plan's CX13a): its read, the reveal's read and its end, for the same
         // trainee alone; anyone else reads 404.

@@ -2365,6 +2365,11 @@ public sealed record WorkoutVolumeView(TrainingLoadUnit Unit, decimal LoadTimesR
 /// the trainee fix plan's CX22a): the end's facts, as its read gives them; null on any other finish, for anyone else and
 /// on the past workout's read.
 /// </param>
+/// <param name="FirstWorkout">
+/// At a finish of the house's self-directed trainee, Max included (NOT-038, the trainee fix plan's CX29a): true when their
+/// current profile holds no other finished workout, this one set aside, else false; null for anyone else and on the past
+/// workout's read.
+/// </param>
 public sealed record WorkoutFinishSummaryView(
     int DurationSeconds,
     int CompletedSetCount,
@@ -2376,7 +2381,8 @@ public sealed record WorkoutFinishSummaryView(
     string? StarterLetter = null,
     WorkoutFinishNextView? Next = null,
     bool? CameBack = null,
-    ProgramEndView? ProgramEnd = null);
+    ProgramEndView? ProgramEnd = null,
+    bool? FirstWorkout = null);
 
 /// <summary>The session after a finish (CX14a).</summary>
 /// <param name="Letter">The starter's session's letter; null for a program's.</param>
