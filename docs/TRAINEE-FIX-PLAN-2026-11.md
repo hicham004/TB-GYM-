@@ -11426,6 +11426,42 @@ kB.
 
 **Tests.** The sweep on two fresh demos with `--workers 4`, and once more on the second without rebuilding it. The mocked suite whole (`npm run e2e`) and `npm run e2e:private`. `format:check`, `lint`, the production build and the Vitest of every file changed; the backend's tests of any server fix.
 
+**As built, CX48c** (14 and 16 December 2026). `e2e/live/trainee-sweep.e2e.ts` gains Layal (`free-layal`): Today,
+Training, Progress (its one new check of the demo's day: "Show all 13 lifts"), Back Squat's lift page ("Heaviest
+weight", no estimate), Plank's ("Longest hold"), Back Squat's exercise page ("Also called Squat · سكوات · skwat" and
+"Your history") and the library at `/training/pool?part=Legs` ("Muscle: Legs"), each in the ten variants. Marwan gains
+Back Squat's lift page ("Estimated max" and the PR's "about {n} kg estimated max"). The player holding a hold and a
+walk (L433) is a workout of Layal's own started through the API with Plank and Incline Walk, a first set each, nothing
+logged, swept on Plank ("Added weight (kg)" and "Seconds") and on the walk ("Minutes") in the four phone sizes and on a
+laptop, light and dark, then discarded (T9a), since it is never finished. Layal's last Plank carried 5 kg, so the box
+starts at 5 and "Bodyweight" is read as its placeholder (CX48b1's journey 3 shows it on an empty box). The staff: the
+house's Owner gains Exercises with Plank's editor open ("How a trainee logs it" reads "Seconds (a hold)", closed with
+Not now) and Layal's page ("Layal trains on their own", N9d1a); Joelle, the coach the house named for Layal, reads
+Layal's lift history on Plank, its sets in seconds, from Layal's training page (L441: the Owner reads no client's
+training); Atlas's Owner, read only, sweeps Plans you sell with "Change price" open on the first option, at 390 and
+1440 and at 360 px with 200% text, light and dark, the sheet's title whole (CX47c1). The sweep went from 171 tests to
+189. Ghadi's and Layal's plates accept either of their rest-day looks (Ghadi `dinner` or `next`, Layal `quiet` or
+`dinner`), since the weekday the demo is built on chooses between them; a workout begun or done still fails them. The
+Owner's editor step waits for the search's answer before opening Plank's menu (a menu opened sooner closed with its
+card). Fixed: the printable recipe sheet printed its title at no size, since CX47c1's container shrank the sheet to
+nothing on paper (the mocked recipe test failed in chromium and far-zone, and alone): the kit's print rule drops the
+container for a printable sheet (`modal-surface.ts`), screens unchanged. The run was cut on 14 December and resumed on
+16 December, so the demos were built again: the first two (14 December, a Monday, the house week's first day) showed
+six plates in other states, as the sweep says by name. The mocked suite whole: 3,820 passed and 6 failed (the
+builder's drag test, listed since T24c1; the recipe's print, fixed; the hero lab's prototype player 31 pixels off,
+which passed alone); `e2e:private` 5 of 5. The first download stays 484.83 kB; phase G's largest lazy chunk is the
+player's (241.47 kB, about 225 kB at phase C's end); every phase G stylesheet is under its 5 kB warning but
+`client-program.scss` (7.13 kB, as at phase C's end, under the 8 kB error). On the partner's library (CX48a's
+proposed sheet loaded, L431) the picker lists a page at a time, so the player's steps search it for Back Squat and
+Wael's limit searches when the list runs on, so its foot shows; there a coach cannot choose Plank in Layal's lift
+history (section 3), which Joelle's four tests say softly. Proven on fresh demos of this row's: `tbgym_cx48c_3`, the
+demo's own library, 169 of 189 in 17.1 minutes (the 20 Ghadi's and Layal's weekday looks, whose 22 tests then passed
+with the new pins) and once more whole with the final spec, 189 of 189 in 14.6 minutes; `tbgym_cx48c_5` with the
+sheet, 182 of 189 in 15.5 minutes (Joelle's four, and three in the minute the test's web server was down and started
+again) and, not rebuilt, 185 in 14.7 minutes (Joelle's four). Before: 171 tests in 20.0 minutes (CX46c).
+`tbgym_cx48c_4`, the first with the sheet, found the picker's steps (Wael's, Sami's and Mira's players and Joelle's
+sheet ran out of time).
+
 ### CX48d · The walk, the docs and the gate's list
 
 **Fixes** nothing new: it reads the group's docs against the code, as CX46d did for phase C, so the rules the next phase builds on say what the code does, and it makes the owner's gate ready, with the look at phase C the owner left for later (12 December 2026). Docs only, unless the read finds code breaking a written rule. Coaches' spaces do not change, and nothing changes on Max.
@@ -14447,7 +14483,10 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   or the test's pointer path is wrong and fix that one. Recommendation: the other way, as a small fix row of its own
   before the next row that touches the builder. CX46c's whole run on 12 Dec (3,693 passed, 3 failed) found it failing
   the same way in chromium and far-zone, and again when rerun alone, so CX20b9's change to the file did not settle it;
-  the run's third failure, far-zone's charcoal dark theme test, passed when rerun alone.
+  the run's third failure, far-zone's charcoal dark theme test, passed when rerun alone. CX48c's whole run on 14 Dec
+  (3,820 passed, 6 failed) found it failing the same way in chromium and far-zone; its other failures were the printed
+  recipe's title (fixed in CX48c) and the hero lab's prototype player 31 pixels off at 390 and 1440 px (a page of the
+  development build alone), which passed when rerun alone.
 - **T24c1 · The profile's steps break their names inside a word at 200% text.** Seen in the sweep's still
   `artifacts/trainee-plan/T24c/stills/final/max-mira/my-profile/360-200-light.png`: at 360 × 800 with 200% text the
   five even columns of `intake-steps` (`.name`, `overflow-wrap: anywhere`) leave each step's name too little room, so
@@ -14816,6 +14855,15 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   names its Next, the ask names that day and the file starts from it (the server's first event and the screen's words
   both). Recommendation: the other way, a small row of its own, server and screen. To see it:
   `artifacts/trainee-plan/CX48b2b/stills/final/j2-02-ask.png`.
+- **CX48c · On the partner's library a coach cannot choose Plank in a lift history (seen, a coach's screen).** The
+  lift history's and Record a max's "Another exercise" (`exercise-picker.ts`) show the search's first eight matches,
+  and the staff's search answers in the library's order of names (LIB-003) on a name or a tag alone: "Plank" matches
+  nineteen of the house's 1,317 with the partner's loaded, Plank itself the tenth after Bear Plank Shoulder Tap and Long-Lever Forearm Plank,
+  and no longer word narrows it, so Joelle cannot open Layal's Plank history; a lift with a max on record is offered
+  before any search and is not touched. On the demo's ten exercises it works. Built: nothing (a coach's screen). The
+  other way: a name the search matches whole comes first, before the eight are cut, on the server or in the chooser.
+  Recommendation: the server, one line in the staff's search order, so the library page's search gains it too. To
+  see it: `artifacts/trainee-plan/CX48c/stills/final/coach-joelle/lift-history-plank/390-light.png`.
 
 ## 4. Where each finding went
 

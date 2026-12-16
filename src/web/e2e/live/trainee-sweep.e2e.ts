@@ -3,9 +3,12 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import type { Browser, BrowserContext, Locator, Page, Response } from '@playwright/test';
 import { personFacing } from '../axe-target-size';
+import { kitSelect } from '../kit-controls';
+import { brokenWords } from '../words-whole';
 import {
   cutWords,
   fullAgain,
+  houseExerciseId,
   houseTenantId,
   overlappingWords,
   putBackOwnWorkout,
@@ -43,6 +46,15 @@ import { ACCOUNTS, api, expect, LIVE_URL, requireLive, signIn, test, uniqueEmail
  * Sheets and dialogs are swept as pages, each after its person's screens, and closed with nothing saved (the lead's
  * call L310): Carla's start sheet, Marwan's second run, Ghadi's Stop, Wael's picker at the limit with "Your
  * exercises", Tony's finish-only player (read and left unfinished, L311) and the Owner's offer sheet.
+ *
+ * Phase G's screens (CX48c), on CX48a's Layal: Free with four workouts of Layal's own, Progress's twelve lifts and
+ * "Show all 13 lifts", Back Squat's and Plank's lift pages, Back Squat's exercise page with "Also called" and "Your
+ * history", and the library with Legs chosen; Marwan's Back Squat with Pro's estimate; the player holding a hold and a
+ * walk, a workout of Layal's own started through the API with Plank and Layal's walk and discarded once looked at (the
+ * lead's call L433). The staff: the house's Owner with Plank's editor open ("How a trainee logs it") and Layal's page,
+ * which keeps Layal's training to the coach the house named (N9d1a), so Joelle reads the lift history's timed sets
+ * (the lead's call L441); and Atlas's Owner, read only, with a price option's sheet open on Plans you sell, its title
+ * whole at 360 px with 200% text too (CX47c1).
  *
  * It undoes what it changes, so it runs again on the same demo: each finished workout is removed from the record, and
  * the door's two sign-ups stay unconfirmed, the week's figure put back after them as journey-support does. No offer is
@@ -489,6 +501,38 @@ const MESSAGES: Screen = {
   ready: (page) => page.locator('main h1'),
 };
 
+/** The id of an exercise of TB Gym's library, as the picker finds it, for the trainee signed in. */
+async function exerciseIdOf(page: Page, name: string): Promise<string> {
+  return houseExerciseId(page, await houseTenantId(page), name);
+}
+
+/** A lift's page (the trainee fix plan's CX37b), once its workouts are drawn. */
+function liftPage(key: string, name: string): Screen {
+  return {
+    key,
+    path: async (page) => `/progress/lifts/${await exerciseIdOf(page, name)}`,
+    ready: (page) => page.locator('[data-workout]'),
+  };
+}
+
+/** Back Squat's and Plank's lift pages (CX48c). */
+const LIFT_SQUAT = liftPage('lift-back-squat', 'Back Squat');
+const LIFT_PLANK = liftPage('lift-plank', 'Plank');
+
+/** Back Squat's page in the exercise library, its history drawn (CX35b1, CX37b). */
+const SQUAT_PAGE: Screen = {
+  key: 'exercise-back-squat',
+  path: async (page) => `/training/pool/${await exerciseIdOf(page, 'Back Squat')}`,
+  ready: (page) => page.locator('[data-your-history] .last-set'),
+};
+
+/** The exercise library with Legs chosen in the Muscle filter, kept in the address (CX35b1). */
+const LIBRARY_LEGS: Screen = {
+  key: 'library-legs',
+  path: '/training/pool?part=Legs',
+  ready: (page) => page.locator('.results .summary'),
+};
+
 interface Person {
   readonly key: string;
   readonly email: string;
@@ -500,9 +544,9 @@ interface Person {
   readonly player?: boolean;
   /**
    * The plate's look (`PlateLook`) on the day the demo is built, read on the person's first screen, so the sweep reads
-   * the state it names.
+   * the state it names; a pattern where the build day's weekday chooses between two rest-day looks (CX48c).
    */
-  readonly look?: string;
+  readonly look?: string | RegExp;
   /** The plan Membership names (its card's heading). */
   readonly plan?: string;
   /** The state a screen shows on the demo's day, by the screen's key, each check soft (CX46c). */
@@ -513,6 +557,8 @@ interface Person {
   readonly atTheLimits?: boolean;
   /** The starter's last session finished through Today's card, then removed (Rawad, CX46c). */
   readonly starterFinish?: boolean;
+  /** The player holding Plank and the walk, a workout of one's own discarded once looked at (Layal, CX48c, L433). */
+  readonly holdAndWalk?: boolean;
 }
 
 /**
@@ -822,11 +868,23 @@ const PEOPLE: readonly Person[] = [
     key: 'pro-marwan',
     email: ACCOUNTS.houseProgramDone,
     tier: 'pro',
-    screens: [TODAY, TRAINING, PROGRAMS, MEMBERSHIP, NOTIFICATIONS, PROGRAM_PAGE],
+    screens: [TODAY, TRAINING, PROGRAMS, MEMBERSHIP, NOTIFICATIONS, PROGRAM_PAGE, LIFT_SQUAT],
     look: 'quiet',
     plan: 'Pro',
     day: {
       today: offerIs('ProOn', 'Marwan'),
+      // Pro draws the estimate (CX37b, D10).
+      'lift-back-squat': async (page) => {
+        await expect
+          .soft(
+            page.locator('[data-lift-line] h2'),
+            `Marwan’s Back Squat draws the estimate ${why}`,
+          )
+          .toHaveText('Estimated max');
+        await expect
+          .soft(page.locator('[data-lift-records] .record-estimate'), 'Marwan’s PR’s estimate')
+          .toHaveText(/^about \d+ kg estimated max$/);
+      },
       training: async (page) => {
         await expect
           .soft(trainingHero(page).locator('.hero-eyebrow'), `Marwan’s Training ${why}`)
@@ -908,7 +966,9 @@ const PEOPLE: readonly Person[] = [
     email: ACCOUNTS.houseProRestDay,
     tier: 'pro',
     screens: [TODAY, TRAINING, PROGRAMS],
-    look: 'dinner',
+    // A rest day either way: the dinner face after a session earlier this house week, else the next session's weekday,
+    // as the weekday the demo is built on falls (CX48c).
+    look: /^(dinner|next)$/,
     day: {
       today: async (page) => {
         await expect
@@ -920,6 +980,49 @@ const PEOPLE: readonly Person[] = [
       },
     },
     opened: [GHADI_STOP],
+  },
+  // Free on the gym floor (CX48a): four workouts of Layal's own over three weeks, Plank held in seconds, an incline walk
+  // of Layal's own in minutes, Back Squat rising and thirteen lifts with records; phase G's screens (CX48c).
+  {
+    key: 'free-layal',
+    email: ACCOUNTS.houseGymFloor,
+    tier: 'free',
+    screens: [TODAY, TRAINING, PROGRESS, LIFT_SQUAT, LIFT_PLANK, SQUAT_PAGE, LIBRARY_LEGS],
+    // No program, so no next session: the dinner face once Layal's workout two days back falls in this house week (from
+    // Wednesday), the quiet plate on a Monday or a Tuesday.
+    look: /^(quiet|dinner)$/,
+    day: {
+      progress: async (page) => {
+        await expect
+          .soft(page.locator('[data-all-lifts]'), `Layal’s Progress lists twelve lifts ${why}`)
+          .toHaveText('Show all 13 lifts', { timeout: 15_000 });
+      },
+      // Free draws no estimate (D10): the heaviest weight; a hold its longest hold.
+      'lift-back-squat': async (page) => {
+        await expect
+          .soft(page.locator('[data-lift-line] h2'), 'Layal’s Back Squat draws the heaviest weight')
+          .toHaveText('Heaviest weight');
+      },
+      'lift-plank': async (page) => {
+        await expect
+          .soft(page.locator('[data-lift-line] h2'), 'Layal’s Plank draws the longest hold')
+          .toHaveText('Longest hold');
+      },
+      'exercise-back-squat': async (page) => {
+        await expect
+          .soft(page.locator('[data-also-called]'), 'Back Squat’s other names (CX48a)')
+          .toHaveText('Also called Squat · سكوات · skwat');
+        await expect
+          .soft(page.locator('[data-your-history]').getByRole('heading', { name: 'Your history' }))
+          .toBeVisible();
+      },
+      'library-legs': async (page) => {
+        await expect
+          .soft(page.getByRole('button', { name: 'Muscle: Legs', exact: true }), 'Legs chosen')
+          .toBeVisible();
+      },
+    },
+    holdAndWalk: true,
   },
   // Pro on a training day: Strength Base 1, week 2, Day B due.
   {
@@ -1089,7 +1192,12 @@ async function logOneSet(page: Page): Promise<void> {
   if (!(await exercise.isVisible())) {
     await page.getByRole('button', { name: 'Add an exercise' }).click();
     const picker = page.getByRole('dialog', { name: 'Add an exercise' });
-    await picker.getByRole('button', { name: 'Add Back Squat', exact: true }).click();
+    // Searched for, since the picker lists a page at a time: with the trainer partner's 1,307 loaded, Back Squat is
+    // past the first page (CX48c).
+    await picker.getByRole('searchbox', { name: 'Search exercises' }).fill('Back Squat');
+    await picker
+      .getByRole('button', { name: 'Add Back Squat', exact: true })
+      .click({ timeout: 15_000 });
     await expect(
       picker.getByRole('button', { name: 'Add Back Squat again', exact: true }),
     ).toBeVisible({ timeout: 15_000 });
@@ -1134,6 +1242,16 @@ async function theLimitsInThePlayer(
   const manage = picker.locator('[data-manage-own]');
   await page.getByRole('button', { name: 'Add an exercise' }).click();
   await expect(picker).toBeVisible();
+  // The foot shows where TB Gym's list ends: on a long library (the trainer partner's 1,307) a search ends it there,
+  // since the picker lists a page at a time (CX48c).
+  const more = picker.getByRole('button', { name: 'Show more exercises' });
+  await expect(picker.locator('[data-library-list], .note').first()).toBeVisible({
+    timeout: 15_000,
+  });
+  if (await more.isVisible()) {
+    await picker.getByRole('searchbox', { name: 'Search exercises' }).fill('Back Squat');
+    await expect(more).toHaveCount(0, { timeout: 15_000 });
+  }
   await expect
     .soft(manage, `${person.key}’s picker at the exercises’ limit ${why}`)
     .toBeVisible({ timeout: 15_000 });
@@ -1377,6 +1495,149 @@ async function starterFinish(
   }
 }
 
+/** Layal's walk, an exercise of Layal's own logged in minutes (CX48a). */
+const WALK = 'Incline Walk';
+
+interface OwnWorkoutRead {
+  readonly workoutExecutionId: string;
+  readonly version: number | string;
+  readonly exercises: readonly { readonly performanceId: string }[];
+}
+
+/**
+ * A workout of one's own holding Plank and Layal's walk, started through the API with a first set each, as the picker
+ * adds them (the lead's call L433), and opened in the player. One a stopped run left open is discarded first.
+ */
+async function startHoldAndWalk(page: Page): Promise<OwnWorkout> {
+  const tenantId = await houseTenantId(page);
+  const plankId = await houseExerciseId(page, tenantId, 'Plank');
+  const own = await api<{ exercises: { exerciseId: string; name: string }[] }>(
+    page,
+    'GET',
+    '/api/exercise-library/me/own',
+    { tenantId },
+  );
+  expect(own.status, JSON.stringify(own.body)).toBe(200);
+  const walk = own.body.exercises.find((item) => item.name === WALK);
+  expect(walk, `Layal’s ${WALK} ${why}`).toBeDefined();
+
+  const ok = <T>(result: { status: number; body: T }, what: string): T => {
+    expect(result.status, `${what}: ${JSON.stringify(result.body)}`).toBeLessThan(300);
+    return result.body;
+  };
+  let started = await api<OwnWorkoutRead>(page, 'POST', '/api/training/me/workouts', {
+    tenantId,
+    body: {},
+  });
+  if (started.status >= 300) {
+    const today = await api<{ ownWorkout?: { workoutExecutionId: string } | null }>(
+      page,
+      'GET',
+      '/api/training/me/today',
+      { tenantId },
+    );
+    const left = today.body.ownWorkout?.workoutExecutionId;
+    if (left) await putBackOwnWorkout(page, tenantId, left);
+    started = await api<OwnWorkoutRead>(page, 'POST', '/api/training/me/workouts', {
+      tenantId,
+      body: {},
+    });
+  }
+  let workout = ok(started, 'a workout of one’s own started');
+  const id = workout.workoutExecutionId;
+  for (const exerciseId of [plankId, walk!.exerciseId]) {
+    workout = ok(
+      await api<OwnWorkoutRead>(page, 'POST', `/api/training/me/workouts/${id}/exercises`, {
+        tenantId,
+        body: { exerciseId, version: Number(workout.version) },
+      }),
+      'an exercise added',
+    );
+    const added = workout.exercises[workout.exercises.length - 1]!;
+    workout = ok(
+      await api<OwnWorkoutRead>(
+        page,
+        'POST',
+        `/api/training/me/workouts/${id}/exercises/${added.performanceId}/sets`,
+        { tenantId, body: { version: Number(workout.version) } },
+      ),
+      'its first set added',
+    );
+  }
+  await page.goto(`/training/today?sessionId=${id}`);
+  await expect(page.locator('.player-top')).toBeVisible({ timeout: 30_000 });
+  return { id, tenantId };
+}
+
+/** The player moved to the exercise named, by "Next exercise" or "Previous exercise". */
+async function showInThePlayer(page: Page, name: string, forward: boolean): Promise<void> {
+  const shown = page.locator('section.workout-exercise h2');
+  await expect(shown).toBeVisible({ timeout: 15_000 });
+  if (((await shown.textContent()) ?? '').trim() !== name) {
+    await page
+      .getByRole('button', { name: forward ? /^Next exercise/ : 'Previous exercise' })
+      .click();
+  }
+  await expect(shown).toHaveText(name);
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
+}
+
+/**
+ * The player holding a hold and a walk (CX36b1), each looked at in every variant given: Plank asks "Added weight (kg)",
+ * "Bodyweight" while empty, and "Seconds"; the walk one box, "Minutes". Nothing is logged, and the workout is discarded
+ * (T9a), so Layal is as built and the sweep runs again.
+ */
+async function holdAndWalkPlayer(
+  browser: Browser,
+  person: Person,
+  variants: readonly Variant[],
+): Promise<void> {
+  const context = await contextOf(browser, variants[0], person.email);
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await settle(page, todayHeading(page), true);
+    const workout = await startHoldAndWalk(page);
+    try {
+      const firstSet = page.locator('section.workout-exercise .set-card').first();
+      await showInThePlayer(page, 'Plank', false);
+      await expect
+        .soft(firstSet.locator('.set-step label > span'), 'Plank’s boxes')
+        .toHaveText(['Added weight (kg)', 'Seconds']);
+      await expect
+        .soft(
+          firstSet.getByRole('spinbutton', { name: 'Added weight', exact: true }),
+          'Plank’s added weight says “Bodyweight” while empty',
+        )
+        .toHaveAttribute('placeholder', 'Bodyweight');
+      for (const variant of variants) {
+        await become(page, variant);
+        await sweepPage(page, `${person.key}/player-hold/${variant.name}`, {
+          darkPage: true,
+          variant,
+        });
+      }
+
+      await become(page, variants[0]);
+      await showInThePlayer(page, WALK, true);
+      await expect
+        .soft(firstSet.locator('.set-step label > span'), 'the walk’s one box')
+        .toHaveText(['Minutes']);
+      for (const variant of variants) {
+        await become(page, variant);
+        await sweepPage(page, `${person.key}/player-walk/${variant.name}`, {
+          darkPage: true,
+          variant,
+        });
+      }
+    } finally {
+      await putBackOwnWorkout(page, workout.tenantId, workout.id);
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 for (const person of PEOPLE) {
   test.describe(`${person.key}`, () => {
     test.describe.configure({ mode: 'default' });
@@ -1432,6 +1693,22 @@ for (const person of PEOPLE) {
       }) => {
         test.setTimeout(300_000);
         await playerAndFinish(browser, person, LAPTOP_VARIANTS);
+      });
+    }
+
+    if (person.holdAndWalk) {
+      test(`${person.key}: the player holding a hold and a walk on a phone, in four sizes, light and dark`, async ({
+        browser,
+      }) => {
+        test.setTimeout(600_000);
+        await holdAndWalkPlayer(browser, person, PHONE_VARIANTS);
+      });
+
+      test(`${person.key}: the player holding a hold and a walk on a laptop, light and dark`, async ({
+        browser,
+      }) => {
+        test.setTimeout(300_000);
+        await holdAndWalkPlayer(browser, person, LAPTOP_VARIANTS);
       });
     }
 
@@ -1589,6 +1866,8 @@ interface StaffScreen {
   readonly key: string;
   readonly path: string | ((page: Page) => Promise<string>);
   readonly ready: (page: Page) => Locator;
+  /** Waits for the screen's late parts and checks, softly, what it says on the demo's day (CX48c). */
+  readonly day?: (page: Page) => Promise<void>;
   /** A sheet opened on the screen once it is swept, swept as a page and closed with nothing saved (CX46c). */
   readonly opened?: Opened;
 }
@@ -1643,7 +1922,119 @@ const OFFER_SHEET: Opened = {
   },
 };
 
-const STAFF: readonly { key: string; email: string; screens: readonly StaffScreen[] }[] = [
+/**
+ * Plank's editor in the staff's Exercises (CX36a2): "How a trainee logs it" reads "Seconds (a hold)"; closed with "Not
+ * now" and nothing typed.
+ */
+const PLANK_EDITOR: Opened = {
+  key: 'plank-editor',
+  open: async (page) => {
+    await page.locator('input[name="exercise-search"]').fill('Plank');
+    // The search's answer redraws the list (250 ms after typing): a menu opened before it closes with its card.
+    await expect(page.locator('main p.lede[role="status"]')).toHaveText(/match/, {
+      timeout: 15_000,
+    });
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
+    const more = page.getByRole('button', { name: 'More for Plank', exact: true }).first();
+    await expect(more).toBeVisible({ timeout: 15_000 });
+    await more.click();
+    const edit = page.locator('.tb-menu-pane .item').filter({ hasText: /^Edit/ });
+    await expect(edit).toBeVisible({ timeout: 10_000 });
+    await edit.click();
+    const editor = page.getByRole('dialog', { name: 'Edit Plank' });
+    await expect(editor).toBeVisible();
+    await expect
+      .soft(kitSelect(editor, 'How a trainee logs it').locator('.value'), 'Plank is a hold')
+      .toHaveText('Seconds (a hold)');
+    await page.waitForTimeout(400);
+  },
+  close: async (page) => {
+    const editor = page.getByRole('dialog', { name: 'Edit Plank' });
+    await editor.getByRole('button', { name: 'Not now', exact: true }).click();
+    await expect(editor).toHaveCount(0);
+  },
+};
+
+/**
+ * Layal's lift history on Plank, as the coach the house named for Layal reads it (the lead's call L441): the holds
+ * written in seconds (CX36b2). Closed with its close button.
+ */
+const LAYAL_HOLDS: Opened = {
+  key: 'lift-history-plank',
+  open: async (page) => {
+    await page.locator('[data-other]').click();
+    const sheet = page.getByRole('dialog', { name: /^How Layal has done on/ });
+    await expect(sheet).toBeVisible();
+    await sheet.getByLabel('Another exercise').fill('Plank');
+    const plank = sheet
+      .locator('label.choice')
+      .filter({ has: page.locator('.choice-text', { hasText: /^Plank$/ }) })
+      .first();
+    // The chooser shows the search's first eight in the library's order of names: on the trainer partner's library
+    // Plank is the tenth of nineteen, so a coach cannot choose it there (listed in section 3, CX48c).
+    await expect
+      .soft(
+        plank,
+        'Plank among the chooser’s eight matches (on the partner’s library it is the tenth: section 3, CX48c)',
+      )
+      .toBeVisible({ timeout: 15_000 });
+    if (!(await plank.isVisible())) return;
+    await plank.click();
+    const rows = sheet.locator('[data-performance] .set');
+    await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+    await expect
+      .soft(sheet.locator('[data-performance]').first(), `Layal’s holds in seconds ${why}`)
+      .toContainText(/\d+ s|\d+ min/);
+    await page.waitForTimeout(400);
+  },
+  close: async (page) => {
+    const sheet = page.getByRole('dialog', { name: /^How Layal has done on/ });
+    // The sheet's own Close at its foot (the header's × shares the name).
+    await sheet.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(sheet).toHaveCount(0);
+  },
+};
+
+/**
+ * A price option's sheet on Atlas's Plans you sell ("Change price"), its title's words whole (CX47c1); closed with "Not
+ * now" and nothing typed.
+ */
+const CHANGE_PRICE: Opened = {
+  key: 'change-price-sheet',
+  open: async (page) => {
+    // The first price option on sale: its menu, "More for {length} at {price}".
+    await page
+      .getByRole('button', { name: /^More for .+ at / })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Change price', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Change price' });
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(400);
+    expect
+      .soft(await brokenWords(sheet.locator('.tb-modal__title')), 'the sheet’s title is whole')
+      .toEqual([]);
+  },
+  close: async (page) => {
+    const sheet = page.getByRole('dialog', { name: 'Change price' });
+    await sheet.getByRole('button', { name: 'Not now', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+  },
+};
+
+/** Layal's page as the house's staff open it (CX48a's Layal). */
+const LAYAL_PAGE = traineePage('Layal');
+
+/** A coach's phone at 360 px with 200% text, light and dark: where a sheet's title once broke (CX47c1). */
+const STAFF_BIGGER = VARIANTS.filter((variant) => variant.name.startsWith('360-200-'));
+
+const STAFF: readonly {
+  key: string;
+  email: string;
+  screens: readonly StaffScreen[];
+  /** The variants the screens are swept in: the staff's 390 and 1440 unless given. */
+  variants?: readonly Variant[];
+}[] = [
   {
     key: 'owner-nadim',
     email: ACCOUNTS.houseOwner,
@@ -1665,6 +2056,24 @@ const STAFF: readonly { key: string; email: string; screens: readonly StaffScree
         path: '/products',
         ready: (page) => page.getByRole('heading', { name: 'Plans you sell', exact: true }),
       },
+      {
+        key: 'exercises',
+        path: '/training/exercises',
+        ready: (page) => page.getByRole('heading', { name: 'Exercises', exact: true }),
+        opened: PLANK_EDITOR,
+      },
+      // Layal's training is the house's coach's to read (N9d1a): the page says who reads it (the lead's call L441).
+      {
+        key: 'trainee-layal',
+        path: LAYAL_PAGE,
+        ready: (page) => page.locator('main h1'),
+        day: async (page) => {
+          await expect(page.locator('app-skeleton')).toHaveCount(0, { timeout: 30_000 });
+          await expect
+            .soft(page.locator('section.why h2'), `Layal trains on their own ${why}`)
+            .toHaveText('Layal trains on their own');
+        },
+      },
     ],
   },
   {
@@ -1674,7 +2083,27 @@ const STAFF: readonly { key: string; email: string; screens: readonly StaffScree
       { key: 'today', path: '/', ready: (page) => page.locator('#coach-today-heading') },
       { key: 'clients', path: '/clients', ready: heading('Clients') },
       STAFF_PROGRAMS,
+      {
+        key: 'trainee-layal-training',
+        path: async (page) => `${await LAYAL_PAGE(page)}/training`,
+        ready: (page) => page.getByRole('heading', { name: 'Strength history', exact: true }),
+        opened: LAYAL_HOLDS,
+      },
     ],
+  },
+  // Atlas's Owner, read only: Plans you sell's price options, a coach's screen CX47c1 changed.
+  {
+    key: 'atlas-owner-karim',
+    email: ACCOUNTS.owner,
+    screens: [
+      {
+        key: 'plans-you-sell',
+        path: '/products',
+        ready: (page) => page.getByRole('heading', { name: 'Plans you sell', exact: true }),
+        opened: CHANGE_PRICE,
+      },
+    ],
+    variants: [...STAFF_BIGGER, ...STAFF_VARIANTS],
   },
   {
     key: 'admin',
@@ -1687,7 +2116,7 @@ test.describe('the house’s staff', () => {
   test.describe.configure({ mode: 'default' });
 
   for (const staff of STAFF) {
-    for (const variant of STAFF_VARIANTS) {
+    for (const variant of staff.variants ?? STAFF_VARIANTS) {
       test(`${staff.key} at ${variant.name}: every screen passes the sweep`, async ({
         browser,
       }) => {
@@ -1701,6 +2130,7 @@ test.describe('the house’s staff', () => {
             const path = typeof screen.path === 'string' ? screen.path : await screen.path(page);
             await page.goto(path);
             await settle(page, screen.ready(page), false);
+            await screen.day?.(page);
             await sweepPage(page, `${staff.key}/${screen.key}/${variant.name}`, { variant });
             if (screen.opened) {
               await screen.opened.open(page);

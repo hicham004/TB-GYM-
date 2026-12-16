@@ -317,6 +317,9 @@ export interface ModalData {
         animation: none;
         border: 0;
         box-shadow: none;
+        // On paper the sheet takes its width from its words: measured as a container (CX47c1), it shrank to nothing
+        // in the top layer and its title to no size at all (CX48c).
+        container-type: normal;
         display: block;
         max-block-size: none;
         overflow: visible;
