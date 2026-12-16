@@ -11517,23 +11517,26 @@ sheet ran out of time).
 
 **Today.** After CX48d, the group is built and walked, each row reported. The runner stops at this row, as at every 🚦 row (`Get-RowProblem` in `scripts/plan-runner.ps1`: a gate needs the owner), and, having built rows in that run, runs its final check (the full backend suite and Vitest) into `artifacts/plan-runner/summary.md`.
 
-**Builds.** Nothing: the owner looks, in this order.
+**Builds.** Nothing: the owner looks, in this order. Each look names the demo's person who shows it (CX46a and CX48a; the lead's calls L312 and L434), and a look that spends a person's state for good on that demo says so: rebuild the demo to see it again.
 
-1. After 09:00 on a day that is not the house week's first, `.\scripts\demo-day.ps1 -LibrarySheet .\artifacts\exercise-review\tbgym-library-all.csv` (or the proposed sheet CX48a wrote): it rebuilds the demo into `tbgym_demo` (never `tbgym`), loads the trainer partner's library into the house, serves the app on the laptop's addresses over HTTPS, and prints a QR code and the house's sign-ins, each with what they show. It starts no Worker, so a notice raised during the look waits for one.
-2. Phase C's look, as CXC.g's list stands (section 2), with what CX47 changed in it: the reveal's line, the staff's cards for a stopped and a plan-closed program, words whole at 200% text, and no clock on a workout started on an earlier day (CX47a to CX47c2).
-3. On the owner's phone (and an iPhone's Safari and a Samsung phone's Internet if at hand: every build chat checked Chromium alone):
-   - a workout of one's own in airplane mode: sets logged and each saying it waits for a signal, Add set, Finish waiting; the signal back and "{n} sets saved."; a sign-out asked while a set waits; the same on a coach's client's program (CX34b1 to CX34b3);
-   - a hold in seconds and a walk in minutes, "8 reps", "45 s" and "25 min" in the logbook, Plates only on a barbell lift, a time corrected (CX36b1, CX36b2);
-   - a lift's page under Progress with its line, from Progress's lifts and "Show all {n} lifts", and from an exercise's "Your history"; on Free with no estimate, on Pro with one (CX37b);
-   - the library's search in plain words, typed in English, Arabic and Arabizi, "Legs" in the filter, "Also called" on an exercise, a demo playing from one press in the picker, over the partner's 1,307 exercises (CX35b1, CX35b2);
-   - a new trainee's first finish: "Want a reminder before {day}'s session?" with "Add to my calendar", the file opened in Calendar on the owner's iPhone from Safari and, if it does, from the home screen app, and Google's link on an Android phone; then "Keep TB Gym on your home screen." with the iOS 26 and 27 steps followed on the iPhone (CX29b1, CX29b2).
-4. On the laptop, at 1440 px and 1024 px: as the house's Owner, "How a trainee logs it" in the exercise editor and a trainee's lift history with a timed set (CX36b2); as Atlas's Owner, Plans you sell's price options and a dialog's title at 200% text (CX47c1, a coach's screen).
-5. Section 3's Waiting for the owner lines added by the group's rows, each with its recommendation. Then the owner's own steps the group added: the trainer partner's check of the proposed `logged` column (CX48a, CX36a1) and the partner's other names in Arabic and Arabizi (CX35a), each loaded on the test copy with `scripts/test-copy-demo.ps1 -LibrarySheet` once checked; and the test copy itself brought to this build.
+1. After 09:00 on a day that is not the house week's first (Monday in the demo: some plates then show less, and the summary says so), `.\scripts\demo-day.ps1 -LibrarySheet .\artifacts\exercise-review\tbgym-library-logged-proposed.csv`: it rebuilds the demo into `tbgym_demo` (never `tbgym`), loads the trainer partner's 1,307 exercises into the house with CX48a's proposed `logged` column (205 lines in seconds, none in minutes; `tbgym-library-all.csv`, the partner's sheet as sent, loads them all in reps), serves the app on the laptop's addresses over HTTPS, and prints a QR code and the house's sign-ins (`first.last@mail.example`, the demo's one password), each with what it shows. Beside CXC.g's people it holds Layal Haddad (Free): four workouts of Layal's own over three weeks, Plank held in seconds (the last with 5 kg), an incline walk of Layal's own in minutes, Back Squat a step heavier each time and thirteen lifts with records, so Progress says "Show all 13 lifts"; Back Squat ("Squat", "سكوات", "skwat") and Plank ("بلانك") carry sample other names. It starts no Worker, so a notice raised during the look waits for one. A new trainee (items 3 and 4): the house's week is full on purpose (Tala waits), so as the platform admin raise the House page's "New sign-ups a week" by one first; sign up on `/train`, press "Open development confirmation" (the demo sends no email) and choose the password with "Keep me signed in on this phone" ticked.
+2. Phase C's look first, on the phone, as CXC.g's item 2 has it, each with its person: a program's page and "Try Day A free" (Rima or Fadi; Zeina's try used); the start sheet (Carla) and the share of the max (Sami's Day B); "Stop this program" on a rest day under Pro (Ghadi; Carla shows one stopped) and "Start a workout of your own" beside a program (Sami); a workout left open when its plan stopped (Tony): Today, Training, Programs and the player, which since CX47c2 shows no clock in its header ("Started for {day}" alone) and no time in its finish's summary; Today's one offer (Marwan, Carla; Rawad, Yara; Jana's stall) and "Not interested", which cannot be taken back on that demo; Free's two limits (Wael); a program's end (Rawad's last starter session and Roula's last session, each finished once a demo; Marwan's "Run it again, heavier"); Mira on Max and Atlas's Maya, for whom phase C changed nothing. Then what CX47 changed: Today's bar on Mira, Sami and Ghadi, each pair lettered by its place in its own program week and the line naming the week of today's or the next session (CX47a); the first run's reveal, "Then the same moves each week." for Get stronger on Strength Base 1 and the free starter (a new trainee's first run, CX47b); and at 360 px with 200% text, words whole: the start sheet's and the Stop question's titles, Sami's Training hero, a past workout's heading, Wael's own tiles on the library page, "Search" in the picker and the share card's "PROGRAM COMPLETE" on Roula's finish (CX47c1, CX47c2).
+3. Phase G on the owner's phone (and an iPhone's Safari and a Samsung phone's Internet if at hand: every build chat checked Chromium alone):
+   - sets in chalk (CX34b1 to CX34b3), on a new trainee's workout of one's own or Layal's: open the player with the signal (the app needs one to open), then airplane mode: each set logged reads "Waiting for a signal. It’s sent by itself.", the heading's line counts them, Add set draws a set at once, Finish waits and says why; Today's line above the card names them; Me's Sign out asks "Sign out with sets not saved?" ("Stay" keeps them); the signal back sends each once with "{n} sets saved." The same on Atlas's Maya, a coach's client, her day's workout begun from the player. Left with × and opened again with no signal, the player reads "Your workout couldn’t be loaded" until the signal is back (section 3's CX34b1 line);
+   - a hold and a walk (CX36b1, CX36b2): a new trainee's "Add your own exercise" in the picker with "How you log it" and "Minutes (cardio)", a plank of the library in seconds, "45 s", "45 s · 10 kg" and "25 min" written in the logbook and "8 reps" for reps alone, Plates only on a barbell lift, a time corrected from the workout's page; or Layal's logbook as it stands;
+   - a lift over time (CX37b): Layal (Free) from Progress's lifts and "Show all 13 lifts", Back Squat's line with no estimate and Plank's "Longest hold"; Marwan (Pro) Back Squat's with its estimate; Back Squat's exercise page "Your history" and "See your history"; Maya's Progress keeps the lifts as text;
+   - search in plain words over the partner's library (CX35b1, CX35b2): "legs", "رجلين" and "ijrein" alike, "belly", "Legs" and "Arms" in the Muscle filter, "سكوات" or "skwat" finding Back Squat alone with "Also called Squat · سكوات · skwat", "treadmill" the no-match line; in a workout's picker a link's demo playing from the one press that opens its sheet (on an iPhone YouTube may ask for its own press);
+   - a new trainee's first finish (CX29b1, CX29b2): the first run with days chosen, Day A, one set, Finish; "Want a reminder before {day}'s session?", "Session time" and "Add to my calendar": on the owner's iPhone from Safari the file into Calendar, its alarm 30 minutes before a session, and from the home screen app if it opens there; on an Android phone Google's link; then "Keep TB Gym on your home screen" with the iOS 26 and 27 steps followed on the iPhone, "Install app" on Android; Today with no install banner and Me's card with the new steps. A first finish comes once a trainee: each try needs another new trainee.
+4. On the laptop, at 1440 px and 1024 px: as the house's Owner (Nadim), Plank in the exercise editor, "How a trainee logs it" reading "Seconds (a hold)", closed with nothing saved (CX36b2); as its Coach (Joelle), Layal's training page and the lift history on Plank with its sets in seconds (the Owner reads no client's training, L441; with the partner's library loaded the chooser cannot reach Plank, section 3's CX48c line); a trainee's page for Carla, now "Carla stopped it on {day}." under "Cancelled", and Tony, "Plan closed" with its sessions "Closed" (CX47b); and the house's Programs and Plans you sell as CXC.g's item 3 has them (CX20b9). As Atlas's Owner (Karim), Plans you sell's "Change price" and a dialog's title at 200% text (CX47c1, a coach's screen), closed with nothing saved.
+5. What the demo does not hold: a set waiting on a phone and a first finish's ask and card (item 3 makes them live); a Max rest day, an offer answered "Not interested", a second run started, a run in the fasting month, a plan that leaves few days to start (until CXC.g's item 3 adds one); exercise clips (links alone, with the sheet); words for trainees; an exercise of the library logged in minutes (Layal's walk is Layal's own); and the partner's own other names (the two samples stand).
+6. Section 3's Waiting for the owner lines, each with its recommendation. The group's: first the three recommended as small rows of their own (CX34b1, the player drawn again with no signal; CX34b2, a session found ended as the app opens; CX48b2b, the calendar ask naming the finish's Next day); then the ten the walk and the rows recommended for the sweep, which CX48c did not build (CX35b1's long names, CX35b2's picker padding, CX36b1's logged line, CX37b's one-day span, CX34b1's stopped-plan words, CX34b2's card, CX34b3's empty set, CX48b1a's greeting, CX48b1b's exercise name and a weighted hold's sets); then those recommended kept as built (CX35a, CX34b1's two, CX34b2's two, CX34b3's two, CX29a); then CX48b2a ("cardio": the partner marks a line in minutes Conditioning in the same sheet) and CX48c (a coach's search: a whole-name match first, on the server). Then phase C's still waiting, as CXC.g's item 5 lists them, less the ten CX47 built (the bar, the reveal, the staff's cards, the player's clock and the six lines of words cut at 200% text): CX20a6, CX20b8, CX21a's two, CX22c's and CX46a's lighter last week, then CX20b2, CX20b3, CX20b5's "more sessions today", CX20b7 and CX20b8's rest. Then the owner's own steps: the trainer partner's check of the proposed `logged` column (CX36a1, CX48a), the partner's other names in Arabic and Arabizi and a read of the body and filler words (CX35a), each loaded on the test copy with `scripts/test-copy-demo.ps1 -LibrarySheet` once checked; the partner's pair at a program's end (CX47a); the real-phone checks (CX35b2, CX29a to CX29b2, and GO-LIVE's "Real phones before strangers"); phase C's steps (CXC.g's item 5); and the test copy itself brought to this build.
 
 **Small details.**
 
 - The owner says go, or names what to change; a change becomes a row of this plan before it is built, as at CXB.g.
-- CX48d brings this list up to date against what was built, as CX46d did for CXC.g.
+- CX48d (2026-12-16) brought this list up to date against what was built and walked, as CX46d did for CXC.g: each
+  look names its demo person, phase C's look comes first with what CX47 changed in it (L434), the new trainee's
+  sign-up is said, and items 5 and 6 are new.
 - The phases still closed wait for the owner's word: phase D, paying (with Q15), and Max with it; phase E, the week before the email; phase F's emails (CX31, with Q10).
 - The chat that records the owner's answer sets this row to "Done · {date} · the owner's go", with the owner's words, and builds nothing.
 
@@ -12243,16 +12246,15 @@ Phase B's specs leave these out (registered on 4 December 2026):
   their Training shows it.
 - **CX14d · a memory line in Today's ask slot:** the coachless plan names it with no words.
 - **CX42b** · renaming a finished workout from the logbook, and sharing a record from the logbook or a past workout's
-  page (the coachless review's L33 parts); for CX37 or a later row.
-- **CX42c** · a lift's line over time, and "and N more" past the twelve exercises the records list names (the
-  coachless review's L33 part); CX37, phase G.
+  page (the coachless review's L33 parts); for a later row, since CX37a left them out (the lead's call L378).
 - **CX43b** · the yes on the check-in's photo step and on Max's set-up ("Where you start"); they show the server's
   sentence, which names Progress, until CX40 and CX41 ask there (Max stays off, default 20).
 - **CX17a · the photo macro calculator (the owner's ladder:** later, on Pro and Max, never on Free); Arabic and
-  Arabizi food search (CX35); a trainee's Progress counting calorie-log days (its panel reads meal plans' daily logs
-  only); the coachless review's B27, a banana at 89 kcal in the staff's USDA search and 99 once saved (the search
-  shows USDA's stated energy, a saved food its `ComputedCalories`), which stays on the staff's side, since a trainee
-  reads saved foods only, one number each.
+  Arabizi food search (CX35 searched exercises alone; food is the Nutrition module's and needs its own row); a
+  trainee's Progress counting calorie-log days (its panel reads meal plans' daily logs only); the coachless review's
+  B27, a banana at 89 kcal in the staff's USDA search and 99 once saved (the search shows USDA's stated energy, a
+  saved food its `ComputedCalories`), which stays on the staff's side, since a trainee reads saved foods only, one
+  number each.
 - **CX39a · a fat and carbs target:** plan-final's Pro numbers are protein and calories, and Pro's log shows the fat
   and carbs eaten.
 - **CX39b · pauses for water weight the person reports (starting creatine, a change of diet style; the research's
@@ -12492,8 +12494,6 @@ Phase G's specs leave these out (registered on 13 December 2026):
   staff read the plan itself on the trainee's page.
 - **CX47c1 · coaches' other screens at 200% text:** the row fixes the two coach screens the walk saw (the kit's
   dialogs and sheets, and Plans you sell); no row of this group sweeps coaches' screens at large text.
-- **CX47c2 · the library page's own search box:** CX35b1 changes it to "Search" with the search in plain words; this
-  row changes the picker's alone (the lead's call L330).
 - **CX35a · a staff field for other names:** the names come from the trainer partner's sheet through `house-library`;
   a field on the house's exercise sheet waits for a staff row.
 - **CX35a · other names in a coach's search:** coaches' spaces do not change; `GET /api/exercises` keeps LIB-003's
@@ -12503,7 +12503,7 @@ Phase G's specs leave these out (registered on 13 December 2026):
 - **CX35a · goal words such as "lose weight":** a goal is the first run's answer, not a move; the search says nothing
   matches, in CX35b1's words.
 - **CX35a · treadmill and bike exercises:** none is among the trainer partner's 1,307; adding them is the partner's
-  content, and logging time is CX36's.
+  content (CX36 built logging them in minutes).
 - **CX35a · ranking and fuzzy spelling:** results stay in name order and a word must appear as typed; Arabizi
   spellings go in as other names instead.
 - **CX35b1 · the matched other name on a row:** a row shows TB Gym's name; the exercise's page says "Also called";
@@ -13974,7 +13974,10 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
 - **CX14d · the one ask's place.** Built: under the day's card and above the plan line, in TB Gym's own space the install
   banner moved there from the page's foot (a Max trainee's too), drawn once the plan line has said whether the Pro card
   shows, so the two never show together, even for a frame. The other way: the banner kept at the foot, hidden while the
-  Pro card shows. Recommendation: keep; the plan's order puts the ask under the card.
+  Pro card shows. Recommendation: keep; the plan's order puts the ask under the card. Since CX29b2 (13 December 2026,
+  the lead's call L422) TB Gym's own Today offers no install, a Max trainee's included: the one ask's slot holds Pro
+  on, the fasting ask, the starter's offer or a stall, and stays empty with none of them; the offer comes once at a
+  trainee's first finish, Me keeps its card, and a coach's client keeps the banner at Today's foot.
 - **CX14d · the finish's time in whole minutes, cut down:** "1 min" for 1 min 59 s, "under a minute" below one. The
   other way: rounded to the nearest minute. Recommendation: keep; a finish never claims a minute not trained.
 - **CX14d · the days question's place and a late answer.** Built: after "Next:", before the share card and the
@@ -14475,6 +14478,8 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   history on Layal (Free: Plank's holds in seconds, an incline walk of Layal's own in minutes, Back Squat over four
   workouts, thirteen lifts with records) and sample other names on Back Squat and Plank; a set waiting on a phone, a
   first finish's calendar ask and install moment and a Max rest day it still does not hold (the walk makes them live).
+  Since CX48c the sweep reads Layal's screens (Progress pinned at "Show all 13 lifts", the lift pages, Back Squat's
+  "Also called", the library under "Legs" and a hold and a walk in the player) and Marwan's lift page with its estimate.
 - **T24c1 · The program builder's drag test fails in the mocked suite.** `e2e/program-builder.e2e.ts`'s "the builder
   takes drags, keeps them as the coach's draft, and publishes it" fails in chromium and far-zone: after the drag, Lower
   A reads Back squat, Romanian deadlift, Goblet squat where the test expects Goblet squat before Romanian deadlift. This
@@ -14720,6 +14725,7 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   square goes under it), and in the picker the info and demo places under the name at 200% text. Recommendation: both,
   in the sweep (CX48c), which reads the library with "Legs" at every size. To see it:
   `artifacts/trainee-plan/CX35b1/stills/look-long-name-360-200.png` and `wael-picker-arabic-360-200-dark.png`.
+  CX48c (16 December 2026) built none of it: its one app fix was the printable recipe sheet's title.
 - **CX35b2 · At 200% text the picker's search covers half its list, so a control reached by Tab can sit half under
   it (seen, outside the row).** At 360 × 800 with 200% text the search and "Play demos", which stay above the list,
   take about half the sheet's body; a row's button reached by Tab (seen with a demo's button after "How to do") can
@@ -14727,7 +14733,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   so before this row, which changes no layout. Built: nothing. The other way: the sheet's body keeps the search's
   height as its scroll padding (or the rows' scroll margin always carries it, as CX09 sets it only when instructions
   open), so a focused row stops under the search. Recommendation: that padding, in the sweep (CX48c). To see it:
-  `artifacts/trainee-plan/CX35b2/stills/lara-360-200-keyboard-demo-focused.png`.
+  `artifacts/trainee-plan/CX35b2/stills/lara-360-200-keyboard-demo-focused.png`. CX48c (16 December 2026) built none
+  of it: the search's height, which the rows' scroll margin reads, is still measured only when instructions open.
 - **CX36b1 · A logged set's line has no room at 200% text on a narrow phone (seen, outside the row).** At 360 × 780
   with 200% text a logged set's row gives its number, "Edit set" and ✓ their width first, so the line in between
   (`.logged-set`, the phone grid's `minmax(0, 1fr)` column, `today-training-sets.scss`) is 0 px wide and "8 reps",
@@ -14736,7 +14743,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   nothing. The other way: under a narrow width at large text the logged line takes a row of its own under the number,
   or "Edit set" becomes a pencil heard "Edit set {n}". Recommendation: the row of its own, in the sweep (CX48c), with
   `workout-progress.e2e.ts` at 200% text. To see it:
-  `artifacts/trainee-plan/CX36b1/stills/cx36b1-live-sami-big-2c-pull-up-logged-no-rest.png`.
+  `artifacts/trainee-plan/CX36b1/stills/cx36b1-live-sami-big-2c-pull-up-logged-no-rest.png`. CX48c (16 December 2026)
+  built none of it; CX48b1a's and CX48b1b's walks met it again, and journey 3 names it as a known overlap.
 - **CX37b · The lift page's own words, which the row does not name.** The row names the page's states, the line's
   labels, its span and the starting line, not the headings over the records and the rows, the not-here state's second
   line, what a failed Show more or Show all says, or a span within one day. Built: "Your records" over the records (from
@@ -14746,7 +14754,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   · Sun 13 Dec to Sun 13 Dec", the row's pattern. The other way: no headings, the rows straight under the line; the
   failures as one "Try again" line for the page; a span within one day said once ("Your last 2 workouts · Sun 13 Dec").
   Recommendation: keep the words, and say a one-day span once, in the sweep (CX48c). To see it:
-  `artifacts/trainee-plan/CX37b/stills/sami-lift-bench-390.png` and `jana-lift-bench-390.png`.
+  `artifacts/trainee-plan/CX37b/stills/sami-lift-bench-390.png` and `jana-lift-bench-390.png`. CX48c (16 December 2026)
+  built none of it: the words stand and a one-day span still names its day twice.
 - **CX34b1 · Where focus goes after a ✓ that waits.** The row says focus stays on the ✓, but a waiting set is drawn
   logged, so its ✓ gives way to Edit set, as for a saved set. Built: focus on Edit set, as after a saved ✓. The other
   way: keep the ✓ in place, switched off, with focus on it, while the set waits. Recommendation: keep Edit set, since the set reads as logged and Edit set is what a person can do with it.
@@ -14758,7 +14767,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   CX20b3 also put the sentence on the set's own line. Built: the page's line, "This program came with a plan that isn’t
   running now, so its sessions are closed. What you logged stays yours. 1 set waiting here wasn’t saved.", with focus.
   The other way: for a ✓ within its 8 seconds, CX20b3's sentence alone, on the set's line and the page's.
-  Recommendation: the other way in the sweep (CX48c), since "waiting" is wrong for a set that never waited.
+  Recommendation: the other way in the sweep (CX48c), since "waiting" is wrong for a set that never waited. CX48c
+  (16 December 2026) built none of it, so the page's line says it as built.
 - **CX34b1 · × and back with no signal.** The row's live pass has the player, left with × and opened again with no
   signal, still showing the waiting sets; but the player reads the day from TB Gym each time it opens, and with no
   service worker that read needs a signal. Built: "Your workout couldn’t be loaded" with "Nothing you logged is lost."
@@ -14792,6 +14802,7 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   signal. They’re sent by themselves.": it counts what TB Gym holds. Built: as the row, the card unchanged. The other
   way: the card counts waiting sets as logged, as the player draws them. Recommendation: the other way, in the sweep
   (CX48c), since the player already shows them logged. To see it: `artifacts/trainee-plan/CX34b2/stills/jana-today.png`.
+  CX48c (16 December 2026) built none of it: the card still counts what TB Gym holds.
 
 - **CX34b3 · Remove last set tapped twice.** Each removal is drawn at once, so a second tap finds the set before it last
   and takes that one too (an empty set goes unasked; a logged one asks). Before, a second tap while the first was on its
@@ -14804,6 +14815,7 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   so an empty set added offline shows no waiting line, yet Finish waits for its add and says "A set is still waiting for
   a signal. Finish once it’s saved." Built: as said. The other way: the workout's line counts sets added and removed too.
   Recommendation: the other way in the sweep (CX48c), worded for a set added, so Finish's sentence never comes unwarned.
+  CX48c (16 December 2026) built none of it: the line and a sign-out still count logged sets only.
 
 - **CX29a · A workout finished, then removed.** L412 counts every finished workout of the trainee's current profile, but
   the row does not say whether one removed since (T9b) still counts. Built: it does not, since a removed workout leaves
@@ -14819,7 +14831,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   "Your workout"), so a name of up to about eleven letters stays whole and a longer one still breaks rather than push the
   page sideways. Recommendation: the cap, in the sweep (CX48c), on the trainee's Today alone; the coach's Today sets the
   name the same way (`coach-today.scss`), a coach's screen, listed and not changed. To see it:
-  `artifacts/trainee-plan/CX48b1/stills/final/j1-today-waiting-200.png`.
+  `artifacts/trainee-plan/CX48b1/stills/final/j1-today-waiting-200.png`. CX48c (16 December 2026) built none of it:
+  Today's heading keeps its clamp and `break-word`.
 - **CX48b1b · The player's exercise name breaks inside the word at 200% text (seen, outside the row).** At 360 × 800
   with 200% text the player's heading draws "Incline Walk" as "Inclin / e / Walk": the exercise's number square keeps
   4.5rem, twice as wide at that size, beside the name, and the name wraps with `overflow-wrap: anywhere` ("At 200% text a
@@ -14828,7 +14841,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   nothing. The other way: at large text the square keeps its size at 100% text, or stands above the name, and the name
   wraps with `break-word`, which breaks only a word longer than its line. Recommendation: the other way, in the sweep
   (CX48c), beside CX36b1's logged line in the same player. To see it:
-  `artifacts/trainee-plan/CX48b1b/stills/final/j3-walk-logged-200.png`.
+  `artifacts/trainee-plan/CX48b1b/stills/final/j3-walk-logged-200.png`. CX48c (16 December 2026) built none of it: the
+  player's heading still wraps `anywhere`.
 - **CX48b1b · A weighted hold's sets read as one run of dots (seen, inside CX37b's words).** A lift's page joins a
   workout's sets with " · " (L381), and so does the exercise page's "Your history" (L383), while a weighted hold is
   written "45 s · 10 kg" (L366): Layal's last Plank reads "1 min · 5 kg · 45 s · 5 kg · 45 s · 5 kg", and a new
@@ -14837,7 +14851,8 @@ Phase C's specs add these (registered on 11 December 2026; a row's chat adds its
   The other way: a row's sets joined by the comma a screen reader already hears ("1 min · 5 kg, 45 s · 5 kg, 45 s ·
   5 kg"), or each set on a line of its own. Recommendation: the comma, on the lift page's rows and "Your history" alone
   (TB Gym's own space only), in the sweep (CX48c). To see it:
-  `artifacts/trainee-plan/CX48b1b/stills/final/j4-layal-plank.png` and `j3-plank-page-2.png`.
+  `artifacts/trainee-plan/CX48b1b/stills/final/j4-layal-plank.png` and `j3-plank-page-2.png`. CX48c (16 December 2026)
+  built none of it: its sweep reads Plank's lift page as it stands.
 - **CX48b2a · "cardio" finds the Conditioning kind, not what is logged in minutes (seen, inside CX35a's rule).**
   "cardio" and "كارديو" find an exercise by its kind (L335): on the partner's library, the two Conditioning lines, Jump
   Rope (Ankle-Dominant) and Sled Push (Knee-Dominant Drive), both logged in reps. CX48a's proposed column logs nothing

@@ -1035,7 +1035,10 @@ with its `ClientSessionStatePolicy` state (TRN-020). `GET /api/training/me/histo
 workouts ten at a time, newest first. Its records come from the same rule and reader as the finish summary
 (`StrengthRecords` v2 and `WorkoutRecordsReader` since T12a, ADR 0043), compared with the client's workouts finished
 before each one started. Since the trainee fix plan's CX42a each row also names the lines its workout started
-(`startingLines`), from those same grouped reads, so the page asks no more of the database.
+(`startingLines`), from those same grouped reads, so the page asks no more of the database. Since CX37a,
+`GET /api/training/me/exercises/{exerciseId}/history` turns the coach's lift history (STR-016) to a trainee of TB Gym's
+own space, sharing its query, with the lift's records and `SetStrength` v1's estimate where D10 lets it show (STR-028);
+CX37b reads it as a lift's page, `/progress/lifts/{id}`.
 
 Audit A9 adds fields and no schema: both program reads give each started session its start day in the
 block's time zone and whether that was late (`StartedOn`, `IsLate`, TRN-020 v2), from the workout's

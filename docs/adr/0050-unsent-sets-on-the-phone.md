@@ -39,8 +39,8 @@ need a fresh key, so the phone could never tell its own earlier send from anothe
 
 ## Consequences
 
-- A coach's client's player changes too once CX34b1 is built: its ✓ waits and is sent the same way. Coaches' own routes
-  and screens do not change.
+- A coach's client's player changed too in CX34b1: its ✓ waits and is sent the same way. Coaches' own routes and
+  screens did not change.
 - A few sets may wait on a shared phone until its sign-out.
 - Spent keys are kept for good; no sweep removes them yet. `WorkoutSetCommands` reverts with its table while nothing
   depends on it.

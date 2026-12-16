@@ -166,7 +166,10 @@ same way. Phase G (rows CX47a to CXG.g, opened 2026-12-12) adds a lift's page un
 calendar ask and install moment, and changes the player (sets waiting for a signal, holds and cardio), the exercise
 library and its picker, the exercise's page, Progress's lifts, Today's bar, the first run's reveal, the past workout's
 page, the kit's dialog and sheet titles, and the house's staff screens for a trainee's program and the exercise
-editor, the same way.
+editor, the same way; as built it also changes Today (the line for sets waiting, no install banner in TB Gym's own
+space), every install card's iPhone steps, the sign-out question and the sign-in page after an ended session, the
+sheet for an exercise of one's own, Training's hero, the share card's top row, the staff's lift history and Plans you
+sell's price options (a coach's screen).
 
 ### Follow-ups
 
@@ -3568,6 +3571,11 @@ was read, and "Then every muscle twice a week." for Build muscle; a paid pick on
   loop like a GIF with one "Pause demos", and an exercise's page with its clip, its facts, "How to do it" and
   "Start a workout" ("Add to your workout" while one is unfinished). Since trainee fix plan CX36b2 its facts say
   "Logged in · Seconds" or "Logged in · Minutes" after Type for a hold or cardio, and nothing for reps and weight.
+  The sheet for an exercise of one's own asks "How you log it" under Type, and in TB Gym's own space alone the staff's
+  exercise editor asks "How a trainee logs it" after Type ("Seconds for a hold such as a plank; minutes for cardio
+  such as a walk."), each "Reps and weight", "Seconds (a hold)" or "Minutes (cardio)"; once a set is logged on one's
+  own the sheet says both, "Sets are logged on it, so its type and how it’s logged stay as they are." The staff's lift
+  history writes a timed set as the player does ("45 s", "45 s · 10 kg", "25 min"), with no point on its line.
 - Trainee fix plan CX11b1: the page before a session of TB Gym's program, `/training/house-sessions/:sessionId`
   (Training stays lit). A back link to Programs or Today, "{program} · Week {n}" over the session's name, "{n} moves."
   with "Pick weights you could lift about {k} times." when every move gives the same number, the session's note; each
@@ -4251,6 +4259,17 @@ exercises"; the exercise library page's box says "Search" too since CX35b1 (L330
 **Search in plain words** (trainee fix plan CX35b1, 13 Dec 2026). The Muscle chip's "Legs" and "Arms" ("Muscle: Legs"
 once chosen); nothing found: "Try a body part, like legs, or a move, like squat."; an exercise's page: "Also called
 {names}", the names joined by " · ".
+
+**Holds and cardio** (trainee fix plan CX36b1 and CX36b2, 13 Dec 2026). The player's boxes "Seconds", "Minutes" and
+"Added weight" over "Bodyweight"; a set written "8 reps", "60 kg × 5", "45 s · 10 kg", "1 min 30 s", "25 min" or
+"1 h 10 min"; "Type the seconds before logging this set." and "Type the minutes before logging this set.". How it is
+logged: "How you log it" (one's own) and "How a trainee logs it" (the house's staff), each "Reps and weight",
+"Seconds (a hold)", "Minutes (cardio)"; an exercise's page "Logged in · Seconds" or "Logged in · Minutes".
+
+**A lift's page** (trainee fix plan CX37b, 13 Dec 2026). Progress's "Show all {n} lifts"; the page's "Your starting
+line", "Your records" and "Your workouts"; its line "Your last {n} workouts · {day} to {day}", measuring "Estimated
+max", "Heaviest weight", "Most reps", "Longest hold" or "Minutes"; an exercise's page "Your history" with "See your
+history".
 
 **A program's end** (trainee fix plan CX22b, 12 Dec 2026). The starter's last finish and Today that day: "{Full Body
 Starter} *finished.*"; "{lift}: {first} on day 1, {last} today", each set as the app writes sets ("{8 kg × 10}",

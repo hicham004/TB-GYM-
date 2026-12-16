@@ -144,8 +144,13 @@ web container after changing any of the three. Write the privacy note yourself; 
   describe: a first line naming name, type, equipment, movement, muscles, instructions, and clip, link or both) in one
   folder on the server with its clips, each converted to MP4 or WebM; a line names a clip, a YouTube or Vimeo link
   as staff paste one, both or neither (trainee fix plan CX10a; neither loads the exercise with no demo, the owner,
-  12 December 2026). The trainer partner's library is one such sheet of links (1,307 exercises), kept out of the
-  repository. Check it with
+  12 December 2026). Two optional columns (the trainee fix plan's CX35a and CX36a1): `other names`, an exercise's
+  other names separated by semicolons, such as its Arabic and Arabizi spellings (LIB-009), and `logged`, `reps`,
+  `seconds` (a hold) or `minutes` (cardio), empty for reps (TRN-054). The trainer partner's library is one such sheet
+  of links (1,307 exercises), kept out of the repository. Before strangers, the partner fills both: until then a
+  search in Arabic or Arabizi finds an exercise only by a body word or "cardio" (LIB-010), and every exercise is
+  logged in reps, a plank included (the proposed `logged` column,
+  `artifacts/exercise-review/tbgym-library-logged-proposed.csv`, waits for the partner's check). Check it with
   `tb run --rm -v /root/library:/library:ro api house-library <the house's slug> /library/exercises.csv --dry-run`
   and load it with the same line without `--dry-run`. The dry run says what the house stores, its allowance and
   what the run would upload: fill the House page's media storage first if it would not fit. The same sheet run again
@@ -180,6 +185,11 @@ web container after changing any of the three. Write the privacy note yourself; 
   no program (TRN-034). Publish the consumer terms with the body-data consent. The two settings
   that open sign-up come last, after the Coach's invitation, the library, the programs, the card, these settings, the
   documents and the foods.
+- **Real phones before strangers** (the trainee fix plan's CX29 and CX35b2; every build was checked in Chromium
+  alone): check on a real iPhone with iOS 26 or 27 that a first finish's "Add to my calendar" from Safari (and from
+  the home screen app, if it opens there) keeps the weekly events and rings their alarm 30 minutes before, that the
+  install card's steps put TB Gym on the home screen, and that a link's demo plays in the picker; and on a real
+  Android phone that Google's link keeps the events and "Install app" installs.
 
 ## Before launch: a test copy on Render
 

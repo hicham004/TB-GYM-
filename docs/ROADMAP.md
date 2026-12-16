@@ -1171,10 +1171,10 @@ Work follows this order; anything outside it needs the user's approval first.
   their warning when a plan leaves few days to start one, offers on Today with "Not interested", honest limits, a
   program's end, and the phase walked again. It absorbs T16a and T16b. Phase G (the owner's go of 2026-12-12, the look
   at phase C left for later, and Q13 (a) of 2026-12-13) is open as rows CX47a to CXG.g, the gym floor: phase C's
-  leftover faults fixed, search in plain words (English, Arabic and Arabizi, "Legs", other names, demos on a tap),
-  holds in seconds and cardio in minutes, a lift over time, sets logged with no signal kept on the phone and sent when
-  it returns, the calendar file and the install moment at the first finish, and the group walked again. Phases D, E
-  and H, and phase F's emails, are written into that table when the owner opens each one.
+  leftover faults fixed, search in plain words (English, Arabic and Arabizi, "Legs" and "Arms", other names, demos on
+  a tap), holds in seconds and cardio in minutes, a lift over time, sets logged with no signal kept on the phone and
+  sent when it returns, the calendar file and the install moment at the first finish, and the group walked again.
+  Phases D, E and H, and phase F's emails, are written into that table when the owner opens each one.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.
 - Suggested follow-up, not scheduled (owner, 2026-10-13): show the client what their coach changed
