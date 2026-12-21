@@ -556,7 +556,7 @@ describe('Your entries', () => {
       );
       expect(host.querySelector('h1')).toBeNull();
       expect(textOf(host.querySelectorAll('[data-weighin]')[2].querySelector('.meta'))).toBe(
-        'Added by Maya',
+        'Entered by Maya · only they can change it',
       );
     });
 

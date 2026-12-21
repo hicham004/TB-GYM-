@@ -119,24 +119,25 @@ public sealed partial class Phase3TrainingWorkflowTests
             true);
         SetTenant(client, workspaceId);
 
-        await RefreshCsrfAsync(client);
-        var createdResponse = await client.PostAsJsonAsync(
-            "/api/progress/me/measurements",
+        // The coach adds the measurement and the client corrects it, which makes it theirs (F6, PRG-001).
+        await RefreshCsrfAsync(coach);
+        var createdResponse = await coach.PostAsJsonAsync(
+            $"/api/progress/clients/{clientId}/measurements",
             Measurement("Waist", 80m, "Centimetre", "2026-08-22"));
         await AssertStatusAsync(createdResponse, HttpStatusCode.OK);
         var created = await RequiredJsonAsync<Phase5B1Measurement>(createdResponse);
 
-        await RefreshCsrfAsync(coach);
-        var firstCorrection = await coach.PutAsJsonAsync(
-            $"/api/progress/clients/{clientId}/measurements/{created.Id}",
+        await RefreshCsrfAsync(client);
+        var firstCorrection = await client.PutAsJsonAsync(
+            $"/api/progress/me/measurements/{created.Id}",
             MeasurementCorrection(81m, "Centimetre", created.Version, "Tape was misread."));
         await AssertStatusAsync(firstCorrection, HttpStatusCode.OK);
         var history = await RequiredJsonAsync<Phase5B1History>(firstCorrection);
         Assert.AreEqual(81m, history.Current.CanonicalValue);
         Assert.HasCount(1, history.PreviousValues);
         Assert.AreEqual(80m, history.PreviousValues[0].CanonicalValue);
-        Assert.AreEqual("Client", history.PreviousValues[0].Source);
-        Assert.AreEqual("Coach", history.Current.Source);
+        Assert.AreEqual("Coach", history.PreviousValues[0].Source);
+        Assert.AreEqual("Client", history.Current.Source);
 
         await RefreshCsrfAsync(client);
         var concurrent = await Task.WhenAll(

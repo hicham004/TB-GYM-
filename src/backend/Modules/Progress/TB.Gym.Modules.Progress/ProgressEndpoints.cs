@@ -486,7 +486,7 @@ public static class ProgressEndpoints
         {
             await antiforgery.ValidateRequestAsync(context);
             return ToPhotoResult(await service.RemovePhotoForClientAsync(clientProfileId, photoId, request, token));
-        }).WithName("RemoveClientProgressPhoto").Produces<ProgressPhotoView>().ProducesValidationProblem().Produces(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        }).WithName("RemoveClientProgressPhoto").Produces<ProgressPhotoView>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
         coach.MapGet("/dashboard", async (
             Guid clientProfileId,
@@ -565,7 +565,7 @@ public static class ProgressEndpoints
         ProgressCommandStatus.NotFound => Results.NotFound(),
         ProgressCommandStatus.Invalid => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
         ProgressCommandStatus.Conflict => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: result.Message ?? "The bodyweight entry conflicts with current state.", extensions: result.Code is null ? null : new Dictionary<string, object?> { ["code"] = result.Code }),
-        ProgressCommandStatus.Forbidden => Results.Forbid(),
+        ProgressCommandStatus.Forbidden => Forbidden(result.Code, result.Message),
         _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError),
     };
 
@@ -576,9 +576,21 @@ public static class ProgressEndpoints
         ProgressCommandStatus.NotFound => Results.NotFound(),
         ProgressCommandStatus.Invalid => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
         ProgressCommandStatus.Conflict => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: result.Message ?? "The body measurement conflicts with current state.", extensions: result.Code is null ? null : new Dictionary<string, object?> { ["code"] = result.Code }),
-        ProgressCommandStatus.Forbidden => Results.Forbid(),
+        ProgressCommandStatus.Forbidden => Forbidden(result.Code, result.Message),
         _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError),
     };
+
+    /// <summary>
+    /// A blocked relationship is a bare 403 on purpose (PRG-008). A refusal with a code is the entry's own rule, the
+    /// client's alone to change (F6, <c>client_entered</c>), and says so in its sentence.
+    /// </summary>
+    private static IResult Forbidden(string? code, string? message) =>
+        code is null
+            ? Results.Forbid()
+            : Results.Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: message,
+                extensions: new Dictionary<string, object?> { ["code"] = code });
 
     private static IResult ToExportResult(ProgressPhotoExportCommandResult result) => result.Status switch
     {
@@ -661,7 +673,7 @@ public static class ProgressEndpoints
         ProgressPhotoCommandStatus.Success => Results.Ok(result.Photo),
         ProgressPhotoCommandStatus.NotFound => Results.NotFound(),
         ProgressPhotoCommandStatus.Invalid => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
-        ProgressPhotoCommandStatus.Forbidden => Results.Forbid(),
+        ProgressPhotoCommandStatus.Forbidden => Forbidden(result.Code, result.Message),
         ProgressPhotoCommandStatus.RateLimited => Results.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: result.Message ?? "Too many progress photo uploads."),
         // Nothing was stored and nothing was recorded, so the same date and pose remain free. The
         // scanner's own verdict stays server-side; only the fact of unavailability travels.

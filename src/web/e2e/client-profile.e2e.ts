@@ -714,8 +714,10 @@ test('a coach logs a weight for the client from Entries and corrections, in the 
   await expect(page.getByRole('tab', { name: 'Weight' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Measurements' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Photos' })).toBeVisible();
-  // Added by the client, in a coach's words; and how the trend is worked out, without the method code.
-  await expect(page.locator('[data-weighin]').first()).toContainText('Added by Maya');
+  // Entered by the client, theirs alone to change (F6); and how the trend is worked out, without the method code.
+  await expect(page.locator('[data-weighin]').first()).toContainText(
+    'Entered by Maya · only they can change it',
+  );
   await page.locator('.how summary').click();
   await expect(page.locator('.how')).toContainText('Smoothed average, version 2.0');
   await expect(page.locator('.how')).not.toContainText('BodyweightTrendEwma');
@@ -724,9 +726,11 @@ test('a coach logs a weight for the client from Entries and corrections, in the 
   const sheet = page.getByRole('dialog', { name: 'Log weight for Maya' });
   await expect(sheet).toContainText('Recorded as a coach’s entry for Maya.');
   await sheet.getByLabel('Weight').fill('71');
-  // Today already has a weigh-in, and the sheet says so rather than adding a second.
-  await expect(sheet).toContainText('71.2 kg is already logged for Thu 1 Oct.');
-  await expect(sheet.getByRole('button', { name: 'Correct that weight' })).toBeVisible();
+  // Today already has the client's own weigh-in: the sheet says so and offers no correction (F6).
+  await expect(sheet).toContainText(
+    '71.2 kg is already logged for Thu 1 Oct. Maya entered it. Only they can change it.',
+  );
+  await expect(sheet.getByRole('button', { name: 'Correct that weight' })).toHaveCount(0);
   await sheet.getByRole('button', { name: /Day you weighed/ }).click();
   await sheet.locator('button.day[data-date="2026-09-30"]').click();
   await sheet.getByRole('button', { name: 'Save weight' }).click();

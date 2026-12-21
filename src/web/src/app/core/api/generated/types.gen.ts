@@ -15838,7 +15838,7 @@ export type RemoveClientProgressPhotoErrors = {
   /**
    * Forbidden
    */
-  403: unknown;
+  403: ProblemDetails;
   /**
    * Not Found
    */

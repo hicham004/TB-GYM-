@@ -167,6 +167,10 @@ export class ProgressEntries {
     { label: $localize`Correct the measurement`, action: 'correct' },
     { label: $localize`See changes`, action: 'changes' },
   ];
+  /** A coach on an entry the client entered: only the client changes it (F6). */
+  protected readonly changesMenu: readonly UiMenuItem[] = [
+    { label: $localize`See changes`, action: 'changes' },
+  ];
 
   protected readonly coachMode = computed(() => this.clientId() !== null);
   /** Who reads the client's own page, asked on arrival (T3); a coach's page never asks. */

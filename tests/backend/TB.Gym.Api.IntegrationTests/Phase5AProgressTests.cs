@@ -333,22 +333,23 @@ public sealed partial class Phase3TrainingWorkflowTests
         var clientId = await InviteAndAcceptAsync(coach, client, "p5-correction-client@example.test", true);
         SetTenant(client, workspaceId);
 
-        await RefreshCsrfAsync(client);
-        var createdResponse = await client.PostAsJsonAsync("/api/progress/me/bodyweight", Weight(80m, "2026-08-21"));
+        // The coach adds the weigh-in and the client corrects it, which makes it theirs (F6, PRG-001).
+        await RefreshCsrfAsync(coach);
+        var createdResponse = await coach.PostAsJsonAsync($"/api/progress/clients/{clientId}/bodyweight", Weight(80m, "2026-08-21"));
         await AssertStatusAsync(createdResponse, HttpStatusCode.OK);
         var created = await RequiredJsonAsync<Phase5Observation>(createdResponse);
 
-        await RefreshCsrfAsync(coach);
-        var correctedResponse = await coach.PutAsJsonAsync(
-            $"/api/progress/clients/{clientId}/bodyweight/{created.Id}",
+        await RefreshCsrfAsync(client);
+        var correctedResponse = await client.PutAsJsonAsync(
+            $"/api/progress/me/bodyweight/{created.Id}",
             new { value = 81m, unit = "Kilogram", reason = "Scale was misread.", created.Version });
         await AssertStatusAsync(correctedResponse, HttpStatusCode.OK);
         var history = await RequiredJsonAsync<Phase5History>(correctedResponse);
         Assert.AreEqual(81m, history.Current.ValueKilograms);
         Assert.HasCount(1, history.PreviousValues);
         Assert.AreEqual(80m, history.PreviousValues[0].ValueKilograms);
-        Assert.AreEqual("Client", history.PreviousValues[0].Source);
-        Assert.AreEqual("Coach", history.Current.Source);
+        Assert.AreEqual("Coach", history.PreviousValues[0].Source);
+        Assert.AreEqual("Client", history.Current.Source);
 
         await RefreshCsrfAsync(client);
         var concurrentCorrections = await Task.WhenAll(

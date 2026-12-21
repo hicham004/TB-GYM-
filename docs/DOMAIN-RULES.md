@@ -3384,7 +3384,11 @@ no yes dialog. It words the latest check only for the house week holding today: 
 calendar date. It records the actual measurement date, value/unit, author, timestamps, and
 correction history. Screens show a body weight to one decimal, half away from zero (`bodyweightShown`,
 trainee fix plan CX45b2); the observation keeps three decimals of a kilogram, with the entered value and unit,
-and a screen that says "Entered as" shows the value as typed.
+and a screen that says "Entered as" shows the value as typed. Staff add a client's weigh-ins, measurements and photos
+and correct, move or remove only an entry whose current value staff entered (the review fix plan's F6, decision B):
+on one whose current value the client entered each staff route answers 403 `client_entered` ("Sara entered this. Only
+they can change it.") and changes nothing, and the coach's screens offer no change on it. The client corrects any of
+their own entries, a coach's too, and it is then theirs; the start's correction (PRG-014) is unchanged.
 
 **PRG-002** "Daily null by default" is represented by no observation row, not a fake row with
 zero/null weight. The UI renders every date in the current period and shows missing dates as

@@ -26,6 +26,7 @@ import { ProgressEntriesApi } from './progress-entries-api';
 import {
   BODY_DATA_CONSENT_REQUIRED,
   blockedProgressSentence,
+  CLIENT_ENTERED,
   entryRefusal,
   isStale,
   REASON_LIMIT,
@@ -233,7 +234,8 @@ export abstract class EntrySheet {
         } catch (error) {
           if (!owner.current || held(error)) return false;
           this.error.set(entryRefusal(error, fallback, this.refusalContext(context)));
-          if (isStale(error)) this.stale.emit();
+          // A stale list reads again: the entry changed, or the client made it theirs since (F6).
+          if (isStale(error) || refusalOf(error).code === CLIENT_ENTERED) this.stale.emit();
           this.focusSummary();
           return false;
         } finally {

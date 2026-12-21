@@ -86,7 +86,7 @@
                       [label]="moreFor(row.date)"
                       size="touch"
                       icon="more"
-                      [items]="weighInMenu"
+                      [items]="row.clientOnly ? changesMenu : weighInMenu"
                       (chosen)="weighInAction($event, row, sheets)"
                     />
                   </li>
@@ -209,7 +209,7 @@
                         [label]="moreForMeasurement(row)"
                         size="touch"
                         icon="more"
-                        [items]="measurementMenu"
+                        [items]="row.clientOnly ? changesMenu : measurementMenu"
                         (chosen)="measurementAction($event, row, sheets)"
                       />
                     </li>

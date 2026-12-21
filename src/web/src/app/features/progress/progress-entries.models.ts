@@ -53,15 +53,16 @@ export type EntrySource = 'Client' | 'Coach' | 'DeviceImport';
 
 /**
  * "Added by you", "Added by your coach" ("Added by TB Gym" to a trainee, "Added by a coach" while it is not known
- * who reads), or, to a coach, "Added by Maya" and "Added by a coach".
+ * who reads), or, to a coach, "Added by a coach" and, for what the client entered, "Entered by Maya · only they can
+ * change it" (F6).
  */
 export function addedBy(source: EntrySource, audience: Audience): string {
   if (source === 'DeviceImport') return $localize`Imported from a device`;
   if (audience.coach) {
     if (source === 'Coach') return $localize`Added by a coach`;
     return audience.firstName
-      ? $localize`Added by ${audience.firstName}:name:`
-      : $localize`Added by the client`;
+      ? $localize`Entered by ${audience.firstName}:name: · only they can change it`
+      : $localize`Entered by the client · only they can change it`;
   }
   if (source !== 'Coach') return $localize`Added by you`;
   switch (audience.voice) {
@@ -73,6 +74,24 @@ export function addedBy(source: EntrySource, audience: Audience): string {
       return $localize`Added by your coach`;
   }
 }
+
+/**
+ * A coach reading an entry whose current value the client entered: only the client changes or removes it (the review
+ * fix plan's F6, decision B; PRG-001), so the coach's screens offer no change on it. The server refuses one anyway.
+ */
+export function clientOnly(source: EntrySource, audience: Audience): boolean {
+  return audience.coach && source === 'Client';
+}
+
+/** "Maya entered it. Only they can change it.": a coach's Log weight on a day the client weighed (F6). */
+export function clientEnteredNote(firstName: string | null): string {
+  return firstName
+    ? $localize`${firstName}:name: entered it. Only they can change it.`
+    : $localize`The client entered it. Only they can change it.`;
+}
+
+/** The server's code for a coach's change refused on what the client entered (F6); its sentence names them. */
+export const CLIENT_ENTERED = 'client_entered';
 
 // ---------- the three tabs ----------
 
@@ -128,6 +147,8 @@ export interface WeighInRow {
   /** "Entered as 176.8 lb" when it was typed in the other unit. */
   readonly entered: string | null;
   readonly addedBy: string;
+  /** A coach reads a weigh-in the client entered: See changes alone (F6). */
+  readonly clientOnly: boolean;
   readonly observation: BodyweightObservation;
 }
 
@@ -152,6 +173,7 @@ export function weighInRows(
           ? null
           : $localize`Entered as ${number(observation.enteredValue, audience.locale)}:value: ${massWord(observation.enteredUnit)}:unit:`,
       addedBy: addedBy(observation.source, audience),
+      clientOnly: clientOnly(observation.source, audience),
       observation,
     });
   }
@@ -372,6 +394,8 @@ export interface MeasurementRow {
   /** "Entered as 31.5 in" when it was typed in the other unit, as typed. */
   readonly entered: string | null;
   readonly addedBy: string;
+  /** A coach reads a measurement the client entered: See changes alone (F6). */
+  readonly clientOnly: boolean;
   readonly measurement: BodyMeasurement;
 }
 
@@ -401,6 +425,7 @@ export function measurementDays(
             ? null
             : $localize`Entered as ${number(measurement.enteredValue, audience.locale)}:value: ${lengthWord(measurement.enteredUnit)}:unit:`,
         addedBy: addedBy(measurement.source, audience),
+        clientOnly: clientOnly(measurement.source, audience),
         measurement,
       }));
     if (rows.length > 0) days.push({ date: day.date, rows });
@@ -445,6 +470,8 @@ export interface PhotoTile {
   readonly photo: ProgressPhoto;
   readonly pose: string;
   readonly addedBy: string;
+  /** A coach reads a photo the client took: no Remove (F6). */
+  readonly clientOnly: boolean;
 }
 
 export interface PhotoDay {
@@ -464,6 +491,7 @@ export function photoLists(photos: readonly ProgressPhoto[], audience: Audience)
     photo,
     pose: poseName(photo.pose),
     addedBy: addedBy(photo.source, audience),
+    clientOnly: clientOnly(photo.source, audience),
   });
   const byDay = new Map<string, ProgressPhoto[]>();
   const removed: PhotoTile[] = [];

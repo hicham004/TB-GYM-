@@ -391,6 +391,14 @@ internal sealed partial class ProgressApplicationService(
             return VoidedConflict();
         }
 
+        if (source == BodyweightSource.Coach && observation.Source == BodyweightSource.Client)
+        {
+            return new ProgressCommandResult(
+                ProgressCommandStatus.Forbidden,
+                Code: ClientEnteredCode,
+                Message: await ClientEnteredSentenceAsync(clientProfileId, cancellationToken));
+        }
+
         try
         {
             dbContext.Entry(observation).Property(item => item.Version).OriginalValue = request.Version;
@@ -444,6 +452,14 @@ internal sealed partial class ProgressApplicationService(
         if (observation.Status != BodyweightObservationStatus.Active)
         {
             return VoidedConflict();
+        }
+
+        if (source == BodyweightSource.Coach && observation.Source == BodyweightSource.Client)
+        {
+            return new ProgressCommandResult(
+                ProgressCommandStatus.Forbidden,
+                Code: ClientEnteredCode,
+                Message: await ClientEnteredSentenceAsync(clientProfileId, cancellationToken));
         }
 
         var calendar = await GetTenantCalendarAsync(cancellationToken);
@@ -811,6 +827,14 @@ internal sealed partial class ProgressApplicationService(
             return new BodyMeasurementCommandResult(ProgressCommandStatus.NotFound);
         }
 
+        if (source == BodyMeasurementSource.Coach && measurement.Source == BodyMeasurementSource.Client)
+        {
+            return new BodyMeasurementCommandResult(
+                ProgressCommandStatus.Forbidden,
+                Code: ClientEnteredCode,
+                Message: await ClientEnteredSentenceAsync(clientProfileId, cancellationToken));
+        }
+
         try
         {
             dbContext.Entry(measurement).Property(item => item.Version).OriginalValue = request.Version;
@@ -1009,7 +1033,7 @@ internal sealed partial class ProgressApplicationService(
         var client = await FindSelfAsync(cancellationToken);
         return client is null
             ? new ProgressPhotoCommandResult(ProgressPhotoCommandStatus.NotFound)
-            : await RemovePhotoAsync(client.Id, photoId, request, cancellationToken);
+            : await RemovePhotoAsync(client.Id, photoId, request, ProgressPhotoSource.Client, cancellationToken);
     }
 
     public async Task<ProgressPhotoCommandResult> RemovePhotoForClientAsync(
@@ -1023,7 +1047,7 @@ internal sealed partial class ProgressApplicationService(
         {
             null => new ProgressPhotoCommandResult(ProgressPhotoCommandStatus.NotFound),
             true => new ProgressPhotoCommandResult(ProgressPhotoCommandStatus.Forbidden),
-            _ => await RemovePhotoAsync(clientProfileId, photoId, request, cancellationToken),
+            _ => await RemovePhotoAsync(clientProfileId, photoId, request, ProgressPhotoSource.Coach, cancellationToken),
         };
     }
 
@@ -1168,6 +1192,7 @@ internal sealed partial class ProgressApplicationService(
         Guid clientProfileId,
         Guid photoId,
         RemoveProgressPhotoRequest request,
+        ProgressPhotoSource actor,
         CancellationToken cancellationToken)
     {
         if (currentUser.UserId is not { } actorUserId)
@@ -1181,6 +1206,14 @@ internal sealed partial class ProgressApplicationService(
         if (photo is null)
         {
             return new ProgressPhotoCommandResult(ProgressPhotoCommandStatus.NotFound);
+        }
+
+        if (actor == ProgressPhotoSource.Coach && photo.Source == ProgressPhotoSource.Client)
+        {
+            return new ProgressPhotoCommandResult(
+                ProgressPhotoCommandStatus.Forbidden,
+                Code: ClientEnteredCode,
+                Message: await ClientEnteredSentenceAsync(clientProfileId, cancellationToken));
         }
 
         try
@@ -1330,6 +1363,24 @@ internal sealed partial class ProgressApplicationService(
     {
         bodyDataConsent.Refused(clientProfileId);
         return own ? BodyDataConsentGate.TraineeSentence : BodyDataConsentGate.StaffSentence;
+    }
+
+    /// <summary>
+    /// What a coach's correction, date move or removal answers on an entry whose current value the client entered
+    /// (the review fix plan's F6, decision B; PRG-001): only the client changes it, so nothing is changed. A coach still
+    /// adds entries and changes their own; the client's own routes correct a coach's entry, which is then theirs.
+    /// </summary>
+    private const string ClientEnteredCode = "client_entered";
+
+    private async Task<string> ClientEnteredSentenceAsync(Guid clientProfileId, CancellationToken cancellationToken)
+    {
+        var firstName = await dbContext.ClientProfiles.AsNoTracking()
+            .Where(client => client.Id == clientProfileId)
+            .Select(client => client.FirstName)
+            .SingleOrDefaultAsync(cancellationToken);
+        return string.IsNullOrWhiteSpace(firstName)
+            ? "The client entered this. Only they can change it."
+            : $"{firstName.Trim()} entered this. Only they can change it.";
     }
 
     private Task<ClientProfile?> FindSelfAsync(CancellationToken cancellationToken) =>

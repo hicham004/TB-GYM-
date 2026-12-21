@@ -216,7 +216,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         var clientId = await InviteAndAcceptAsync(coach, client, "r61b-race-client@example.test", true);
         SetTenant(client, tenant);
         var august = await UploadProgressPhotoAsync(client, "/api/progress/me/photos?pose=Front&photoDate=2026-08-07");
-        var october = await UploadProgressPhotoAsync(client, "/api/progress/me/photos?pose=Front&photoDate=2026-10-07");
+        // The coach took this one, so it is the coach's to remove (F6).
+        var october = await UploadProgressPhotoAsync(
+            coach,
+            $"/api/progress/clients/{clientId}/photos?pose=Front&photoDate=2026-10-07");
 
         // The export passes its own checks and is held just before its insert; the photo is removed
         // meanwhile, and only then is the insert let go. The trigger sees the removal.

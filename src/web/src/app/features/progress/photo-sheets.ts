@@ -456,7 +456,7 @@ export class AddPhotos extends EntrySheet {
         </form>
       } @else {
         <ng-template appModalFooter>
-          @if (tile().photo.status === 'Active') {
+          @if (tile().photo.status === 'Active' && !tile().clientOnly) {
             <button appButton type="button" variant="outlined" (click)="startRemoving()" i18n>
               Remove photo
             </button>

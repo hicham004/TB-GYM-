@@ -47,8 +47,10 @@ describe('who added an entry', () => {
   it('says "you" and "your coach" to a client, and "Maya" and "a coach" to a coach', () => {
     expect(addedBy('Client', client)).toBe('Added by you');
     expect(addedBy('Coach', client)).toBe('Added by your coach');
-    expect(addedBy('Client', coach)).toBe('Added by Maya');
-    expect(addedBy('Client', { ...coach, firstName: null })).toBe('Added by the client');
+    expect(addedBy('Client', coach)).toBe('Entered by Maya · only they can change it');
+    expect(addedBy('Client', { ...coach, firstName: null })).toBe(
+      'Entered by the client · only they can change it',
+    );
     expect(addedBy('Coach', coach)).toBe('Added by a coach');
     expect(addedBy('DeviceImport', client)).toBe('Imported from a device');
   });
@@ -93,7 +95,9 @@ describe('the weigh-ins list', () => {
     expect(rows[0].entered).toBeNull();
     expect(rows[0].addedBy).toBe('Added by your coach');
     expect(rows[2].addedBy).toBe('Added by you');
-    expect(weighInRows(progressView(mayaWeighIns()), coach)[2].addedBy).toBe('Added by Maya');
+    expect(weighInRows(progressView(mayaWeighIns()), coach)[2].addedBy).toBe(
+      'Entered by Maya · only they can change it',
+    );
   });
 
   it('shows pounds when the page is in pounds, and notes the kilograms typed', () => {

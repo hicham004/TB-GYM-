@@ -36,6 +36,10 @@ authenticated user and never accept a client-profile identifier. Coach operation
 After `ClientProfile.IsCoachBlocked` is set, coach-facing progress and history reads return
 not found and coach writes return forbidden; the client's own progress access is unchanged.
 This relationship rule is workspace-scoped. No new `CoachingFeature` is added.
+Since the review fix plan's F6 (decision B, 2026-12-20) a coach corrects, moves or removes only a weigh-in,
+measurement or photo whose current value a coach entered; on one the client entered those routes answer 403
+`client_entered` with the client's name and change nothing, while the client's own routes still correct a coach's
+entry, which is then theirs.
 
 `BodyweightTrendEwma` version `1` used a fixed smoothing factor of `0.25` per observation. It
 is superseded because it treated a one-day and a sixty-day gap identically.

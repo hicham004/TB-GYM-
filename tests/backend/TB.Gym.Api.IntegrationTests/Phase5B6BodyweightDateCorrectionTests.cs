@@ -17,8 +17,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         var clientId = await InviteAndAcceptAsync(coach, client, "p5b6-fix-client@example.test", true);
         SetTenant(client, workspaceId);
 
-        // 80 kg was actually measured on the 18th but was logged against the 17th.
-        var misdated = await Phase5B6RecordAsync(client, 80m, "2026-08-17");
+        // The coach weighed 80 kg on the 18th but logged it against the 17th; only a coach's entry is a coach's to move (F6).
+        var misdated = await Phase5B6RecordForClientAsync(coach, clientId, 80m, "2026-08-17");
         await Phase5B6RecordAsync(client, 100m, "2026-08-19");
         await Phase5B6RecordAsync(client, 100m, "2026-08-21");
 
@@ -40,11 +40,11 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(new DateOnly(2026, 8, 17), correction.Voided.MeasurementDate);
         Assert.AreEqual(80m, correction.Voided.ValueKilograms);
         Assert.AreEqual("Voided", correction.Voided.Status);
-        Assert.AreEqual("Client", correction.Voided.Source);
+        Assert.AreEqual("Coach", correction.Voided.Source);
         Assert.AreEqual(correction.Replacement.Id, correction.Void.ReplacementObservationId);
         Assert.AreEqual("Logged against the wrong day.", correction.Void.Reason);
 
-        // The actor is the coach who made the correction, not the client who recorded the entry.
+        // The actor is the coach who made the correction.
         Assert.AreEqual(correction.Replacement.RecordedByUserId, correction.Void.VoidedByUserId);
         Assert.AreNotEqual(Guid.Empty, correction.Void.VoidedByUserId);
 
@@ -335,6 +335,21 @@ public sealed partial class Phase3TrainingWorkflowTests
         await RefreshCsrfAsync(caller);
         var response = await caller.PostAsJsonAsync(
             "/api/progress/me/bodyweight",
+            new { value, unit = "Kilogram", measurementDate });
+        await AssertStatusAsync(response, HttpStatusCode.OK);
+        return await RequiredJsonAsync<Phase5B6Observation>(response);
+    }
+
+    /// <summary>A weigh-in a coach adds for their client: it stays the coach's to correct and move (F6).</summary>
+    private static async Task<Phase5B6Observation> Phase5B6RecordForClientAsync(
+        HttpClient coach,
+        Guid clientId,
+        decimal value,
+        string measurementDate)
+    {
+        await RefreshCsrfAsync(coach);
+        var response = await coach.PostAsJsonAsync(
+            $"/api/progress/clients/{clientId}/bodyweight",
             new { value, unit = "Kilogram", measurementDate });
         await AssertStatusAsync(response, HttpStatusCode.OK);
         return await RequiredJsonAsync<Phase5B6Observation>(response);

@@ -139,29 +139,30 @@ public sealed partial class Phase3TrainingWorkflowTests
         var clientId = await InviteAndAcceptAsync(coach, client, "a9-move-client@example.test", true);
         SetTenant(client, workspaceId);
 
-        // 70.2 kg typed, corrected to 70.4, moved a day by the client and another by the coach.
-        var first = await Phase5B6RecordAsync(client, 70.2m, "2026-08-17");
-        await RefreshCsrfAsync(client);
-        var corrected = await client.PutAsJsonAsync($"/api/progress/me/bodyweight/{first.Id}",
+        // 70.2 kg typed by the coach, corrected to 70.4 and moved a day by the coach, then another by the client, whose
+        // entry it is from then on (F6).
+        var first = await Phase5B6RecordForClientAsync(coach, clientId, 70.2m, "2026-08-17");
+        await RefreshCsrfAsync(coach);
+        var corrected = await coach.PutAsJsonAsync($"/api/progress/clients/{clientId}/bodyweight/{first.Id}",
             new { value = 70.4m, unit = "Kilogram", reason = "Typed it wrong.", first.Version });
         await AssertStatusAsync(corrected, HttpStatusCode.OK);
         var correction = await RequiredJsonAsync<A9History>(corrected);
         Assert.IsEmpty(correction.Moves);
-        await RefreshCsrfAsync(client);
-        var moved = await client.PostAsJsonAsync($"/api/progress/me/bodyweight/{first.Id}/replace-date",
+        await RefreshCsrfAsync(coach);
+        var moved = await coach.PostAsJsonAsync($"/api/progress/clients/{clientId}/bodyweight/{first.Id}/replace-date",
             new { measurementDate = "2026-08-18", reason = "Logged on the wrong day.", correction.Current.Version });
         await AssertStatusAsync(moved, HttpStatusCode.OK);
         var once = await RequiredJsonAsync<Phase5B6Correction>(moved);
-        await RefreshCsrfAsync(coach);
-        var movedAgain = await coach.PostAsJsonAsync(
-            $"/api/progress/clients/{clientId}/bodyweight/{once.Replacement.Id}/replace-date",
+        await RefreshCsrfAsync(client);
+        var movedAgain = await client.PostAsJsonAsync(
+            $"/api/progress/me/bodyweight/{once.Replacement.Id}/replace-date",
             new { measurementDate = "2026-08-19", reason = "Weighed on the 19th.", once.Replacement.Version });
         await AssertStatusAsync(movedAgain, HttpStatusCode.OK);
         var twice = await RequiredJsonAsync<Phase5B6Correction>(movedAgain);
 
         // The newest weigh-in's See changes holds both moves, newest first, and the correction made before them.
-        var clientUserId = once.Void.VoidedByUserId;
-        var coachUserId = twice.Void.VoidedByUserId;
+        var coachUserId = once.Void.VoidedByUserId;
+        var clientUserId = twice.Void.VoidedByUserId;
         foreach (var history in new[]
                  {
                      await RequiredJsonAsync<A9History>(
@@ -175,11 +176,11 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.IsNull(history.Void);
             Assert.HasCount(2, history.Moves);
             Assert.AreEqual(
-                (once.Replacement.Id, new DateOnly(2026, 8, 18), new DateOnly(2026, 8, 19), "Weighed on the 19th.", coachUserId),
+                (once.Replacement.Id, new DateOnly(2026, 8, 18), new DateOnly(2026, 8, 19), "Weighed on the 19th.", clientUserId),
                 (history.Moves[0].FromObservationId, history.Moves[0].FromDate, history.Moves[0].ToDate,
                     history.Moves[0].Reason, history.Moves[0].MovedByUserId));
             Assert.AreEqual(
-                (first.Id, new DateOnly(2026, 8, 17), new DateOnly(2026, 8, 18), "Logged on the wrong day.", clientUserId),
+                (first.Id, new DateOnly(2026, 8, 17), new DateOnly(2026, 8, 18), "Logged on the wrong day.", coachUserId),
                 (history.Moves[1].FromObservationId, history.Moves[1].FromDate, history.Moves[1].ToDate,
                     history.Moves[1].Reason, history.Moves[1].MovedByUserId));
             Assert.AreEqual((70.2m, "Typed it wrong."),

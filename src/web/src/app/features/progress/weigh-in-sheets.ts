@@ -21,6 +21,8 @@ import { Skeleton } from '../../ui/skeleton';
 import { BodyDataYes } from './body-data-yes';
 import { EntryActions, EntrySheet, ReasonPicker, SHEET_STYLES } from './entry-sheet';
 import {
+  clientEnteredNote,
+  clientOnly,
   dayErrors,
   dayWords,
   massWord,
@@ -100,7 +102,11 @@ const MASS_UNITS: readonly SegmentOption[] = [
         <p class="about" role="status" data-already>
           <strong>{{ loggedNote(logged) }}</strong
           >&ngsp;
-          <span class="muted" i18n>Correct that one rather than adding a second.</span>
+          @if (takenByClient()) {
+            <span class="muted">{{ clientEnteredNote(audience().firstName) }}</span>
+          } @else {
+            <span class="muted" i18n>Correct that one rather than adding a second.</span>
+          }
         </p>
       }
       <app-form-summary>
@@ -115,7 +121,7 @@ const MASS_UNITS: readonly SegmentOption[] = [
       }
       <app-entry-actions
         [form]="formId"
-        [saveLabel]="taken() ? correctLabel : saveLabel"
+        [saveLabel]="taken() && !takenByClient() ? correctLabel : saveLabel"
         [busyLabel]="savingLabel"
         [busy]="busy()"
         (notNow)="closed.emit(null)"
@@ -142,6 +148,7 @@ export class LogWeight extends EntrySheet {
   protected readonly savingLabel = $localize`Saving…`;
   protected readonly units = MASS_UNITS;
   protected readonly numberOrNull = numberOrNull;
+  protected readonly clientEnteredNote = clientEnteredNote;
 
   protected readonly value = signal<number | null>(null);
   protected readonly unit = linkedSignal<MassUnit>(() => this.startUnit());
@@ -150,8 +157,22 @@ export class LogWeight extends EntrySheet {
   protected readonly weightIssues = computed(() => weightErrors(this.value(), this.unit()));
   /** The most the server takes in the unit chosen, the number the words say too (T5b, X9). */
   protected readonly weightMax = computed(() => weightRange(this.unit()).high);
-  protected readonly dayIssues = computed(() => dayErrors(this.day(), this.today(), 'weighed'));
   protected readonly taken = computed(() => this.existing().get(this.day()) ?? null);
+  /** A coach on a day the client weighed: that weight is the client's to change, so another day is asked (F6). */
+  protected readonly takenByClient = computed(() => {
+    const logged = this.taken();
+    return logged !== null && clientOnly(logged.source, this.audience());
+  });
+  protected readonly dayIssues = computed(() => {
+    const issues = dayErrors(this.day(), this.today(), 'weighed');
+    if (issues.length > 0 || !this.takenByClient()) return issues;
+    const name = this.audience().firstName;
+    return [
+      name
+        ? $localize`Choose another day. ${name}:name: already logged a weight for this one.`
+        : $localize`Choose another day. The client already logged a weight for this one.`,
+    ];
+  });
   protected readonly problems = computed(
     () => this.weightIssues().length + this.dayIssues().length,
   );
@@ -179,7 +200,7 @@ export class LogWeight extends EntrySheet {
   protected async submit(): Promise<void> {
     if (this.busy()) return;
     const logged = this.taken();
-    if (logged) {
+    if (logged && !this.takenByClient()) {
       this.correct.emit(logged);
       return;
     }
