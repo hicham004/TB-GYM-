@@ -471,7 +471,7 @@ test('the owner removes a coach from Team: their client waits and is told, and t
   const ask = page.getByRole('dialog');
   // One client is said in the singular, never "Their 1 clients" (audit COACH-18).
   await expect(ask).toContainText(
-    'Their client waits for a coach with all their history, and so will anyone who accepts a client invitation they sent. Nothing is deleted. Give the client a coach from Clients, yourself included.',
+    `${coach.name}’s client keeps their plan, program and meal plan and keeps training. Until you give them a new coach (you can take them yourself), nobody reviews their check-ins or answers their messages, and nobody sees their training.`,
   );
   await ask.getByRole('button', { name: 'Remove coach' }).click();
   await expect(

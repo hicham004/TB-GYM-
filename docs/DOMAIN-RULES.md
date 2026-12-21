@@ -177,7 +177,11 @@ starts a thread only with their own clients.
 **CLI-014** Removing a coach, or a coach resigning themselves, leaves all their clients and pending
 client invitations waiting for a coach in one transaction and deletes nothing (C8; notes plan N9d1b): each
 client's coach becomes empty with a waiting entry in the coach history, each invitation names no coach, and a
-client who accepts one later lands waiting. Clients the owner holds from a departure before 14 Nov 2026 stay
+client who accepts one later lands waiting. Only when the owner removing a coach ticks "Give them all to me"
+(unticked by default; review fix plan F5, 21 Dec 2026) does the same transaction give each of those clients to
+the owner instead, one `Reassigned` entry each naming the owner after the coach who left, told as any
+reassignment tells them below and with no departure notice or email, and each of those invitations names the
+owner; a resignation never does. Clients the owner holds from a departure before 14 Nov 2026 stay
 the owner's. Each of those clients with access, a self-directed trainee aside unless Max coaches them that day
 (CLI-026), is told in-app and by
 one email that the coaching space will give them a new coach, naming nobody. When a coach resigns, the owner

@@ -154,7 +154,7 @@ describe('Settings › Team: the people', () => {
     expect(cara.menu).toEqual([
       {
         label: 'Remove from the team',
-        hint: 'Their clients wait for a coach',
+        hint: 'Their clients keep training; you give them a new coach',
         action: 'remove',
         danger: true,
       },

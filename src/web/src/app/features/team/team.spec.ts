@@ -332,7 +332,7 @@ describe('Settings › Team', () => {
     expect(api.removeTeamCoach).not.toHaveBeenCalled();
     expect(textOf(dialog()?.querySelector('h2'))).toBe('Remove Cara Nassar?');
     expect(textOf(dialog())).toContain(
-      'Cara Nassar loses access right away. Their 2 clients wait for a coach with all their history, and so will anyone who accepts a client invitation they sent. Nothing is deleted. Give each one a coach from Clients, yourself included.',
+      'Cara Nassar’s 2 clients keep their plan, program and meal plan and keep training. Until you give each one a new coach (you can take them yourself), nobody reviews their check-ins or answers their messages, and nobody sees their training.',
     );
     // Nobody gets the clients automatically now (N9d1b), the owner included.
     expect(textOf(dialog())).not.toContain('to you');
@@ -340,7 +340,7 @@ describe('Settings › Team', () => {
     press(dialog()!, 'Remove coach');
     await settle(fixture);
 
-    expect(api.removeTeamCoach).toHaveBeenCalledWith('coach-1', 21);
+    expect(api.removeTeamCoach).toHaveBeenCalledWith('coach-1', 21, false);
     // The team is read again so the counts and the list follow the removal.
     expect(api.getTeamMembers).toHaveBeenCalledTimes(2);
     expect(toast.show).toHaveBeenCalledWith(
@@ -358,7 +358,7 @@ describe('Settings › Team', () => {
     await choose(fixture, host, 'More for Cara Nassar', 'Remove from the team');
     // Never "Their 1 clients wait" (COACH-18).
     expect(textOf(dialog())).toContain(
-      'Cara Nassar loses access right away. Their client waits for a coach with all their history, and so will anyone who accepts a client invitation they sent. Nothing is deleted. Give the client a coach from Clients, yourself included.',
+      'Cara Nassar’s client keeps their plan, program and meal plan and keeps training. Until you give them a new coach (you can take them yourself), nobody reviews their check-ins or answers their messages, and nobody sees their training.',
     );
     expect(textOf(dialog())).not.toContain('1 clients');
     press(dialog()!, 'Remove coach');
@@ -369,16 +369,14 @@ describe('Settings › Team', () => {
     );
   });
 
-  it('names only the invitations when a coach with no clients is removed (N9d1b)', async () => {
+  it('says in one line that a coach with no clients has none (F5)', async () => {
     const { fixture, host, toast } = await render({
       getTeamMembers: vi.fn(() => of([{ ...CARA, assignedClientCount: 0 }, member()])),
       removeTeamCoach: vi.fn(() => of({ reassignedClientCount: 0, reassignedInvitationCount: 1 })),
     });
 
     await choose(fixture, host, 'More for Cara Nassar', 'Remove from the team');
-    expect(textOf(dialog())).toContain(
-      'Cara Nassar loses access right away. Anyone who accepts a client invitation they sent will wait for a coach. Nothing is deleted.',
-    );
+    expect(textOf(dialog())).toContain('Cara Nassar has no clients.');
     expect(textOf(dialog())).not.toContain('lands with you');
     press(dialog()!, 'Remove coach');
     await settle(fixture);

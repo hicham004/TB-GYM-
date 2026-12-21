@@ -168,8 +168,12 @@ export interface TeamMember {
 }
 
 export interface CoachRemoval {
+  /** Clients and pending client invitations the removal left waiting for a coach (N9d1b). */
   reassignedClientCount: number;
   reassignedInvitationCount: number;
+  /** Those the owner took in the same step by ticking "Give them all to me" (the review fix plan's F5). */
+  takenClientCount: number;
+  takenInvitationCount: number;
 }
 
 export interface CreateCoachInvitationRequest {

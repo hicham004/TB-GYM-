@@ -34,9 +34,7 @@ public static class TeamEndpoints
             var result = await service.RemoveCoachAsync(coachUserId, request, cancellationToken);
             return result.Status switch
             {
-                CoachRemovalStatus.Removed => Results.Ok(new CoachRemovalResponse(
-                    result.ReassignedClientCount,
-                    result.ReassignedInvitationCount)),
+                CoachRemovalStatus.Removed => Results.Ok(ResponseOf(result)),
                 CoachRemovalStatus.NotFound => Results.NotFound(),
                 _ => Results.Conflict(new
                 {
@@ -73,9 +71,7 @@ public static class TeamEndpoints
             var result = await service.ResignAsync(cancellationToken);
             return result.Status switch
             {
-                CoachRemovalStatus.Removed => Results.Ok(new CoachRemovalResponse(
-                    result.ReassignedClientCount,
-                    result.ReassignedInvitationCount)),
+                CoachRemovalStatus.Removed => Results.Ok(ResponseOf(result)),
                 CoachRemovalStatus.NotFound => Results.NotFound(),
                 _ => Results.Conflict(new
                 {
@@ -95,4 +91,11 @@ public static class TeamEndpoints
 
         return endpoints;
     }
+
+    private static CoachRemovalResponse ResponseOf(CoachRemovalResult result) =>
+        new(
+            result.ReassignedClientCount,
+            result.ReassignedInvitationCount,
+            result.TakenClientCount,
+            result.TakenInvitationCount);
 }

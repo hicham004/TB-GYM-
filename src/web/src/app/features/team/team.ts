@@ -14,7 +14,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { newIdempotencyKey } from '../../core/security/idempotency-key';
-import type { ClientInvitation, TeamMember } from '../../core/api/api.models';
+import type { ClientInvitation, CoachRemoval, TeamMember } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
 import { FormAttempt } from '../../core/forms/form-attempt';
 import { GuardedSheets, type LeaveQuestion } from '../../core/forms/guarded-sheets';
@@ -25,6 +25,7 @@ import { TenantStore } from '../../core/tenancy/tenant.store';
 import { WorkspaceCalendar } from '../../core/tenancy/workspace-calendar';
 import { Avatar } from '../../ui/avatar';
 import { Button } from '../../ui/button';
+import { Checkbox } from '../../ui/checkbox';
 import { UiConfirm } from '../../ui/confirm';
 import { EmptyState } from '../../ui/empty-state';
 import { Control, Field } from '../../ui/field';
@@ -59,17 +60,20 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * they joined; inviting a coach in a sheet, which asks before Browser Back, a workspace switch, sign-out
  * or a reload drops what was typed (audit COACH-1); who is still to accept, with a new link or a cancel
  * in each row's menu; and removing a coach, asked first because their clients then wait for a coach
- * (N9d1b). Days are the workspace's (COACH-6).
+ * (N9d1b), unless the owner ticks "Give them all to me" in that question (the review fix plan's F5).
+ * Days are the workspace's (COACH-6).
  *
  * Presentation only. The API refuses every call here to anyone but the owner, and leaves a removed
- * coach's clients and client invitations waiting in the same transaction; Clients lists them under
- * Waiting for a coach, self-directed trainees included (Today's list leaves them out, CLI-020).
+ * coach's clients and client invitations waiting in the same transaction, or gives them to the owner
+ * when ticked; Clients lists the waiting ones under Waiting for a coach, self-directed trainees
+ * included (Today's list leaves them out, CLI-020).
  */
 @Component({
   selector: 'app-team',
   imports: [
     Avatar,
     Button,
+    Checkbox,
     Control,
     EmptyState,
     Field,
@@ -114,6 +118,10 @@ export class Team extends GuardedSheets {
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   /** The member or invitation a write is changing, so its menu waits. */
   protected readonly working = signal<string | null>(null);
+  /** The tick's words while removing a coach who has clients asks (F5); null for every other question. */
+  protected readonly takeOffer = signal<string | null>(null);
+  /** Whether the owner ticked to take that coach's clients; unticked each time it asks (C8). */
+  protected readonly takeClients = signal(false);
 
   protected readonly invite = signal<InviteDraft>(EMPTY_INVITE);
   protected readonly inviting = signal(false);
@@ -284,16 +292,24 @@ export class Team extends GuardedSheets {
   private async remove(member: TeamMember): Promise<void> {
     if (this.working()) return;
     const clients = member.assignedClientCount;
-    const yes = await this.ask(
+    // The owner gets a leaving coach's clients only by ticking it here, never by default (C8, F5).
+    this.takeClients.set(false);
+    this.takeOffer.set(
       clients === 0
-        ? $localize`${member.displayName}:name: loses access right away. Anyone who accepts a client invitation they sent will wait for a coach. Nothing is deleted.`
+        ? null
         : clients === 1
-          ? $localize`${member.displayName}:name: loses access right away. Their client waits for a coach with all their history, and so will anyone who accepts a client invitation they sent. Nothing is deleted. Give the client a coach from Clients, yourself included.`
-          : $localize`${member.displayName}:name: loses access right away. Their ${clients}:count: clients wait for a coach with all their history, and so will anyone who accepts a client invitation they sent. Nothing is deleted. Give each one a coach from Clients, yourself included.`,
+          ? $localize`Give them to me`
+          : $localize`Give them all to me`,
+    );
+    const yes = await this.ask(
+      removalQuestion(member.displayName, clients),
       $localize`Remove coach`,
       $localize`Keep them`,
       $localize`Remove ${member.displayName}:name:?`,
     );
+    const takeClients = yes && this.takeOffer() !== null && this.takeClients();
+    this.takeOffer.set(null);
+    this.takeClients.set(false);
     if (!yes) return;
 
     return this.scope.run('remove', async (owner) => {
@@ -301,19 +317,10 @@ export class Team extends GuardedSheets {
       try {
         await owner.wait(this.csrf.refresh());
         const outcome = await owner.wait(
-          firstValueFrom(this.api.removeTeamCoach(member.userId, member.version)),
+          firstValueFrom(this.api.removeTeamCoach(member.userId, member.version, takeClients)),
         );
         await owner.wait(this.load());
-        // The server's count is of the clients it left waiting (N9d1b), not moved anywhere.
-        const waitingClients = outcome.reassignedClientCount;
-        this.toast.show(
-          waitingClients === 0
-            ? $localize`${member.displayName}:name: left the team.`
-            : waitingClients === 1
-              ? $localize`${member.displayName}:name: left the team. Their client is waiting for a coach.`
-              : $localize`${member.displayName}:name: left the team. ${waitingClients}:count: clients are waiting for a coach.`,
-          { tone: 'success' },
-        );
+        this.toast.show(removalDone(member.displayName, outcome), { tone: 'success' });
       } catch (error) {
         if (!owner.current) return;
         this.toast.show(apiErrorMessage(error, $localize`The coach couldn’t be removed.`), {
@@ -378,6 +385,34 @@ export class Team extends GuardedSheets {
       }
     });
   }
+}
+
+/**
+ * What removing a coach does to their clients, with their own count (the review fix plan's F5): they keep
+ * training, and until the owner gives each one a new coach nobody coaches them (C8, N9d1b).
+ */
+function removalQuestion(name: string, clients: number): string {
+  return clients === 0
+    ? $localize`${name}:name: has no clients.`
+    : clients === 1
+      ? $localize`${name}:name:’s client keeps their plan, program and meal plan and keeps training. Until you give them a new coach (you can take them yourself), nobody reviews their check-ins or answers their messages, and nobody sees their training.`
+      : $localize`${name}:name:’s ${clients}:count: clients keep their plan, program and meal plan and keep training. Until you give each one a new coach (you can take them yourself), nobody reviews their check-ins or answers their messages, and nobody sees their training.`;
+}
+
+/** The toast after a removal, from the server's counts: the clients the owner took (F5), or those left waiting. */
+function removalDone(name: string, outcome: CoachRemoval): string {
+  const taken = outcome.takenClientCount;
+  const waiting = outcome.reassignedClientCount;
+  if (taken > 0) {
+    return taken === 1
+      ? $localize`${name}:name: was removed. Their client is yours now.`
+      : $localize`${name}:name: was removed. Their ${taken}:count: clients are yours now.`;
+  }
+  return waiting === 0
+    ? $localize`${name}:name: left the team.`
+    : waiting === 1
+      ? $localize`${name}:name: left the team. Their client is waiting for a coach.`
+      : $localize`${name}:name: left the team. ${waiting}:count: clients are waiting for a coach.`;
 }
 
 function inviteErrors(draft: InviteDraft): Record<InviteField, readonly string[]> {

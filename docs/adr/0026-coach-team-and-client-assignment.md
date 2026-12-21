@@ -4,7 +4,8 @@ Status: accepted, 2026-09-23; amended 2026-09-24 (a coach can resign, and their 
 amended 2026-10-20 (the owner's old thread closes too, audit COACH-13); amended 2026-10-29 (money received on
 Today, critique B4b, for the owner to confirm); amended 2026-10-31 (the This month page, critique B10d, for the
 owner to confirm); amended 2026-11-14 (the owner privacy split, C8 decided 2026-10-14, notes plan N9d1a); amended
-2026-11-14 (a client may wait for a coach, C8, notes plan N9d1b)
+2026-11-14 (a client may wait for a coach, C8, notes plan N9d1b); amended 2026-12-21 (the owner may take a removed
+coach's clients in the same step, review fix plan F5)
 
 ## Context
 
@@ -52,7 +53,9 @@ Business rules, decided by the product owner on 2026-09-23:
 - **Removing a coach moves all their clients, and their pending client invitations, to the owner**
   in one transaction. Nothing about a client is deleted. *Amended 2026-11-14 (C8, N9d1b):* they wait
   for a coach instead, each client with a waiting entry naming nobody and each invitation naming no
-  coach; clients the owner already held from an earlier departure stay the owner's. The owner's
+  coach; clients the owner already held from an earlier departure stay the owner's. *Amended 2026-12-21 (F5):* a
+  removal ticked "Give them all to me" (unticked by default) gives each client to the owner as a reassignment, with
+  no departure notice or email, and each invitation names the owner. The owner's
   resignation notice says the clients wait. **A coach can also resign themselves**, with
   the same effect, recorded as `CoachResigned` rather than `CoachRemoved` (2026-09-24). The owner
   cannot resign. When a coach resigns, the owner is told in-app.

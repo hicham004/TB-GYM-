@@ -168,6 +168,32 @@ public sealed class ClientInvitation : TenantEntity
         return true;
     }
 
+    /// <summary>
+    /// The coach this pending client invitation was sent for has left the team and the Owner chose to take their
+    /// clients in the same step (the review fix plan's F5): the client will land with the Owner. The link in their
+    /// mailbox keeps working. Returns false when it already names that coach.
+    /// </summary>
+    public bool AssignCoach(Guid coachUserId)
+    {
+        if (Kind != InvitationKind.Client || Status != InvitationStatus.Pending)
+        {
+            throw new InvalidOperationException("Only a pending client invitation can name another coach.");
+        }
+
+        if (coachUserId == Guid.Empty)
+        {
+            throw new ArgumentException("An assigned coach id cannot be empty.", nameof(coachUserId));
+        }
+
+        if (AssignedCoachUserId == coachUserId)
+        {
+            return false;
+        }
+
+        AssignedCoachUserId = coachUserId;
+        return true;
+    }
+
     private static ClientInvitation Build(
         Guid tenantId,
         InvitationKind kind,

@@ -14,6 +14,7 @@ import type {
   CoachClientDetails as ContractCoachClientDetails,
   CoachRemovalResponse,
   InvitationSummary,
+  RemoveCoachRequest,
   TeamMemberSummary,
   TeamRosterMember,
 } from '../../core/api/generated';
@@ -55,16 +56,23 @@ export class TeamApi {
   }
 
   /**
-   * Removes a coach; their clients and pending client invitations wait for a coach (N9d1b), and the
-   * counts name how many were left waiting.
+   * Removes a coach; their clients and pending client invitations wait for a coach (N9d1b), or go to
+   * the owner when the owner ticked `takeClients` (F5), and the counts name how many went each way.
    */
-  removeTeamCoach(coachUserId: string, version: number): Observable<CoachRemoval> {
+  removeTeamCoach(
+    coachUserId: string,
+    version: number,
+    takeClients: boolean,
+  ): Observable<CoachRemoval> {
+    const request: RemoveCoachRequest = { version, takeClients };
     return this.http
-      .post<CoachRemovalResponse>(`/api/team/members/${coachUserId}/remove`, { version })
+      .post<CoachRemovalResponse>(`/api/team/members/${coachUserId}/remove`, request)
       .pipe(
         map((value) => ({
           reassignedClientCount: toNumber(value.reassignedClientCount),
           reassignedInvitationCount: toNumber(value.reassignedInvitationCount),
+          takenClientCount: toNumber(value.takenClientCount),
+          takenInvitationCount: toNumber(value.takenInvitationCount),
         })),
       );
   }

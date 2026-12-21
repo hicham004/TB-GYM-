@@ -113,11 +113,22 @@ internal sealed class TeamApplicationService(
         Guid coachUserId,
         RemoveCoachRequest request,
         CancellationToken cancellationToken) =>
-        DepartAsync(coachUserId, request.Version, ClientCoachAssignmentReason.CoachRemoved, cancellationToken);
+        DepartAsync(
+            coachUserId,
+            request.Version,
+            ClientCoachAssignmentReason.CoachRemoved,
+            request.TakeClients,
+            cancellationToken);
 
+    // A resignation never gives the owner anything: only the owner's own tick does (F5).
     public Task<CoachRemovalResult> ResignAsync(CancellationToken cancellationToken) =>
         currentUser.UserId is { } coachUserId
-            ? DepartAsync(coachUserId, expectedVersion: null, ClientCoachAssignmentReason.CoachResigned, cancellationToken)
+            ? DepartAsync(
+                coachUserId,
+                expectedVersion: null,
+                ClientCoachAssignmentReason.CoachResigned,
+                takeClients: false,
+                cancellationToken)
             : Task.FromResult(new CoachRemovalResult(CoachRemovalStatus.NotFound));
 
     /// <summary>
@@ -125,13 +136,16 @@ internal sealed class TeamApplicationService(
     /// client invitations wait for a coach (C8, CLI-014: the owner never gets them automatically), each
     /// client with a waiting entry in their coach history and nothing deleted, and each client with access
     /// is told in-app and by email that the workspace will give them a new coach (ADR 0027), a trainee of the
-    /// house only while Max coaches them (notes plan N9c5). The counts the result carries are of the clients
-    /// and invitations left waiting.
+    /// house only while Max coaches them (notes plan N9c5). When the owner ticked <paramref name="takeClients"/>
+    /// on a removal (the review fix plan's F5), the same transaction gives each client to the owner instead, as
+    /// the owner's own reassignment, and each invitation names the owner. The counts the result carries are of the
+    /// clients and invitations left waiting, or of those the owner took.
     /// </summary>
     private async Task<CoachRemovalResult> DepartAsync(
         Guid coachUserId,
         uint? expectedVersion,
         ClientCoachAssignmentReason reason,
+        bool takeClients,
         CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.TenantId;
@@ -161,6 +175,20 @@ internal sealed class TeamApplicationService(
                     return new CoachRemovalResult(CoachRemovalStatus.Conflict);
                 }
 
+                // The owner's tick (F5): the owner takes the clients in this same step, their membership shared-locked
+                // as any assignment to them is.
+                Guid? takerUserId = null;
+                if (takeClients)
+                {
+                    var ownerUserId = await CoachTeam.OwnerUserIdAsync(dbContext, tenantId, cancellationToken);
+                    if (!await CoachTeam.LockActiveStaffAsync(dbContext, tenantId, ownerUserId, cancellationToken))
+                    {
+                        return new CoachRemovalResult(CoachRemovalStatus.Conflict);
+                    }
+
+                    takerUserId = ownerUserId;
+                }
+
                 var timeZoneId = await WorkspaceRelationshipNotices.TenantTimeZoneAsync(dbContext, tenantId, cancellationToken);
                 var now = clock.UtcNow;
 
@@ -168,24 +196,35 @@ internal sealed class TeamApplicationService(
                     .Where(client => client.AssignedCoachUserId == coachUserId)
                     .ToListAsync(cancellationToken);
                 var clientUserIds = clients.Where(client => client.UserId is not null).Select(client => client.UserId!.Value).ToList();
-                var activeClientUserIds = await dbContext.TenantMemberships
-                    .Where(item =>
-                        item.TenantId == tenantId &&
-                        clientUserIds.Contains(item.UserId) &&
-                        item.Role == TenantRole.Client &&
-                        item.Status == MembershipStatus.Active)
-                    .Select(item => item.UserId)
-                    .ToListAsync(cancellationToken);
+                // Only the departure's notice asks who still has access; a reassignment tells every linked client and
+                // the dispatcher re-checks their membership when it is due.
+                List<Guid> activeClientUserIds = takerUserId is not null
+                    ? []
+                    : await dbContext.TenantMemberships
+                        .Where(item =>
+                            item.TenantId == tenantId &&
+                            clientUserIds.Contains(item.UserId) &&
+                            item.Role == TenantRole.Client &&
+                            item.Status == MembershipStatus.Active)
+                        .Select(item => item.UserId)
+                        .ToListAsync(cancellationToken);
                 var coachedOnMax = await CoachedOnMaxAsync(tenantId, clients, cancellationToken);
                 foreach (var client in clients)
                 {
                     // One change of the coach per profile in this transaction: the deferred coach trigger reads
                     // each update's own row against the newest history entry at commit.
+                    var sequence = await CoachTeam.NextAssignmentSequenceAsync(dbContext, client.Id, cancellationToken);
+                    if (takerUserId is { } takerId)
+                    {
+                        TakeForOwner(client, sequence, coachUserId, takerId, coachedOnMax, timeZoneId, now);
+                        continue;
+                    }
+
                     client.WaitForCoach();
                     var entry = ClientCoachAssignment.ForDeparture(
                         tenantId,
                         client.Id,
-                        await CoachTeam.NextAssignmentSequenceAsync(dbContext, client.Id, cancellationToken),
+                        sequence,
                         coachUserId,
                         reason,
                         now);
@@ -210,7 +249,8 @@ internal sealed class TeamApplicationService(
                     }
                 }
 
-                // Their pending client invitations stay valid; a client who accepts one lands waiting too.
+                // Their pending client invitations stay valid; a client who accepts one lands waiting too, or with the
+                // owner who took the coach's clients.
                 var invitations = await dbContext.ClientInvitations
                     .Where(invitation =>
                         invitation.Kind == InvitationKind.Client &&
@@ -219,7 +259,14 @@ internal sealed class TeamApplicationService(
                     .ToListAsync(cancellationToken);
                 foreach (var invitation in invitations)
                 {
-                    invitation.WaitForCoach();
+                    if (takerUserId is { } takerId)
+                    {
+                        invitation.AssignCoach(takerId);
+                    }
+                    else
+                    {
+                        invitation.WaitForCoach();
+                    }
                 }
 
                 membership.RemoveCoach();
@@ -239,7 +286,12 @@ internal sealed class TeamApplicationService(
 
                 await dbContext.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
-                return new CoachRemovalResult(CoachRemovalStatus.Removed, clients.Count, invitations.Count);
+                return takerUserId is null
+                    ? new CoachRemovalResult(CoachRemovalStatus.Removed, clients.Count, invitations.Count)
+                    : new CoachRemovalResult(
+                        CoachRemovalStatus.Removed,
+                        TakenClientCount: clients.Count,
+                        TakenInvitationCount: invitations.Count);
             });
         }
         catch (DbUpdateException)
@@ -247,6 +299,49 @@ internal sealed class TeamApplicationService(
             // A client's own concurrent reassignment took the history number or version first.
             dbContext.ChangeTracker.Clear();
             return new CoachRemovalResult(CoachRemovalStatus.Conflict);
+        }
+    }
+
+    /// <summary>
+    /// Gives one of a leaving coach's clients to the owner who ticked so (F5), recorded and told exactly as the owner's
+    /// reassignment is: one entry naming the owner after the coach who leaves, and "You have a new coach", or for a
+    /// self-directed trainee Max does not coach today who can see their training (CLI-026). Never the departure's
+    /// notice or email: nobody needs to give this client a coach.
+    /// </summary>
+    private void TakeForOwner(
+        ClientProfile client,
+        int sequence,
+        Guid departingCoachUserId,
+        Guid ownerUserId,
+        HashSet<Guid> coachedOnMax,
+        string timeZoneId,
+        DateTimeOffset now)
+    {
+        client.AssignCoach(ownerUserId);
+        var entry = ClientCoachAssignment.ForChange(
+            client.TenantId,
+            client.Id,
+            sequence,
+            departingCoachUserId,
+            ownerUserId,
+            ClientCoachAssignmentReason.Reassigned,
+            note: null,
+            now);
+        dbContext.ClientCoachAssignments.Add(entry);
+        if (client.UserId is not { } clientUserId)
+        {
+            return;
+        }
+
+        if (client.IsSelfDirected && !coachedOnMax.Contains(client.Id))
+        {
+            WorkspaceRelationshipNotices.TraineeStaffChanged(
+                dbContext, client.TenantId, timeZoneId, clientUserId, client.Id, entry.Id, now);
+        }
+        else
+        {
+            WorkspaceRelationshipNotices.CoachAssigned(
+                dbContext, client.TenantId, timeZoneId, clientUserId, client.Id, entry.Id, now);
         }
     }
 

@@ -228,6 +228,20 @@
       [confirmLabel]="question.confirm"
       [cancelLabel]="question.cancel"
       (answer)="dialog.close($event)"
-    />
+    >
+      <!-- Removing a coach who has clients (F5): the owner may take them in the same step,
+           never by default (C8). -->
+      @if (takeOffer(); as label) {
+        <app-checkbox [label]="label" data-take-clients>
+          <input
+            type="checkbox"
+            appControl
+            name="takeClients"
+            [checked]="takeClients()"
+            (change)="takeClients.set($any($event.target).checked)"
+          />
+        </app-checkbox>
+      }
+    </app-confirm>
   }
 </ng-template>

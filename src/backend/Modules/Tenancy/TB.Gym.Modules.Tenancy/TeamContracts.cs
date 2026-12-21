@@ -18,7 +18,9 @@ public interface ITeamApplicationService
     /// <summary>
     /// Removes a coach. Their clients and pending client invitations are left waiting for a coach in the
     /// same transaction (C8, CLI-014): the owner does not get them automatically, and nothing about the
-    /// clients is deleted. The result counts those left waiting.
+    /// clients is deleted. Only when the owner ticks <see cref="RemoveCoachRequest.TakeClients"/> does the same
+    /// transaction give them to the owner instead, as reassignments (the review fix plan's F5). The result counts
+    /// those left waiting, or those the owner took.
     /// </summary>
     Task<CoachRemovalResult> RemoveCoachAsync(
         Guid coachUserId,
@@ -48,20 +50,34 @@ public sealed record TeamMemberSummary(
 /// </summary>
 public sealed record TeamRosterMember(string DisplayName, TenantRole Role, DateTimeOffset JoinedAtUtc, bool IsYou);
 
-/// <summary>The membership version the owner saw, so a stale screen conflicts instead of acting.</summary>
-public sealed record RemoveCoachRequest(uint Version);
+/// <summary>
+/// The membership version the owner saw, so a stale screen conflicts instead of acting, and whether the owner takes
+/// the coach's clients and pending client invitations themselves in the same step (the review fix plan's F5): false
+/// unless the owner ticked it, since the owner never gets them automatically (C8).
+/// </summary>
+public sealed record RemoveCoachRequest(uint Version, bool TakeClients = false);
 
 /// <summary>
-/// How a coach's leaving went. The counts are of the clients and pending client invitations it left waiting for a
-/// coach (CLI-014); their names predate waiting and stay, since the web reads them.
+/// How a coach's leaving went. The Reassigned counts are of the clients and pending client invitations it left
+/// waiting for a coach (CLI-014), their names predating waiting; the Taken counts of those the owner took in the same
+/// step (F5). One pair is always zero.
 /// </summary>
 public sealed record CoachRemovalResult(
     CoachRemovalStatus Status,
     int ReassignedClientCount = 0,
-    int ReassignedInvitationCount = 0);
+    int ReassignedInvitationCount = 0,
+    int TakenClientCount = 0,
+    int TakenInvitationCount = 0);
 
-/// <summary>The clients and pending client invitations a coach's leaving left waiting for a coach (CLI-014).</summary>
-public sealed record CoachRemovalResponse(int ReassignedClientCount, int ReassignedInvitationCount);
+/// <summary>
+/// The clients and pending client invitations a coach's leaving left waiting for a coach (CLI-014), and those the owner
+/// took in the same step (F5); a resignation never takes any.
+/// </summary>
+public sealed record CoachRemovalResponse(
+    int ReassignedClientCount,
+    int ReassignedInvitationCount,
+    int TakenClientCount,
+    int TakenInvitationCount);
 
 public enum CoachRemovalStatus
 {

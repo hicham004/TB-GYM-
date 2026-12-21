@@ -57,7 +57,7 @@ export function memberRows(
           : [
               {
                 label: $localize`Remove from the team`,
-                hint: $localize`Their clients wait for a coach`,
+                hint: $localize`Their clients keep training; you give them a new coach`,
                 action: 'remove',
                 danger: true,
               },

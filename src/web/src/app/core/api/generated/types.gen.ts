@@ -1818,6 +1818,8 @@ export type CoachRegistrationResponse = {
 export type CoachRemovalResponse = {
   reassignedClientCount: number | string;
   reassignedInvitationCount: number | string;
+  takenClientCount: number | string;
+  takenInvitationCount: number | string;
 };
 
 export type CoachTodayView = {
@@ -5300,6 +5302,7 @@ export type ReleaseClientRequest = {
 
 export type RemoveCoachRequest = {
   version: number | string;
+  takeClients?: boolean;
 };
 
 export type RemoveFoodLogEntryRequest = {

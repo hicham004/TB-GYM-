@@ -14,6 +14,7 @@ import { ModalFooter } from './modal-footer';
  * one that acts is drawn in the danger colour, outlined as the closing dialog's is (L24), never filled, so
  * no answer looks like the safe one; every other confirmation keeps the filled look. The safe answer carries
  * `data-confirm-cancel`, so a page may open its dialog with that answer focused first (`initialFocus`).
+ * Anything projected sits under the message, such as Team's "Give them all to me" tick (the review fix plan's F5).
  */
 @Component({
   selector: 'app-confirm',
@@ -24,6 +25,7 @@ import { ModalFooter } from './modal-footer';
     @if (note(); as line) {
       <p class="message note" dir="auto">{{ line }}</p>
     }
+    <ng-content />
     <ng-template appModalFooter>
       <div class="actions">
         <button
