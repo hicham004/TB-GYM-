@@ -52,10 +52,12 @@ import {
   emptyForm,
   emptyOption,
   emptyQuestion,
+  hintExample,
   isChoice,
   moveItem,
   questionIssues,
   questionTypeLabel,
+  scalePicks,
   toCreateRequest,
   toSaveRequest,
   validateDraft,
@@ -156,6 +158,7 @@ export class CheckInForm implements HoldsUnsavedWork {
   protected readonly kindLabel = $localize`Kind of answer`;
   protected readonly loadingLabel = $localize`Loading the check-in form…`;
   protected readonly isChoice = isChoice;
+  protected readonly hintExample = hintExample;
   private readonly leaving: LossQuestion = {
     title: $localize`Leave without saving?`,
     message: $localize`Your changes to this check-in form aren’t saved. If you leave now, they are lost.`,
@@ -256,6 +259,19 @@ export class CheckInForm implements HoldsUnsavedWork {
     this.details()?.form.latestPublishedVersionId ? $localize`Publish changes` : $localize`Publish`,
   );
   protected readonly questionsRead = computed(() => readQuestions(this.shown()?.questions ?? []));
+  /**
+   * The replaced version an open draft was started from by Use this version again (F1), said above
+   * its questions until it is published. A draft started from the version clients are sent says
+   * nothing, so the line holds after a reload and for anyone who opens the draft.
+   */
+  protected readonly copiedFrom = computed(() => {
+    const details = this.details();
+    const shown = this.shown();
+    const source = shown?.status === 'Draft' ? shown.derivedFromVersionId : null;
+    if (!details || !source || source === details.form.latestPublishedVersionId) return null;
+    const version = details.versions.find((item) => item.id === source);
+    return version ? Number(version.versionNumber) : null;
+  });
   protected readonly moreItems = computed<UiMenuItem[]>(() => {
     const items: UiMenuItem[] = [];
     if (!this.isNew() && !this.isArchived()) {
@@ -501,13 +517,10 @@ export class CheckInForm implements HoldsUnsavedWork {
     return $localize`Remove choice ${choice + 1}:choice: of question ${index + 1}:question:`;
   }
 
-  /** A scale's hint is where a client learns what its ends mean. */
-  protected hintHelp(question: QuestionDraft): string {
-    return question.questionType === 'NumericScale' &&
-      question.scaleMinimum !== null &&
-      question.scaleMaximum !== null
-      ? $localize`Shown under the question, such as what ${question.scaleMinimum}:lowest: and ${question.scaleMaximum}:highest: mean.`
-      : $localize`Shown under the question.`;
+  /** What the client picks from on a scale, said under its three boxes as they are typed (F1). */
+  protected picks(question: QuestionDraft): string | null {
+    const issues = this.issues().get(question.key);
+    return issues ? scalePicks(question, issues) : null;
   }
 
   protected facts(question: CheckInQuestionView): string {
@@ -676,9 +689,21 @@ export class CheckInForm implements HoldsUnsavedWork {
    * Starts the next version from the one clients are sent, every question keeping its identity so
    * answers stay comparable across versions (CHK-003). The new draft opens for writing.
    */
-  protected async changeQuestions(): Promise<void> {
+  protected changeQuestions(): Promise<void> {
+    return this.startNextVersion(this.details()?.form.latestPublishedVersionId ?? null);
+  }
+
+  /**
+   * Use this version again, from the Versions sheet (F1): the next version starts from a replaced
+   * version's questions by the same call, and the draft says which version it was copied from. Nothing
+   * published changes (CHK-002).
+   */
+  protected useVersionAgain(versionId: string): Promise<void> {
+    return this.startNextVersion(versionId);
+  }
+
+  private async startNextVersion(source: string | null): Promise<void> {
     const details = this.details();
-    const source = details?.form.latestPublishedVersionId;
     if (this.busy() || !details || !source) return;
     return this.scope.run('change', async (owner) => {
       this.busy.set('change');

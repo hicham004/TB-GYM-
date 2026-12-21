@@ -52,7 +52,15 @@
             Every form is archived. Write a new one, or open an archived form below to restore it.
           </p>
         } @else {
-          <ul class="cards" role="list">
+          <!-- Written like the Archived fold's row, and always open. -->
+          @if (cards().length > 0) {
+            <h2 id="in-use-heading" class="in-use" i18n>In use ({{ cards().length }})</h2>
+          }
+          <ul
+            class="cards"
+            role="list"
+            [attr.aria-labelledby]="cards().length > 0 ? 'in-use-heading' : null"
+          >
             @for (card of cards(); track card.id) {
               <li class="card">
                 <ng-container

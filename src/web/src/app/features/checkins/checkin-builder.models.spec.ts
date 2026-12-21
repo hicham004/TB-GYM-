@@ -86,13 +86,13 @@ describe('check-in builder validation', () => {
 
     const zeroStep = scaleQuestion(1, 10, 0);
     expect(validateDraft(draftWith(zeroStep)).questionErrors[zeroStep.key]).toEqual([
-      'The step must be more than 0.',
+      'Count by a number more than 0.',
     ]);
 
     // 1..10 by 2 stops at 9, so the coach's own highest number is never reached.
     const offStep = scaleQuestion(1, 10, 2);
     expect(validateDraft(draftWith(offStep)).questionErrors[offStep.key]).toEqual([
-      'Counting from 1 in steps of 2 never lands on 10.',
+      'Counting from 1 by 2 never lands on 10.',
     ]);
 
     expect(validateDraft(draftWith(scaleQuestion(1, 10, 1))).isValid).toBe(true);
@@ -108,7 +108,7 @@ describe('check-in builder validation', () => {
   it('caps a scale at the server-supported number of positions', () => {
     const tooMany = scaleQuestion(0, 1000, 1);
     expect(validateDraft(draftWith(tooMany)).questionErrors[tooMany.key]).toEqual([
-      'That is more than 100 steps. Use a bigger step.',
+      'That counts more than 100 times. Count by a bigger number.',
     ]);
   });
 });
@@ -175,7 +175,7 @@ describe('check-in question issues', () => {
     expect([blank.lowest, blank.highest, blank.step]).toEqual([
       ['Enter the lowest number.'],
       ['Enter the highest number.'],
-      ['Enter the step.'],
+      ['Enter what to count by.'],
     ]);
     const inverted = questionIssues(scaleQuestion(10, 1, 1));
     expect([inverted.lowest, inverted.highest, inverted.step]).toEqual([

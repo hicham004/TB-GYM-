@@ -140,6 +140,12 @@
             </section>
           }
 
+          @if (copiedFrom(); as number) {
+            <p class="copied" i18n>
+              Copied from version {{ number }}. Publish to start sending it.
+            </p>
+          }
+
           <section
             class="questions-part"
             aria-labelledby="questions-heading"
@@ -298,7 +304,7 @@
                           />
                         </app-field>
                         <app-field
-                          label="In steps of"
+                          label="Count by"
                           i18n-label
                           [errors]="due('step:' + question.key, reasons?.step)"
                         >
@@ -312,13 +318,20 @@
                           />
                         </app-field>
                       </div>
+                      <!-- Kept in place and only emptied while a number is refused, so a change is heard. -->
+                      <p class="picks" aria-live="polite">
+                        @if (picks(question); as numbers) {
+                          <ng-container i18n>Your client picks from: {{ numbers }}</ng-container>
+                        }
+                      </p>
                     </fieldset>
                   }
 
                   <app-field
                     label="Hint for your client (optional)"
                     i18n-label
-                    [help]="hintHelp(question)"
+                    help="Shown under the question."
+                    i18n-help
                     [errors]="due('hint:' + question.key, reasons?.hint)"
                   >
                     <input
@@ -326,6 +339,7 @@
                       type="text"
                       autocomplete="off"
                       dir="auto"
+                      [placeholder]="hintExample(question)"
                       [attr.maxlength]="limits.helpTextLength"
                       [value]="question.helpText"
                       (input)="setHint(index, $any($event.target).value)"
@@ -438,6 +452,7 @@
           [clock]="clock()"
           (renamed)="renamed($event)"
           (stale)="renameStale()"
+          (reuse)="useVersionAgain($event)"
         />
       }
     }

@@ -272,7 +272,7 @@ function scaleIssues(
   const { scaleMinimum: lowest, scaleMaximum: highest, scaleStep: step } = question;
   if (lowest === null) issues.lowest.push($localize`Enter the lowest number.`);
   if (highest === null) issues.highest.push($localize`Enter the highest number.`);
-  if (step === null) issues.step.push($localize`Enter the step.`);
+  if (step === null) issues.step.push($localize`Enter what to count by.`);
   // The server keeps three decimal places and numbers within a million either way (CheckInForm).
   for (const [value, list] of [
     [lowest, issues.lowest],
@@ -297,16 +297,41 @@ function scaleIssues(
   }
 
   if (step <= 0) {
-    issues.step.push($localize`The step must be more than 0.`);
+    issues.step.push($localize`Count by a number more than 0.`);
   } else if (lowest < highest) {
     if (!stepDividesRange(lowest, highest, step)) {
       issues.step.push(
-        $localize`Counting from ${lowest}:lowest: in steps of ${step}:step: never lands on ${highest}:highest:.`,
+        $localize`Counting from ${lowest}:lowest: by ${step}:step: never lands on ${highest}:highest:.`,
       );
     } else if ((highest - lowest) / step > CHECK_IN_LIMITS.maximumScalePositions) {
-      issues.step.push($localize`That is more than 100 steps. Use a bigger step.`);
+      issues.step.push($localize`That counts more than 100 times. Count by a bigger number.`);
     }
   }
+}
+
+/** How many of a scale's numbers the line under its boxes names before it skips to the last. */
+const PICKS_NAMED = 12;
+
+/**
+ * What a client picks from on a scale, as the coach types its three numbers (F1): "0 · 2 · 4 · 6 · 8 ·
+ * 10", the first twelve and then "… 100" when there are more. Null while any of the three is refused.
+ * Each number is worked out from whole thousandths, the precision the server stores, so a decimal
+ * count never drifts.
+ */
+export function scalePicks(question: QuestionDraft, issues: QuestionIssues): string | null {
+  const { scaleMinimum: lowest, scaleMaximum: highest, scaleStep: step } = question;
+  if (question.questionType !== 'NumericScale' || lowest === null || highest === null) return null;
+  if (step === null || issues.lowest.length + issues.highest.length + issues.step.length > 0) {
+    return null;
+  }
+  const scale = 10 ** CHECK_IN_LIMITS.scaleDecimals;
+  const from = Math.round(lowest * scale);
+  const by = Math.round(step * scale);
+  const count = Math.round((highest - lowest) * scale) / by + 1;
+  const named = Array.from({ length: Math.min(count, PICKS_NAMED) }, (_, index) =>
+    String((from + index * by) / scale),
+  ).join(' · ');
+  return count > PICKS_NAMED ? `${named} … ${highest}` : named;
 }
 
 /** Whether a number is written with at most `places` decimal places, as the server stores it. */
@@ -461,6 +486,27 @@ export function questionTypeLabel(type: CheckInQuestionType): string {
       return $localize`Choose several`;
     case 'NumericScale':
       return $localize`Number scale`;
+  }
+}
+
+/**
+ * What the hint box shows until the coach writes one (F1): an example that fits the kind of question,
+ * a scale's naming what its own two ends mean.
+ */
+export function hintExample(question: QuestionDraft): string {
+  switch (question.questionType) {
+    case 'NumericScale':
+      return question.scaleMinimum !== null && question.scaleMaximum !== null
+        ? $localize`For example: ${question.scaleMinimum}:lowest: = exhausted, ${question.scaleMaximum}:highest: = full of energy`
+        : $localize`For example: what the lowest and the highest number mean`;
+    case 'ShortText':
+      return $localize`For example: a word or two is enough`;
+    case 'LongText':
+      return $localize`For example: what went well, and what got in the way`;
+    case 'SingleChoice':
+      return $localize`For example: pick the one closest to your week`;
+    case 'MultipleChoice':
+      return $localize`For example: pick every one that applies`;
   }
 }
 

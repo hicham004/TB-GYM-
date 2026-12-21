@@ -172,8 +172,9 @@ export class CheckInFormName extends SheetForm {
 
 /**
  * Every version of a form, newest first, in a sheet (audit A14b): when each was published and how many
- * questions it asked, and Read to see one's questions as a client was sent them. Nothing here changes;
- * a published version never can (CHK-002).
+ * questions it asked, and Read to see one's questions as a client was sent them. The version clients
+ * are sent reads In use and an older published one Replaced, with Use this version again to start the
+ * next version from its questions (F1). Nothing here changes; a published version never can (CHK-002).
  */
 @Component({
   selector: 'app-checkin-form-versions',
@@ -214,6 +215,27 @@ export class CheckInFormName extends SheetForm {
             </div>
             @if (row.current) {
               <p class="current" i18n>The version clients are assigned now.</p>
+            }
+            @if (row.replaced && !archived()) {
+              <!-- Off while a draft is open, which the server refuses (CheckInDraftAlreadyOpen). -->
+              <div class="reuse">
+                <button
+                  appButton
+                  type="button"
+                  variant="outlined"
+                  [disabled]="draftOpen()"
+                  [attr.aria-describedby]="draftOpen() ? 'reuse-reason-' + row.id : null"
+                  (click)="reuse.emit(row.id)"
+                >
+                  <span i18n>Use this version again</span>
+                  <span class="tb-visually-hidden">&ngsp;{{ row.title }}</span>
+                </button>
+                @if (draftOpen()) {
+                  <span class="muted" [id]="'reuse-reason-' + row.id" i18n
+                    >A draft is open. Publish it first.</span
+                  >
+                }
+              </div>
             }
             <div class="version-body" [id]="'version-' + row.id">
               @if (openId() === row.id) {
@@ -300,6 +322,13 @@ export class CheckInFormName extends SheetForm {
         font-weight: 600;
       }
 
+      .reuse {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem 0.75rem;
+      }
+
       .version-body:empty {
         display: none;
       }
@@ -337,8 +366,13 @@ export class CheckInFormVersions {
 
   readonly details = input.required<CheckInFormDetails>();
   readonly clock = input.required<FormClock>();
+  /** Use this version again: the replaced version the next version starts from. */
+  readonly reuse = output<string>();
 
   protected readonly rows = computed(() => versionRows(this.details(), this.clock()));
+  /** An archived form starts no version, so it offers none again. */
+  protected readonly archived = computed(() => this.details().form.isArchived);
+  protected readonly draftOpen = computed(() => this.details().form.draftVersionId !== null);
   protected readonly openId = signal<string | null>(null);
   protected readonly opened = signal<CheckInFormVersionView | null>(null);
   protected readonly failed = signal(false);
@@ -410,8 +444,12 @@ export class CheckInFormVersions {
       />
     </ng-template>
 
-    <ng-template #versionsSheet>
-      <app-checkin-form-versions [details]="details()" [clock]="clock()" />
+    <ng-template #versionsSheet let-sheet>
+      <app-checkin-form-versions
+        [details]="details()"
+        [clock]="clock()"
+        (reuse)="reused($event, sheet)"
+      />
     </ng-template>
 
     <ng-template #confirmTemplate let-dialog>
@@ -433,6 +471,8 @@ export class CheckInFormSheets extends GuardedSheets {
   readonly renamed = output<CheckInFormDetails>();
   /** A rename was refused because the form changed elsewhere: read it again. */
   readonly stale = output<void>();
+  /** Use this version again was chosen: the page starts the next version from this one. */
+  readonly reuse = output<string>();
 
   private readonly nameSheet = viewChild.required<TemplateRef<unknown>>('nameSheet');
   private readonly versionsSheet = viewChild.required<TemplateRef<unknown>>('versionsSheet');
@@ -453,6 +493,12 @@ export class CheckInFormSheets extends GuardedSheets {
   /** Closes whatever is open without asking: the page is moving on. */
   close(): void {
     this.closeSheets();
+  }
+
+  /** The sheet gives way to the page, which opens the new draft. */
+  protected reused(versionId: string, sheet: Closable): void {
+    sheet.close();
+    this.reuse.emit(versionId);
   }
 
   protected async named(details: CheckInFormDetails | null, sheet: Closable): Promise<void> {

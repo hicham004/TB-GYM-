@@ -466,19 +466,19 @@ describe('a check-in form’s page (audit A14b)', () => {
     expect(host.querySelector('select')).toBeNull();
     await chooseOption(harness.fixture, card, 'Kind of answer', 'Number scale');
 
-    expect(['Lowest', 'Highest', 'In steps of'].map((label) => box(card, label).value)).toEqual([
+    expect(['Lowest', 'Highest', 'Count by'].map((label) => box(card, label).value)).toEqual([
       '1',
       '10',
       '1',
     ]);
     expect(textOf(box(card, 'Hint for your client (optional)').closest('app-field'))).toContain(
-      'Shown under the question, such as what 1 and 10 mean.',
+      'Shown under the question.',
     );
-    typeInto(box(card, 'In steps of'), '4');
-    leaveBox(box(card, 'In steps of'));
+    typeInto(box(card, 'Count by'), '4');
+    leaveBox(box(card, 'Count by'));
     await settle(harness.fixture);
-    expect(textOf(box(card, 'In steps of').closest('app-field'))).toContain(
-      'Counting from 1 in steps of 4 never lands on 10.',
+    expect(textOf(box(card, 'Count by').closest('app-field'))).toContain(
+      'Counting from 1 by 4 never lands on 10.',
     );
   });
 

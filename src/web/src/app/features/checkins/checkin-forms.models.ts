@@ -136,11 +136,14 @@ export function formStanding(form: CheckInFormSummary, clock: FormClock): Standi
 export interface VersionRow {
   readonly id: string;
   readonly title: string;
+  /** In use (the version clients are sent now), Replaced (an older published one), or Draft. */
   readonly state: string;
   readonly tone: StatusPillTone;
   readonly line: string;
   /** The version a client is assigned now. */
   readonly current: boolean;
+  /** A replaced version, which the next version can start from again (F1). */
+  readonly replaced: boolean;
 }
 
 export function versionRows(details: CheckInFormDetails, clock: FormClock): VersionRow[] {
@@ -149,16 +152,22 @@ export function versionRows(details: CheckInFormDetails, clock: FormClock): Vers
     .map((version) => {
       const questions = questionCountText(version.questionCount);
       const published = version.status === 'Published';
+      const current = version.id === details.form.latestPublishedVersionId;
       return {
         id: version.id,
         title: versionLabel(version.versionNumber),
-        state: statusLabel(version.status),
-        tone: published ? 'success' : 'neutral',
+        state: !published
+          ? statusLabel(version.status)
+          : current
+            ? $localize`In use`
+            : $localize`Replaced`,
+        tone: current ? 'success' : 'neutral',
         line:
           published && version.publishedAtUtc
             ? $localize`${dayOf(version.publishedAtUtc, clock)}:day: · ${questions}:questions:`
             : questions,
-        current: version.id === details.form.latestPublishedVersionId,
+        current,
+        replaced: published && !current,
       };
     });
 }
@@ -177,7 +186,7 @@ export function questionFacts(question: {
     question.scaleMaximum !== null
       ? Number(question.scaleStep ?? 1) === 1
         ? $localize`Number scale, ${Number(question.scaleMinimum)}:lowest: to ${Number(question.scaleMaximum)}:highest:`
-        : $localize`Number scale, ${Number(question.scaleMinimum)}:lowest: to ${Number(question.scaleMaximum)}:highest: in steps of ${Number(question.scaleStep)}:step:`
+        : $localize`Number scale, ${Number(question.scaleMinimum)}:lowest: to ${Number(question.scaleMaximum)}:highest:, counting by ${Number(question.scaleStep)}:step:`
       : questionTypeLabel(question.questionType);
   return question.isRequired
     ? $localize`${kind}:kind: · Required`

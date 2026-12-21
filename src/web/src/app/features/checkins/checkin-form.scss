@@ -300,6 +300,28 @@ h1 {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
 }
 
+// What the client picks from, as the scale's numbers are typed (F1); empty, it takes no room.
+.picks {
+  color: var(--tb-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+
+  &:empty {
+    margin-block-start: -0.5rem;
+  }
+}
+
+// A draft started again from a replaced version says so above its questions (F1).
+.copied {
+  background: var(--tb-surface-2);
+  border-radius: var(--tb-radius-control);
+  color: var(--tb-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.625rem 0.875rem;
+}
+
 .summary-line {
   display: block;
 }

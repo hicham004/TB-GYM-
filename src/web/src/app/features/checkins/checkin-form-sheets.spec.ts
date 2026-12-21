@@ -243,13 +243,8 @@ describe('the versions sheet (audit A14b)', () => {
         textOf(row.querySelector('.current')),
       ]),
     ).toEqual([
-      [
-        'Version 2',
-        'Thu 22 Oct · 2 questions',
-        'Published',
-        'The version clients are assigned now.',
-      ],
-      ['Version 1', 'Thu 1 Oct · 1 question', 'Published', ''],
+      ['Version 2', 'Thu 22 Oct · 2 questions', 'In use', 'The version clients are assigned now.'],
+      ['Version 1', 'Thu 1 Oct · 1 question', 'Replaced', ''],
     ]);
   });
 

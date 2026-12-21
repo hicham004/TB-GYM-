@@ -68,6 +68,15 @@ h1 {
 
 // ---------- the cards ----------
 
+// The forms in use, named the way the Archived fold's row is (F1), closer to its cards than the gap.
+.in-use {
+  color: var(--tb-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 0 0 -0.375rem;
+}
+
 .cards {
   display: grid;
   gap: 0.875rem;

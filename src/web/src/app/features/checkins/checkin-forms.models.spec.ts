@@ -190,8 +190,8 @@ describe('the versions sheet', () => {
 
     expect(rows.map((row) => [row.title, row.state, row.line, row.current])).toEqual([
       ['Version 3', 'Draft', '7 questions', false],
-      ['Version 2', 'Published', 'Thu 22 Oct · 6 questions', true],
-      ['Version 1', 'Published', 'Thu 1 Oct · 5 questions', false],
+      ['Version 2', 'In use', 'Thu 22 Oct · 6 questions', true],
+      ['Version 1', 'Replaced', 'Thu 1 Oct · 5 questions', false],
     ]);
   });
 });
@@ -223,7 +223,7 @@ describe('a question read where it cannot be changed', () => {
         scaleMaximum: '5',
         scaleStep: '0.5',
       }),
-    ).toBe('Number scale, 0 to 5 in steps of 0.5 · Required');
+    ).toBe('Number scale, 0 to 5, counting by 0.5 · Required');
   });
 });
 
