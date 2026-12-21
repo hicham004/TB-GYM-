@@ -249,7 +249,38 @@ function paymentLine(payment: PaymentRecord, locale: string): PaymentLine {
   };
 }
 
-export function planCard(plan: ClientEnrollment, context: ServiceContext): PlanCard {
+/** "Free time until Sat 3 Jan" (SUB-023). */
+function freeTimeLine(lastDay: string, locale: string): string {
+  return $localize`Free time until ${shortDate(lastDay, locale)}:date:`;
+}
+
+/**
+ * The last day of the free time this plan is, or that follows it through any free time after it (SUB-023, ADR 0051);
+ * null when there is none. Free time that was cancelled opens nothing, so it ends no chain.
+ */
+export function freeTimeUntil(
+  plan: ClientEnrollment,
+  plans: readonly ClientEnrollment[],
+): string | null {
+  const live = (item: ClientEnrollment) => item.storedStatus !== 'Cancelled';
+  let last = plan.freeTime && live(plan) ? plan : null;
+  const seen = new Set([plan.id]);
+  for (let at = plan.id; ;) {
+    const next = plans.find((item) => item.freeTime?.followsEnrollmentId === at && live(item));
+    if (!next || seen.has(next.id)) break;
+    seen.add(next.id);
+    last = next;
+    at = next.id;
+  }
+  return last?.lastActiveDate ?? null;
+}
+
+/** `freeUntil`: the last day of the free time this plan is or that follows it ({@link freeTimeUntil}), said on it. */
+export function planCard(
+  plan: ClientEnrollment,
+  context: ServiceContext,
+  freeUntil: string | null = null,
+): PlanCard {
   const { locale, today } = context;
   const state = planState(plan, context);
   const free = plan.priceAmount === 0;
@@ -274,10 +305,13 @@ export function planCard(plan: ClientEnrollment, context: ServiceContext): PlanC
     ? [{ text: $localize`Since ${start}:date: · no end date`, warm: false }]
     : [
         { text: dateRange(plan.startDate, plan.lastActiveDate, context), warm: false },
-        {
-          text: $localize`${plan.offerLabel}:option: · ${free ? $localize`Free` : price}:price:`,
-          warm: false,
-        },
+        // Free time has no price option of its own to name: it says until when it, or more after it, runs (SUB-023).
+        plan.freeTime
+          ? { text: freeTimeLine(freeUntil ?? plan.lastActiveDate, locale), warm: false }
+          : {
+              text: $localize`${plan.offerLabel}:option: · ${free ? $localize`Free` : price}:price:`,
+              warm: false,
+            },
       ];
   if (!free) {
     facts.push({
@@ -285,6 +319,9 @@ export function planCard(plan: ClientEnrollment, context: ServiceContext): PlanC
       warm: plan.balanceAmount > 0 && plan.storedStatus !== 'Cancelled',
     });
   }
+  // The plan free time follows says until when it runs on (F11).
+  if (freeUntil && !plan.freeTime)
+    facts.push({ text: freeTimeLine(freeUntil, locale), warm: false });
   if (plan.statusReason && (plan.storedStatus === 'Paused' || plan.storedStatus === 'Cancelled')) {
     facts.push({ text: $localize`Reason: ${plan.statusReason}:reason:`, warm: false });
   }
@@ -352,9 +389,11 @@ function planRow(plan: ClientEnrollment, context: ServiceContext): PlanRow {
     id: plan.id,
     name: plan.productName,
     range: dateRange(plan.startDate, plan.lastActiveDate, context),
-    summary: card.free
-      ? $localize`${plan.offerLabel}:option: · Free`
-      : `${plan.offerLabel} · ${card.paidText}`,
+    summary: plan.freeTime
+      ? $localize`Free time`
+      : card.free
+        ? $localize`${plan.offerLabel}:option: · Free`
+        : `${plan.offerLabel} · ${card.paidText}`,
     pill: card.pill,
   };
 }
@@ -728,7 +767,37 @@ export function sessionTarget(
   };
 }
 
-export type ServiceActionId = 'start' | 'renew' | 'pay' | 'pause' | 'resume' | 'cancel';
+export type ServiceActionId = 'start' | 'renew' | 'pay' | 'pause' | 'resume' | 'cancel' | 'free';
+
+/**
+ * Where Give free time is offered for a plan (SUB-023, ADR 0051): beside Renew once it has ended, in Manage plan while
+ * it runs, closed there while it is paused, else nowhere. Only after a coaching plan, never a pack or one of the
+ * house's, paid in full or free, started and not cancelled, with no coaching plan booked after it (free time
+ * included); the server's refusals say the rest in its own words, such as another plan in the way.
+ */
+export type FreeTimeOffer = 'beside' | 'menu' | 'paused' | null;
+
+export function freeTimeOffer(
+  plan: ClientEnrollment | null,
+  plans: readonly ClientEnrollment[],
+  today: string,
+  house: boolean,
+): FreeTimeOffer {
+  if (!plan || plan.sessions || house || plan.houseTier) return null;
+  if (plan.storedStatus === 'Cancelled' || today < plan.startDate) return null;
+  // Paid in full, or free from the start (SUB-008): a plan still owed money, running or ended, takes none.
+  if (plan.priceAmount > 0 && plan.balanceAmount > 0) return null;
+  const later = plans.some(
+    (other) =>
+      other.id !== plan.id &&
+      !other.sessions &&
+      other.storedStatus !== 'Cancelled' &&
+      other.startDate >= plan.endDateExclusive,
+  );
+  if (later) return null;
+  if (isOver(plan, today)) return 'beside';
+  return plan.storedStatus === 'Paused' ? 'paused' : 'menu';
+}
 
 /** The one filled button for the plan in front, or null when nothing needs the coach. */
 export interface PrimaryAction {
@@ -774,12 +843,14 @@ export function maxByAskHint(): string {
 
 /**
  * Manage plan: everything else a coach can do about the plan in front, and starting another. What
- * cannot be done stays in the list with its reason, so the coach is never left guessing.
+ * cannot be done stays in the list with its reason, so the coach is never left guessing. Free time is
+ * listed while the plan runs (`freeTime`, {@link freeTimeOffer}); once it has ended it sits beside Renew.
  */
 export function planMenu(
   card: PlanCard | null,
   primary: PrimaryAction | null,
   renewable: boolean,
+  freeTime: FreeTimeOffer = null,
 ): ClientAction[] {
   const items: ClientAction[] = [];
   const add = (item: ClientAction & { action: ServiceActionId }) => {
@@ -818,6 +889,22 @@ export function planMenu(
               disabled: true,
             },
     );
+    if (freeTime === 'menu' || freeTime === 'paused') {
+      add(
+        freeTime === 'menu'
+          ? {
+              label: $localize`Give free time`,
+              hint: $localize`Up to 4 weeks after this plan, at no charge`,
+              action: 'free',
+            }
+          : {
+              label: $localize`Give free time`,
+              hint: $localize`Possible once it is resumed`,
+              action: 'free',
+              disabled: true,
+            },
+      );
+    }
     if (card.canResume) {
       add({
         label: $localize`Resume plan`,

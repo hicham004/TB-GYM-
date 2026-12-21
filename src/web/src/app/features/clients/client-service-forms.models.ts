@@ -271,6 +271,13 @@ export function serviceWriteError(error: unknown, fallback: string, name: string
     case 'house_max_full': // Max's places (N9c5a): every one taken,
     case 'house_max_closed': // none in TB Gym's settings,
     case 'house_max_by_ask': // or Max started or renewed outside the trainee's ask.
+    case 'free_time_not_a_coaching_plan': // Why a plan takes no free time (SUB-023), in the server's words.
+    case 'free_time_house_plan':
+    case 'free_time_plan_cancelled':
+    case 'free_time_plan_unpaid':
+    case 'free_time_plan_paused':
+    case 'free_time_plan_not_started':
+    case 'free_time_later_plan':
       return text ?? fallback;
   }
   const said = (text ?? '').toLowerCase();

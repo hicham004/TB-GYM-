@@ -13,6 +13,7 @@ import type {
   CurrentUserResponse,
   DayOfWeek as ContractDayOfWeek,
   EmailActionResponse as ContractEmailActionResponse,
+  FreeTimeView as ContractFreeTimeView,
   HouseTier as ContractHouseTier,
   InvitationAcceptanceResponse,
   InvitationKind as ContractInvitationKind,
@@ -404,6 +405,11 @@ export interface ClientEnrollment {
   sessions?: SessionPack | null;
   /** The house's tier of the plan (N9b1): Free, Pro+ or Max; null outside the house's own plans. */
   houseTier?: ContractHouseTier | null;
+  /**
+   * Free time the app made after a coaching plan (SUB-023, ADR 0051): the plan it follows, the paid plan at the
+   * head of its chain and that plan's option, which Renew goes by, and who gave it; null on every other plan.
+   */
+  freeTime?: ContractFreeTimeView | null;
 }
 
 export interface SessionPack {

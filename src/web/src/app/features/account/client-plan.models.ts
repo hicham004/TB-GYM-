@@ -12,7 +12,7 @@ import type { StatusPillTone } from '../../ui/status-pill';
 import { daysBetween } from '../clients/client-overview.models';
 import { dateRange, shortDate } from '../clients/client-service.models';
 import { featureChip, LISTED_FEATURES, type FeatureChip } from '../commercial/products.models';
-import { sessionsLine } from './own-sessions.models';
+import { firstName, sessionsLine } from './own-sessions.models';
 
 /**
  * My plan (critique B10a, SUB-017): a client's own plans in their own words. Pure functions of the
@@ -61,6 +61,11 @@ export interface OwnPlan {
   readonly houseTier: HouseTier | null;
   /** A running Pro plan of a self-directed trainee offers TB Gym's programs (CX02b). */
   readonly programs: boolean;
+  /**
+   * Free time a coach gave after a plan (SUB-023), said in place of its option and dates: "Free time from Karim until
+   * Sat 3 Jan", `from` the giver's first name, null without one; null on any other plan.
+   */
+  readonly freeTime: { readonly from: string | null; readonly until: string } | null;
 }
 
 /** The days left in a running plan, its last two by name. */
@@ -174,6 +179,9 @@ export function ownPlan(
     status: plan.status,
     houseTier: plan.houseTier ?? null,
     programs: trainee && plan.status === 'Active' && plan.houseTier === 'ProPlus',
+    freeTime: plan.isFreeTime
+      ? { from: firstName(plan.freeTimeGivenBy), until: shortDate(plan.lastDay, locale) }
+      : null,
   };
 }
 

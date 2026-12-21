@@ -374,7 +374,8 @@ test('a plan that ran out says the client asked to renew, and renewing is the on
 
   await expect(page.locator('.eyebrow')).toHaveText('Ended Tue 29 Sep');
   await expect(page.locator('.facts li.warm')).toHaveText('Maya asked to renew on Mon 28 Sep');
-  await expect(page.locator('.hero-actions > button')).toHaveText('Renew plan');
+  // Free time sits beside Renew once a plan has ended (F11).
+  await expect(page.locator('.hero-actions > button')).toHaveText(['Renew plan', 'Give free time']);
   await axe(page);
   await page.screenshot({ path: 'test-results/r34b-service-asked-1440.png', fullPage: true });
 });
@@ -617,7 +618,10 @@ for (const [width, height] of [
     await expect(page.locator('#plan-title')).toHaveText('Online Coaching');
     await expect(page.locator('.eyebrow')).toHaveText('Ended Tue 29 Sep');
     await expect(page.locator('.facts li.warm')).toHaveText('Maya asked to renew on Mon 28 Sep');
-    await expect(page.locator('.hero-actions > button')).toHaveText('Renew plan');
+    await expect(page.locator('.hero-actions > button')).toHaveText([
+      'Renew plan',
+      'Give free time',
+    ]);
 
     // The pack reads as it always did, under its own heading.
     const section = page.locator('[aria-labelledby="sessions-title"]');

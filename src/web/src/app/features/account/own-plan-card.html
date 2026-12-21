@@ -5,7 +5,21 @@
     <app-status-pill [label]="card.pill.label" [tone]="card.pill.tone" />
     <h2 [id]="'plan-' + card.id" dir="auto">{{ card.name }}</h2>
     <p class="plan-when" [id]="'when-' + card.id">
-      <bdi>{{ card.option }}</bdi> · <span class="plan-dates">{{ card.dates }}</span>
+      <!-- Free time names no option of its own: who gave it and until when (F11, SUB-017). -->
+      @if (card.freeTime; as free) {
+        @if (free.from) {
+          <ng-container i18n
+            >Free time from <bdi dir="auto">{{ free.from }}</bdi> until
+            <span class="plan-dates">{{ free.until }}</span></ng-container
+          >
+        } @else {
+          <ng-container i18n
+            >Free time until <span class="plan-dates">{{ free.until }}</span></ng-container
+          >
+        }
+      } @else {
+        <bdi>{{ card.option }}</bdi> · <span class="plan-dates">{{ card.dates }}</span>
+      }
     </p>
     @if (card.sessions?.line; as line) {
       <p class="plan-sessions">{{ line }}</p>

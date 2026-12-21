@@ -60,7 +60,8 @@ import {
  * the same entry reuses its idempotency key, so a double tap records one plan or payment (SUB-011).
  */
 
-const SHEET_STYLES = `
+/** The look the sheets of Service & access share; the free time sheet (F11) takes it too. */
+export const SHEET_STYLES = `
   :host {
     display: block;
   }
@@ -355,12 +356,15 @@ export class PlanStart {
   );
   /**
    * A renewal starts on the plan's own price option while it is offered, or on the option that replaced it
-   * when its price changed (COACH-3).
+   * when its price changed (COACH-3). Free time's own option is never on sale: its renewal goes by the paid
+   * plan it follows (SUB-014, SUB-023).
    */
   protected readonly offerId = linkedSignal(() => {
     const choices = this.choices();
     const from = this.renewFrom();
-    const renewal = from ? renewalOfferId(this.catalog(), from.productId, from.offerId) : null;
+    const renewal = from
+      ? renewalOfferId(this.catalog(), from.productId, from.freeTime?.planOfferId ?? from.offerId)
+      : null;
     const same = choices.find((choice) => choice.offerId === renewal);
     return (same ?? (choices.length === 1 ? choices[0] : undefined))?.offerId ?? '';
   });

@@ -898,6 +898,7 @@ export type ClientEnrollmentView = {
   version: number | string;
   sessions: null | SessionPackView;
   houseTier?: null | HouseTier;
+  freeTime?: null | FreeTimeView;
 };
 
 export type ClientExerciseView = {
@@ -1915,7 +1916,8 @@ export type CommercialNotificationKind =
   | 'TraineeStaffChanged'
   | 'HousePlanBooked'
   | 'HousePlanAskClosed'
-  | 'HousePlanCancelled';
+  | 'HousePlanCancelled'
+  | 'FreeTimeGiven';
 
 export type CompleteClientOnboardingRequest = {
   intake: UpdateClientIntakeRequest;
@@ -3021,10 +3023,25 @@ export type FoundingTermsView = {
   priceGuaranteeMonths: null | number | string;
 };
 
+export type FreeTimeView = {
+  followsEnrollmentId: string;
+  planEnrollmentId: string;
+  planOfferId: string;
+  givenByUserId: string;
+  givenByName: null | string;
+};
+
 export type GenerateAiMealDraftRequest = {
   prompt: string;
   promptVersion: string;
   culture: string;
+};
+
+export type GiveFreeTimeRequest = {
+  durationCount: number | string;
+  durationUnit: OfferDurationUnit;
+  version: number | string;
+  idempotencyKey: string;
 };
 
 export type GoalRate = {
@@ -4267,6 +4284,8 @@ export type OwnPlanView = {
   features: Array<CoachingFeature>;
   sessions?: null | OwnSessionsView;
   houseTier?: null | HouseTier;
+  isFreeTime?: boolean;
+  freeTimeGivenBy?: null | string;
 };
 
 export type OwnSessionsView = {
@@ -9663,6 +9682,42 @@ export type CancelClientEnrollmentResponses = {
 
 export type CancelClientEnrollmentResponse =
   CancelClientEnrollmentResponses[keyof CancelClientEnrollmentResponses];
+
+export type GiveClientFreeTimeData = {
+  body: GiveFreeTimeRequest;
+  path: {
+    enrollmentId: string;
+  };
+  query?: never;
+  url: '/api/commercial/enrollments/{enrollmentId}/free-time';
+};
+
+export type GiveClientFreeTimeErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type GiveClientFreeTimeError = GiveClientFreeTimeErrors[keyof GiveClientFreeTimeErrors];
+
+export type GiveClientFreeTimeResponses = {
+  /**
+   * OK
+   */
+  200: ClientEnrollmentView;
+};
+
+export type GiveClientFreeTimeResponse =
+  GiveClientFreeTimeResponses[keyof GiveClientFreeTimeResponses];
 
 export type GetOwnRenewalStatusData = {
   body?: never;

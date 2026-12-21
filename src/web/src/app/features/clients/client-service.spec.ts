@@ -274,6 +274,7 @@ describe('a client’s Service & access', () => {
     await settle(harness.fixture);
 
     expect(all(host, 'app-client-actions .item-title').map(textOf)).toEqual([
+      'Give free time',
       'Pause plan',
       'Cancel plan',
       'Start another plan',
@@ -401,7 +402,10 @@ describe('a client’s Service & access', () => {
     });
 
     expect(all(host, '.facts li.warm').map(textOf)).toContain('Maya asked to renew on Mon 28 Sep');
-    expect(all(host, '.hero-actions > button').map(textOf)).toEqual(['Renew plan']);
+    expect(all(host, '.hero-actions > button').map(textOf)).toEqual([
+      'Renew plan',
+      'Give free time',
+    ]);
 
     // Renewed: the overview no longer carries the request, and the new plan does not repeat it.
     api.getClientCommercialOverview.mockReturnValue(of(plansOverview([ended, unpaidRenewal()])));

@@ -85,6 +85,12 @@
                   {{ action.label }}
                 </button>
               }
+              <!-- Once the plan has ended, free time is offered beside Renew (F11, SUB-023). -->
+              @if (freeTime() === 'beside') {
+                <button appButton type="button" variant="outlined" (click)="onAction('free')" i18n>
+                  Give free time
+                </button>
+              }
               @if (menu().length > 0) {
                 <app-client-actions
                   [label]="menuLabel"
@@ -485,6 +491,19 @@
     (dirtyChange)="dirty = $event"
     (closed)="closePlanSheet($event, sheet)"
   />
+</ng-template>
+
+<ng-template #freeTimeSheet let-sheet>
+  @if (freeTimeFrom(); as plan) {
+    <app-free-time-sheet
+      [plan]="plan"
+      [firstName]="firstName()"
+      [today]="today()"
+      [billed]="context.isOwner()"
+      (dirtyChange)="dirty = $event"
+      (closed)="closePlanSheet($event, sheet)"
+    />
+  }
 </ng-template>
 
 <ng-template #sessionSheet let-sheet>

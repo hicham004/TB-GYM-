@@ -26,7 +26,7 @@ import type {
   ProductCatalog,
   TeamMember,
 } from '../../core/api/api.models';
-import type { ClientProfileOverviewView } from '../../core/api/generated';
+import type { ClientEnrollmentView, ClientProfileOverviewView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { GuardedSheets, type Closable, type LeaveQuestion } from '../../core/forms/guarded-sheets';
 import { CsrfService } from '../../core/security/csrf.service';
@@ -48,6 +48,8 @@ import { serviceWriteError } from './client-service-forms.models';
 import {
   accessSummary,
   focusPlanId,
+  freeTimeOffer,
+  freeTimeUntil,
   offerChoices,
   otherPlans,
   planCard,
@@ -57,6 +59,7 @@ import {
   renewalAskedLine,
   sessionHolders,
   sessionPackRows,
+  shortDate,
   type PlanCard,
   type RenewalRequest,
   type ServiceActionId,
@@ -65,6 +68,7 @@ import {
 } from './client-service.models';
 import { planEnding } from './client-overview.models';
 import { ClientWorkspaceContext } from './client-workspace.context';
+import { FreeTimeSheet } from './free-time-sheet';
 import { HousePlanAsksApi } from './house-plan-asks-api';
 import { askArrival, askRows, isHouseTrainee, type HousePlanAsk } from './house-plan-asks.models';
 import { HousePlanBook } from './house-plan-book';
@@ -91,6 +95,7 @@ import { SessionSheet } from './session-sheet';
     ClientCoach,
     ClientRelease,
     EmptyState,
+    FreeTimeSheet,
     HousePlanBook,
     HousePlanClose,
     NgTemplateOutlet,
@@ -164,6 +169,8 @@ export class ClientService extends GuardedSheets {
   /** The plan a sheet or dialog is about; the renewal source for Renew plan. */
   protected readonly subject = signal<PlanCard | null>(null);
   protected readonly renewSource = signal<ClientEnrollment | null>(null);
+  /** The plan free time is given after (SUB-023). */
+  protected readonly freeTimeFrom = signal<ClientEnrollment | null>(null);
   protected readonly statusMode = signal<'pause' | 'cancel'>('pause');
   protected readonly resuming = signal(false);
   /** Whether the start sheet is selling sessions, so it offers packs alone. */
@@ -188,6 +195,7 @@ export class ClientService extends GuardedSheets {
   protected readonly startSheet = viewChild.required<TemplateRef<unknown>>('startSheet');
   protected readonly sessionSheet = viewChild.required<TemplateRef<unknown>>('sessionSheet');
   protected readonly paymentSheet = viewChild.required<TemplateRef<unknown>>('paymentSheet');
+  protected readonly freeTimeSheet = viewChild.required<TemplateRef<unknown>>('freeTimeSheet');
   protected readonly statusDialog = viewChild.required<TemplateRef<unknown>>('statusDialog');
   protected readonly accessDialog = viewChild.required<TemplateRef<unknown>>('accessDialog');
   protected readonly bookSheet = viewChild.required<TemplateRef<unknown>>('bookSheet');
@@ -223,10 +231,10 @@ export class ClientService extends GuardedSheets {
     () => this.plans().find((plan) => plan.id === this.openId()) ?? null,
   );
 
-  /** The plan in front of the coach, as its header and payments. */
+  /** The plan in front of the coach, as its header and payments; it says until when free time runs (F11). */
   protected readonly card = computed(() => {
     const plan = this.openPlan();
-    return plan ? planCard(plan, this.serviceContext()) : null;
+    return plan ? planCard(plan, this.serviceContext(), freeTimeUntil(plan, this.plans())) : null;
   });
   protected readonly others = computed(() =>
     otherPlans(this.plans(), this.openId(), this.serviceContext()),
@@ -267,8 +275,20 @@ export class ClientService extends GuardedSheets {
     return card !== null && offerChoices(this.catalog(), this.locale, card.productId).length > 0;
   });
 
+  /**
+   * Where Give free time is offered for the plan in front (SUB-023): never on a former client's record, nor in the
+   * house, whose plans take none (every client there is a trainee, CLI-026).
+   */
+  protected readonly freeTime = computed(() =>
+    this.context.isFormer()
+      ? null
+      : freeTimeOffer(this.openPlan(), this.plans(), this.today(), this.context.trainee()),
+  );
+
   protected readonly menu = computed(() =>
-    this.context.isFormer() ? [] : planMenu(this.card(), this.primary(), this.renewable()),
+    this.context.isFormer()
+      ? []
+      : planMenu(this.card(), this.primary(), this.renewable(), this.freeTime()),
   );
 
   /** The client's packs, those running or to come first, and whether one can be sold here. */
@@ -448,6 +468,11 @@ export class ClientService extends GuardedSheets {
       case 'resume':
         if (card) void this.resume(card);
         return;
+      case 'free': {
+        const plan = this.openPlan();
+        if (plan) this.openFreeTime(plan);
+        return;
+      }
     }
   }
 
@@ -674,6 +699,17 @@ export class ClientService extends GuardedSheets {
     });
   }
 
+  /** Free time after the plan in front (SUB-023): a free plan the server makes, said with its last day. */
+  private openFreeTime(plan: ClientEnrollment): void {
+    this.freeTimeFrom.set(plan);
+    this.openSheet(
+      this.freeTimeSheet(),
+      $localize`Give free time`,
+      (given: ClientEnrollmentView) =>
+        $localize`${this.firstName()}:name: has free time until ${shortDate(given.lastActiveDate, this.locale)}:date:.`,
+    );
+  }
+
   private openPayment(card: PlanCard): void {
     this.subject.set(card);
     this.openSheet(
@@ -813,6 +849,7 @@ export class ClientService extends GuardedSheets {
     this.picked.set(null);
     this.subject.set(null);
     this.renewSource.set(null);
+    this.freeTimeFrom.set(null);
     this.asks.set({ kind: 'none' });
     this.askSubject.set(null);
     this.retryingAsks.set(false);
