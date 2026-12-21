@@ -1,6 +1,6 @@
 // One check-in under review (C5). Brand v2 tokens only, so it follows the coach's brand and the
-// person's mode. A changed answer is marked in the brand accent, never in a success or warning
-// colour: the mark says "different", not "better" or "worse" (CHK-012).
+// person's mode. A changed answer is marked in the brand accent: the mark says "different". Only a
+// scale whose form names its good end (F9) takes status tones, and always beside its words.
 :host {
   container-type: inline-size;
   display: block;
@@ -260,6 +260,17 @@ figcaption {
   color: var(--tb-ink);
 }
 
+// Better or Worse (F9): each status colour reads at AA on its own soft fill, in both modes.
+.tag-better {
+  background: var(--tb-success-soft);
+  color: var(--tb-success);
+}
+
+.tag-worse {
+  background: var(--tb-danger-soft);
+  color: var(--tb-danger);
+}
+
 .reworded {
   color: var(--tb-muted);
   margin: -0.25rem 0 0;
@@ -361,6 +372,20 @@ figcaption {
 
 .before .fill {
   background: var(--tb-muted);
+}
+
+// Toward the good end (F9), on both answers (.meter outranks .before .fill): at least 3:1 on the meter
+// and its card in either mode. The middle is the amber caution tone; the warm fill would barely show.
+.meter .fill[data-tone='bad'] {
+  background: var(--tb-danger);
+}
+
+.meter .fill[data-tone='middle'] {
+  background: var(--tb-warning);
+}
+
+.meter .fill[data-tone='good'] {
+  background: var(--tb-success);
 }
 
 .text,

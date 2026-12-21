@@ -5023,7 +5023,9 @@ version a client was already asked. At most one open draft exists per lineage.
 
 **CHK-002** Publishing freezes a version permanently, in the domain and at the database. The
 questions and options of a published version cannot be updated or deleted by any path, including a
-migration or a repair script.
+migration or a repair script. A numeric scale also says which end is good, Higher, Lower or Neither
+(review fix plan F9): Neither by default and for every question written before it, only a numeric
+scale may name one (a check), and it is frozen with the question and copied into a derived draft.
 
 **CHK-003** Every question carries a stable `QuestionKey`, generated on first authoring and copied
 forward unchanged into every later version of the lineage. It is unique within a version and is what
@@ -5064,8 +5066,12 @@ or `Reviewed`. It aligns by `QuestionKey`, carries each side's own wording, and 
 present in only one version as one-sided. A one-sided question is never dropped and never rendered as
 an empty answer on the side that never asked it. A screen may mark that the two answers to one
 question differ (R4.3). That is equality only (the same number, the same choices by their words, the
-same text give or take case and spacing): it never says by how much, in which direction, or whether
-the change is good, and nothing about it is stored.
+same text give or take case and spacing): it never says by how much, and nothing about it is stored.
+A scale whose question names its good end is read against that end on the coach's review alone (F9):
+each bar takes the danger, warning or success tone by the third of the scale it sits in, and a
+changed answer on the same scale says Better or Worse in words with an arrow for the way the number
+moved, both judged by this check-in's question; any other answer says only that it changed, and the
+client's own screens show none of it.
 
 **CHK-011** Every check-in route that names a client evaluates `CoachingFeature.CheckIns` through
 `ICoachingFeatureAccessService`; coach routes inherit relationship blocking from the same decision.
@@ -5080,7 +5086,8 @@ the surface must state that reason; a denied list is never rendered as an empty 
 submitted date is stored because the workspace time zone can change later. No answer may be
 interpreted — there is no derived score, flag, rating, adherence percentage, streak or trend over
 check-in answers, and no stated or implied relationship between an answer and any training,
-nutrition or bodyweight fact.
+nutrition or bodyweight fact. The one reading allowed is a scale against the good end its coach
+named (CHK-010, F9), worked out on the coach's review and never stored or sent.
 
 **CHK-014** To review (critique B3b) lists every `Submitted` check-in of the caller's current clients
 whose plan includes check-ins now that the caller coaches: each opens the client's answers, the private side, so the

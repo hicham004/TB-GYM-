@@ -67,6 +67,7 @@ function nextDetail(answered: number): CheckInResponseDetail {
     scaleMinimum: null,
     scaleMaximum: null,
     scaleStep: null,
+    goodEnd: 'Neither' as const,
     options: [],
   }));
   return {

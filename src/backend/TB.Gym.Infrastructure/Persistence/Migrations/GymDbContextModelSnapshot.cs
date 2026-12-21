@@ -556,6 +556,11 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("FormVersionId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("GoodEnd")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("HelpText")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -619,6 +624,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("CheckInQuestions", "checkins", t =>
                         {
+                            t.HasCheckConstraint("CK_CheckInQuestions_GoodEnd", "\"GoodEnd\" IN ('Neither', 'Higher', 'Lower') AND (\"GoodEnd\" = 'Neither' OR \"QuestionType\" = 'NumericScale')");
+
                             t.HasCheckConstraint("CK_CheckInQuestions_Order", "\"Order\" >= 1");
 
                             t.HasCheckConstraint("CK_CheckInQuestions_QuestionKey", "\"QuestionKey\" ~ '^[0-9a-f]{32}$'");

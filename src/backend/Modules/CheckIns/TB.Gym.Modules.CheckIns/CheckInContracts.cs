@@ -93,6 +93,7 @@ public sealed record CheckInToReviewItem(
 /// <summary>The oldest <see cref="Maximum"/> waiting at most, and how many wait in all.</summary>
 public sealed record CheckInToReviewList(IReadOnlyList<CheckInToReviewItem> Items, int Total, int Maximum);
 
+/// <param name="GoodEnd">Which end of a numeric scale is good (F9); null is Neither.</param>
 public sealed record CheckInQuestionRequest(
     CheckInQuestionType QuestionType,
     string Prompt,
@@ -102,7 +103,8 @@ public sealed record CheckInQuestionRequest(
     decimal? ScaleMinimum = null,
     decimal? ScaleMaximum = null,
     decimal? ScaleStep = null,
-    IReadOnlyList<string>? Options = null);
+    IReadOnlyList<string>? Options = null,
+    CheckInGoodEnd? GoodEnd = null);
 
 public sealed record CreateCheckInFormRequest(
     string Title,
@@ -127,6 +129,7 @@ public sealed record AssignCheckInRequest(Guid FormVersionId, DateOnly DueDate);
 
 public sealed record CheckInQuestionOptionView(Guid Id, int Order, string Label);
 
+/// <param name="GoodEnd">Which end of a numeric scale is good (F9); Neither for every other question.</param>
 public sealed record CheckInQuestionView(
     Guid Id,
     string QuestionKey,
@@ -138,6 +141,7 @@ public sealed record CheckInQuestionView(
     decimal? ScaleMinimum,
     decimal? ScaleMaximum,
     decimal? ScaleStep,
+    CheckInGoodEnd GoodEnd,
     IReadOnlyList<CheckInQuestionOptionView> Options);
 
 public sealed record CheckInFormVersionView(

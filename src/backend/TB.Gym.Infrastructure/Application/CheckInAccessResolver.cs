@@ -108,6 +108,7 @@ internal static class CheckInViewFactory
             question.ScaleMinimum,
             question.ScaleMaximum,
             question.ScaleStep,
+            question.GoodEnd,
             [.. question.Options.OrderBy(option => option.Order).Select(option =>
                 new CheckInQuestionOptionView(option.Id, option.Order, option.Label))]);
 

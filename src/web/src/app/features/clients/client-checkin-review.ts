@@ -85,7 +85,8 @@ type PartState = 'idle' | 'loading' | 'ready' | 'error';
  * up to the day it was sent are beside them, and one button marks it reviewed, sending the reply
  * first when one is written. The reply goes into the coach's chat with the client; a check-in has
  * no comments of its own. The server decides access, review and sending; nothing here interprets an
- * answer (CHK-012).
+ * answer (CHK-012) beyond reading a scale against the good end its question names (F9, CHK-010).
+ * Each column is named by the day that check-in was sent.
  */
 @Component({
   selector: 'app-client-checkin-review',

@@ -24,6 +24,7 @@ import { apiErrorMessage } from '../../core/api/api-error';
 import type {
   CheckInFormDetails,
   CheckInFormVersionView,
+  CheckInGoodEnd,
   CheckInQuestionType,
   CheckInQuestionView,
 } from '../../core/api/generated';
@@ -52,6 +53,8 @@ import {
   emptyForm,
   emptyOption,
   emptyQuestion,
+  GOOD_ENDS,
+  goodEndLabel,
   hintExample,
   isChoice,
   moveItem,
@@ -156,6 +159,7 @@ export class CheckInForm implements HoldsUnsavedWork {
   protected readonly limits = CHECK_IN_LIMITS;
   protected readonly kinds = selectOptions(QUESTION_TYPES, questionTypeLabel);
   protected readonly kindLabel = $localize`Kind of answer`;
+  protected readonly goodEnds = selectOptions(GOOD_ENDS, goodEndLabel);
   protected readonly loadingLabel = $localize`Loading the check-in form…`;
   protected readonly isChoice = isChoice;
   protected readonly hintExample = hintExample;
@@ -426,6 +430,12 @@ export class CheckInForm implements HoldsUnsavedWork {
       ...question,
       [field]: parsed !== null && Number.isFinite(parsed) ? parsed : null,
     }));
+  }
+
+  /** Which end of a scale is good (F9): it colours the coach's review, never the client's screens. */
+  protected setGoodEnd(index: number, goodEnd: string): void {
+    if (!GOOD_ENDS.includes(goodEnd as CheckInGoodEnd)) return;
+    this.updateQuestion(index, (question) => ({ ...question, goodEnd: goodEnd as CheckInGoodEnd }));
   }
 
   protected changeQuestionType(index: number, questionType: string): void {

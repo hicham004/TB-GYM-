@@ -13,6 +13,8 @@ public sealed class Phase6A1CheckInFormDomainTests
     private static readonly string[] TwoOptions = ["A", "B"];
     private static readonly int[] FirstThreePositions = [1, 2, 3];
     private static readonly int[] FirstTwoPositions = [1, 2];
+    private static readonly CheckInGoodEnd[] LowerThenNeither =
+        [CheckInGoodEnd.Lower, CheckInGoodEnd.Neither, CheckInGoodEnd.Neither];
 
     [TestMethod]
     public void PublishingIsOneWayAndASecondPublishIsRejected()
@@ -225,6 +227,42 @@ public sealed class Phase6A1CheckInFormDomainTests
         form.Rename("Weekly review", "Every Monday");
         Assert.AreEqual("Weekly review", form.Title);
         Assert.AreEqual("Every Monday", form.Description);
+    }
+
+    [TestMethod]
+    public void F9OnlyANumericScaleSaysWhichEndIsGoodAndADerivedDraftKeepsIt()
+    {
+        var form = CheckInForm.Create(TenantId, "Weekly check-in", null);
+        CheckInFormVersion Draft(params CheckInQuestionInput[] inputs) =>
+            CheckInFormVersion.CreateDraft(TenantId, form.Id, form.StartNextVersion(), null, inputs);
+
+        // Neither unless the coach says otherwise, and every other kind of question is Neither.
+        var version = Draft(
+            Scale("How stressed did you feel?", 1m, 10m, 1m) with { GoodEnd = CheckInGoodEnd.Lower },
+            Scale("How well did you sleep?", 1m, 10m, 1m),
+            ShortText("How was your week?"));
+        CollectionAssert.AreEqual(
+            LowerThenNeither,
+            version.Questions.Select(question => question.GoodEnd).ToArray());
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            Draft(ShortText("How was your week?") with { GoodEnd = CheckInGoodEnd.Higher }));
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            Draft(Choice("Energy", TwoOptions) with { GoodEnd = CheckInGoodEnd.Lower }));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            Draft(Scale("Energy", 1m, 10m, 1m) with { GoodEnd = (CheckInGoodEnd)9 }));
+
+        // Published, it is frozen with the rest of the question; the next draft starts from it.
+        version.Publish(PublishedAtUtc, ActorUserId);
+        var next = CheckInFormVersion.CreateDraft(
+            TenantId,
+            form.Id,
+            form.StartNextVersion(),
+            version.Id,
+            version.ToCarryForwardInputs());
+        CollectionAssert.AreEqual(
+            LowerThenNeither,
+            next.Questions.Select(question => question.GoodEnd).ToArray());
+        Assert.AreEqual(version.Questions[0].QuestionKey, next.Questions[0].QuestionKey);
     }
 
     private static CheckInFormVersion CreateDraft(CheckInForm form) =>

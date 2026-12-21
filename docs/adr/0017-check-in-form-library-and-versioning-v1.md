@@ -55,7 +55,10 @@ A numeric scale validates that `min < max` and that the step divides the range e
 domain and a check constraint — PostgreSQL numeric modulo is exact, so the database performs the same
 arithmetic rather than an approximation of it. A scale whose step cannot land on its maximum is
 rejected outright rather than silently truncated, because the client would otherwise be shown
-positions the coach never chose.
+positions the coach never chose. Since the review fix plan's F9 (December 2026) a numeric scale also
+says which end is good: Higher, Lower or Neither, a column whose check lets only a numeric scale name
+one, Neither for every question written before it, and frozen and carried forward like the rest of
+the question. Only the coach's review reads it (CHK-010).
 
 **Authorization: `/api/checkins/forms/*` deliberately does not evaluate `CoachingFeature.CheckIns`.**
 This is a decision, not an oversight, and it is the one place Phase 6A departs from the instruction

@@ -741,6 +741,8 @@ export type CheckInFormVersionView = {
   version: number | string;
 };
 
+export type CheckInGoodEnd = 'Neither' | 'Higher' | 'Lower';
+
 export type CheckInQuestionOptionView = {
   id: string;
   order: number | string;
@@ -757,6 +759,7 @@ export type CheckInQuestionRequest = {
   scaleMaximum?: null | number | string;
   scaleStep?: null | number | string;
   options?: null | Array<string>;
+  goodEnd?: null | CheckInGoodEnd;
 };
 
 export type CheckInQuestionType =
@@ -773,6 +776,7 @@ export type CheckInQuestionView = {
   scaleMinimum: null | number | string;
   scaleMaximum: null | number | string;
   scaleStep: null | number | string;
+  goodEnd: CheckInGoodEnd;
   options: Array<CheckInQuestionOptionView>;
 };
 

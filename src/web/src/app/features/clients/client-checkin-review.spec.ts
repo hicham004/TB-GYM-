@@ -222,7 +222,7 @@ describe('a check-in under review', () => {
       );
 
       const energy = host.querySelector<HTMLElement>('.row')!;
-      expect(all(energy, '.when').map(textOf)).toEqual(['This time', 'Wed 23 Sep']);
+      expect(all(energy, '.when').map(textOf)).toEqual(['Thu 1 Oct', 'Wed 23 Sep']);
       expect(all(energy, '.figure-answer').map(textOf)).toEqual(['8 out of 10', '6 out of 10']);
       expect(textOf(all(host, '.row')[5].querySelector('.before .blank'))).toBe('No answer');
     });
@@ -255,7 +255,7 @@ describe('a check-in under review', () => {
         `response-${OLDEST_ID}`,
       );
       expect(all(host.querySelector('.row')!, '.when').map(textOf)).toEqual([
-        'This time',
+        'Thu 1 Oct',
         'Wed 16 Sep',
       ]);
     });

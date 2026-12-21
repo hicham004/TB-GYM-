@@ -264,7 +264,8 @@ internal sealed partial class DemoWorkspaceGenerator
                         question.ScaleMinimum,
                         question.ScaleMaximum,
                         question.ScaleStep,
-                        question.Options))]),
+                        question.Options,
+                        question.GoodEnd))]),
                 token));
         var details = Require(created.Form, created.Status == CheckInCommandStatus.Success, "create the check-in form", created);
         var draft = details.Versions.Single(version => version.Id == details.Form.DraftVersionId);

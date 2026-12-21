@@ -25,6 +25,7 @@ const base: CheckInQuestionView = {
   scaleMinimum: null,
   scaleMaximum: null,
   scaleStep: null,
+  goodEnd: 'Neither',
   options: [],
 };
 const scale: CheckInQuestionView = {

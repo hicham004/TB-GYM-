@@ -300,6 +300,11 @@ h1 {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
 }
 
+// Which end is good (F9): a short choice, its help line under it.
+.good-end {
+  max-inline-size: 28rem;
+}
+
 // What the client picks from, as the scale's numbers are typed (F1); empty, it takes no room.
 .picks {
   color: var(--tb-muted);

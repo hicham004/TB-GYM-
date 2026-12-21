@@ -1,6 +1,7 @@
 import type {
   CheckInFormDetails,
   CheckInFormSummary,
+  CheckInGoodEnd,
   CheckInQuestionType,
   CheckInQuestionView,
 } from '../../core/api/generated';
@@ -172,22 +173,32 @@ export function versionRows(details: CheckInFormDetails, clock: FormClock): Vers
     });
 }
 
-/** How a question reads where it cannot be changed: its kind and what it allows, in one line. */
+/**
+ * How a question reads where it cannot be changed: its kind and what it allows, in one line, with a
+ * scale's good end when it has one (F9). Only the coach's own screens read it.
+ */
 export function questionFacts(question: {
   questionType: CheckInQuestionType;
   isRequired: boolean;
   scaleMinimum: number | string | null;
   scaleMaximum: number | string | null;
   scaleStep: number | string | null;
+  goodEnd?: CheckInGoodEnd | null;
 }): string {
-  const kind =
-    question.questionType === 'NumericScale' &&
-    question.scaleMinimum !== null &&
-    question.scaleMaximum !== null
+  const scale = question.questionType === 'NumericScale';
+  const range =
+    scale && question.scaleMinimum !== null && question.scaleMaximum !== null
       ? Number(question.scaleStep ?? 1) === 1
         ? $localize`Number scale, ${Number(question.scaleMinimum)}:lowest: to ${Number(question.scaleMaximum)}:highest:`
         : $localize`Number scale, ${Number(question.scaleMinimum)}:lowest: to ${Number(question.scaleMaximum)}:highest:, counting by ${Number(question.scaleStep)}:step:`
       : questionTypeLabel(question.questionType);
+  const end =
+    scale && question.goodEnd === 'Higher'
+      ? $localize`Higher is better`
+      : scale && question.goodEnd === 'Lower'
+        ? $localize`Lower is better`
+        : null;
+  const kind = end ? `${range} · ${end}` : range;
   return question.isRequired
     ? $localize`${kind}:kind: · Required`
     : $localize`${kind}:kind: · Optional`;
@@ -204,12 +215,14 @@ function question(
   helpText: string,
   isRequired: boolean,
   options: readonly string[] = [],
+  goodEnd: CheckInGoodEnd = 'Neither',
 ): QuestionDraft {
   return {
     ...emptyQuestion(questionType),
     prompt,
     helpText,
     isRequired,
+    goodEnd,
     options:
       options.length > 0
         ? options.map((label) => ({ ...emptyOption(), label }))
@@ -219,8 +232,8 @@ function question(
 
 /**
  * A weekly check-in to start from, the demo workspace's own (UI plan R0.1): six questions an empty
- * library offers as its first form. Nothing is saved until the coach saves it, and every word can be
- * changed first.
+ * library offers as its first form, each scale saying which end is good (F9). Nothing is saved until
+ * the coach saves it, and every word can be changed first.
  */
 export function weeklyCheckIn(): FormDraft {
   return {
@@ -232,13 +245,17 @@ export function weeklyCheckIn(): FormDraft {
         $localize`How was your energy this week?`,
         $localize`1 is exhausted, 10 is unstoppable.`,
         true,
+        [],
+        'Higher',
       ),
-      question('NumericScale', $localize`How well did you sleep?`, '', true),
+      question('NumericScale', $localize`How well did you sleep?`, '', true, [], 'Higher'),
       question(
         'NumericScale',
         $localize`How stressed did you feel?`,
         $localize`1 is calm, 10 is overwhelmed.`,
         true,
+        [],
+        'Lower',
       ),
       question('SingleChoice', $localize`How closely did you follow your plan?`, '', true, [
         $localize`All of it`,

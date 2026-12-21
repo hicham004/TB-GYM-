@@ -203,7 +203,7 @@ describe('answers side by side', () => {
     expect(energy.current).toEqual({
       text: '8 out of 10',
       blank: false,
-      scale: { value: '8', maximum: '10', position: 7 / 9 },
+      scale: { value: '8', maximum: '10', position: 7 / 9, tone: null },
     });
     expect(energy.earlier?.text).toBe('6 out of 10');
     expect(energy.helpText).toBe('1 is exhausted, 10 is unstoppable.');

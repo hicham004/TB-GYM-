@@ -171,7 +171,14 @@
                         >
                           <div class="question">
                             <p class="prompt" dir="auto">{{ row.prompt }}</p>
-                            @if (row.changed) {
+                            @if (row.verdict; as verdict) {
+                              <span
+                                class="tag"
+                                [class.tag-better]="verdict.better"
+                                [class.tag-worse]="!verdict.better"
+                                >{{ verdict.label }}</span
+                              >
+                            } @else if (row.changed) {
                               <span class="tag tag-changed" i18n>Changed</span>
                             } @else if (row.presence === 'new') {
                               <span class="tag" i18n>New question</span>
@@ -193,7 +200,7 @@
                             @if (row.presence !== 'dropped') {
                               <div class="answer now">
                                 @if (beside()) {
-                                  <p class="when" i18n>This time</p>
+                                  <p class="when">{{ sentDay() }}</p>
                                 }
                                 <ng-container
                                   [ngTemplateOutlet]="cell"
@@ -461,7 +468,11 @@
     </p>
     @if (scale.position !== null) {
       <span class="meter" aria-hidden="true">
-        <span class="fill" [style.inline-size.%]="scale.position * 100"></span>
+        <span
+          class="fill"
+          [attr.data-tone]="scale.tone"
+          [style.inline-size.%]="scale.position * 100"
+        ></span>
       </span>
     }
   } @else {

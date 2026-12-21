@@ -99,7 +99,10 @@ review: both racers pass the in-memory check and exactly one commits.
 align by `QuestionKey`, and each side carries its own version's wording so a re-worded question shows
 both wordings rather than one standing in for both. A question present in only one version is
 reported as one-sided; it is never dropped and never rendered as an empty answer on a side that was
-never asked it, because "not asked" and "asked and left blank" are different facts.
+never asked it, because "not asked" and "asked and left blank" are different facts. Since the review
+fix plan's F9 the coach's review reads a scale whose question names its good end against that end
+(tones, and Better or Worse in words); it is worked out in the browser from the two answers and the
+question, and nothing about it is stored (CHK-010, CHK-012).
 
 **Entitlement is a property of the client's enrollment, not of who is asking.** Every response route
 resolves `CoachingFeature.CheckIns` through `ICoachingFeatureAccessService` before it reads or writes

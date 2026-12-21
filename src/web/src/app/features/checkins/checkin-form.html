@@ -324,6 +324,16 @@
                           <ng-container i18n>Your client picks from: {{ numbers }}</ng-container>
                         }
                       </p>
+                      <app-select
+                        class="good-end"
+                        label="Which end is good?"
+                        i18n-label
+                        help="Colours a change on your review: green for better, red for worse. Your clients never see it."
+                        i18n-help
+                        [options]="goodEnds"
+                        [value]="question.goodEnd"
+                        (valueChange)="setGoodEnd(index, $event)"
+                      />
                     </fieldset>
                   }
 

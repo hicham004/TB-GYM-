@@ -293,6 +293,7 @@ describe('check-in builder requests', () => {
           scaleMinimum: null,
           scaleMaximum: null,
           scaleStep: null,
+          goodEnd: 'Neither',
           options: [
             { id: 'option-1', order: 1, label: 'Low' },
             { id: 'option-2', order: 2, label: 'High' },

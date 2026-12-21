@@ -282,9 +282,12 @@ internal static partial class DemoWorkspaceCast
         "Weekly check-in",
         "Takes two minutes. Be honest: it is how I adjust your plan.",
         [
-            new(CheckInQuestionType.NumericScale, "How was your energy this week?", true, "energy", "1 is exhausted, 10 is unstoppable.", 1m, 10m, 1m),
-            new(CheckInQuestionType.NumericScale, "How well did you sleep?", true, "sleep", null, 1m, 10m, 1m),
-            new(CheckInQuestionType.NumericScale, "How stressed did you feel?", true, "stress", "1 is calm, 10 is overwhelmed.", 1m, 10m, 1m),
+            new(CheckInQuestionType.NumericScale, "How was your energy this week?", true, "energy", "1 is exhausted, 10 is unstoppable.", 1m, 10m, 1m,
+                GoodEnd: CheckInGoodEnd.Higher),
+            new(CheckInQuestionType.NumericScale, "How well did you sleep?", true, "sleep", null, 1m, 10m, 1m,
+                GoodEnd: CheckInGoodEnd.Higher),
+            new(CheckInQuestionType.NumericScale, "How stressed did you feel?", true, "stress", "1 is calm, 10 is overwhelmed.", 1m, 10m, 1m,
+                GoodEnd: CheckInGoodEnd.Lower),
             new(CheckInQuestionType.SingleChoice, "How closely did you follow your plan?", true, "adherence",
                 Options: ["All of it", "Most of it", "About half", "Not much this week"]),
             new(CheckInQuestionType.LongText, "What was your biggest win this week?", false, "win"),
@@ -823,7 +826,8 @@ internal sealed record DemoCheckInQuestion(
     decimal? ScaleMinimum = null,
     decimal? ScaleMaximum = null,
     decimal? ScaleStep = null,
-    IReadOnlyList<string>? Options = null);
+    IReadOnlyList<string>? Options = null,
+    CheckInGoodEnd GoodEnd = CheckInGoodEnd.Neither);
 
 /// <summary>A plan the client buys. The first starts the relationship; each later one is a renewal.</summary>
 internal sealed record DemoPlan(DemoOffer Offer, int StartDay, ManualPaymentMethod Method);

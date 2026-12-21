@@ -48,6 +48,7 @@ function question(
     scaleMinimum: range?.min ?? null,
     scaleMaximum: range?.max ?? null,
     scaleStep: range ? 1 : null,
+    goodEnd: 'Neither',
     options: options.map((label, index) => ({
       id: `${id}-o${index + 1}`,
       order: index + 1,

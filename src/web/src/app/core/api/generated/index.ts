@@ -286,6 +286,7 @@ export type {
   CheckInFormVersionStatus,
   CheckInFormVersionSummary,
   CheckInFormVersionView,
+  CheckInGoodEnd,
   CheckInQuestionOptionView,
   CheckInQuestionRequest,
   CheckInQuestionType,

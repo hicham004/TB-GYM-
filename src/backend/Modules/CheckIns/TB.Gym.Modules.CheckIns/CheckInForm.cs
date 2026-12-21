@@ -207,7 +207,8 @@ public sealed class CheckInFormVersion : TenantEntity
             question.ScaleMinimum,
             question.ScaleMaximum,
             question.ScaleStep,
-            [.. question.Options.OrderBy(option => option.Order).Select(option => option.Label)]))];
+            [.. question.Options.OrderBy(option => option.Order).Select(option => option.Label)],
+            question.GoodEnd))];
 
     private void EnsureDraft()
     {
@@ -266,6 +267,11 @@ public sealed class CheckInQuestion : TenantEntity
             throw new ArgumentOutOfRangeException(nameof(input), "A supported question type is required.");
         }
 
+        if (!Enum.IsDefined(input.GoodEnd))
+        {
+            throw new ArgumentOutOfRangeException(nameof(input), "Say which end of the scale is good: Higher, Lower or Neither.");
+        }
+
         FormVersionId = formVersionId;
         Order = order;
         QuestionKey = input.QuestionKey is null
@@ -302,6 +308,13 @@ public sealed class CheckInQuestion : TenantEntity
 
     public decimal? ScaleStep { get; private set; }
 
+    /// <summary>
+    /// Which end of a numeric scale the coach counts as good (review fix plan F9): stress from 7 to 6
+    /// is better, energy from 7 to 6 worse. Only the coach's review reads it; any other question, and
+    /// every scale written before F9, is <see cref="CheckInGoodEnd.Neither"/>.
+    /// </summary>
+    public CheckInGoodEnd GoodEnd { get; private set; } = CheckInGoodEnd.Neither;
+
     public IReadOnlyList<CheckInQuestionOption> Options => options;
 
     public static string GenerateQuestionKey() => Guid.CreateVersion7().ToString("N");
@@ -329,6 +342,11 @@ public sealed class CheckInQuestion : TenantEntity
 
     private void ApplyTypeSpecificContent(CheckInQuestionInput input)
     {
+        if (input.QuestionType != CheckInQuestionType.NumericScale && input.GoodEnd != CheckInGoodEnd.Neither)
+        {
+            throw new ArgumentException("Only a numeric scale says which end is good.", nameof(input));
+        }
+
         switch (input.QuestionType)
         {
             case CheckInQuestionType.ShortText:
@@ -371,6 +389,7 @@ public sealed class CheckInQuestion : TenantEntity
                 ScaleMinimum = scale.Minimum;
                 ScaleMaximum = scale.Maximum;
                 ScaleStep = scale.Step;
+                GoodEnd = input.GoodEnd;
                 break;
 
             default:
@@ -441,7 +460,8 @@ public sealed record CheckInQuestionInput(
     decimal? ScaleMinimum,
     decimal? ScaleMaximum,
     decimal? ScaleStep,
-    IReadOnlyList<string> Options);
+    IReadOnlyList<string> Options,
+    CheckInGoodEnd GoodEnd = CheckInGoodEnd.Neither);
 
 /// <summary>
 /// The v1 numeric scale rule. A scale that cannot be stepped from its minimum onto its maximum is
@@ -525,6 +545,14 @@ public enum CheckInQuestionType
     SingleChoice = 3,
     MultipleChoice = 4,
     NumericScale = 5,
+}
+
+/// <summary>Which end of a numeric scale is good (F9); Neither colours nothing.</summary>
+public enum CheckInGoodEnd
+{
+    Neither = 1,
+    Higher = 2,
+    Lower = 3,
 }
 
 internal static class CheckInText

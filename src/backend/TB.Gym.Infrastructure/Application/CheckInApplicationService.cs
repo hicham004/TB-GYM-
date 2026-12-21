@@ -853,6 +853,7 @@ internal sealed class CheckInApplicationService(
                 question.ScaleMinimum,
                 question.ScaleMaximum,
                 question.ScaleStep,
+                question.GoodEnd,
                 [.. question.Options.OrderBy(option => option.Order).Select(option =>
                     new CheckInQuestionOptionView(option.Id, option.Order, option.Label))]))],
             version.Version);
@@ -870,7 +871,8 @@ internal sealed class CheckInApplicationService(
             question.ScaleMinimum,
             question.ScaleMaximum,
             question.ScaleStep,
-            question.Options ?? []))];
+            question.Options ?? [],
+            question.GoodEnd ?? CheckInGoodEnd.Neither))];
     }
 
     private static bool IsUniqueViolation(DbUpdateException exception) =>

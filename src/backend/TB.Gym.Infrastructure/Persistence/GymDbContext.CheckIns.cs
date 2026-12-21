@@ -79,6 +79,7 @@ public sealed partial class GymDbContext
             entity.Property(item => item.ScaleMinimum).HasPrecision(10, 3);
             entity.Property(item => item.ScaleMaximum).HasPrecision(10, 3);
             entity.Property(item => item.ScaleStep).HasPrecision(10, 3);
+            entity.Property(item => item.GoodEnd).HasConversion<string>().HasMaxLength(16);
 
             // Deliberately not unique: contiguity and per-version key uniqueness are enforced by one
             // deferred constraint trigger, which tolerates the delete-then-insert of a draft rewrite
@@ -107,6 +108,12 @@ public sealed partial class GymDbContext
                     "AND (\"ScaleMaximum\" - \"ScaleMinimum\") % \"ScaleStep\" = 0) OR " +
                     "(\"QuestionType\" <> 'NumericScale' AND \"ScaleMinimum\" IS NULL AND \"ScaleMaximum\" IS NULL " +
                     "AND \"ScaleStep\" IS NULL)");
+
+                // Only a numeric scale may say which end is good (F9); every other question is Neither.
+                table.HasCheckConstraint(
+                    "CK_CheckInQuestions_GoodEnd",
+                    "\"GoodEnd\" IN ('Neither', 'Higher', 'Lower') AND " +
+                    "(\"GoodEnd\" = 'Neither' OR \"QuestionType\" = 'NumericScale')");
             });
             ConfigureTenantEntity(entity);
         });

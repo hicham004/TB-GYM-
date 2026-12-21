@@ -370,6 +370,8 @@ The lead's calls made while writing the rows (2026-12-20). Each is built as writ
   the client corrected after the coach added it. The other way: go by who entered it first.
 - F7: the switch is per client program and off by default. The other way: on for every new program.
 - F9: only the coach's review is coloured. The other way: the client sees Better and Worse on their own check-ins.
+- F9 (built): the bar's middle third is the kit's amber warning tone, not warm: warm shows at 1.3:1 on the light
+  meter where the row asks 3:1, and in dark mode its ink is the danger tone's twin. The other way: a warm made for it.
 - F10: a coach who gets a returning client is told an earlier record exists and that the owner can open it, and
   does not read it. The other way: the returning client's coach reads the old record too.
 - F10: the house is left as it is, so a former trainee's training and body data open to nobody new. The other way

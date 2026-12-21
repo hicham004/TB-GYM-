@@ -4,6 +4,7 @@ import type {
   CheckInAssignmentListItem,
   CheckInComparisonCell,
   CheckInComparisonView,
+  CheckInGoodEnd,
   CheckInQuestionType,
   CheckInQuestionView,
   CheckInResponseDetail,
@@ -17,9 +18,10 @@ import { addDays, bodyweightSummary, daysBetween } from './client-overview.model
 
 /**
  * A client's check-ins (C5, R4.3): the list on their record and the review of one, worked out here
- * so the two screens only draw. Nothing here scores, rates or interprets an answer (CHK-012). A row
- * says whether two recorded answers are the same, never which way one moved, by how much, or
- * whether that is good.
+ * so the two screens only draw. Nothing here scores or rates an answer (CHK-012). A row says whether
+ * two recorded answers are the same, never by how much; only a scale whose form names its good end
+ * (F9, CHK-010) is read against that end, on the coach's review alone: its bar's tone, and Better or
+ * Worse with the way the number moved.
  */
 
 /** Weeks of weigh-ins and photos read up to the day a check-in was sent. */
@@ -288,6 +290,9 @@ export function earlierCheckIns(
 // Answers, side by side
 // ------------------------------------------------------------------------------------------------
 
+/** How near a scale's good end an answer sits (F9): the bad third, the middle or the good third. */
+export type ScaleTone = 'bad' | 'middle' | 'good';
+
 export interface ScaleFigure {
   /** "8". */
   value: string;
@@ -295,6 +300,14 @@ export interface ScaleFigure {
   maximum: string | null;
   /** Where the answer sits from the scale's start (0) to its end (1), for the meter. */
   position: number | null;
+  /** The meter's tone toward the question's good end; null when neither end is good or the end is not known. */
+  tone: ScaleTone | null;
+}
+
+/** "↑ Better", "↓ Worse": a changed scale answer read against its good end, with the way the number moved. */
+export interface AnswerVerdict {
+  label: string;
+  better: boolean;
 }
 
 export interface AnswerCell {
@@ -322,8 +335,13 @@ export interface ReviewAnswerRow {
   presence: AnswerPresence;
   current: AnswerCell | null;
   earlier: AnswerCell | null;
-  /** The two recorded answers are not the same. Equality only: never direction, size or merit. */
+  /** The two recorded answers are not the same. Equality only: never size. */
   changed: boolean;
+  /**
+   * A changed scale answer on one scale with a good end (F9): Better or Worse, with an arrow for the
+   * way the number moved. Null for every other answer, which says "Changed".
+   */
+  verdict: AnswerVerdict | null;
   /** Free text, which takes the full width. */
   long: boolean;
 }
@@ -352,9 +370,10 @@ export function reviewRows(
         earlierPrompt: null,
         helpText: question.helpText,
         presence: 'only' as const,
-        current: answerCell(answers.get(question.id) ?? null, question),
+        current: answerCell(answers.get(question.id) ?? null, question, goodEndOf(question)),
         earlier: null,
         changed: false,
+        verdict: null,
         long: isLong(question.questionType),
       }));
   }
@@ -366,6 +385,9 @@ export function reviewRows(
     const before = row.second;
     const type = (asked ?? before)!.questionType;
     if (row.presence === 'InBoth' && asked && before) {
+      // Both bars are read against this check-in's question, so the two tones and the word agree.
+      const end = goodEndOf(current);
+      const changed = !sameAnswer(asked.answer, before.answer);
       return {
         key: row.questionKey,
         type,
@@ -373,9 +395,10 @@ export function reviewRows(
         earlierPrompt: before.prompt !== asked.prompt ? before.prompt : null,
         helpText: current?.helpText ?? null,
         presence: 'both' as const,
-        current: cellFrom(asked, current),
-        earlier: cellFrom(before, earlier),
-        changed: !sameAnswer(asked.answer, before.answer),
+        current: cellFrom(asked, current, end),
+        earlier: cellFrom(before, earlier, end),
+        changed,
+        verdict: changed ? answerVerdict(asked, before, current, earlier, end) : null,
         long: isLong(type),
       };
     }
@@ -387,9 +410,10 @@ export function reviewRows(
         earlierPrompt: null,
         helpText: current?.helpText ?? null,
         presence: 'new' as const,
-        current: cellFrom(asked, current),
+        current: cellFrom(asked, current, goodEndOf(current)),
         earlier: null,
         changed: false,
+        verdict: null,
         long: isLong(type),
       };
     }
@@ -401,11 +425,63 @@ export function reviewRows(
       helpText: earlier?.helpText ?? null,
       presence: 'dropped' as const,
       current: null,
-      earlier: cellFrom(before!, earlier),
+      earlier: cellFrom(before!, earlier, goodEndOf(earlier)),
       changed: false,
+      verdict: null,
       long: isLong(type),
     };
   });
+}
+
+/** Which end of a scale the coach counts as good (F9); a form written before it says neither. */
+function goodEndOf(question: CheckInQuestionView | null): CheckInGoodEnd {
+  return question?.questionType === 'NumericScale' ? (question.goodEnd ?? 'Neither') : 'Neither';
+}
+
+/**
+ * The bad third, the middle or the good third of a scale, read from the good end. A tone says how
+ * near that end an answer sits; the number beside it is what was answered.
+ */
+function scaleTone(position: number | null, end: CheckInGoodEnd): ScaleTone | null {
+  if (position === null || end === 'Neither') return null;
+  const goodness = end === 'Higher' ? position : 1 - position;
+  // The thirds' own edges belong to the middle; the margin keeps 4 of 1 to 10 (exactly a third) there.
+  if (goodness < 1 / 3 - 1e-9) return 'bad';
+  return goodness > 2 / 3 + 1e-9 ? 'good' : 'middle';
+}
+
+/**
+ * Better or Worse for a changed scale answer (F9): both answers are numbers on the same scale and
+ * the question names its good end. A scale whose ends changed between the two versions, or an answer
+ * left blank, keeps "Changed": the two numbers could not be read against one end.
+ */
+function answerVerdict(
+  asked: CheckInComparisonCell,
+  before: CheckInComparisonCell,
+  current: CheckInQuestionView | null,
+  earlier: CheckInQuestionView | null,
+  end: CheckInGoodEnd,
+): AnswerVerdict | null {
+  if (end === 'Neither' || current === null || earlier === null) return null;
+  if (asked.questionType !== 'NumericScale' || before.questionType !== 'NumericScale') return null;
+  const sameScale =
+    numberOrNull(current.scaleMinimum) === numberOrNull(earlier.scaleMinimum) &&
+    numberOrNull(current.scaleMaximum) === numberOrNull(earlier.scaleMaximum);
+  const now = numberOrNull(asked.answer?.numericValue);
+  const then = numberOrNull(before.answer?.numericValue);
+  if (!sameScale || now === null || then === null || now === then) return null;
+  const rose = now > then;
+  const better = rose === (end === 'Higher');
+  return {
+    better,
+    label: rose
+      ? better
+        ? $localize`↑ Better`
+        : $localize`↑ Worse`
+      : better
+        ? $localize`↓ Better`
+        : $localize`↓ Worse`,
+  };
 }
 
 /** How many answers differ from last time, for the line above the answers. */
@@ -417,13 +493,18 @@ function isLong(type: CheckInQuestionType): boolean {
   return type === 'LongText';
 }
 
-function cellFrom(cell: CheckInComparisonCell, question: CheckInQuestionView | null): AnswerCell {
-  return answerCell(cell.answer, question);
+function cellFrom(
+  cell: CheckInComparisonCell,
+  question: CheckInQuestionView | null,
+  end: CheckInGoodEnd,
+): AnswerCell {
+  return answerCell(cell.answer, question, end);
 }
 
 function answerCell(
   answer: CheckInAnswerView | null,
   question: CheckInQuestionView | null,
+  end: CheckInGoodEnd,
 ): AnswerCell {
   const type = answer?.questionType ?? question?.questionType ?? 'ShortText';
   if (type === 'NumericScale') {
@@ -431,13 +512,15 @@ function answerCell(
     if (value === null) return blankCell();
     const minimum = numberOrNull(question?.scaleMinimum);
     const maximum = numberOrNull(question?.scaleMaximum);
+    const position =
+      minimum !== null && maximum !== null && maximum > minimum
+        ? Math.min(1, Math.max(0, (value - minimum) / (maximum - minimum)))
+        : null;
     const figure: ScaleFigure = {
       value: scaleText(value),
       maximum: maximum === null ? null : scaleText(maximum),
-      position:
-        minimum !== null && maximum !== null && maximum > minimum
-          ? Math.min(1, Math.max(0, (value - minimum) / (maximum - minimum)))
-          : null,
+      position,
+      tone: scaleTone(position, end),
     };
     return {
       text:

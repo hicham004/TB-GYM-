@@ -78,6 +78,7 @@ const VERSION_ONE: CheckInFormVersionView = {
       scaleMinimum: null,
       scaleMaximum: null,
       scaleStep: null,
+      goodEnd: 'Neither',
       options: [
         { id: 'option-2', order: 2, label: 'Most of it' },
         { id: 'option-1', order: 1, label: 'All of it' },

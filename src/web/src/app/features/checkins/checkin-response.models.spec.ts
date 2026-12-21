@@ -34,6 +34,7 @@ function question(overrides: Partial<CheckInQuestionView>): CheckInQuestionView 
     scaleMinimum: null,
     scaleMaximum: null,
     scaleStep: null,
+    goodEnd: 'Neither',
     options: [],
     ...overrides,
   };

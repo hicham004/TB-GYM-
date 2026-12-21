@@ -198,6 +198,15 @@ public sealed class DemoWorkspaceTests
                 .Where(item => item.ClientProfileId == jad.Id && item.DueDate < today)
                 .AnyAsync(item => !answered.Contains(item.Id)));
 
+            // The weekly form says which end of each scale is good (review fix plan F9), so its reviews are coloured.
+            CollectionAssert.AreEqual(
+                new[] { CheckInGoodEnd.Higher, CheckInGoodEnd.Higher, CheckInGoodEnd.Lower },
+                await db.CheckInQuestions.IgnoreQueryFilters()
+                    .Where(item => item.TenantId == tenant.Id && item.QuestionType == CheckInQuestionType.NumericScale)
+                    .OrderBy(item => item.Order)
+                    .Select(item => item.GoodEnd)
+                    .ToArrayAsync());
+
             Assert.IsGreaterThan(40, await db.Messages.IgnoreQueryFilters().CountAsync(item => item.TenantId == tenant.Id));
             Assert.AreEqual(2, await db.ClientNutritionPlans.IgnoreQueryFilters()
                 .CountAsync(item => item.TenantId == tenant.Id && item.Status == ClientNutritionPlanStatus.Active));

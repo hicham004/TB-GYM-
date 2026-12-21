@@ -1,5 +1,6 @@
 import type {
   CheckInFormVersionView,
+  CheckInGoodEnd,
   CheckInQuestionRequest,
   CheckInQuestionType,
   CreateCheckInFormRequest,
@@ -42,6 +43,8 @@ export interface QuestionDraft {
   scaleMinimum: number | null;
   scaleMaximum: number | null;
   scaleStep: number | null;
+  /** Which end of a scale is good (F9): it colours the coach's review only. Neither for any other kind. */
+  goodEnd: CheckInGoodEnd;
   options: OptionDraft[];
 }
 
@@ -93,6 +96,7 @@ export function emptyQuestion(questionType: CheckInQuestionType): QuestionDraft 
     scaleMinimum: questionType === 'NumericScale' ? 1 : null,
     scaleMaximum: questionType === 'NumericScale' ? 10 : null,
     scaleStep: questionType === 'NumericScale' ? 1 : null,
+    goodEnd: 'Neither',
     options: isChoice(questionType) ? [emptyOption(), emptyOption()] : [],
   };
 }
@@ -124,6 +128,7 @@ export function withQuestionType(
     scaleMinimum: template.scaleMinimum,
     scaleMaximum: template.scaleMaximum,
     scaleStep: template.scaleStep,
+    goodEnd: template.goodEnd,
     options: isChoice(questionType)
       ? question.options.length >= CHECK_IN_LIMITS.minimumOptions
         ? question.options
@@ -442,6 +447,7 @@ export function draftFromVersion(version: CheckInFormVersionView): FormDraft {
       scaleMinimum: nullableNumber(question.scaleMinimum),
       scaleMaximum: nullableNumber(question.scaleMaximum),
       scaleStep: nullableNumber(question.scaleStep),
+      goodEnd: question.goodEnd ?? 'Neither',
       options: question.options.map((option) => ({ key: localKey(), label: option.label })),
     })),
   };
@@ -458,6 +464,7 @@ function toQuestionRequest(question: QuestionDraft, keepKey: boolean): CheckInQu
     scaleMinimum: scale ? question.scaleMinimum : null,
     scaleMaximum: scale ? question.scaleMaximum : null,
     scaleStep: scale ? question.scaleStep : null,
+    goodEnd: scale ? question.goodEnd : null,
     options: isChoice(question.questionType)
       ? question.options.map((option) => option.label.trim())
       : [],
@@ -486,6 +493,20 @@ export function questionTypeLabel(type: CheckInQuestionType): string {
       return $localize`Choose several`;
     case 'NumericScale':
       return $localize`Number scale`;
+  }
+}
+
+/** Which end of a scale is good, as the editor offers it (F9). */
+export const GOOD_ENDS: readonly CheckInGoodEnd[] = ['Higher', 'Lower', 'Neither'];
+
+export function goodEndLabel(end: CheckInGoodEnd): string {
+  switch (end) {
+    case 'Higher':
+      return $localize`Higher`;
+    case 'Lower':
+      return $localize`Lower`;
+    case 'Neither':
+      return $localize`Neither`;
   }
 }
 

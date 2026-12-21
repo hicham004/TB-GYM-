@@ -37,6 +37,7 @@ const ENERGY: CheckInQuestionView = {
   scaleMinimum: 1,
   scaleMaximum: 10,
   scaleStep: 1,
+  goodEnd: 'Neither',
   options: [],
 };
 const PLAN: CheckInQuestionView = {
