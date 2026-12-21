@@ -228,7 +228,8 @@ internal sealed partial class CommercialApplicationService(
         var offer = await dbContext.ProductOffers.SingleOrDefaultAsync(
             item => item.Id == offerId,
             cancellationToken);
-        if (offer is null)
+        // A free time's option is no option for sale (SUB-023): there is none to put on or off sale.
+        if (offer is null || offer.IsFreeTime)
         {
             return NotFound();
         }
@@ -755,6 +756,14 @@ internal sealed partial class CommercialApplicationService(
             .AsNoTracking()
             .Where(item => productIds.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, item => item.Description, cancellationToken);
+        // Who gave each free time shown, which My plan names (SUB-017, SUB-023); read only when one is shown.
+        var giverIds = shown.Where(item => item.IsFreeTime).Select(item => item.FreeTimeGivenByUserId!.Value).Distinct().ToArray();
+        var givers = giverIds.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await dbContext.Users
+                .AsNoTracking()
+                .Where(user => giverIds.Contains(user.Id))
+                .ToDictionaryAsync(user => user.Id, user => user.DisplayName, cancellationToken);
         return new OwnPlansView(
             today,
             shown
@@ -769,7 +778,13 @@ internal sealed partial class CommercialApplicationService(
                     OwnPlans.StatusOf(plan, today, client.IsCoachBlocked),
                     plan.Entitlements.Select(item => item.Feature).Order().ToArray(),
                     packs.TryGetValue(plan.Id, out var pack) ? OwnPlans.SessionsOf(pack) : null,
-                    plan.HouseTier))
+                    plan.HouseTier,
+                    plan.IsFreeTime,
+                    plan.FreeTimeGivenByUserId is { } giver &&
+                        givers.TryGetValue(giver, out var giverName) &&
+                        !string.IsNullOrWhiteSpace(giverName)
+                        ? giverName
+                        : null))
                 .ToArray(),
             string.IsNullOrWhiteSpace(coachName) ? null : coachName,
             renewal,
@@ -942,6 +957,17 @@ internal sealed partial class CommercialApplicationService(
 
     private async Task<CommercialCommandResult?> EnrollmentOverlapConflictAsync(
         Guid clientProfileId, CoachingFeature[] features, DateOnly start, DateOnly endExclusive,
+        CancellationToken cancellationToken) =>
+        await FindOverlapAsync(clientProfileId, features, start, endExclusive, cancellationToken) is { } overlap
+            ? Conflict("entitlement_overlap",
+                $"{overlap.FirstName} already has {overlap.PlanName} from {CoachDate(overlap.Start)} to {CoachDate(overlap.EndExclusive.AddDays(-1))}. Start on {CoachDate(overlap.EndExclusive)} or later, or cancel that plan first.")
+            : null;
+
+    /// <summary>A plan holding one of these features alone on some of these days, named for the refusal (SUB-004).</summary>
+    private sealed record PlanOverlap(string FirstName, string PlanName, DateOnly Start, DateOnly EndExclusive);
+
+    private async Task<PlanOverlap?> FindOverlapAsync(
+        Guid clientProfileId, CoachingFeature[] features, DateOnly start, DateOnly endExclusive,
         CancellationToken cancellationToken)
     {
         if (features.Length == 0)
@@ -964,8 +990,7 @@ internal sealed partial class CommercialApplicationService(
 
         var name = await dbContext.ClientProfiles.AsNoTracking()
             .Where(item => item.Id == clientProfileId).Select(item => item.FirstName).SingleAsync(cancellationToken);
-        return Conflict("entitlement_overlap",
-            $"{name} already has {overlap.ProductNameSnapshot} from {CoachDate(overlap.StartDate)} to {CoachDate(overlap.EndDateExclusive.AddDays(-1))}. Start on {CoachDate(overlap.EndDateExclusive)} or later, or cancel that plan first.");
+        return new PlanOverlap(name, overlap.ProductNameSnapshot, overlap.StartDate, overlap.EndDateExclusive);
     }
 
     private static string CoachDate(DateOnly date) =>
@@ -1095,9 +1120,11 @@ internal sealed partial class CommercialApplicationService(
             .OrderByDescending(item => item.IsActive)
             .ThenBy(item => item.Name)
             .ToListAsync(cancellationToken);
+        // A free time's option is never for sale and Plans you sell never lists it (SUB-023).
         var offers = await dbContext.ProductOffers
             .AsNoTracking()
             .Include(item => item.Entitlements)
+            .Where(item => !item.IsFreeTime)
             .OrderByDescending(item => item.CreatedAtUtc)
             .ToListAsync(cancellationToken);
         var clients = await LoadPlanClientsAsync(null, cancellationToken);
@@ -1223,7 +1250,7 @@ internal sealed partial class CommercialApplicationService(
         var offers = await dbContext.ProductOffers
             .AsNoTracking()
             .Include(item => item.Entitlements)
-            .Where(item => item.ProductId == productId)
+            .Where(item => item.ProductId == productId && !item.IsFreeTime)
             .OrderByDescending(item => item.CreatedAtUtc)
             .ToListAsync(cancellationToken);
         return ToProductView(
@@ -1312,6 +1339,7 @@ internal sealed partial class CommercialApplicationService(
             .ToListAsync(cancellationToken);
         var (zone, tenantToday) = await GetWorkspaceDayAsync(cancellationToken);
         var packs = await LoadSessionPacksAsync(enrollments, tenantToday, zone, cancellationToken);
+        var freeTimes = await FreeTimeViewsAsync(enrollments, cancellationToken);
 
         return new ClientCommercialOverview(
             clientProfileId,
@@ -1324,7 +1352,8 @@ internal sealed partial class CommercialApplicationService(
                     tenantToday,
                     zone,
                     client.IsCoachBlocked,
-                    packs.GetValueOrDefault(enrollment.Id)))
+                    packs.GetValueOrDefault(enrollment.Id),
+                    freeTimes.GetValueOrDefault(enrollment.Id)))
                 .ToArray());
     }
 
@@ -1347,9 +1376,10 @@ internal sealed partial class CommercialApplicationService(
             .SingleAsync(cancellationToken);
         var (zone, tenantToday) = await GetWorkspaceDayAsync(cancellationToken);
         var packs = await LoadSessionPacksAsync([enrollment], tenantToday, zone, cancellationToken);
+        var freeTime = (await FreeTimeViewsAsync([enrollment], cancellationToken)).GetValueOrDefault(enrollment.Id);
         return new CommercialCommandResult(
             CommercialCommandStatus.Success,
-            Enrollment: ToEnrollmentView(enrollment, payments, tenantToday, zone, blocked, packs.GetValueOrDefault(enrollment.Id)));
+            Enrollment: ToEnrollmentView(enrollment, payments, tenantToday, zone, blocked, packs.GetValueOrDefault(enrollment.Id), freeTime));
     }
 
     private static ClientEnrollmentView ToEnrollmentView(
@@ -1358,7 +1388,8 @@ internal sealed partial class CommercialApplicationService(
         DateOnly tenantToday,
         TimeZoneInfo zone,
         bool relationshipBlocked,
-        SessionPackView? sessions)
+        SessionPackView? sessions,
+        FreeTimeView? freeTime)
     {
         var paidAmount = payments
             .Where(item => item.Operation == PaymentOperation.Receipt)
@@ -1398,7 +1429,8 @@ internal sealed partial class CommercialApplicationService(
             enrollment.CreatedAtUtc,
             enrollment.Version,
             sessions,
-            enrollment.HouseTier);
+            enrollment.HouseTier,
+            freeTime);
     }
 
     private async Task<DateOnly> GetTenantTodayAsync(CancellationToken cancellationToken) =>

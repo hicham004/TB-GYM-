@@ -642,10 +642,10 @@ public sealed class Phase6B1NotificationDispatchDomainTests
             out var unnamed));
         Assert.AreEqual(NotificationTemplateCatalog.DefaultCulture, unnamed.Culture);
         // One per kind, the five plan notices in a session pack's words (SES-009), the three a trainee whom nobody
-        // coaches hears in TB Gym's words (trainee plan T3) and four plan notices a self-directed trainee hears in them
-        // (trainee plan CX02a).
+        // coaches hears in TB Gym's words (trainee plan T3), four plan notices a self-directed trainee hears in them
+        // (trainee plan CX02a) and the two ending notices of free time in its own words (SUB-023).
         Assert.HasCount(
-            Enum.GetValues<CommercialNotificationKind>().Length + 5 + 3 + 4,
+            Enum.GetValues<CommercialNotificationKind>().Length + 5 + 3 + 4 + 2,
             NotificationTemplateCatalog.Published);
         Assert.IsTrue(NotificationTemplateCatalog.Published.All(template => template.Culture == NotificationTemplateCatalog.DefaultCulture));
     }

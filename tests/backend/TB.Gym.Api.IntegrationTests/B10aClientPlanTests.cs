@@ -50,13 +50,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         await A7PayAsync(coach, sold.Id, 250.50m, today, Guid.NewGuid());
         Assert.AreEqual(EffectiveEnrollmentStatus.Active, (await ReadSliceAsync<OwnPlansView>(maya, OwnPlansUrl)).Plans.Single().Status);
 
-        // These fields and no others: a new one is a decision, since a client reads every one of them.
+        // These fields and no others: a new one is a decision, since a client reads every one of them. Free time says
+        // so and who gave it (SUB-023).
         var body = await maya.GetStringAsync(OwnPlansUrl);
         using (var document = JsonDocument.Parse(body))
         {
             Assert.AreEqual("coachName,free,plans,renewal,tier,today", B10aFieldNames(document.RootElement));
             Assert.AreEqual(
-                "cancelledOn,description,features,houseTier,id,lastDay,name,optionLabel,sessions,startDate,status",
+                "cancelledOn,description,features,freeTimeGivenBy,houseTier,id,isFreeTime,lastDay,name,optionLabel,sessions,startDate,status",
                 B10aFieldNames(document.RootElement.GetProperty("plans")[0]));
             // The tier and Free are the house's alone (SUB-019): a coach's client reads neither.
             Assert.AreEqual(

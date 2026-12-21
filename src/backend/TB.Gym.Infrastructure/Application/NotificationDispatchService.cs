@@ -517,6 +517,7 @@ internal sealed class NotificationDispatchService(
                 candidate.RenewedFromEnrollmentId,
                 candidate.HouseTier,
                 IsSessionPack = candidate.SessionCountSnapshot != null,
+                IsFreeTime = candidate.FreeTimeFollowsEnrollmentId != null,
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (enrollment is null || enrollment.ClientProfileId != payload.ClientProfileId)
@@ -579,6 +580,11 @@ internal sealed class NotificationDispatchService(
                 tenantToday < enrollment.EndDateExclusive,
             CommercialNotificationKind.HousePlanCancelled =>
                 enrollment.Status == EnrollmentStatus.Cancelled,
+            // Told while the free time is still to come or runs (SUB-023); a cancelled one was dropped above.
+            CommercialNotificationKind.FreeTimeGiven =>
+                enrollment.IsFreeTime &&
+                enrollment.Status is EnrollmentStatus.Active or EnrollmentStatus.Paused &&
+                tenantToday < enrollment.EndDateExclusive,
             _ => false,
         };
         if (!stillHolds)
@@ -593,6 +599,7 @@ internal sealed class NotificationDispatchService(
                 tenant.DefaultCulture,
                 enrollment.IsSessionPack,
                 payload.TraineeWording,
+                enrollment.IsFreeTime,
                 out var template)
                 ? Eligibility.InApp(template)
                 : Eligibility.Permanent(NotificationFailureCodes.TemplateMissing),

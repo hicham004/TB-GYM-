@@ -211,7 +211,45 @@ public sealed class ProductOffer : TenantEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// An option the app made for one free time (SUB-023, ADR 0051): retired from the start and never put on sale, so
+    /// Plans you sell never lists it and ADR 0034's slot is untouched. It never changes.
+    /// </summary>
+    public bool IsFreeTime { get; private set; }
+
     public IReadOnlyCollection<OfferEntitlement> Entitlements => entitlements;
+
+    /// <summary>
+    /// The option one free time is made on (SUB-023): its length at no price in the plan's currency, with the features
+    /// of the plan it follows and their coverage as that plan has them.
+    /// </summary>
+    public static ProductOffer CreateFreeTime(
+        Guid tenantId,
+        Guid productId,
+        int durationCount,
+        OfferDurationUnit durationUnit,
+        string currencyCode,
+        IEnumerable<OfferFeatureDefinition> features)
+    {
+        if (FreeTimeRule.LengthProblem(durationCount, durationUnit) is { } problem)
+        {
+            throw new ArgumentOutOfRangeException(nameof(durationCount), problem);
+        }
+
+        var offer = new ProductOffer(
+            tenantId,
+            productId,
+            FreeTimeRule.Label,
+            durationCount,
+            durationUnit,
+            0m,
+            currencyCode,
+            features,
+            sessionCount: null);
+        offer.IsActive = false;
+        offer.IsFreeTime = true;
+        return offer;
+    }
 
     public static ProductOffer CreateFixedDuration(
         Guid tenantId,
@@ -276,6 +314,11 @@ public sealed class ProductOffer : TenantEntity
 
     public void SetAvailability(bool isActive, IEnumerable<ProductOffer> offers)
     {
+        if (isActive && IsFreeTime)
+        {
+            throw new InvalidOperationException("Free time is never for sale.");
+        }
+
         if (isActive)
         {
             EnsureActiveSlotAvailable(offers);
@@ -444,6 +487,18 @@ public sealed class ClientEnrollment : TenantEntity
 
     public Guid? RenewedFromEnrollmentId { get; private set; }
 
+    /// <summary>
+    /// The plan this free time follows, the paid plan or free time before it (SUB-023, ADR 0051); null on every other
+    /// row. Set once with <see cref="FreeTimeGivenByUserId"/>.
+    /// </summary>
+    public Guid? FreeTimeFollowsEnrollmentId { get; private set; }
+
+    /// <summary>The member of staff who gave this free time; null on every other row.</summary>
+    public Guid? FreeTimeGivenByUserId { get; private set; }
+
+    /// <summary>A free time the app made after a coaching plan (SUB-023).</summary>
+    public bool IsFreeTime => FreeTimeFollowsEnrollmentId is not null;
+
     public IReadOnlyCollection<EnrollmentEntitlement> Entitlements => entitlements;
 
     public SubscriptionPeriod Period => new(StartDate, EndDateExclusive);
@@ -468,6 +523,43 @@ public sealed class ClientEnrollment : TenantEntity
             commandId,
             renewedFromEnrollmentId,
             now);
+
+    /// <summary>
+    /// Free time after <paramref name="follows"/> (SUB-023): a free plan under the same plan, on the option made for it,
+    /// active from the moment it is given, from <paramref name="startDate"/> for the option's length. The caller has
+    /// checked the plan may take it (<see cref="FreeTimeRule"/>).
+    /// </summary>
+    public static ClientEnrollment GiveFreeTime(
+        ClientEnrollment follows,
+        CoachingProduct product,
+        ProductOffer offer,
+        DateOnly startDate,
+        Guid commandId,
+        Guid givenByUserId,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(follows);
+        ArgumentNullException.ThrowIfNull(offer);
+        if (!offer.IsFreeTime || offer.ProductId != follows.ProductId || givenByUserId == Guid.Empty)
+        {
+            throw new InvalidOperationException("Free time is made on its own option, under the plan it follows, by someone.");
+        }
+
+        var enrollment = new ClientEnrollment(
+            follows.TenantId,
+            follows.ClientProfileId,
+            product,
+            offer,
+            offer.GetPeriod(startDate),
+            commandId,
+            renewedFromEnrollmentId: null,
+            now)
+        {
+            FreeTimeFollowsEnrollmentId = follows.Id,
+            FreeTimeGivenByUserId = givenByUserId,
+        };
+        return enrollment;
+    }
 
     public void Activate(DateTimeOffset now)
     {

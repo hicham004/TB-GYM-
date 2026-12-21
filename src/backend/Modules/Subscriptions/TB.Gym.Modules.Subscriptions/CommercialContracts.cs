@@ -64,6 +64,12 @@ public interface ICommercialApplicationService
         ChangeEnrollmentStatusRequest request,
         CancellationToken cancellationToken);
 
+    /// <summary>Gives free time after a coaching plan (SUB-023, ADR 0051).</summary>
+    Task<CommercialCommandResult> GiveFreeTimeAsync(
+        Guid enrollmentId,
+        GiveFreeTimeRequest request,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<FeatureAccessDecision>?> GetSelfAccessAsync(
         CancellationToken cancellationToken);
 
@@ -144,6 +150,7 @@ public sealed record ClientCommercialOverview(
 /// <param name="CancelledOn">The workspace day the plan was cancelled (COACH-20); null unless it was.</param>
 /// <param name="Sessions">A pack's sessions and ledger (SES-003); null on a coaching plan.</param>
 /// <param name="HouseTier">The house's tier the plan sold (SUB-019); a Free row is the server's and changes by no hand.</param>
+/// <param name="FreeTime">Free time the app made after a coaching plan (SUB-023); null on every other plan.</param>
 public sealed record ClientEnrollmentView(
     Guid Id,
     Guid ProductId,
@@ -167,7 +174,8 @@ public sealed record ClientEnrollmentView(
     DateTimeOffset CreatedAtUtc,
     uint Version,
     SessionPackView? Sessions,
-    HouseTier? HouseTier = null);
+    HouseTier? HouseTier = null,
+    FreeTimeView? FreeTime = null);
 
 /// <param name="ReceivedOn">The workspace day the money arrived (WEA-6), the same for every reader.</param>
 public sealed record PaymentRecordView(

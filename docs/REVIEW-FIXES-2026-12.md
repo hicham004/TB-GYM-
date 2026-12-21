@@ -26,7 +26,8 @@ Done · date · commit, Built, not committed (with what failed), or Waits (the o
 | F8 | A reply that names its check-in | Point 7: a reply written on the review page says in the chat which check-in it answers, for the client and the coach, and opens it. | Done · 2026-12-21 · 6c6694cc; no lines added to Waiting for the owner |
 | F9 | Check-in review: dates and the good end | Point 6: the day instead of "This time"; each scale question says which end is good; the review colours the bar toward the good end and says Better or Worse in words. The client's screens show no colour. | Done · 2026-12-21 · 695428d2; 1 line added to Waiting for the owner |
 | F10 | A former client's record | Point 17, decision A (changes C8 of 14 Oct 2026 for former clients only): the owner reads a former client's whole record, read-only, whoever coached them; a returning client's record and the old one link to each other for the owner. Chats stay private. | Done · 2026-12-21 · ca114bd0; 1 line added to Waiting for the owner |
-| F11 | Free time | Point 16, decision C, a new money rule with its ADR: one step gives a client 1 to 28 free days after a coaching plan, as a free plan the app makes. Nothing is charged, credited or counted as a sale. Never on a session pack or one of the house's plans. | Open |
+| F11a | Free time · the server | Split from F11 by its chat (2026-12-21): the rule, the command, the reads and the notices. Point 16, decision C, a new money rule with its ADR: one step gives a client 1 to 28 free days after a coaching plan, as a free plan the app makes. Nothing is charged, credited or counted as a sale. Never on a session pack or one of the house's plans. | Open |
+| F11b | Free time · the screens | Split from F11 by its chat (2026-12-21): Service & access's Give free time and its sheet, the card's words, Renew by the paid plan's option, My plan's words and the notice's link. Point 16, decision C, as F11a. | Open |
 
 ## 1. How a row is built
 
@@ -358,6 +359,20 @@ plans, while waiting for payment, paused or cancelled, and when another plan ove
 and a changed payload conflicts; another coach's client 404, another workspace 404, a released client 409; Renew
 after free time uses the paid option.
 
+**Split.** Its chat split it so (2026-12-21), as section 1 allows. F11a builds the server: ADR 0051, SUB-023 and the
+lines of SUB-012, SUB-014, SUB-017 and SUB-018; the migration `FreeTime`; `POST
+/api/commercial/enrollments/{enrollmentId}/free-time` (`GiveClientFreeTime`: `durationCount`, `durationUnit` Day or
+Week, the plan's `version`, `idempotencyKey`); the staff's enrollment reads' `freeTime` (`followsEnrollmentId`,
+`planEnrollmentId`, `planOfferId`, `givenByUserId`, `givenByName`); My plan's `isFreeTime` and `freeTimeGivenBy`; the
+in-app notice `FreeTimeGiven` and the two ending notices in free time's words; the row's tests (`F11FreeTimeTests`).
+F11b builds the screens on it: `npm run api:generate` first; "Give free time" in the plan's menu and beside Renew once
+the plan has ended, on a coaching plan paid in full or free that has started, with nothing booked after it (the
+server's refusals, in its words, cover the rest); the sheet (days or weeks, 1 to 28 days, the dates said back, the
+"keeps what {plan} opens" sentence, and the bill sentence where the client is billed: a client on free time is
+billable, ADR 0051); the card "Free time until {day}"; Renew on a free time by `freeTime.planOfferId` or the option
+that replaced it; My plan's "Free time from {first name} until {day}"; `FreeTimeGiven` opening My plan in the inbox;
+the specs the new client asks for, a live pass and the first-download numbers.
+
 ## 3. Waiting for the owner
 
 The lead's calls made while writing the rows (2026-12-20). Each is built as written unless the owner says otherwise.
@@ -381,6 +396,14 @@ The lead's calls made while writing the rows (2026-12-20). Each is built as writ
   those stay closed to everyone, as before F10. I recommend keeping it: the trainee's yes named that coach.
 - F11: 1 to 28 days a time, any number of times, after a plan paid in full or free. The other ways: a longer limit,
   or once per plan.
+- F11a (built): giving free time withdraws the ending notices still queued for the plan it follows, so the client is
+  not told to ask for a renewal the free time answers. The other way: both plans' notices go out. I recommend keeping
+  it.
+- F11a (built): free time follows a plan that has started, so more free time waits until the first has begun. The
+  other way: give it after a plan or a free time still to come. I recommend keeping it: the row says running or ended.
+- F11a (built): the client's Ask to renew sits on the free time, the plan that ends last, and the coach's Renew from it
+  goes by the paid plan's option (F11b). The other way: the ask on the paid plan's own card. I recommend keeping it:
+  the client asks where their access ends.
 - Section 1: no mockups, the owner judges in the app after the rows are built.
 
 Questions for Toufic, asked by the owner. None blocks a row.

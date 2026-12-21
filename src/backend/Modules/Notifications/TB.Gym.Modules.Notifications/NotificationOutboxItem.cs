@@ -260,6 +260,12 @@ public enum CommercialNotificationKind
     /// the relationship ends). Carries the enrollment's payload; goes only while the plan stays cancelled.
     /// </summary>
     HousePlanCancelled = 21,
+
+    /// <summary>
+    /// Free time a coach gave after a plan (SUB-023, ADR 0051): told once, in-app, when it is given, while it is still
+    /// to come or runs. Carries the enrollment's payload; its ending notices are the plan kinds, in free time's words.
+    /// </summary>
+    FreeTimeGiven = 22,
 }
 
 /// <summary>

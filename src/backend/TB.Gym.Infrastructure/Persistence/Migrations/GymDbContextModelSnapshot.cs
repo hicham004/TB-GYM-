@@ -4983,7 +4983,7 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_NotificationOutboxItems_Cancellation", "(\"Status\" = 'Cancelled') = (\"CancelledAtUtc\" IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_NotificationOutboxItems_Vocabulary", "\"Status\" IN ('Scheduled', 'Cancelled') AND \"Purpose\" = 'ServiceTransactional' AND \"Kind\" IN ('PaymentRequired', 'EnrollmentActivated', 'EnrollmentEndingSoon', 'EnrollmentExpired', 'EnrollmentRenewed', 'CoachDeparted', 'ClientLeft', 'CoachResigned', 'RenewalRequested', 'ProgramAssigned', 'WeeksShared', 'WeeksChanged', 'CoachWorkoutNote', 'ClientWorkoutNote', 'HousePlanAsked', 'HousePlanMoneySent', 'CoachAssigned', 'TraineeStaffChanged', 'HousePlanBooked', 'HousePlanAskClosed', 'HousePlanCancelled')");
+                            t.HasCheckConstraint("CK_NotificationOutboxItems_Vocabulary", "\"Status\" IN ('Scheduled', 'Cancelled') AND \"Purpose\" = 'ServiceTransactional' AND \"Kind\" IN ('PaymentRequired', 'EnrollmentActivated', 'EnrollmentEndingSoon', 'EnrollmentExpired', 'EnrollmentRenewed', 'CoachDeparted', 'ClientLeft', 'CoachResigned', 'RenewalRequested', 'ProgramAssigned', 'WeeksShared', 'WeeksChanged', 'CoachWorkoutNote', 'ClientWorkoutNote', 'HousePlanAsked', 'HousePlanMoneySent', 'CoachAssigned', 'TraineeStaffChanged', 'HousePlanBooked', 'HousePlanAskClosed', 'HousePlanCancelled', 'FreeTimeGiven')");
                         });
                 });
 
@@ -10063,6 +10063,12 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ExpiredAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("FreeTimeFollowsEnrollmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FreeTimeGivenByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("HouseTier")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
@@ -10136,6 +10142,13 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "AssignmentCommandId")
                         .IsUnique();
 
+                    b.HasIndex("TenantId", "FreeTimeFollowsEnrollmentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ClientEnrollments_OneFreeTimeAfterAPlan")
+                        .HasFilter("\"FreeTimeFollowsEnrollmentId\" IS NOT NULL AND \"Status\" <> 'Cancelled'");
+
+                    b.HasIndex("TenantId", "FreeTimeGivenByUserId");
+
                     b.HasIndex("TenantId", "OfferId");
 
                     b.HasIndex("TenantId", "ProductId");
@@ -10149,6 +10162,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_ClientEnrollments_CancelledState", "\"Status\" <> 'Cancelled' OR \"CancelledAtUtc\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_ClientEnrollments_ExpiredState", "\"Status\" <> 'Expired' OR \"ExpiredAtUtc\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClientEnrollments_FreeTime", "(\"FreeTimeFollowsEnrollmentId\" IS NULL) = (\"FreeTimeGivenByUserId\" IS NULL) AND (\"FreeTimeFollowsEnrollmentId\" IS NULL OR (\"FreeTimeFollowsEnrollmentId\" <> \"Id\" AND \"PriceAmount\" = 0 AND \"SessionCountSnapshot\" IS NULL AND \"HouseTier\" IS NULL AND \"RenewedFromEnrollmentId\" IS NULL))");
 
                             t.HasCheckConstraint("CK_ClientEnrollments_HouseTier", "\"HouseTier\" IS NULL OR \"HouseTier\" IN ('Free', 'ProPlus', 'Max')");
 
@@ -10788,6 +10803,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsFreeTime")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -10840,6 +10858,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.ToTable("ProductOffers", "subscriptions", t =>
                         {
                             t.HasCheckConstraint("CK_ProductOffers_Duration", "\"DurationCount\" > 0 AND \"DurationCount\" <= 3650");
+
+                            t.HasCheckConstraint("CK_ProductOffers_FreeTime", "NOT \"IsFreeTime\" OR (NOT \"IsActive\" AND \"PriceAmount\" = 0 AND \"SessionCount\" IS NULL AND ((\"DurationUnit\" = 'Day' AND \"DurationCount\" <= 28) OR (\"DurationUnit\" = 'Week' AND \"DurationCount\" <= 4)))");
 
                             t.HasCheckConstraint("CK_ProductOffers_PriceAmount", "\"PriceAmount\" >= 0");
 
@@ -16412,6 +16432,18 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("TB.Gym.Modules.Subscriptions.ClientEnrollment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FreeTimeFollowsEnrollmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TB.Gym.Modules.Tenancy.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FreeTimeGivenByUserId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TB.Gym.Modules.Subscriptions.ProductOffer", null)
                         .WithMany()

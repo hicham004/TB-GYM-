@@ -40,6 +40,10 @@ internal static class DatabaseConstraintNames
     public const string OneHouseFreePlan =
         "UX_CoachingProducts_OneHouseFree";
 
+    /// <summary>One free time not cancelled after a plan (SUB-023): two given at once leave one.</summary>
+    public const string OneFreeTimeAfterAPlan =
+        "UX_ClientEnrollments_OneFreeTimeAfterAPlan";
+
     /// <summary>
     /// A trainee's Free rows never overlap (SUB-019): the exclusion the GiST one cannot be, since Free covers Training
     /// beside any other plan. Two starts or two renewals of one row racing leave one.

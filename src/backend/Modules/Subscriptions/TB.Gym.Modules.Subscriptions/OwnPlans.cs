@@ -44,6 +44,8 @@ public sealed record OwnFreePlanView(
 /// The house's tier the plan was sold as, copied when it was booked (SUB-019): Pro+ or Max, whatever its state, which
 /// <paramref name="Status"/> says; null for a plan of no tier (a coach's plan, a session pack). Free stands apart.
 /// </param>
+/// <param name="IsFreeTime">Free time the app made after a coaching plan (SUB-023), which the client reads as such.</param>
+/// <param name="FreeTimeGivenBy">Who gave that free time, their name now; null on any other plan or with no name.</param>
 public sealed record OwnPlanView(
     Guid Id,
     string Name,
@@ -55,7 +57,9 @@ public sealed record OwnPlanView(
     EffectiveEnrollmentStatus Status,
     IReadOnlyList<CoachingFeature> Features,
     OwnSessionsView? Sessions = null,
-    HouseTier? HouseTier = null);
+    HouseTier? HouseTier = null,
+    bool IsFreeTime = false,
+    string? FreeTimeGivenBy = null);
 
 /// <summary>A pack as its client reads it (SES-007): never who held or recorded a session, a coach's note or a row undone.</summary>
 /// <param name="Count">The sessions the pack was sold with.</param>

@@ -82,6 +82,11 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_ProductOffers_SessionCount",
                     "\"SessionCount\" IS NULL OR \"SessionCount\" BETWEEN 1 AND 100");
+                // SUB-023, ADR 0051: a free time's option is never on sale, costs nothing, sells no sessions and runs
+                // 1 to 28 days or 1 to 4 weeks.
+                table.HasCheckConstraint(
+                    "CK_ProductOffers_FreeTime",
+                    "NOT \"IsFreeTime\" OR (NOT \"IsActive\" AND \"PriceAmount\" = 0 AND \"SessionCount\" IS NULL AND ((\"DurationUnit\" = 'Day' AND \"DurationCount\" <= 28) OR (\"DurationUnit\" = 'Week' AND \"DurationCount\" <= 4)))");
             });
             ConfigureAuditable(entity);
         });
@@ -156,6 +161,24 @@ public sealed partial class GymDbContext
                 .HasForeignKey(item => new { item.TenantId, item.EnrollmentId })
                 .HasPrincipalKey(item => new { item.TenantId, item.Id })
                 .OnDelete(DeleteBehavior.Cascade);
+            // SUB-023, ADR 0051: a free time follows a plan of this workspace and was given by its staff; the
+            // FreeTime migration's trigger also keeps it the same client's, under the same plan, on its own option.
+            entity.HasOne<ClientEnrollment>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.FreeTimeFollowsEnrollmentId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<TenantMembership>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.FreeTimeGivenByUserId })
+                .HasPrincipalKey(membership => new { membership.TenantId, membership.UserId })
+                .OnDelete(DeleteBehavior.Restrict);
+            // One free time not cancelled after a plan: a second one waits on the plan's lock and is refused, and
+            // this holds the race.
+            entity.HasIndex(item => new { item.TenantId, item.FreeTimeFollowsEnrollmentId })
+                .IsUnique()
+                .HasFilter("\"FreeTimeFollowsEnrollmentId\" IS NOT NULL AND \"Status\" <> 'Cancelled'")
+                .HasDatabaseName(DatabaseConstraintNames.OneFreeTimeAfterAPlan);
             entity.HasQueryFilter(item =>
                 tenantContext.HasTenant && item.TenantId == tenantContext.TenantId);
             entity.ToTable(table =>
@@ -163,6 +186,11 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_ClientEnrollments_Period",
                     "\"EndDateExclusive\" > \"StartDate\"");
+                // A free time names whom it follows and who gave it, follows another row, and is free: never a pack,
+                // a plan of the house's tiers or a renewal.
+                table.HasCheckConstraint(
+                    "CK_ClientEnrollments_FreeTime",
+                    "(\"FreeTimeFollowsEnrollmentId\" IS NULL) = (\"FreeTimeGivenByUserId\" IS NULL) AND (\"FreeTimeFollowsEnrollmentId\" IS NULL OR (\"FreeTimeFollowsEnrollmentId\" <> \"Id\" AND \"PriceAmount\" = 0 AND \"SessionCountSnapshot\" IS NULL AND \"HouseTier\" IS NULL AND \"RenewedFromEnrollmentId\" IS NULL))");
                 table.HasCheckConstraint(
                     "CK_ClientEnrollments_PriceAmount",
                     "\"PriceAmount\" >= 0");

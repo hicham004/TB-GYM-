@@ -264,6 +264,34 @@ public static class NotificationTemplateCatalog
             DefaultCulture,
             "TB Gym cancelled your plan",
             "Your own workouts keep going, and everything you logged stays yours. Open Membership."),
+        // To the client, once, when a coach gives free time after their plan (SUB-023): it names no one and no day,
+        // and opens My plan, which says who gave it and until when.
+        [CommercialNotificationKind.FreeTimeGiven] = new NotificationTemplate(
+            "commercial.free-time-given",
+            FirstVersion,
+            DefaultCulture,
+            "You have free time",
+            "What your plan includes stays open a little longer. Open My plan to see until when."),
+    };
+
+    /// <summary>
+    /// A free time's own ending notices (SUB-023, ADR 0051), told as for any plan (SUB-012) in words that say free time.
+    /// The "ask your coach" finds the button: the client may ask to renew from the free time's ending-soon day (SUB-014).
+    /// </summary>
+    private static readonly Dictionary<CommercialNotificationKind, NotificationTemplate> FreeTimeEnglish = new()
+    {
+        [CommercialNotificationKind.EnrollmentEndingSoon] = new NotificationTemplate(
+            "commercial.free-time-ending-soon",
+            FirstVersion,
+            DefaultCulture,
+            "Your free time ends soon",
+            "If you'd like to keep going, ask your coach to renew your plan."),
+        [CommercialNotificationKind.EnrollmentExpired] = new NotificationTemplate(
+            "commercial.free-time-expired",
+            FirstVersion,
+            DefaultCulture,
+            "Your free time has ended",
+            "If you'd like to keep going, ask your coach to renew your plan."),
     };
 
     /// <summary>
@@ -522,6 +550,20 @@ public static class NotificationTemplateCatalog
         bool isSessionPack,
         bool toTrainee,
         out NotificationTemplate template) =>
+        TryResolveForEnrollment(kind, culture, isSessionPack, toTrainee, isFreeTime: false, out template);
+
+    /// <summary>
+    /// A plan notice for an enrollment: a free time's own words first (SUB-023), which no pack or trainee ever has, then
+    /// as <see cref="TryResolveForEnrollment(CommercialNotificationKind, string, bool, bool, out NotificationTemplate)"/>.
+    /// </summary>
+    public static bool TryResolveForEnrollment(
+        CommercialNotificationKind kind,
+        string culture,
+        bool isSessionPack,
+        bool toTrainee,
+        bool isFreeTime,
+        out NotificationTemplate template) =>
+        (isFreeTime && FreeTimeEnglish.TryGetValue(kind, out template!)) ||
         (isSessionPack && PackEnglish.TryGetValue(kind, out template!)) ||
         TryResolveForTrainee(kind, culture, toTrainee, out template);
 
@@ -539,7 +581,7 @@ public static class NotificationTemplateCatalog
 
     /// <summary>Every published template, for tests and for documentation of the allowlist.</summary>
     public static IReadOnlyCollection<NotificationTemplate> Published =>
-        [.. English.Values, .. PackEnglish.Values, .. TraineeEnglish.Values];
+        [.. English.Values, .. PackEnglish.Values, .. TraineeEnglish.Values, .. FreeTimeEnglish.Values];
 
     /// <summary>
     /// The one wording an email may carry in this phase.

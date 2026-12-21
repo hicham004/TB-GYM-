@@ -260,6 +260,26 @@ public static class CommercialEndpoints
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // Free time after a coaching plan (SUB-023, ADR 0051). The route names the plan, so the service asks
+        // CoachClientScope for a Coach's own client and refuses a released one (ADR 0026, 0027).
+        coachGroup.MapPost("/enrollments/{enrollmentId:guid}/free-time", async (
+            Guid enrollmentId,
+            GiveFreeTimeRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ICommercialApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.GiveFreeTimeAsync(enrollmentId, request, cancellationToken));
+        })
+        .RequireRateLimiting(RateLimitPolicies.SensitiveWrite)
+        .WithName("GiveClientFreeTime")
+        .Produces<ClientEnrollmentView>()
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .Produces(StatusCodes.Status404NotFound);
+
         endpoints.MapGet("/api/client-access/me", async (
             ICommercialApplicationService service,
             CancellationToken cancellationToken) =>

@@ -148,6 +148,18 @@ internal sealed class PlanNotices(GymDbContext dbContext, IClock clock, IOptions
         ScheduleEnding(enrollment, recipient, new PlanVoice(SelfDirected: true, NobodyCoaches: false));
     }
 
+    /// <summary>
+    /// Free time a coach gave after a plan (SUB-023, ADR 0051): told now, in-app alone, then its two ending notices as
+    /// for any plan, which the dispatcher says in free time's words. The caller withdraws the followed plan's own.
+    /// </summary>
+    public void ScheduleFreeTime(ClientEnrollment freeTime, PlanNoticeRecipient recipient)
+    {
+        ArgumentNullException.ThrowIfNull(recipient);
+        var inAppAlone = recipient with { Channels = recipient.Channels with { EmailChannelAvailable = false } };
+        Schedule(freeTime, inAppAlone, CommercialNotificationKind.FreeTimeGiven, "free-time-given", clock.UtcNow);
+        ScheduleEnding(freeTime, recipient, default);
+    }
+
     /// <summary>A trainee's ask the house's staff closed (SUB-020): told now, about the ask and nothing of its reason.</summary>
     public void ScheduleAskClosed(HousePlanAsk ask, PlanNoticeRecipient recipient)
     {

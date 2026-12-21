@@ -899,7 +899,9 @@ exclusive end, one rule for that notice and for asking to renew (SUB-014), so th
 "ask your coach" always finds the button; a self-directed trainee's words send them to Membership instead (NOT-006).
 Both ending notices are due at 09:00 on the workspace's clock; ending soon is never queued before the plan's first
 day nor once its moment has passed. A plan the house books from an ask queues its booked notice instead of
-payment-required or activation (SUB-020, trainee plan CX02a).
+payment-required or activation (SUB-020, trainee plan CX02a). Free time (SUB-023) queues "You have free time", in-app
+alone, when it is given, and its two ending notices in words that say free time; giving it withdraws the ending notices
+still queued for the plan it follows, whose client asks to renew only once the free time ends (SUB-014).
 
 **SUB-013** One-time fixed-duration offers are implemented. The recurring billing-model name
 is reserved, but invoice schedules, automatic charging, retries, dunning, grace periods, and
@@ -920,7 +922,10 @@ request answers with the stored one. The request and the coach's in-app notice c
 before the end stands once the plan has ended: it counts for a plan from that plan's ending-soon day, so the
 coach's screens read it from the day the plan ends, and until then the plan reads as ending soon (CLI-018).
 A self-directed trainee of the house never asks this way, Free running underneath every pass: their next pass is
-asked for the house's own way (SUB-020), so one pass is never asked for twice.
+asked for the house's own way (SUB-020), so one pass is never asked for twice. A plan followed by free time (SUB-023)
+has run out only once the free time is over, which grants its features until then, so the plan asked about is the free
+time; the coach's Renew goes by the coaching plan the free time follows: that plan's option, or the one that replaced it
+(ADR 0034), and the renewal follows on from the free time.
 
 **SUB-015** Clients on a plan (R5.1a, decided 2026-10-08). The product catalog counts, for each
 product and each price option, the caller's clients (ADR 0026: a Coach their own, the Owner every client
@@ -959,7 +964,7 @@ own, SUB-020), what's included, its first and last covered days, where it stands
 the plan's description as it stands today, since an enrollment keeps no copy of it. A block speaks only of what still
 runs: a plan that is over reads as over. No price, payment or reason the coach typed reaches the client through this
 read, the one exception being the reason a session was charged, which is written for them (SES-007), and it decides
-no access (SUB-009).
+no access (SUB-009). Free time (SUB-023) says so (`isFreeTime`) and who gave it (`freeTimeGivenBy`, their name now).
 
 **SUB-018** Month numbers v3 (`MonthNumbers`, critique B10d; decided by the plan's chat on 2026-10-31, for the owner
 to confirm; v2, critique B12, counts a session for who held it where v1 said who recorded it, the same on any session
@@ -969,7 +974,8 @@ named. **Money received** is SUB-016's and **1-on-1 sessions held** SES-008's, e
 **Coaching plans sold** and **session packs sold** count what was booked on a workspace day of the month, a renewal
 too, paid yet or not, since selling is the enrollment (SES-002), each for the coach the client had when it was booked.
 A coaching plan is the coaching a client pays for over dates, a session pack a set of 1-on-1 sessions (SES-001). A free
-one is not sold, and one cancelled with no money received never was; money kept on a cancelled plan keeps its sale.
+one is not sold, free time (SUB-023) among them, and one cancelled with no money received never was; money kept on a
+cancelled plan keeps its sale.
 **Clients started** and **clients ended** count stints: days in a row on plans that opened, paid in full or free, a
 pack included. Nothing else covers days (SUB-008); a plan covers from its first day however late it was paid, and a
 cancelled one up to, not including, the day it was cancelled. A renewal that follows on continues the stint, plans side by side make one, and a gap of any length ends
@@ -1106,6 +1112,28 @@ house alone: an offered program's row on Programs and the sheet of a listed one 
 and Plans you sell says it once, for the offered program with the fewest days, on the card of the Pro plan holding the
 option counted; the web words the server's numbers and counts nothing. The booking sheet's day to start by, before a plan
 is booked, is phase D's (CX27).
+
+**SUB-023** Free time after a coaching plan (the review fix plan's F11; decision C of 2026-12-20, ADR 0051). One step,
+`POST /api/commercial/enrollments/{enrollmentId}/free-time`, makes a free plan after the plan named: a new enrollment at
+price 0 under the same plan, opening that plan's features with their overlap rules, on a price option made for it
+(`IsFreeTime`: the length at 0 in the plan's currency, off sale from the start, never put on sale and listed nowhere),
+marked with the enrollment it follows and who gave it. Whoever may start a plan for the client gives it (ADR 0026):
+another coach's client or another workspace's plan answers 404, a released client 409 `client_released` (ADR 0027).
+It follows a coaching plan paid in full or free, running or ended, and only the client's last: a coaching plan not
+cancelled from that plan's end on, free time included, refuses it (`free_time_later_plan`). Never after a pack
+(`free_time_not_a_coaching_plan`), a plan of the house (`free_time_house_plan`), or a plan cancelled, waiting for
+payment, paused or not started (`free_time_plan_cancelled`, `free_time_plan_unpaid`, `free_time_plan_paused`,
+`free_time_plan_not_started`), each 409. It lasts 1 to 28 days, asked as 1 to 28 days or 1 to 4 weeks (else 400), from
+the day after the plan's last day, or from the workspace's today once that day has passed; SUB-004 judges an overlap
+(409 `entitlement_overlap`, naming the plan in the way). Free time may follow free time. The request carries the plan's
+version (409 `concurrency_conflict`) and an idempotency key bound to the plan and the length (SUB-011). Nothing is
+received, credited or refunded, and the plan it follows does not change. Everything that counts reads it as a free plan:
+access, Coach Today, a stint on This month, never a sale (SUB-018), and TB Gym's bill as any covered client (ADR 0028).
+The staff's enrollment reads carry `freeTime`: the plan it follows, the coaching plan at the head of its chain and that
+plan's option, which Renew goes by (SUB-014), and who gave it. Against any writer, checks keep a free time's option off
+sale, at no price, with no sessions and at most 28 days; a guard keeps an enrollment free time exactly when its option
+is, after a coaching plan of the same client and plan, from that plan's end; a check keeps it free, with no tier and
+renewing nothing; a unique index allows one free time not cancelled after a plan; the snapshot triggers keep its marks.
 
 ### Session packs (1-on-1 sessions, critique B10b, ADR 0038)
 
