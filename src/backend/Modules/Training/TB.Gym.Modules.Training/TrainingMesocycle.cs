@@ -26,7 +26,8 @@ public sealed class TrainingMesocycle : TenantEntity
         Guid assignmentCommandId,
         ProgramBlueprint snapshot,
         Guid? id,
-        bool revealAllWeeks)
+        bool revealAllWeeks,
+        bool askSetEffort)
         : base(tenantId)
     {
         if (clientProfileId == Guid.Empty || enrollmentId == Guid.Empty ||
@@ -67,6 +68,7 @@ public sealed class TrainingMesocycle : TenantEntity
         Status = MesocycleStatus.Planned;
         BlocksPrimaryOverlap = true;
         RevealAllWeeks = revealAllWeeks;
+        AskSetEffort = askSetEffort;
         LoadUnit = loadUnit;
         LoadIncrement = decimal.Round(loadIncrement, 3, MidpointRounding.AwayFromZero);
         LoadRoundingMode = loadRoundingMode;
@@ -98,6 +100,12 @@ public sealed class TrainingMesocycle : TenantEntity
     public bool BlocksPrimaryOverlap { get; private set; }
 
     public bool RevealAllWeeks { get; private set; }
+
+    /// <summary>
+    /// "Ask how hard each set felt" (TRN-023, review plan F7): the player puts its effort boxes on every set of this
+    /// program's workouts instead of under More options. Off by default; it hides nothing and the boxes stay optional.
+    /// </summary>
+    public bool AskSetEffort { get; private set; }
 
     public TrainingLoadUnit LoadUnit { get; private set; }
 
@@ -145,7 +153,8 @@ public sealed class TrainingMesocycle : TenantEntity
         Guid assignmentCommandId,
         ProgramBlueprint snapshot,
         Guid? id = null,
-        bool revealAllWeeks = false) =>
+        bool revealAllWeeks = false,
+        bool askSetEffort = false) =>
         new(
             tenantId,
             clientProfileId,
@@ -162,7 +171,8 @@ public sealed class TrainingMesocycle : TenantEntity
             assignmentCommandId,
             snapshot,
             id,
-            revealAllWeeks);
+            revealAllWeeks,
+            askSetEffort);
 
     public void SetRevealAllWeeks(bool reveal)
     {
@@ -170,6 +180,17 @@ public sealed class TrainingMesocycle : TenantEntity
         if (RevealAllWeeks != reveal)
         {
             RevealAllWeeks = reveal;
+            RegisterMutation();
+        }
+    }
+
+    /// <summary>Changes "Ask how hard each set felt" as <see cref="SetRevealAllWeeks"/> changes what the client sees.</summary>
+    public void SetAskSetEffort(bool ask)
+    {
+        EnsureNonTerminal();
+        if (AskSetEffort != ask)
+        {
+            AskSetEffort = ask;
             RegisterMutation();
         }
     }

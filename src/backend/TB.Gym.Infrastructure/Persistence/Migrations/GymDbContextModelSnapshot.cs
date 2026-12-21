@@ -13459,6 +13459,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AskSetEffort")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("AssignmentCommandId")
                         .HasColumnType("uuid");
 

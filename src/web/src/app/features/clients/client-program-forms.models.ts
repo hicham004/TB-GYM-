@@ -113,6 +113,22 @@ export function clientSeesHelp(sees: ClientSees, firstName: string, paid: boolea
     : $localize`${firstName}:name: reads the shared weeks once the plan is paid. Each workout opens on its day.`;
 }
 
+/** "Ask how hard each set felt" (TRN-023, review plan F7): RPE and reps left on every set, or folded away as before. */
+export type AskEffort = 'no' | 'yes';
+
+export function askEffortOptions(): SegmentOption[] {
+  return [
+    { value: 'no', label: $localize`No` },
+    { value: 'yes', label: $localize`Yes` },
+  ];
+}
+
+export function askEffortHelp(ask: AskEffort, firstName: string): string {
+  return ask === 'yes'
+    ? $localize`RPE and reps left show on every set ${firstName}:name: logs, and you read them against the plan.`
+    : $localize`${firstName}:name: can still give RPE or reps left on a set, under More options.`;
+}
+
 export interface ProgramChoice {
   /** The published version to assign. */
   readonly versionId: string;
@@ -312,6 +328,8 @@ export interface AssignmentValues {
   name?: string;
   /** Left out, the program opens from its first day. */
   clientSees?: ClientSees;
+  /** Left out, how hard each set felt stays under More options (TRN-023). */
+  askEffort?: AskEffort;
 }
 
 export const PROGRAM_NAME_LIMIT = 160;
@@ -388,6 +406,7 @@ export function assignmentRequest(values: AssignmentValues): AssignmentRequest {
     ),
     ...(name ? { name } : {}),
     revealAllWeeks: values.clientSees === 'now',
+    ...(values.askEffort === 'yes' ? { askSetEffort: true } : {}),
   };
 }
 

@@ -239,12 +239,14 @@ internal sealed partial class TrainingApplicationService
             .Include(item => item.Exercises).ThenInclude(item => item.ApprovedAlternatives)
             .Include(item => item.Exercises).ThenInclude(item => item.Media)
             .AsSplitQuery().ToDictionaryAsync(item => item.Id, cancellationToken);
-        // Only a program's workouts reach here, each in its program's calendar.
+        // Only a program's workouts reach here, each in its program's calendar, and with whether its program asks how hard
+        // each set felt (TRN-023, review plan F7).
         var blockIds = executions.Values.Where(item => item.MesocycleId is not null)
             .Select(item => item.MesocycleId!.Value).Distinct().ToArray();
-        var timeZones = await dbContext.TrainingMesocycles.AsNoTracking()
+        var blocks = await dbContext.TrainingMesocycles.AsNoTracking()
             .Where(item => blockIds.Contains(item.Id))
-            .ToDictionaryAsync(item => item.Id, item => item.TimeZoneId, cancellationToken);
+            .Select(item => new { item.Id, item.TimeZoneId, item.AskSetEffort })
+            .ToDictionaryAsync(item => item.Id, cancellationToken);
         var exerciseIds = executions.Values.SelectMany(item => item.Exercises).SelectMany(item => item.ApprovedAlternatives
             .Select(alternative => alternative.ExerciseId).Append(item.ActualExerciseId)).Distinct().ToArray();
         var names = await dbContext.Exercises.AsNoTracking().Where(item => exerciseIds.Contains(item.Id))
@@ -279,8 +281,9 @@ internal sealed partial class TrainingApplicationService
                 Array.Reverse(page);
             }
 
-            details.Add(new(execution.ScheduledDateSnapshot, timeZones[blockId],
-                ToClientWorkout(execution, page, names, previous, weightNotes, instructions, maxShares),
+            details.Add(new(execution.ScheduledDateSnapshot, blocks[blockId].TimeZoneId,
+                ToClientWorkout(execution, page, names, previous, weightNotes, instructions, maxShares,
+                    blocks[blockId].AskSetEffort),
                 notes.Count > notesPageSize));
         }
         return details;

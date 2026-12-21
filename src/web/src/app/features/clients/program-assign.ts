@@ -46,6 +46,8 @@ import { unitLabel } from '../training/training-program.models';
 import { ClientProgramApi } from './client-program-api';
 import { ClientWorkspaceContext } from './client-workspace.context';
 import {
+  askEffortHelp,
+  askEffortOptions,
   assignmentErrors,
   assignmentRequest,
   clientSeesHelp,
@@ -62,6 +64,7 @@ import {
   runSummary,
   withMaxMode,
   withTypedMax,
+  type AskEffort,
   type AssignmentValues,
   type ClientSees,
   type MaxRow,
@@ -190,6 +193,16 @@ import {
                 (selectedChange)="sees.set($any($event))"
               />
               <p class="muted" dir="auto" aria-live="polite">{{ seesHelp() }}</p>
+            </div>
+
+            <div class="sees">
+              <app-segmented-control
+                [label]="askLabel"
+                [options]="askOptions"
+                [selected]="askEffort()"
+                (selectedChange)="askEffort.set($any($event))"
+              />
+              <p class="muted" dir="auto" aria-live="polite">{{ askHelp() }}</p>
             </div>
 
             <app-field
@@ -548,6 +561,8 @@ export class ProgramAssign {
   protected readonly nameLimit = PROGRAM_NAME_LIMIT;
   protected readonly seesLabel = $localize`The client sees it`;
   protected readonly seesOptions = clientSeesOptions();
+  protected readonly askLabel = $localize`Ask how hard each set felt`;
+  protected readonly askOptions = askEffortOptions();
   protected readonly howOptions: SegmentOption[] = [
     { value: 'number', label: $localize`Type it` },
     { value: 'weekOne', label: $localize`From week 1’s weight` },
@@ -592,6 +607,8 @@ export class ProgramAssign {
   protected readonly name = signal('');
   /** From its first day until the coach chooses otherwise (TRN-023). */
   protected readonly sees = signal<ClientSees>('firstDay');
+  /** Off until the coach asks for it (TRN-023, review plan F7). */
+  protected readonly askEffort = signal<AskEffort>('no');
   /** The server's words for each lift worked out from week 1's weight, by exercise (STR-011). */
   protected readonly estimates = signal<Record<string, string>>({});
 
@@ -621,6 +638,7 @@ export class ProgramAssign {
     maxes: this.maxes(),
     name: this.name(),
     clientSees: this.sees(),
+    askEffort: this.askEffort(),
   }));
 
   protected readonly errors = computed(() => assignmentErrors(this.values()));
@@ -636,6 +654,8 @@ export class ProgramAssign {
   protected readonly seesHelp = computed(() =>
     clientSeesHelp(this.sees(), this.firstName(), this.plan()?.paid ?? false),
   );
+
+  protected readonly askHelp = computed(() => askEffortHelp(this.askEffort(), this.firstName()));
 
   protected readonly nameHelp = computed(() => {
     const own = this.chosen()?.name;

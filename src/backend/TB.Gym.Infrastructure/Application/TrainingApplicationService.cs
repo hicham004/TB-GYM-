@@ -222,7 +222,8 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
                 item.Kind,
                 item.GetEffectiveStatus(clock.UtcNow),
                 item.RevealAllWeeks,
-                item.Version))
+                item.Version,
+                item.AskSetEffort))
             .ToArray();
     }
 
@@ -439,7 +440,8 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
             request.IdempotencyKey,
             snapshot,
             mesocycleId,
-            request.RevealAllWeeks);
+            request.RevealAllWeeks,
+            request.AskSetEffort);
 
         dbContext.MesocycleWorkingMaxSnapshots.AddRange(workingMaxes.Values);
         dbContext.TrainingMesocycles.Add(mesocycle);
@@ -476,6 +478,16 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
             mesocycleId,
             request.Version,
             item => item.SetRevealAllWeeks(request.RevealAllWeeks),
+            cancellationToken);
+
+    public Task<TrainingCommandResult> UpdateMesocycleSetEffortAsync(
+        Guid mesocycleId,
+        UpdateMesocycleSetEffortRequest request,
+        CancellationToken cancellationToken) =>
+        MutateMesocycleAsync(
+            mesocycleId,
+            request.Version,
+            item => item.SetAskSetEffort(request.AskSetEffort),
             cancellationToken);
 
     public Task<TrainingCommandResult> SetWeekPublishedAsync(

@@ -289,7 +289,8 @@ internal sealed partial class TrainingApplicationService
                 lifecycle[block.Id].ToArray(),
                 shownEarly.Contains(block.Id),
                 stoppedOn.TryGetValue(block.Id, out var stopped) ? stopped : null,
-                closedByPlan);
+                closedByPlan,
+                block.AskSetEffort);
         }).ToArray();
         return new(true, access.Reason.ToString(), today, views,
             ClientSessionStatePolicy.Key, ClientSessionStatePolicy.Version,

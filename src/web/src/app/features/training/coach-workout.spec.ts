@@ -201,7 +201,7 @@ describe('CoachWorkout', () => {
     // Each set reads Target then Actual; a set nothing was logged for says so once, in its
     // status, and shows a dash for the figures.
     expect(figures(host)).toEqual([
-      ['6–8 reps · 60 kg · RPE 8', '7 reps · 62.5 kg · RPE 8.5'],
+      ['6–8 reps · 60 kg · RPE 8', '7 reps · 62.5 kg · RPE 8.5 · Harder than planned'],
       ['5 reps · 60 kg', '—'],
     ]);
     expect(content()).toContain('Logged');
@@ -380,7 +380,7 @@ describe('CoachWorkout', () => {
     await settle(fixture);
 
     expect(figures(fixture.nativeElement as HTMLElement)).toEqual([
-      ['6–8 reps · 135 lb · RPE 8', '7 reps · RPE 8.5'],
+      ['6–8 reps · 135 lb · RPE 8', '7 reps · RPE 8.5 · Harder than planned'],
       ['5 reps', '—'],
     ]);
   });
@@ -415,7 +415,10 @@ describe('CoachWorkout', () => {
     await settle(fixture);
 
     expect(figures(fixture.nativeElement as HTMLElement)).toEqual([
-      ['6–8 reps · 7 kg · last time + 2 kg · RPE 8', '7 reps · 62.5 kg · RPE 8.5'],
+      [
+        '6–8 reps · 7 kg · last time + 2 kg · RPE 8',
+        '7 reps · 62.5 kg · RPE 8.5 · Harder than planned',
+      ],
       ['5 reps · last time + 2.5 kg', '—'],
       ['5 reps · 45 lb · last time + 5 lb', '—'],
     ]);

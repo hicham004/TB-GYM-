@@ -829,20 +829,21 @@ describe('a client’s Training', () => {
         'Edit weeks',
         'Reschedule',
         'Open every shared week now',
+        'Ask how hard each set felt',
         'Close program',
         'Cancel program',
       ]);
       expect(items[4].getAttribute('aria-disabled')).toBe('true');
       expect(textOf(items[4])).toContain('Not possible once a workout has started');
-      expect(items[6].getAttribute('aria-disabled')).toBe('true');
-      expect(items[7].getAttribute('aria-disabled')).toBeNull();
+      expect(items[7].getAttribute('aria-disabled')).toBe('true');
+      expect(items[8].getAttribute('aria-disabled')).toBeNull();
     });
 
     it('cancels a program only with a reason, then reads it again', async () => {
       const { harness, host, api, getProgram, context } = await render();
       press(host, 'Manage program');
       await settle(harness.fixture);
-      all(host, 'app-client-actions .item')[7].click();
+      all(host, 'app-client-actions .item')[8].click();
       await settle(harness.fixture);
 
       const cancel = dialog()!;
@@ -883,7 +884,7 @@ describe('a client’s Training', () => {
       });
       press(host, 'Manage program');
       await settle(harness.fixture);
-      all(host, 'app-client-actions .item')[7].click();
+      all(host, 'app-client-actions .item')[8].click();
       await settle(harness.fixture);
       const cancel = dialog()!;
       const reason = cancel.querySelector<HTMLTextAreaElement>('textarea')!;

@@ -557,6 +557,17 @@ export class ApiClient {
     );
   }
 
+  /** "Ask how hard each set felt" for one program (TRN-023, review plan F7), changed as its visibility is. */
+  updateMesocycleSetEffort(
+    id: string,
+    request: Phase3Contracts.UpdateMesocycleSetEffortRequest,
+  ): Observable<Phase3Contracts.TrainingMesocycleView> {
+    return this.http.put<Phase3Contracts.TrainingMesocycleView>(
+      `/api/training/mesocycles/${id}/set-effort`,
+      request,
+    );
+  }
+
   setMesocycleWeekPublished(
     mesocycleId: string,
     weekId: string,

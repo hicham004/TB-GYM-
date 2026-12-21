@@ -1654,6 +1654,12 @@ for payment, part paid (SUB-008), paused or cancelled shows nothing, and the coa
 runs, or as the page's program while nothing runs or training is closed today (`IsAllowed` stays false, and
 Today, the week, history and records keep following today). The week strip, the next session and the week
 notices count those weeks too. Reading starts nothing: the workout waits for its day (TRN-020).
+Beside it, "Ask how hard each set felt" (`AskSetEffort`, review plan F7), off by default, is set on Assign program and
+changed from the program's menu the same way (`PUT .../mesocycles/{id}/set-effort`, refused as the visibility write
+is); the client's workout read carries it, and the player then shows the effort boxes (STR-004) on every set of that
+program's workouts instead of under More options, still optional. The house's Start and a trainee's own workouts never
+set it. The coach's read of a logged set says "As planned", "Easier than planned" or "Harder than planned" by its RPE
+against the target, harder by any amount as STR-019's hold counts it.
 
 **TRN-024** Program working drafts v1 (R4.2a, decided by the owner 2026-10-05, ADR 0033). The program
 builder keeps a coach's changes on the server as they work, as a `ProgramDraft`: one per person and

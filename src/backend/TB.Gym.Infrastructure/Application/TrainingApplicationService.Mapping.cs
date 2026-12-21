@@ -710,6 +710,7 @@ internal sealed partial class TrainingApplicationService
             existing.LoadIncrement != decimal.Round(request.LoadIncrement, 3, MidpointRounding.AwayFromZero) ||
             existing.LoadRoundingMode != request.LoadRoundingMode ||
             existing.RevealAllWeeks != request.RevealAllWeeks ||
+            existing.AskSetEffort != request.AskSetEffort ||
             (!string.IsNullOrWhiteSpace(request.Name) && existing.Name != request.Name.Trim()))
         {
             return false;
@@ -906,7 +907,8 @@ internal sealed partial class TrainingApplicationService
                 item.Reason,
                 item.OccurredAtUtc,
                 item.CreatedByUserId)).ToArray(),
-            mesocycle.Version);
+            mesocycle.Version,
+            AskSetEffort: mesocycle.AskSetEffort);
     }
 
     private static TrainingWeekView ToView(

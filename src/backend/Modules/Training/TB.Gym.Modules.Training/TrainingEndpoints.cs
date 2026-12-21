@@ -136,6 +136,22 @@ public static class TrainingEndpoints
         .Produces<TrainingMesocycleView>()
         .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // "Ask how hard each set felt" (TRN-023, review plan F7): reached and refused exactly as the visibility above.
+        coach.MapPut("/mesocycles/{mesocycleId:guid}/set-effort", async (
+            Guid mesocycleId,
+            UpdateMesocycleSetEffortRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.UpdateMesocycleSetEffortAsync(mesocycleId, request, cancellationToken));
+        })
+        .WithName("UpdateMesocycleSetEffort")
+        .Produces<TrainingMesocycleView>()
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
         coach.MapPut("/clients/{clientProfileId:guid}/finished-programs", async (
             Guid clientProfileId,
             SetFinishedProgramsVisibilityRequest request,

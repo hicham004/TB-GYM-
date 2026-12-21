@@ -241,7 +241,7 @@ internal sealed partial class TrainingApplicationService
                       execution.Status == WorkoutExecutionStatus.Completed &&
                       execution.StartedOn < today)
             orderby session.Position
-            select new TodayScheduleRow(mesocycle.Id, session.Id))
+            select new TodayScheduleRow(mesocycle.Id, session.Id, mesocycle.AskSetEffort))
             .ToListAsync(cancellationToken);
         if (client.IsSelfDirected)
         {
@@ -263,7 +263,7 @@ internal sealed partial class TrainingApplicationService
                       session.ScheduledDate > today &&
                       (execution.Status == WorkoutExecutionStatus.InProgress || execution.StartedOn == today)
                 orderby session.ScheduledDate, session.Position
-                select new TodayScheduleRow(mesocycle.Id, session.Id))
+                select new TodayScheduleRow(mesocycle.Id, session.Id, mesocycle.AskSetEffort))
                 .ToListAsync(cancellationToken);
             schedule.AddRange(early);
         }
@@ -288,7 +288,7 @@ internal sealed partial class TrainingApplicationService
             .ToDictionaryAsync(item => item.Id, cancellationToken);
         var scheduled = schedule
             .Where(item => sessions.ContainsKey(item.SessionId))
-            .Select(item => new ScheduledSession(item.MesocycleId, sessions[item.SessionId]))
+            .Select(item => new ScheduledSession(item.MesocycleId, sessions[item.SessionId], item.AskSetEffort))
             .ToArray();
         var executions = await dbContext.WorkoutExecutions.AsNoTracking()
             .Where(item => startedSessionIds.Contains(item.TrainingSessionId))
@@ -342,7 +342,8 @@ internal sealed partial class TrainingApplicationService
             executions.TryGetValue(item.Session.Id, out var execution);
             return execution is null
                 ? ToClientWorkout(
-                    item.MesocycleId, item.Session, exerciseNames, previousByDay[today], weightNotes, instructions, maxShares)
+                    item.MesocycleId, item.Session, exerciseNames, previousByDay[today], weightNotes, instructions, maxShares,
+                    item.AskSetEffort)
                 : ToClientWorkout(
                     execution,
                     notes.Where(note => note.WorkoutExecutionId == execution.Id).ToArray(),
@@ -350,7 +351,8 @@ internal sealed partial class TrainingApplicationService
                     previousByDay[execution.StartedOn],
                     weightNotes,
                     instructions,
-                    maxShares);
+                    maxShares,
+                    item.AskSetEffort);
         }).ToArray();
         return new ClientTrainingDayResult(true, access.Reason.ToString(), today, workouts, ownWorkout, starter, houseWeek);
     }
@@ -1325,7 +1327,8 @@ internal sealed partial class TrainingApplicationService
         IReadOnlyDictionary<Guid, PreviousExercisePerformanceView> previous,
         IReadOnlyDictionary<Guid, ClientWeightNoteView> weightNotes,
         IReadOnlyDictionary<(Guid MesocycleId, Guid ExerciseId), string> instructions,
-        IReadOnlyDictionary<Guid, SetMaxShare> maxShares) =>
+        IReadOnlyDictionary<Guid, SetMaxShare> maxShares,
+        bool askSetEffort) =>
         new(
             session.Id,
             mesocycleId,
@@ -1353,9 +1356,13 @@ internal sealed partial class TrainingApplicationService
                 weightNotes.GetValueOrDefault(exercise.Id),
                 instructions.GetValueOrDefault((mesocycleId, exercise.ExerciseId)))).ToArray(),
             [],
-            null);
+            null,
+            AskSetEffort: askSetEffort);
 
-    /// <summary>A program's workout as the client reads it; a workout of one's own is an <c>OwnWorkoutView</c>.</summary>
+    /// <summary>
+    /// A program's workout as the client reads it; a workout of one's own is an <c>OwnWorkoutView</c>. Whether its program
+    /// asks how hard each set felt is read from the program now (TRN-023, review plan F7), so a change shows at once.
+    /// </summary>
     private static ClientWorkoutView ToClientWorkout(
         WorkoutExecution execution,
         IReadOnlyList<WorkoutNote> notes,
@@ -1363,7 +1370,8 @@ internal sealed partial class TrainingApplicationService
         IReadOnlyDictionary<Guid, PreviousExercisePerformanceView> previous,
         IReadOnlyDictionary<Guid, ClientWeightNoteView> weightNotes,
         IReadOnlyDictionary<(Guid MesocycleId, Guid ExerciseId), string> instructions,
-        IReadOnlyDictionary<Guid, SetMaxShare> maxShares) =>
+        IReadOnlyDictionary<Guid, SetMaxShare> maxShares,
+        bool askSetEffort) =>
         new(
             execution.TrainingSessionId ?? throw new InvalidOperationException("A workout of one's own has no session."),
             execution.MesocycleId ?? throw new InvalidOperationException("A workout of one's own has no program."),
@@ -1398,7 +1406,8 @@ internal sealed partial class TrainingApplicationService
             notes.Select(ToView).ToArray(),
             execution.Version,
             execution.StartedAtUtc,
-            FinishedDurationSeconds(execution));
+            FinishedDurationSeconds(execution),
+            askSetEffort);
 
     private static ClientSetView ToClientSet(SetPrescription set, ClientSetMaxShareView? maxShare) =>
         new(
@@ -1512,8 +1521,9 @@ internal sealed partial class TrainingApplicationService
                 showEstimate ? record?.Strength : null,
                 set.ActualDurationSeconds));
 
-    private sealed record TodayScheduleRow(Guid MesocycleId, Guid SessionId);
+    /// <summary>A session on today's list, and whether its program asks how hard each set felt (TRN-023, review plan F7).</summary>
+    private sealed record TodayScheduleRow(Guid MesocycleId, Guid SessionId, bool AskSetEffort);
 
 
-    private sealed record ScheduledSession(Guid MesocycleId, TrainingSession Session);
+    private sealed record ScheduledSession(Guid MesocycleId, TrainingSession Session, bool AskSetEffort);
 }

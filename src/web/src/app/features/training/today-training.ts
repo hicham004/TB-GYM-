@@ -1,6 +1,6 @@
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
 import { ClientDayStore, type PlayerWord } from '../../core/client-day/client-day.store';
-import { DatePipe, DecimalPipe, formatDate, formatNumber } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet, formatDate, formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -322,6 +322,7 @@ interface FinishCalendarAsk {
     FormsModule,
     DatePipe,
     DecimalPipe,
+    NgTemplateOutlet,
     EmptyState,
     RestTimer,
     RouterLink,
@@ -1837,7 +1838,8 @@ export class TodayTraining implements HoldsUnsavedWork {
         // The server's own refusal would cost a round trip and read like a system (CLIENT-5). Cardio sends no effort.
         const effort = way === 'Minutes' ? null : effortOutOfRange(snapshot);
         if (effort) {
-          this.optionsToggled(set, true);
+          // The wrong box is shown: on the row when the program asks how hard each set felt (F7), else under More options.
+          if (!this.asksEffort(workout)) this.optionsToggled(set, true);
           const words = this.setWords();
           this.reportSetError(setId, effort === 'rpe' ? words.rpeRefusal : words.rirRefusal, true);
           return 'failed';
@@ -3304,6 +3306,14 @@ export class TodayTraining implements HoldsUnsavedWork {
    */
   protected notesReachCoach(workout: ClientWorkoutView): boolean {
     return !isOwnWorkout(workout) && this.hasCoach();
+  }
+
+  /**
+   * Whether the effort boxes sit on each set's row (TRN-023, review plan F7): the coach's program asks how hard each
+   * set felt. One's own workout never does; elsewhere they stay under More options.
+   */
+  protected asksEffort(workout: ClientWorkoutView): boolean {
+    return !isOwnWorkout(workout) && workout.askSetEffort === true;
   }
 
   /** The line under a workout's note box, where who is told is worth saying (D11); none elsewhere. */

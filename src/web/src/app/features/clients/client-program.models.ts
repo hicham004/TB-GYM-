@@ -272,6 +272,8 @@ export interface BlockCard {
    */
   readonly ended: boolean;
   readonly revealAll: boolean;
+  /** "Ask how hard each set felt" (TRN-023, review plan F7): RPE and reps left on every set the client logs. */
+  readonly askEffort: boolean;
   /** A workout has been started in it, so its dates can no longer move. */
   readonly started: boolean;
   /** A workout is open right now, so it cannot be cancelled. */
@@ -464,6 +466,7 @@ export function blockCard(block: CoachProgramBlockView, context: ProgramContext)
     terminal: block.status === 'Completed' || block.status === 'Cancelled',
     ended: hasEnded(block),
     revealAll: block.revealAllWeeks,
+    askEffort: block.askSetEffort === true,
     started: sessions.some((session) => session.workoutExecutionId !== null),
     inProgress,
     planClosed,
@@ -579,6 +582,8 @@ export type ProgramActionId =
   | 'client-sees'
   | 'reveal-all'
   | 'reveal-weekly'
+  | 'ask-effort'
+  | 'stop-effort'
   | 'complete'
   | 'cancel';
 
@@ -654,6 +659,20 @@ export function programMenu(
               hint: $localize`${context.firstName}:name: sees every shared week now, not only the ones that have started`,
               action: 'reveal-all',
             },
+    );
+    // How hard each set felt, asked on every set or left under More options (TRN-023, review plan F7).
+    items.push(
+      block.askEffort
+        ? {
+            label: $localize`Stop asking how hard each set felt`,
+            hint: $localize`${context.firstName}:name: can still give RPE or reps left on a set`,
+            action: 'stop-effort',
+          }
+        : {
+            label: $localize`Ask how hard each set felt`,
+            hint: $localize`RPE and reps left show on every set ${context.firstName}:name: logs`,
+            action: 'ask-effort',
+          },
     );
   }
   if (block.status === 'Active') {

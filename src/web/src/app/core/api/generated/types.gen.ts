@@ -291,6 +291,7 @@ export type AssignMesocycleRequest = {
   idempotencyKey: string;
   name?: null | string;
   revealAllWeeks?: boolean;
+  askSetEffort?: boolean;
 };
 
 export type AssignNutritionPlanRequest = {
@@ -1441,6 +1442,7 @@ export type ClientWorkoutView = {
   executionVersion: null | number | string;
   startedAtUtc?: null | string;
   durationSeconds?: null | number | string;
+  askSetEffort?: boolean;
 };
 
 export type CloseAccountOnRequestRequest = {
@@ -1784,6 +1786,7 @@ export type CoachProgramBlockView = {
   isShownEarly: boolean;
   stoppedOn?: null | string;
   planClosed?: boolean;
+  askSetEffort?: boolean;
 };
 
 export type CoachProgramSessionView = {
@@ -3865,6 +3868,7 @@ export type MesocycleSummary = {
   status: MesocycleStatus;
   revealAllWeeks: boolean;
   version: number | string;
+  askSetEffort?: boolean;
 };
 
 export type MessageDeletionKind = 'SenderRemoved' | 'CoachModerated';
@@ -6117,6 +6121,7 @@ export type TrainingMesocycleView = {
   lifecycle: Array<MesocycleLifecycleEventView>;
   version: number | string;
   liftStandings?: null | Array<LiftStandingView>;
+  askSetEffort?: boolean;
 };
 
 export type TrainingSessionRequest = {
@@ -6211,6 +6216,11 @@ export type UpdateExerciseRequest = {
   version: number | string;
   typeName?: null | string;
   logging?: null | ExerciseLogging;
+};
+
+export type UpdateMesocycleSetEffortRequest = {
+  askSetEffort: boolean;
+  version: number | string;
 };
 
 export type UpdateMesocycleVisibilityRequest = {
@@ -10907,6 +10917,35 @@ export type UpdateMesocycleVisibilityResponses = {
 
 export type UpdateMesocycleVisibilityResponse =
   UpdateMesocycleVisibilityResponses[keyof UpdateMesocycleVisibilityResponses];
+
+export type UpdateMesocycleSetEffortData = {
+  body: UpdateMesocycleSetEffortRequest;
+  path: {
+    mesocycleId: string;
+  };
+  query?: never;
+  url: '/api/training/mesocycles/{mesocycleId}/set-effort';
+};
+
+export type UpdateMesocycleSetEffortErrors = {
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type UpdateMesocycleSetEffortError =
+  UpdateMesocycleSetEffortErrors[keyof UpdateMesocycleSetEffortErrors];
+
+export type UpdateMesocycleSetEffortResponses = {
+  /**
+   * OK
+   */
+  200: TrainingMesocycleView;
+};
+
+export type UpdateMesocycleSetEffortResponse =
+  UpdateMesocycleSetEffortResponses[keyof UpdateMesocycleSetEffortResponses];
 
 export type SetClientFinishedProgramsVisibilityData = {
   body: SetFinishedProgramsVisibilityRequest;

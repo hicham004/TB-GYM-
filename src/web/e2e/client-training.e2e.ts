@@ -575,6 +575,7 @@ test('the Manage program menu opens on a key, moves with the arrows and closes o
     'Edit weeks',
     'Reschedule',
     'Open every shared week now',
+    'Ask how hard each set felt',
     'Close program',
     'Cancel program',
   ]);

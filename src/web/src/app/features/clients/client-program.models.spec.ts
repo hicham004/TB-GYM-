@@ -563,6 +563,7 @@ describe('what a coach can do about a program', () => {
       'Edit weeks',
       'Reschedule',
       'Open every shared week now',
+      'Ask how hard each set felt',
       'Close program',
       'Cancel program',
     ]);
@@ -581,12 +582,12 @@ describe('what a coach can do about a program', () => {
       disabled: true,
       hint: 'Not possible once a workout has started',
     });
-    expect(items[6]).toMatchObject({
+    expect(items[7]).toMatchObject({
       action: 'complete',
       disabled: true,
       hint: 'Possible after its last day, Sun 25 Oct',
     });
-    expect(items[7].disabled).toBeFalsy();
+    expect(items[8].disabled).toBeFalsy();
     expect(items[5].hint).toBe(
       'Maya sees every shared week now, not only the ones that have started',
     );
@@ -602,6 +603,7 @@ describe('what a coach can do about a program', () => {
       'Edit weeks',
       'Reschedule',
       'The client sees it',
+      'Ask how hard each set felt',
       'Cancel program',
     ]);
     expect(items[4]).toMatchObject({ hint: 'Move the start date' });

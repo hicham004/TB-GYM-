@@ -830,6 +830,86 @@
                           }
                           @if (!readOnly && !collapsed(set)) {
                             @let effort = effortProblem(draft);
+                            @let effortOnRow = asksEffort(workout) && way !== 'Minutes';
+                            <!-- How hard it was, as RPE or as reps left (STR-003); one is sent, the
+                               ranges are said before the save (CLIENT-5, CLIENT-9). A hold keeps How hard
+                               and has no reps left; cardio holds the note alone (CX36b1). A program that
+                               asks how hard each set felt puts them on the set's row, still optional
+                               (TRN-023, review plan F7); More options then holds the note alone. -->
+                            <ng-template #effortBoxes>
+                              <div class="effort">
+                                <label
+                                  ><span>{{ setWords().rpeCaption }}</span
+                                  ><input
+                                    type="number"
+                                    name="set-rpe"
+                                    enterkeyhint="done"
+                                    (keydown.enter)="logSetByEnter(workout, exercise, set, $event)"
+                                    autocomplete="off"
+                                    min="5"
+                                    max="10"
+                                    step="0.5"
+                                    inputmode="decimal"
+                                    [attr.aria-label]="setWords().rpeName"
+                                    [attr.aria-describedby]="'rpe-hint-' + set.performanceId"
+                                    [attr.aria-invalid]="effort === 'rpe' || null"
+                                    [ngModel]="draft?.actualRpe"
+                                    [disabled]="finishOnly"
+                                    (ngModelChange)="
+                                      updateSetDraft(set, {
+                                        actualRpe: $event,
+                                        actualRir: null,
+                                      })
+                                    "
+                                  /><small
+                                    class="hint"
+                                    [class.hint-wrong]="effort === 'rpe'"
+                                    [id]="'rpe-hint-' + set.performanceId"
+                                    >{{ setWords().rpeHint }}</small
+                                  ></label
+                                >
+                                @if (way === 'Reps') {
+                                  <label
+                                    ><span>{{ setWords().rirCaption }}</span
+                                    ><input
+                                      type="number"
+                                      name="set-rir"
+                                      enterkeyhint="done"
+                                      (keydown.enter)="
+                                        logSetByEnter(workout, exercise, set, $event)
+                                      "
+                                      autocomplete="off"
+                                      min="0"
+                                      max="5"
+                                      step="0.5"
+                                      inputmode="decimal"
+                                      [attr.aria-label]="setWords().rirName"
+                                      [attr.aria-describedby]="'rir-hint-' + set.performanceId"
+                                      [attr.aria-invalid]="effort === 'rir' || null"
+                                      [ngModel]="draft?.actualRir"
+                                      [disabled]="finishOnly"
+                                      (ngModelChange)="
+                                        updateSetDraft(set, {
+                                          actualRir: $event,
+                                          actualRpe: null,
+                                        })
+                                      "
+                                    /><small
+                                      class="hint"
+                                      [class.hint-wrong]="effort === 'rir'"
+                                      [id]="'rir-hint-' + set.performanceId"
+                                      i18n
+                                      >0 to 5, in half steps</small
+                                    ></label
+                                  >
+                                }
+                              </div>
+                            </ng-template>
+                            @if (effortOnRow) {
+                              <div class="set-note set-effort">
+                                <ng-container *ngTemplateOutlet="effortBoxes" />
+                              </div>
+                            }
                             <app-disclosure
                               class="set-note"
                               label="More options"
@@ -838,79 +918,8 @@
                               (openChange)="optionsToggled(set, $event)"
                             >
                               <ng-template appDisclosureContent>
-                                <!-- How hard it was, as RPE or as reps left (STR-003); one is sent, the
-                                   ranges are said before the save (CLIENT-5, CLIENT-9). A hold keeps How hard
-                                   and has no reps left; cardio holds the note alone (CX36b1). -->
-                                @if (way !== 'Minutes') {
-                                  <div class="effort">
-                                    <label
-                                      ><span>{{ setWords().rpeCaption }}</span
-                                      ><input
-                                        type="number"
-                                        name="set-rpe"
-                                        enterkeyhint="done"
-                                        (keydown.enter)="
-                                          logSetByEnter(workout, exercise, set, $event)
-                                        "
-                                        autocomplete="off"
-                                        min="5"
-                                        max="10"
-                                        step="0.5"
-                                        inputmode="decimal"
-                                        [attr.aria-label]="setWords().rpeName"
-                                        [attr.aria-describedby]="'rpe-hint-' + set.performanceId"
-                                        [attr.aria-invalid]="effort === 'rpe' || null"
-                                        [ngModel]="draft?.actualRpe"
-                                        [disabled]="finishOnly"
-                                        (ngModelChange)="
-                                          updateSetDraft(set, {
-                                            actualRpe: $event,
-                                            actualRir: null,
-                                          })
-                                        "
-                                      /><small
-                                        class="hint"
-                                        [class.hint-wrong]="effort === 'rpe'"
-                                        [id]="'rpe-hint-' + set.performanceId"
-                                        >{{ setWords().rpeHint }}</small
-                                      ></label
-                                    >
-                                    @if (way === 'Reps') {
-                                      <label
-                                        ><span>{{ setWords().rirCaption }}</span
-                                        ><input
-                                          type="number"
-                                          name="set-rir"
-                                          enterkeyhint="done"
-                                          (keydown.enter)="
-                                            logSetByEnter(workout, exercise, set, $event)
-                                          "
-                                          autocomplete="off"
-                                          min="0"
-                                          max="5"
-                                          step="0.5"
-                                          inputmode="decimal"
-                                          [attr.aria-label]="setWords().rirName"
-                                          [attr.aria-describedby]="'rir-hint-' + set.performanceId"
-                                          [attr.aria-invalid]="effort === 'rir' || null"
-                                          [ngModel]="draft?.actualRir"
-                                          [disabled]="finishOnly"
-                                          (ngModelChange)="
-                                            updateSetDraft(set, {
-                                              actualRir: $event,
-                                              actualRpe: null,
-                                            })
-                                          "
-                                        /><small
-                                          class="hint"
-                                          [class.hint-wrong]="effort === 'rir'"
-                                          [id]="'rir-hint-' + set.performanceId"
-                                          i18n
-                                          >0 to 5, in half steps</small
-                                        ></label
-                                      >
-                                    }
-                                  </div>
+                                @if (way !== 'Minutes' && !effortOnRow) {
+                                  <ng-container *ngTemplateOutlet="effortBoxes" />
                                 }
                                 <label>
                                   @if (toCoach) {

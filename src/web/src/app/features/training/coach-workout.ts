@@ -27,6 +27,7 @@ import { firstValueFrom } from 'rxjs';
 import type { ClientSetView, LiftStandingView, WorkoutNoteView } from '../../core/api/generated';
 import { applyError, applyLabel, applyName, canApply } from '../clients/lift-weights';
 import {
+  effortAgainstPlan,
   standingBelongsTo,
   standingLine,
   standingsByExercise,
@@ -165,8 +166,13 @@ export class CoachWorkout {
     return setTargetText(set, this.locale);
   }
 
+  /** What was logged, and on a set with a planned effort and a logged one how it compares, in words (F7). */
   protected actual(set: ClientSetView): string {
-    return setActualText(set, this.locale);
+    const text = setActualText(set, this.locale);
+    const effort = set.isCompleted
+      ? effortAgainstPlan(set.actualRpe, set.prescribedTargetRpe)
+      : null;
+    return effort ? `${text}${this.separator}${effort}` : text;
   }
 
   /** The client by first name when it is known, since a note is read beside their sets. */

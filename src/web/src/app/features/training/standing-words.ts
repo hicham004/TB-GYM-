@@ -233,6 +233,18 @@ export function reasonWords(
   }
 }
 
+/**
+ * How a logged set's effort compares with its plan (review plan F7): harder by any amount above the target RPE, as the
+ * hold above counts it (STR-019), easier below it. Null unless the set has both; reps left are stored as RPE (STR-003).
+ */
+export function effortAgainstPlan(actualRpe: Quantity, targetRpe: Quantity): string | null {
+  const actual = number(actualRpe);
+  const target = number(targetRpe);
+  if (actual === null || target === null) return null;
+  if (actual > target) return $localize`Harder than planned`;
+  return actual < target ? $localize`Easier than planned` : $localize`As planned`;
+}
+
 /** The set note a lift's hold reason already says, when no set could step for that reason. */
 const TOLD_BY_REASON: Partial<
   Record<LiftStandingView['standing']['reason']['kind'], SetStanding['note']>

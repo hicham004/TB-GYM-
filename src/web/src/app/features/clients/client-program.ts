@@ -509,6 +509,10 @@ export class ClientProgram {
         return void this.setReveal(true);
       case 'reveal-weekly':
         return void this.setReveal(false);
+      case 'ask-effort':
+        return void this.setAskEffort(true);
+      case 'stop-effort':
+        return void this.setAskEffort(false);
     }
   }
 
@@ -690,6 +694,32 @@ export class ClientProgram {
         all
           ? $localize`${this.firstName()}:name: now sees every shared week.`
           : $localize`Shared weeks now open as they start.`,
+      );
+    } catch (error) {
+      this.context.error.set(
+        programWriteError(error, $localize`The setting could not be changed.`, this.firstName()),
+      );
+    } finally {
+      await this.load();
+      this.sharing.set(false);
+    }
+  }
+
+  /** "Ask how hard each set felt" (TRN-023, review plan F7), changed as the visibility above is. */
+  private async setAskEffort(ask: boolean): Promise<void> {
+    const card = this.card();
+    if (!card || this.sharing()) return;
+    this.sharing.set(true);
+    this.context.clearMessages();
+    try {
+      await this.csrf.refresh();
+      await firstValueFrom(
+        this.api.updateMesocycleSetEffort(card.id, { askSetEffort: ask, version: card.version }),
+      );
+      this.context.notice.set(
+        ask
+          ? $localize`${this.firstName()}:name: is asked how hard each set felt.`
+          : $localize`${this.firstName()}:name: is no longer asked how hard each set felt.`,
       );
     } catch (error) {
       this.context.error.set(

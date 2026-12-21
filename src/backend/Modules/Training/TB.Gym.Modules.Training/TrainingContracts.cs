@@ -75,6 +75,12 @@ public interface ITrainingApplicationService
         UpdateMesocycleVisibilityRequest request,
         CancellationToken cancellationToken);
 
+    /// <summary>"Ask how hard each set felt" (TRN-023, review plan F7): the program's coach, as its visibility.</summary>
+    Task<TrainingCommandResult> UpdateMesocycleSetEffortAsync(
+        Guid mesocycleId,
+        UpdateMesocycleSetEffortRequest request,
+        CancellationToken cancellationToken);
+
     /// <summary>"Can see finished programs" (TRN-031): the coach's choice for one client, on by default.</summary>
     Task<TrainingCommandResult> SetFinishedProgramsVisibilityAsync(
         Guid clientProfileId,
@@ -1164,6 +1170,10 @@ public sealed record SaveSessionTemplateRequest(
 /// "The client sees it: Now": every shared week is read now, before the program's first day once a paid plan
 /// covers its dates (TRN-023). Left out, weeks open from their first day.
 /// </param>
+/// <param name="AskSetEffort">
+/// "Ask how hard each set felt" (TRN-023, review plan F7): the effort boxes sit on every set of the program's workouts.
+/// Left out, they stay under More options.
+/// </param>
 public sealed record AssignMesocycleRequest(
     Guid EnrollmentId,
     Guid TemplateVersionId,
@@ -1175,7 +1185,8 @@ public sealed record AssignMesocycleRequest(
     IReadOnlyList<WorkingMaxSelectionRequest> WorkingMaxes,
     Guid IdempotencyKey,
     string? Name = null,
-    bool RevealAllWeeks = false);
+    bool RevealAllWeeks = false,
+    bool AskSetEffort = false);
 
 /// <summary>
 /// The training max for one exercise: a number the coach typed or picked from the client's saved maxes
@@ -1192,6 +1203,7 @@ public sealed record WorkingMaxSelectionRequest(
     decimal? WeekOneWeight = null,
     Guid? CarriedFromMaxId = null);
 
+/// <param name="AskSetEffort">"Ask how hard each set felt" (TRN-023, review plan F7), beside "The client sees it".</param>
 public sealed record MesocycleSummary(
     Guid Id,
     Guid EnrollmentId,
@@ -1201,7 +1213,8 @@ public sealed record MesocycleSummary(
     MesocycleKind Kind,
     MesocycleStatus Status,
     bool RevealAllWeeks,
-    uint Version);
+    uint Version,
+    bool AskSetEffort = false);
 
 public sealed record TrainingMesocycleView(
     Guid Id,
@@ -1223,7 +1236,8 @@ public sealed record TrainingMesocycleView(
     IReadOnlyList<TrainingWeekView> Weeks,
     IReadOnlyList<MesocycleLifecycleEventView> Lifecycle,
     uint Version,
-    IReadOnlyList<LiftStandingView>? LiftStandings = null);
+    IReadOnlyList<LiftStandingView>? LiftStandings = null,
+    bool AskSetEffort = false);
 
 /// <summary>
 /// Where one writing of a lift with "Last time + step" sets stands for its coming session (<c>LastTimeStep</c> v1,
@@ -1477,6 +1491,9 @@ public sealed record SetPrescriptionView(
     bool IsManualLoadOverride);
 
 public sealed record UpdateMesocycleVisibilityRequest(bool RevealAllWeeks, uint Version);
+
+/// <summary>"Ask how hard each set felt" for one program (TRN-023, review plan F7), changed as its visibility is.</summary>
+public sealed record UpdateMesocycleSetEffortRequest(bool AskSetEffort, uint Version);
 
 /// <summary><c>Version</c> is the one the coach's program read gave: 0 until a coach has first chosen.</summary>
 public sealed record SetFinishedProgramsVisibilityRequest(bool CanSeeFinishedPrograms, uint Version);
@@ -1926,6 +1943,9 @@ public sealed record ClientWorkoutActionsView(
 /// Set once the workout is finished: its finish summary's duration, so a finished workout shows the time it took
 /// instead of a clock still counting from its start (audit UIQ-1).
 /// </param>
+/// <param name="AskSetEffort">
+/// Its program asks how hard each set felt (TRN-023, review plan F7): the player shows the effort boxes on every set.
+/// </param>
 public sealed record ClientWorkoutView(
     Guid SessionId,
     Guid MesocycleId,
@@ -1937,7 +1957,8 @@ public sealed record ClientWorkoutView(
     IReadOnlyList<WorkoutNoteView> Notes,
     uint? ExecutionVersion,
     DateTimeOffset? StartedAtUtc = null,
-    int? DurationSeconds = null);
+    int? DurationSeconds = null,
+    bool AskSetEffort = false);
 
 /// <param name="Instructions">
 /// How to do the lift actually done, the swapped one after a swap: the program's copy taken when the lift came into it
@@ -2260,7 +2281,8 @@ public sealed record CoachProgramBlockView(
     IReadOnlyList<MesocycleLifecycleEventView> Lifecycle,
     bool IsShownEarly,
     DateOnly? StoppedOn = null,
-    bool PlanClosed = false);
+    bool PlanClosed = false,
+    bool AskSetEffort = false);
 
 /// <summary>
 /// <c>IsShared</c> is the coach's choice; <c>IsVisible</c> is what the client can open today (shared
