@@ -104,7 +104,8 @@ public sealed record ConversationPage(
 /// <see cref="Body"/> is null once the message is removed, whichever way it was removed, and the
 /// moderation reason is never present at all. <see cref="RevisionNumber"/> says how many times the
 /// message has been edited; the earlier revisions themselves are audit history and no ordinary API
-/// returns them.
+/// returns them. <see cref="ReplyTo"/> is what the message answers (MSG-024), null for an ordinary
+/// message and for a removed one.
 /// </remarks>
 public sealed record MessageView(
     Guid Id,
@@ -125,7 +126,8 @@ public sealed record MessageView(
     bool CanDelete,
     bool CanModerate,
     bool IsUnreadByCaller,
-    uint Version);
+    uint Version,
+    MessageReplyTo? ReplyTo = null);
 
 /// <summary>The caller's own read cursor for one conversation, as the server holds it.</summary>
 /// <param name="IsMarkedUnread">The caller marked the chat unread and has not read it since.</param>
@@ -174,7 +176,11 @@ public sealed record ConversationDetail(
 
 public sealed record CreateDirectConversationRequest(Guid ClientProfileId, Guid IdempotencyKey);
 
-public sealed record SendMessageRequest(string Body, Guid IdempotencyKey);
+/// <param name="ReplyTo">
+/// What the message answers, sent by the coach from a check-in's review (MSG-024); omitted for an ordinary
+/// message.
+/// </param>
+public sealed record SendMessageRequest(string Body, Guid IdempotencyKey, MessageReplyToRequest? ReplyTo = null);
 
 public sealed record EditMessageRequest(string Body, uint ExpectedVersion, Guid IdempotencyKey);
 

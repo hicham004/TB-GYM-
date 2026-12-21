@@ -564,15 +564,22 @@ export class ClientCheckInReview implements HoldsUnsavedWork {
       }
 
       const body = this.reply().trim();
+      // The reply names this check-in in the chat (MSG-024), so a retry keeps the key only for the same one.
+      const checkInId = this.detail()?.assignment.id ?? this.assignmentId();
       this.sending.set(true);
       this.actionError.set(null);
       this.sent.set(null);
       try {
         await owner.wait(this.csrf.refresh());
         const conversationId = await owner.wait(this.openConversation());
-        const key = this.commandKeys.for('send', conversationId, body);
+        const key = this.commandKeys.for('send', conversationId, `${checkInId}|${body}`);
         await owner.wait(
-          firstValueFrom(this.api.sendConversationMessage(conversationId, body, key)),
+          firstValueFrom(
+            this.api.sendConversationMessage(conversationId, body, key, {
+              kind: 'CheckIn',
+              id: checkInId,
+            }),
+          ),
         );
         this.commandKeys.release('send', conversationId);
         this.reply.set('');

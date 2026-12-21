@@ -1226,14 +1226,16 @@ export class ApiClient {
     );
   }
 
+  /** `replyTo` names the check-in a coach's reply answers (MSG-024); the server checks it. */
   sendConversationMessage(
     conversationId: string,
     body: string,
     idempotencyKey: string,
+    replyTo?: Phase3Contracts.MessageReplyToRequest,
   ): Observable<Phase3Contracts.MessageView> {
     return this.http.post<Phase3Contracts.MessageView>(
       `/api/messaging/conversations/${conversationId}/messages`,
-      { body, idempotencyKey },
+      replyTo ? { body, idempotencyKey, replyTo } : { body, idempotencyKey },
     );
   }
 

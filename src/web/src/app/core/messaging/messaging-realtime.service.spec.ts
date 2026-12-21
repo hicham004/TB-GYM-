@@ -211,6 +211,7 @@ function message(sequence: number, overrides: Partial<Message> = {}): Message {
     isUnreadByCaller: false,
     version: 1,
     deliveryState: 'Persisted',
+    replyTo: null,
     ...overrides,
   };
 }

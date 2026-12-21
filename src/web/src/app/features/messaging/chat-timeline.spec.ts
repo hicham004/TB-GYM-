@@ -33,6 +33,7 @@ function message(sequence: number, sent: Date, overrides: Partial<Message> = {})
     isUnreadByCaller: false,
     version: 1,
     deliveryState: 'Persisted',
+    replyTo: null,
     ...overrides,
   };
 }

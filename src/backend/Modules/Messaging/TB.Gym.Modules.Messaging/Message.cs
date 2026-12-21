@@ -129,6 +129,22 @@ public sealed class Message : TenantEntity
     public bool IsDeleted => DeletedAtUtc is not null;
 
     /// <summary>
+    /// What the message answers (MSG-024): three columns that come together, set when it is sent and never
+    /// changed, so an edit keeps it. A removed message shows none.
+    /// </summary>
+    public MessageReplyKind? ReplyToKind { get; private set; }
+
+    public Guid? ReplyToId { get; private set; }
+
+    /// <summary>The day the answered thing is known by: a check-in's due day.</summary>
+    public DateOnly? ReplyToDate { get; private set; }
+
+    public MessageReplyTo? ReplyTo =>
+        ReplyToKind is { } kind && ReplyToId is { } id && ReplyToDate is { } date
+            ? new MessageReplyTo(kind, id, date)
+            : null;
+
+    /// <summary>
     /// What this message's delivery can truthfully be said to be, given who has acknowledged an event
     /// about it (MSG-015).
     /// </summary>
@@ -148,6 +164,9 @@ public sealed class Message : TenantEntity
     /// Creates the message and its first, immutable revision together. There is no state in which a
     /// message exists without the body it was sent with.
     /// </summary>
+    /// <param name="replyTo">
+    /// What the message answers, already checked by the caller (MSG-024); null for an ordinary message.
+    /// </param>
     public static Message Send(
         Guid tenantId,
         Guid conversationId,
@@ -155,9 +174,20 @@ public sealed class Message : TenantEntity
         long sequence,
         string normalizedBody,
         DateTimeOffset now,
-        out MessageRevision initialRevision)
+        out MessageRevision initialRevision,
+        MessageReplyTo? replyTo = null)
     {
-        var message = new Message(tenantId, conversationId, senderUserId, sequence, now);
+        if (replyTo is not null && (!Enum.IsDefined(replyTo.Kind) || replyTo.Id == Guid.Empty))
+        {
+            throw new ArgumentException("A message can only answer a known kind of thing.", nameof(replyTo));
+        }
+
+        var message = new Message(tenantId, conversationId, senderUserId, sequence, now)
+        {
+            ReplyToKind = replyTo?.Kind,
+            ReplyToId = replyTo?.Id,
+            ReplyToDate = replyTo?.Date,
+        };
         initialRevision = MessageRevision.Create(
             tenantId,
             message.Id,

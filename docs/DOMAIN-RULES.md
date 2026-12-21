@@ -3749,6 +3749,14 @@ is an ordinary message under MSG-004 to MSG-006, so there is no placeholder the 
 change carries the version read; deleting removes it, since it is a writing aid, not a record. Keeping
 replies is a staff change, so it waits while the workspace is read-only for an unpaid bill.
 
+**MSG-024** A message may name what it answers (review fix plan F8): a kind (`CheckIn` only), the check-in
+assignment's id and its due day, copied onto the message when it is sent so Messaging reads nothing of CheckIns to show
+it. The three come together or not at all (a database check) and never change, so an edit keeps them; a removed
+message shows none. Only the conversation's coach sends one, for a check-in of that conversation's client in this
+workspace whom they coach, asked through Messaging's own port (`IMessageReplyTargets`); anything else, a client
+sending one included, answers as a message to a missing conversation does and writes nothing. The idempotency
+fingerprint binds it; the message's view and its realtime event carry it, and notification payloads do not.
+
 **NOT-001** In-app, email, and WhatsApp notifications share one logical notification and keep
 entirely separate delivery state per channel. Retries are idempotent; provider acknowledgement is
 never confused with user read status. Phase 6B-3A makes the separation structural: the scheduled
@@ -5090,6 +5098,11 @@ worked out from the missing submission alone, never stored, and never from an an
 (CHK-012, CHK-013). Coach attention (CLI-018) ranks it after missed sessions. The list of a client's check-ins carries
 this answer for each one (critique B11), so the client's page says overdue on the days the coach is asked and counts no
 days of its own.
+
+**CHK-016** A check-in has no comments of its own: the reply written on its review goes into the coach's chat with the
+client naming it (MSG-024), above the message "Reply to your check-in · Sat 12 Dec" for the client and "Reply to
+Sara's check-in · Sat 12 Dec" for the coach (its due day), a link to the check-in as each opens it, the client's own
+or the coach's review; one the reader can no longer open lands on that page's own not-found words (review fix plan F8).
 
 ## 14. The public website
 

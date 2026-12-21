@@ -207,6 +207,10 @@ public sealed partial class GymDbContext
             entity.Property(message => message.DeletionKind).HasConversion<string>().HasMaxLength(24);
             entity.Property(message => message.ModerationReason)
                 .HasMaxLength(MessageContentPolicy.MaximumModerationReasonLength);
+            // What a message answers is a copy, not a foreign key: Messaging reads nothing of CheckIns to show
+            // it (MSG-024).
+            entity.Property(message => message.ReplyToKind).HasConversion<string>().HasMaxLength(16);
+            entity.Ignore(message => message.ReplyTo);
             entity.HasOne<Conversation>()
                 .WithMany()
                 .HasForeignKey(message => new { message.TenantId, message.ConversationId })
@@ -256,6 +260,10 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_Messages_DeletionKindValue",
                     "\"DeletionKind\" IS NULL OR \"DeletionKind\" IN ('SenderRemoved', 'CoachModerated')");
+                // What a message answers is one fact in three columns, of a kind a reader can show (MSG-024).
+                table.HasCheckConstraint(
+                    "CK_Messages_ReplyTo",
+                    "(\"ReplyToKind\" IS NULL) = (\"ReplyToId\" IS NULL) AND (\"ReplyToKind\" IS NULL) = (\"ReplyToDate\" IS NULL) AND (\"ReplyToKind\" IS NULL OR \"ReplyToKind\" = 'CheckIn')");
                 // Delivery metadata is ordered and never precedes persistence. The provider column is
                 // reserved for a later channel; the counterpart's realtime acknowledgement is not a
                 // column at all but the append-only acknowledgement rows (MSG-015, NCM-12).

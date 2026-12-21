@@ -3665,6 +3665,16 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ProviderAcknowledgedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("ReplyToDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("ReplyToId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReplyToKind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<Guid>("SenderUserId")
                         .HasColumnType("uuid");
 
@@ -3714,6 +3724,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Messages_Edited", "(\"EditedAtUtc\" IS NULL) = (\"CurrentRevisionNumber\" = 1)");
 
                             t.HasCheckConstraint("CK_Messages_ModerationReason", "(\"ModerationReason\" IS NOT NULL) = (\"DeletionKind\" = 'CoachModerated')");
+
+                            t.HasCheckConstraint("CK_Messages_ReplyTo", "(\"ReplyToKind\" IS NULL) = (\"ReplyToId\" IS NULL) AND (\"ReplyToKind\" IS NULL) = (\"ReplyToDate\" IS NULL) AND (\"ReplyToKind\" IS NULL OR \"ReplyToKind\" = 'CheckIn')");
 
                             t.HasCheckConstraint("CK_Messages_RevisionNumber", "\"CurrentRevisionNumber\" >= 1");
 

@@ -128,7 +128,9 @@ internal static class MessagingMessageProjection
             // The same rule the unread count aggregates, applied to one message, so the thread can
             // mark where the reader left off without a second definition of "unread".
             IsUnreadByCaller: participant.CountsAsUnread(message),
-            message.Version);
+            message.Version,
+            // What it answers goes with its words: a removed message names no check-in (MSG-024).
+            message.IsDeleted ? null : message.ReplyTo);
     }
 
     /// <summary>

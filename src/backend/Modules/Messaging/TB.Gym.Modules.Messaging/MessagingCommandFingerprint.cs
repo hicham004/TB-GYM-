@@ -22,12 +22,20 @@ public static class MessagingCommandFingerprint
     public static string ForCreateConversation(Guid tenantId, Guid coachUserId, Guid clientProfileId) =>
         Hash($"create-conversation|{tenantId:N}|{coachUserId:N}|{clientProfileId:N}");
 
+    /// <remarks>
+    /// What the message answers is bound too (MSG-024), so a key spent on a reply to one check-in conflicts with
+    /// the same words answering another. It is written under its own command name and before the body, so no
+    /// body can spell the same canonical text as a reply, and an ordinary send hashes exactly as it always has.
+    /// </remarks>
     public static string ForSend(
         Guid tenantId,
         Guid conversationId,
         Guid senderUserId,
-        string normalizedBody) =>
-        Hash($"send|{tenantId:N}|{conversationId:N}|{senderUserId:N}|{normalizedBody}");
+        string normalizedBody,
+        MessageReplyToRequest? replyTo = null) =>
+        replyTo is null
+            ? Hash($"send|{tenantId:N}|{conversationId:N}|{senderUserId:N}|{normalizedBody}")
+            : Hash($"send-reply|{tenantId:N}|{conversationId:N}|{senderUserId:N}|{replyTo.Kind}|{replyTo.Id:N}|{normalizedBody}");
 
     public static string ForEdit(
         Guid tenantId,

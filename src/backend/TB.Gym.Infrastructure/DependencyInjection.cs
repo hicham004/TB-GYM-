@@ -232,6 +232,7 @@ public static class DependencyInjection
         services.AddScoped<CheckInAccessResolver>();
         services.AddScoped<ICheckInApplicationService, CheckInApplicationService>();
         services.AddScoped<ICheckInResponseApplicationService, CheckInResponseApplicationService>();
+        services.AddScoped<IMessageReplyTargets, MessageReplyTargets>();
         services.AddScoped<IMessagingApplicationService, MessagingApplicationService>();
         services.AddScoped<ISavedReplyService, SavedReplyService>();
         services.AddTbGymMessagingRealtime(configuration, environment);

@@ -48,7 +48,8 @@ internal sealed class MessagingApplicationService(
     ICurrentUser currentUser,
     ITenantContext tenantContext,
     ICoachingFeatureAccessService featureAccessService,
-    CoachClientScope coachClientScope)
+    CoachClientScope coachClientScope,
+    IMessageReplyTargets replyTargets)
     : IMessagingApplicationService
 {
     /// <summary>
@@ -366,11 +367,35 @@ internal sealed class MessagingApplicationService(
 
         var participant = access.Participant!;
         var senderUserId = participant.UserId;
+        MessageReplyTo? replyTo = null;
+        if (request.ReplyTo is { } target)
+        {
+            // Only the coach names what a message answers, and only a check-in of this conversation's client
+            // that they coach (MSG-024). Anything else answers as a missing conversation does, so a reference
+            // never tells the sender that someone else's check-in exists.
+            var day = participant.Role == ConversationParticipantRole.Coach &&
+                target.Kind == MessageReplyKind.CheckIn &&
+                target.Id != Guid.Empty
+                    ? await replyTargets.CheckInDueDateAsync(
+                        access.Conversation!.ClientProfileId,
+                        senderUserId,
+                        target.Id,
+                        cancellationToken)
+                    : null;
+            if (day is not { } dueDay)
+            {
+                return MessageCommandResult.NotFound();
+            }
+
+            replyTo = new MessageReplyTo(target.Kind, target.Id, dueDay);
+        }
+
         var fingerprint = MessagingCommandFingerprint.ForSend(
             tenantContext.TenantId,
             conversationId,
             senderUserId,
-            body);
+            body,
+            request.ReplyTo);
 
         return await RunMessageCommandAsync(
             request.IdempotencyKey,
@@ -397,7 +422,8 @@ internal sealed class MessagingApplicationService(
                     sequence,
                     body,
                     now,
-                    out var initialRevision);
+                    out var initialRevision,
+                    replyTo);
                 conversation.RecordMessage(message.Id, now);
 
                 dbContext.Messages.Add(message);

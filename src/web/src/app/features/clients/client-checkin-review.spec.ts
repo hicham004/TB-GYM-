@@ -448,6 +448,7 @@ describe('a check-in under review', () => {
         'conversation-1',
         'Great week, Maya. Ease off the lunges.',
         expect.stringMatching(/[0-9a-f-]{36}/),
+        { kind: 'CheckIn', id: CURRENT_ID },
       );
       expect(api.sendConversationMessage.mock.invocationCallOrder[0]).toBeLessThan(
         api.reviewCheckInResponse.mock.invocationCallOrder[0],

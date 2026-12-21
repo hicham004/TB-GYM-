@@ -57,6 +57,7 @@ import { UiMenu, type UiMenuItem } from '../../ui/menu';
 import { UiSheet } from '../../ui/sheet';
 import { Skeleton } from '../../ui/skeleton';
 import { ChatBubble } from './chat-bubble';
+import { ChatReplyTo } from './chat-reply-to';
 import { ChatClientPanel } from './chat-client-panel';
 import { clientPanel, type ClientPanelState } from './chat-client-panel.models';
 import { ChatComposer } from './chat-composer';
@@ -137,6 +138,7 @@ const plainQuery: InboxQuery = { filter: 'all', search: '' };
     ChatBubble,
     ChatClientPanel,
     ChatComposer,
+    ChatReplyTo,
     ConversationList,
     EmptyState,
     FormsModule,

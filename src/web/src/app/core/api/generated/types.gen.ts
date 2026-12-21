@@ -3885,6 +3885,19 @@ export type MessagePage = {
   readState: ConversationReadState;
 };
 
+export type MessageReplyKind = 'CheckIn';
+
+export type MessageReplyTo = {
+  kind: MessageReplyKind;
+  id: string;
+  date: string;
+};
+
+export type MessageReplyToRequest = {
+  kind: MessageReplyKind;
+  id: string;
+};
+
 export type MessageView = {
   id: string;
   conversationId: string;
@@ -3905,6 +3918,7 @@ export type MessageView = {
   canModerate: boolean;
   isUnreadByCaller: boolean;
   version: number | string;
+  replyTo?: null | MessageReplyTo;
 };
 
 export type MessagingRealtimeEventKind =
@@ -5489,6 +5503,7 @@ export type SaveWorkoutRoutineRequest = {
 export type SendMessageRequest = {
   body: string;
   idempotencyKey: string;
+  replyTo?: null | MessageReplyToRequest;
 };
 
 export type SessionDayCountView = {

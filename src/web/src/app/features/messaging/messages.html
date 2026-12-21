@@ -270,6 +270,9 @@
                     @if (entry.firstUnread) {
                       <p class="new-divider"><span i18n>New messages</span></p>
                     }
+                    @if (message.replyTo; as replyTo) {
+                      <app-chat-reply-to [replyTo]="replyTo" [conversation]="conversation" />
+                    }
                     <article>
                       <h4 class="tb-visually-hidden">
                         @if (message.isFromCaller) {

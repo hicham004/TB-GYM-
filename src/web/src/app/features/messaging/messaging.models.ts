@@ -10,6 +10,7 @@ import type {
   FeatureAccessReason,
   MessageDeletionKind,
   MessageDeliveryState,
+  MessageReplyKind,
   MessagePage as ContractMessagePage,
   MessageView as ContractMessageView,
   MessagingRealtimeEventKind,
@@ -119,6 +120,14 @@ export function inboxFilterParam(filter: InboxFilter): ConversationListFilter {
   return filter === 'unread' ? 'Unread' : 'All';
 }
 
+/** What a message answers (MSG-024): a check-in, with its due day. */
+export interface MessageReplyTo {
+  readonly kind: MessageReplyKind;
+  readonly id: string;
+  /** The check-in's due day, a calendar date (`YYYY-MM-DD`). */
+  readonly date: string;
+}
+
 export interface Message {
   readonly id: string;
   readonly conversationId: string;
@@ -144,6 +153,8 @@ export interface Message {
    * "delivered" or "seen".
    */
   readonly deliveryState: MessageDeliveryState;
+  /** The check-in a coach's reply answers; null for an ordinary message and a removed one. */
+  readonly replyTo: MessageReplyTo | null;
 }
 
 /**
@@ -288,6 +299,9 @@ export function mapMessage(value: ContractMessageView): Message {
     isUnreadByCaller: value.isUnreadByCaller,
     version: toCount(value.version),
     deliveryState: value.deliveryState,
+    replyTo: value.replyTo
+      ? { kind: value.replyTo.kind, id: value.replyTo.id, date: value.replyTo.date }
+      : null,
   };
 }
 
