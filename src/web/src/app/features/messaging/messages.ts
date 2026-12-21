@@ -64,6 +64,7 @@ import { chatTimeline, firstUnreadSequence } from './chat-timeline';
 import { ConversationList } from './conversation-list';
 import { InboxToolbar } from './inbox-toolbar';
 import { MessagesApi } from './messages-api';
+import { NewMessage } from './new-message';
 import { SavedRepliesSheet } from './saved-replies';
 import { insertReply } from './saved-replies.models';
 import {
@@ -141,6 +142,7 @@ const plainQuery: InboxQuery = { filter: 'all', search: '' };
     FormsModule,
     Icon,
     InboxToolbar,
+    NewMessage,
     RouterLink,
     SavedRepliesSheet,
     Skeleton,
@@ -313,6 +315,8 @@ export class Messages {
   private readonly clientSheet = viewChild<TemplateRef<unknown>>('clientSheet');
   private readonly savedRepliesSheet = viewChild<TemplateRef<unknown>>('savedRepliesSheet');
   private savedRepliesRef: { close(): void } | null = null;
+  private readonly newMessageSheet = viewChild<TemplateRef<unknown>>('newMessageSheet');
+  private newMessageRef: { close(): void } | null = null;
 
   protected readonly selected = computed(() => {
     const id = this.selectedId();
@@ -411,7 +415,7 @@ export class Messages {
     }
     return this.forClient()
       ? $localize`Your coach starts the conversation. When they write, you can reply here.`
-      : $localize`Open a client and choose Message to start a conversation.`;
+      : $localize`Choose New message to start a conversation with one of your clients.`;
   });
 
   /** What the list is asked for. A client has one or two threads and no filters. */
@@ -863,6 +867,34 @@ export class Messages {
         this.managingReplies.set(false);
       }
     });
+  }
+
+  /** New message (F4): the clients the coach coaches, to open a chat with any of them. */
+  protected openNewMessage(): void {
+    const template = this.newMessageSheet();
+    if (template === undefined) return;
+    const ref = this.sheets.open(template, {
+      title: $localize`New message`,
+      closeLabel: $localize`Close`,
+    });
+    this.newMessageRef = ref;
+    ref.closed.subscribe(() => {
+      if (this.newMessageRef === ref) this.newMessageRef = null;
+    });
+  }
+
+  /**
+   * The chosen client's chat was started or found (`ConversationStarter`, which stays on this page): the sheet
+   * goes and the chat opens here, first in the list when the list has not read it yet.
+   */
+  protected async newMessageOpened(): Promise<void> {
+    this.newMessageRef?.close();
+    this.newMessageRef = null;
+    const requested = this.conversationLaunch.take(this.tenants.selectedTenantId());
+    if (!requested) return;
+    const listed = this.conversations().find((item) => item.id === requested.id);
+    if (!listed) this.conversations.update((items) => [requested, ...items]);
+    await this.select(listed ?? requested);
   }
 
   /**

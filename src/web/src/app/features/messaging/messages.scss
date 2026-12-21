@@ -61,9 +61,10 @@ h2:focus {
 .inbox {
   grid-area: inbox;
 }
-// The coach's Saved replies, at the inbox's head (critique B3b).
+// The coach's New message (F4) and Saved replies (critique B3b), at the inbox's head.
 .inbox-head {
   display: flex;
+  gap: var(--space-8);
   justify-content: flex-end;
   padding-block-end: var(--space-8);
 }

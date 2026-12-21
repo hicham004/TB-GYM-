@@ -644,8 +644,8 @@ describe('1-on-1 sessions (critique B10b)', () => {
 
   it('offers the money when the only pack that day waits for it, and is silent past every pack', () => {
     expect(sessionTarget([unpaidPack()], SERVICE_TODAY, 'en-US')).toEqual({
-      line: 'Personal training is waiting for USD 35. Saving this records that payment too, received on the day of the session, and the session goes on it.',
-      receipt: { amount: 35, currency: 'USD' },
+      line: '',
+      receipt: { amount: 35, currency: 'USD', price: 'USD 35', pack: 'Personal training' },
     });
     expect(sessionTarget([unpaidPack()], '2026-09-30', 'en-US')).toBeNull();
     expect(sessionTarget([enrollment()], SERVICE_TODAY, 'en-US')).toBeNull();

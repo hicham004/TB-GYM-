@@ -10,9 +10,9 @@ import { mapConversationDetail } from './messaging.models';
 
 /**
  * Opens the coach's chat with one client in Messages, starting it first when there is none: the
- * client page's Message, and Remind for an overdue check-in (critique B4a) on Today and the client's
- * Overview. The server decides who may (only the client's own coach, while messaging is in the plan,
- * ADR 0026) and answers the existing chat when there is one.
+ * client page's Message, Remind for an overdue check-in (critique B4a) on Today and the client's
+ * Overview, and Messages' New message (F4). The server decides who may (only the client's own coach,
+ * while messaging is in the plan, ADR 0026) and answers the existing chat when there is one.
  */
 @Injectable({ providedIn: 'root' })
 export class ConversationStarter {
@@ -43,7 +43,10 @@ export class ConversationStarter {
     this.keys.delete(slot);
     if (tenantId !== this.tenants.selectedTenantId()) return false;
     this.launch.open(tenantId, detail.conversation);
-    await this.router.navigateByUrl('/messages');
+    // Messages' own New message (F4) takes the chat where it is, keeping the inbox's filter in the address.
+    if (this.router.url.split(/[?#]/)[0] !== '/messages') {
+      await this.router.navigateByUrl('/messages');
+    }
     return true;
   }
 }

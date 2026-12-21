@@ -252,7 +252,10 @@ describe('recording a session', () => {
     expect(sessionRequest({ ...noShow, note: 'x' }, null, 'Cash', 'key')).toEqual(
       expect.objectContaining({ outcome: 'Charged', note: null, reason: 'No-show' }),
     );
-    const target = { line: '', receipt: { amount: 35, currency: 'USD' } };
+    const target = {
+      line: '',
+      receipt: { amount: 35, currency: 'USD', price: 'USD 35', pack: 'Personal training' },
+    };
     expect(sessionRequest(held, target, 'BankTransfer', 'key').receipt).toEqual({
       amount: 35,
       currencyCode: 'USD',

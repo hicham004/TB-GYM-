@@ -36,8 +36,12 @@ import {
   sessionRequest,
   type SessionKind,
 } from './client-service-forms.models';
-import { paymentMethodLabel, sessionTarget } from './client-service.models';
+import { paymentMethodLabel, type SessionTarget, sessionTarget } from './client-service.models';
 import { ClientWorkspaceContext } from './client-workspace.context';
+
+/** Whether the pack waiting for its money is paid: nothing chosen yet, yes, or not yet. */
+type PaidAnswer = '' | 'yes' | 'no';
+type Receipt = NonNullable<SessionTarget['receipt']>;
 
 const METHODS: readonly ManualPaymentMethod[] = [
   'Cash',
@@ -49,7 +53,8 @@ const METHODS: readonly ManualPaymentMethod[] = [
 
 /**
  * Record a session (critique B10b): what happened, the day and a note or the reason a charge carries,
- * with the money in the same sheet when the pack still waits for it. It says which pack the session
+ * and, when the pack still waits for its money, whether it is paid: only a yes records the session, with
+ * that payment in the same save, and Not yet sends nothing (F4, decision D). It says which pack the session
  * goes on; the server chooses again and refuses in words (SES-004, SES-005). The gym owner also says
  * who held a session (critique B12); a coach's are their own, so they have no box, and a charge is no
  * session held. A retry of the same entry reuses its idempotency key, so a double tap records one
@@ -99,14 +104,6 @@ const METHODS: readonly ManualPaymentMethod[] = [
 
       <!-- In the page from the start, so a change of day is announced, its going too. -->
       <p class="target" dir="auto" aria-live="polite">{{ target()?.line }}</p>
-      @if (target()?.receipt) {
-        <app-select
-          [label]="methodLabel"
-          [options]="methods"
-          [value]="method()"
-          (valueChange)="method.set($any($event)); dirtyChange.emit(true)"
-        />
-      }
 
       @if (kind() === 'Held') {
         <app-field
@@ -146,6 +143,25 @@ const METHODS: readonly ManualPaymentMethod[] = [
         </app-field>
       }
 
+      <!-- A pack still waiting for its money (F4, decision D): asked above Save, nothing chosen at first. -->
+      @if (target()?.receipt; as receipt) {
+        <app-segmented-control
+          [label]="paidQuestion(receipt)"
+          [options]="paidOptions"
+          [selected]="paid()"
+          (selectedChange)="setPaid($event)"
+        />
+        @if (paid() === 'yes') {
+          <app-select
+            [label]="methodLabel"
+            [options]="methods"
+            [value]="method()"
+            (valueChange)="method.set($any($event)); dirtyChange.emit(true)"
+          />
+          <p class="receipt" dir="auto">{{ receiptLine(receipt) }}</p>
+        }
+      }
+
       <app-form-summary>
         @if (error(); as message) {
           {{ message }}
@@ -161,7 +177,7 @@ const METHODS: readonly ManualPaymentMethod[] = [
       <button appButton type="submit" [attr.form]="formId" [loading]="busy()">
         @if (busy()) {
           <ng-container i18n>Saving…</ng-container>
-        } @else if (target()?.receipt) {
+        } @else if (target()?.receipt && paid() === 'yes') {
           <ng-container i18n>Record session and payment</ng-container>
         } @else {
           <ng-container i18n>Record session</ng-container>
@@ -180,7 +196,8 @@ const METHODS: readonly ManualPaymentMethod[] = [
       gap: 1rem;
     }
 
-    .target {
+    .target,
+    .receipt {
       background: var(--tb-surface-2);
       border-radius: var(--tb-radius-control);
       color: var(--tb-ink);
@@ -258,6 +275,18 @@ export class SessionSheet {
   protected readonly target = computed(() =>
     this.day() ? sessionTarget(this.plans(), this.day(), this.locale) : null,
   );
+  protected readonly paidOptions: readonly SegmentOption[] = [
+    { value: 'yes', label: $localize`Yes, it’s paid` },
+    { value: 'no', label: $localize`Not yet` },
+  ];
+  /** The answer to the money question, asked again from nothing when another pack or price is asked about. */
+  protected readonly paid = linkedSignal<string, PaidAnswer>({
+    source: () => {
+      const receipt = this.target()?.receipt;
+      return receipt ? `${receipt.pack}\n${receipt.price}` : '';
+    },
+    computation: () => '',
+  });
   private readonly values = computed(() => ({
     kind: this.kind(),
     day: this.day(),
@@ -282,6 +311,20 @@ export class SessionSheet {
     return this.attempt.shows(field, this.errors()[field] ?? []);
   }
 
+  protected paidQuestion(receipt: Receipt): string {
+    return $localize`Has ${this.firstName()}:name: paid the ${receipt.price}:price: for ${receipt.pack}:plan:?`;
+  }
+
+  protected receiptLine(receipt: Receipt): string {
+    return $localize`Saving records the session and the ${receipt.price}:price:, received on the day of the session.`;
+  }
+
+  protected setPaid(value: string): void {
+    this.paid.set(value as PaidAnswer);
+    this.error.set(null);
+    this.dirtyChange.emit(true);
+  }
+
   protected async submit(): Promise<void> {
     if (this.busy()) return;
     return this.scope.run('submit', async (owner) => {
@@ -296,6 +339,16 @@ export class SessionSheet {
         return;
       }
       const target = this.target();
+      // A session never goes on a pack that isn't paid (decision D): nothing is sent until it is.
+      if (target?.receipt && this.paid() !== 'yes') {
+        this.error.set(
+          this.paid() === 'no'
+            ? $localize`A session can’t go on a pack that isn’t paid. Record the payment when it arrives, then the session.`
+            : $localize`Choose whether it’s paid.`,
+        );
+        this.summary().focus();
+        return;
+      }
       const entry = sessionRequest(this.values(), target, this.method(), '');
       const key = this.intent.forPayload({ ...entry, client: this.clientId() });
       this.busy.set(true);

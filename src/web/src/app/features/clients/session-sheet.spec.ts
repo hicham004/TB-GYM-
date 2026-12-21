@@ -148,22 +148,42 @@ describe('Record a session', () => {
     );
   });
 
-  it('takes the money with the session when the pack still waits for it', async () => {
-    const { fixture, host, api } = await render({ plans: [unpaidPack()] });
+  it('asks whether a pack waiting for its money is paid: Not yet sends nothing, Yes sends the session with its receipt', async () => {
+    const { fixture, host, api, closed } = await render({ plans: [unpaidPack()] });
+    const question = 'Has Maya paid the USD 35 for Personal training?';
 
-    expect(textOf(host.querySelector('.target'))).toBe(
-      'Personal training is waiting for USD 35. Saving this records that payment too, received on the day of the session, and the session goes on it.',
+    expect(textOf(host)).not.toContain('How it was paid');
+    press(host, 'Record session');
+    await settle(fixture);
+    expect(textOf(formSummary(host))).toBe('Choose whether it’s paid.');
+
+    segment(host, question, 'Not yet').click();
+    await settle(fixture);
+    press(host, 'Record session');
+    await settle(fixture);
+    expect(textOf(formSummary(host))).toBe(
+      'A session can’t go on a pack that isn’t paid. Record the payment when it arrives, then the session.',
+    );
+    expect(api.recordSession).not.toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
+
+    segment(host, question, 'Yes, it’s paid').click();
+    await settle(fixture);
+    expect(textOf(host.querySelector('.receipt'))).toBe(
+      'Saving records the session and the USD 35, received on the day of the session.',
     );
     await chooseOption(fixture, host, 'How it was paid', 'Mobile wallet');
     press(host, 'Record session and payment');
     await settle(fixture);
 
+    expect(api.recordSession).toHaveBeenCalledOnce();
     expect(api.recordSession).toHaveBeenCalledWith(
       'client-1',
       expect.objectContaining({
         receipt: { amount: 35, currencyCode: 'USD', method: 'MobileWallet' },
       }),
     );
+    expect(closed).toHaveBeenCalledOnce();
   });
 
   it('asks nothing about money when no pack waits for it', async () => {

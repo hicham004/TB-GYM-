@@ -468,8 +468,8 @@ describe('Messages', () => {
     const { host } = await render();
 
     expect(host.querySelector('.inbox .empty')?.textContent).toContain('No conversations yet');
-    // The coach is told where a conversation starts, and offered the way there.
-    expect(host.querySelector('.inbox .empty a')?.getAttribute('href')).toBe('/clients');
+    // The coach is told where a conversation starts, and offered the way there (F4's New message).
+    expect(host.querySelector('.inbox .empty button')?.textContent?.trim()).toBe('New message');
     expect(host.querySelector('.feed')).toBeNull();
     // The live region exists from first render so a later message can be announced at all, and it
     // says nothing until something has happened.

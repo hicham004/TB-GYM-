@@ -24,6 +24,38 @@
       </section>
     }
     @default {
+      <!-- A coaching plan just started carries no program or diet (F4): what comes next, until dismissed.
+           In the page from the start, so what lands in it is announced. -->
+      <div class="next" role="status">
+        @if (started(); as next) {
+          <p dir="auto">{{ next.line }}</p>
+          <div class="next-actions">
+            @if (next.training) {
+              <a
+                appButton
+                variant="outlined"
+                [routerLink]="['/clients', context.clientId(), 'training']"
+                [queryParams]="{ action: 'assign' }"
+                i18n
+                >Assign a program</a
+              >
+            }
+            @if (next.nutrition) {
+              <a
+                appButton
+                variant="outlined"
+                [routerLink]="['/clients', context.clientId(), 'nutrition']"
+                i18n
+                >Build a meal plan</a
+              >
+            }
+            <button appButton type="button" variant="text" (click)="started.set(null)" i18n>
+              Dismiss
+            </button>
+          </div>
+        }
+      </div>
+
       @if (card(); as plan) {
         <section class="panel hero" aria-labelledby="plan-title">
           <div class="hero-main">

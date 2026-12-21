@@ -648,8 +648,13 @@ for (const [width, height] of [
 
     await page.getByRole('button', { name: 'Record a session' }).click();
     const sheet = page.getByRole('dialog', { name: 'Record a session' });
-    await expect(sheet.locator('.target')).toHaveText(
-      'Personal training is waiting for USD 35. Saving this records that payment too, received on the day of the session, and the session goes on it.',
+    // The pack waits for its money, so the sheet asks whether it is paid (F4, decision D).
+    await expect(
+      sheet.getByRole('group', { name: 'Has Maya paid the USD 35 for Personal training?' }),
+    ).toBeVisible();
+    await sheet.getByRole('radio', { name: 'Yes, it’s paid' }).check();
+    await expect(sheet.locator('.receipt')).toHaveText(
+      'Saving records the session and the USD 35, received on the day of the session.',
     );
     await expect(kitSelect(sheet, 'Who held it').locator('button.trigger')).toContainText(
       'Lea Khoury',

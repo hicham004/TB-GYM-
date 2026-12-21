@@ -68,8 +68,20 @@
   @if (!singleLayout()) {
     <nav class="inbox" #inbox aria-label="Conversations" i18n-aria-label>
       @if (!forClient()) {
-        <!-- Saved replies to manage from here, as well as to pick in the composer (critique B3b). -->
+        <!-- A chat with any client the coach coaches, not only those already written to (F4), and saved
+             replies to manage from here, as well as to pick in the composer (critique B3b). -->
         <div class="inbox-head">
+          <button
+            appButton
+            type="button"
+            variant="outlined"
+            aria-haspopup="dialog"
+            data-new-message
+            (click)="openNewMessage()"
+            i18n
+          >
+            New message
+          </button>
           <button
             appButton
             type="button"
@@ -108,9 +120,17 @@
           @if (forClient()) {
             <a empty-state-action appButton variant="outlined" routerLink="/" i18n>Back to Today</a>
           } @else {
-            <a empty-state-action appButton variant="outlined" routerLink="/clients" i18n
-              >Go to clients</a
+            <button
+              empty-state-action
+              appButton
+              type="button"
+              variant="outlined"
+              aria-haspopup="dialog"
+              (click)="openNewMessage()"
+              i18n
             >
+              New message
+            </button>
           }
         </app-empty-state>
       } @else if (nothingMatches()) {
@@ -501,6 +521,10 @@
     [manage]="managingReplies()"
     (use)="useSavedReply($event)"
   />
+</ng-template>
+
+<ng-template #newMessageSheet>
+  <app-new-message (opened)="newMessageOpened()" />
 </ng-template>
 
 <ng-template #clientSheet>

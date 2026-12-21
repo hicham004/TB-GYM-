@@ -671,10 +671,18 @@ export function sessionHolders(
 
 /** Where a session on `day` goes, as the sheet says it; the server chooses again when it is saved. */
 export interface SessionTarget {
-  /** "Goes on Personal training: 7 of 10 left, until Fri 9 Jan." */
+  /** "Goes on Personal training: 7 of 10 left, until Fri 9 Jan."; empty when the sheet asks about the money. */
   readonly line: string;
-  /** The money that pays the pack waiting for it, taken with the session. */
-  readonly receipt: { readonly amount: number; readonly currency: string } | null;
+  /**
+   * The money that pays the pack waiting for it, taken with the session once the coach says it is paid
+   * (F4, decision D): `price` and `pack` are what the sheet's question names.
+   */
+  readonly receipt: {
+    readonly amount: number;
+    readonly currency: string;
+    readonly price: string;
+    readonly pack: string;
+  } | null;
 }
 
 /**
@@ -710,8 +718,13 @@ export function sessionTarget(
   if (!waiting) return null;
   const amount = waiting.balanceAmount;
   return {
-    line: $localize`${waiting.productName}:plan: is waiting for ${money(amount, waiting.priceCurrency, locale)}:price:. Saving this records that payment too, received on the day of the session, and the session goes on it.`,
-    receipt: { amount, currency: waiting.priceCurrency },
+    line: '',
+    receipt: {
+      amount,
+      currency: waiting.priceCurrency,
+      price: money(amount, waiting.priceCurrency, locale),
+      pack: waiting.productName,
+    },
   };
 }
 

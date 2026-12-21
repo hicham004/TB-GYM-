@@ -16,7 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import type {
@@ -33,7 +33,7 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { EmailDelivery } from '../../core/system/email-delivery';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
-import { Button } from '../../ui/button';
+import { Button, ButtonLink } from '../../ui/button';
 import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
 import { EmptyState } from '../../ui/empty-state';
 import { UiMenu } from '../../ui/menu';
@@ -86,6 +86,7 @@ import { SessionSheet } from './session-sheet';
     AccessChange,
     UiConfirm,
     Button,
+    ButtonLink,
     ClientActions,
     ClientCoach,
     ClientRelease,
@@ -96,6 +97,7 @@ import { SessionSheet } from './session-sheet';
     PlanPayment,
     PlanStart,
     PlanStatusChange,
+    RouterLink,
     SessionSheet,
     Skeleton,
     StatusPill,
@@ -180,6 +182,8 @@ export class ClientService extends GuardedSheets {
   private asksStale = false;
   /** `?action=coach` asked for the coach dialog; the coach panel opens it and sets this back (N9d2). */
   protected readonly coachAsked = signal(false);
+  /** A coaching plan just started here, with its next steps, until dismissed or the page is left (F4). */
+  protected readonly started = signal<StartedNext | null>(null);
 
   protected readonly startSheet = viewChild.required<TemplateRef<unknown>>('startSheet');
   protected readonly sessionSheet = viewChild.required<TemplateRef<unknown>>('sessionSheet');
@@ -334,6 +338,8 @@ export class ClientService extends GuardedSheets {
       const key = tenantId && clientId ? `${tenantId}:${clientId}` : null;
       if (key && key !== this.loadedKey) {
         this.loadedKey = key;
+        // Another client's record reuses this page: the next steps were for the one before.
+        this.started.set(null);
         void this.load();
       }
     });
@@ -589,7 +595,12 @@ export class ClientService extends GuardedSheets {
     this.sellingSessions.set(false);
     this.openSheet(this.startSheet(), $localize`Start a plan`, (plan: ClientEnrollment) => {
       this.picked.set(plan.id);
-      return $localize`${plan.productName}:plan: is set up for ${this.firstName()}:name:.`;
+      const next = startedNext(plan, this.firstName());
+      this.started.set(next);
+      // The next steps say it is started; the header's line would say it twice.
+      return next
+        ? null
+        : $localize`${plan.productName}:plan: is set up for ${this.firstName()}:name:.`;
     });
   }
 
@@ -750,7 +761,7 @@ export class ClientService extends GuardedSheets {
   private openSheet<T>(
     template: TemplateRef<unknown>,
     title: string,
-    notice: (result: T) => string,
+    notice: (result: T) => string | null,
   ): void {
     this.show<T | null | false>(template, title).closed.subscribe((result) => {
       if (result) this.afterChange(notice(result as T));
@@ -758,7 +769,7 @@ export class ClientService extends GuardedSheets {
   }
 
   /** A change was made: say so, and read the plans again so the header and this page agree. */
-  private afterChange(notice: string): void {
+  private afterChange(notice: string | null): void {
     this.context.error.set(null);
     this.context.notice.set(notice);
     void this.reread();
@@ -806,8 +817,32 @@ export class ClientService extends GuardedSheets {
     this.askSubject.set(null);
     this.retryingAsks.set(false);
     this.coachAsked.set(false);
+    this.started.set(null);
     this.clearAskWork();
   }
+}
+
+/** A coaching plan just started and where it leads: its program, its meal plan, or both. */
+interface StartedNext {
+  readonly line: string;
+  readonly training: boolean;
+  readonly nutrition: boolean;
+}
+
+/**
+ * A plan carries no program or diet, on purpose: each client gets their own copy (F4, point 20). So a coaching plan
+ * started here, not a pack or a renewal, offers the next steps its features open; null when it opens neither.
+ */
+function startedNext(plan: ClientEnrollment, firstName: string): StartedNext | null {
+  if (plan.sessions || plan.renewedFromEnrollmentId !== null) return null;
+  const training = plan.features.includes('Training');
+  const nutrition = plan.features.includes('Nutrition');
+  if (!training && !nutrition) return null;
+  return {
+    line: $localize`${plan.productName}:plan: started for ${firstName}:name:. Next:`,
+    training,
+    nutrition,
+  };
 }
 
 /** The house's asks as this page last read them: none to read, the read refused, or the asks. */

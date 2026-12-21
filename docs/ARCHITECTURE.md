@@ -1295,7 +1295,9 @@ reads `planStatus`, the chat panel and the client's record the `PlanEndingSoon` 
 therefore reads the client's overview too, once per page through `ClientWorkspaceContext.overviewForPage`,
 shared with the Overview tab (no second read there; one more on the other tabs when a record opens), and its
 plan pill waits for it. Remind with no chat yet starts the chat as the header's Message does, through the
-root `ConversationStarter` (one command key per workspace and client until it succeeds).
+root `ConversationStarter` (one command key per workspace and client until it succeeds). Messages' own New
+message (review fixes F4) lists the caller's own clients from `GET /api/clients` and goes through the same
+starter, which stays on Messages there: the page takes the chat from `ConversationLaunch` itself.
 
 R3.4a rebuilds the Training section of a client's record, with one new read and no schema change.
 `GET /api/training/clients/{clientProfileId}/program` (TRN-022) is the coach's counterpart of the
