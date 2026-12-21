@@ -1175,6 +1175,12 @@ Work follows this order; anything outside it needs the user's approval first.
   a tap), holds in seconds and cardio in minutes, a lift over time, sets logged with no signal kept on the phone and
   sent when it returns, the calendar file and the install moment at the first finish, and the group walked again.
   Phases D, E and H, and phase F's emails, are written into that table when the owner opens each one.
+- Fixes from the trainer partner's second review (the owner's word 2026-12-20, outside this track's order): he
+  tested the demo and wrote 21 points. Rows F1 to F11 in section 0 of `docs/REVIEW-FIXES-2026-12.md` come next,
+  in their order, one chat each: four rows of small web fixes, then a coach leaving, a client's own body entries,
+  how hard each set felt, a reply that names its check-in, the good end of a check-in scale, the owner reading a
+  former client's record (changes C8 for former clients), and free time after a plan (a new money rule with its
+  ADR). The new look he sketched waits. The trainee fix plan stays at its gate CXG.g meanwhile.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.
 - Suggested follow-up, not scheduled (owner, 2026-10-13): show the client what their coach changed

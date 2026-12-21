@@ -3,7 +3,11 @@
 Runs a plan's status table unattended: one fresh Claude chat per row.
 
 .DESCRIPTION
--Plan trainee (the default since 2026-11-17) runs the Open rows in section 0 of
+-Plan review (the default since 2026-12-20) runs the Open rows in section 0 of
+docs/REVIEW-FIXES-2026-12.md, the fixes from the trainer partner's second review, on the owner's
+word of that day: the recommended answer on its decisions, the new look left for later, each chat
+alone on Opus 5.5 at max effort, and far fewer tests (a small web row writes none).
+-Plan trainee (the default from 2026-11-17 to 2026-12-20) runs the Open rows in section 0 of
 docs/TRAINEE-FIX-PLAN-2026-11.md, the fixes from the two trainee reviews of 2026-11-15, each
 chat built as the notes plan's were, with ultracode on until phase A's end. Phase B's rows CX10a
 to CX17b2 were built alone (the owner's word of 2026-12-04, to save tokens) and CX17c to T24c2 with
@@ -24,8 +28,9 @@ the fix batches in section 0 of docs/FULL-AUDIT-2026-10.md, all Done on 2026-10-
 runs the section 0 table of docs/UI-REDESIGN-PLAN.md, which the owner marked complete on
 2026-10-13.
 
-Each step is a new `claude -p` chat on -Model at -Effort: Opus 5.5 at extra-high effort since
-2026-11-14 (the owner's word; Fable 5.2 at extra-high from 2026-11-12, Opus 5.5 at max before), unless -RowModels names another
+Each step is a new `claude -p` chat on -Model at -Effort: Opus 5.5 at max effort since
+2026-12-20 (the owner's word; at extra-high from 2026-11-14, Fable 5.2 at extra-high from 2026-11-12,
+Opus 5.5 at max before), unless -RowModels names another
 model for its row (the owner put R6.2 on Fable on 2026-10-11). A chat on -FallbackModel runs at
 -FallbackEffort: Opus 5.5 once Fable's weekly limit is used up, at extra-high effort since
 2026-11-13 (max the day before; the owner's word both times). It gets the plan's opening in $planPrompts plus the unattended-run rules in
@@ -81,8 +86,8 @@ the suite slowed as it ran and missed its 4 hours; in parts it took 2 hours, Vit
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('audit', 'ui', 'critique', 'motion', 'notes', 'trainee')]
-    [string]$Plan = 'trainee',
+    [ValidateSet('audit', 'ui', 'critique', 'motion', 'notes', 'trainee', 'review')]
+    [string]$Plan = 'review',
     # A clock time such as 08:00: no step starts after its next occurrence (empty: no limit).
     [string]$NoNewStepAfter = '',
     # The session id of a chat a limit stopped: the first step resumes it, its changes still in the tree.
@@ -91,11 +96,12 @@ param(
     [double]$StepHours = 8,
     [int]$IdleMinutes = 20,
     [int]$MaxLimitWaits = 12,
-    # Every chat's model and effort (the owner: Opus 5.5 at extra-high from 2026-11-14; Fable 5.2 at
-    # extra-high from 2026-11-12; Opus 5.5 at max before). The rest of the script reads them as $model and $effort.
+    # Every chat's model and effort (the owner: Opus 5.5 at max from 2026-12-20; at extra-high from 2026-11-14;
+    # Fable 5.2 at extra-high from 2026-11-12; Opus 5.5 at max before). The rest of the script reads them as
+    # $model and $effort. The guard restarts a chat with these defaults, so the owner's level lives here.
     [string]$Model = 'claude-opus-5-5',
     [ValidateSet('low', 'medium', 'high', 'xhigh', 'max')]
-    [string]$Effort = 'xhigh',
+    [string]$Effort = 'max',
     # Row id pattern (-like) to model; a row matching none runs on -Model.
     [hashtable]$RowModels = @{ 'R6.2*' = 'claude-fable-5-1'; 'W*' = 'claude-fable-5-1' },
     # After a weekly limit the chat carries on with this model, and so do later rows until that
@@ -123,7 +129,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
-$planFiles = @{ audit = 'docs\FULL-AUDIT-2026-10.md'; ui = 'docs\UI-REDESIGN-PLAN.md'; critique = 'docs\CRITIQUE-FIXES-2026-10.md'; motion = 'docs\MOTION-PLAN-2026-11.md'; notes = 'docs\NOTES-PLAN-2026-11.md'; trainee = 'docs\TRAINEE-FIX-PLAN-2026-11.md' }
+$planFiles = @{ audit = 'docs\FULL-AUDIT-2026-10.md'; ui = 'docs\UI-REDESIGN-PLAN.md'; critique = 'docs\CRITIQUE-FIXES-2026-10.md'; motion = 'docs\MOTION-PLAN-2026-11.md'; notes = 'docs\NOTES-PLAN-2026-11.md'; trainee = 'docs\TRAINEE-FIX-PLAN-2026-11.md'; review = 'docs\REVIEW-FIXES-2026-12.md' }
 $planPath = Join-Path $repositoryRoot $planFiles[$Plan]
 $logDir = Join-Path $repositoryRoot 'artifacts\plan-runner'
 $stopFile = Join-Path $logDir 'STOP'
@@ -438,6 +444,71 @@ with the look at phase C left for later; Q13 (a) on 2026-12-13):
   and commit the first, and leave the others Open for the next chat.
 - Where a row changes a rule, update DOMAIN-RULES, the ADR or ARCHITECTURE in a few
   lines, as AGENTS.md asks.
+'@
+    review = @'
+Read docs/REVIEW-FIXES-2026-12.md: its sections 0 and 1 and, in section 2, the row you build.
+Do the next step: the first row of the section 0 status table that is Open, passing over rows
+marked "Waits" or "Open, not blocking". Build it as section 2 describes that row, under the
+rules of section 1.
+
+This chat runs unattended. scripts/plan-runner.ps1 started it, and nobody will see or
+answer anything until it has finished. The runner expects the next step to be <<ROW>>.
+If section 0 gives a different row, change nothing and say why.
+
+Work alone (the owner's word of 2026-12-20, to save tokens): do not use the Workflow tool and
+start no subagents. Read the files and the rules the row names, build, then read your own diff
+once against the row before the checks. Do not read the other rows of section 2, the review's
+own files or the other plans. This chat runs on Opus 5.5 at max effort (the runner sets both).
+
+Traps on this laptop (your memory notes have more):
+- A backend test run started between 00:00 and 01:00 Beirut time fails R34a and R25b on
+  the day boundary: start it after 01:00 or rerun those two alone. The known flakes (the
+  rate-limit test, the Redis-outage SignalR test, the Step3Renewal double tap) pass when
+  rerun alone.
+- The live pass runs against a fresh demo in a throwaway database of your own
+  (ConnectionStrings__Database pointed at it), never against the owner's own API
+  (port 5134), web (port 4200) or the tbgym and tbgym_demo databases. Never drop a
+  database you did not create; name yours in your report.
+- The owner's bin/Debug may be locked: build and run Release or a scratch output of your
+  own for the API you start.
+- The first download is 484.83 kB against a 520 kB error budget (510 kB warning): measure
+  it before and after a web change and name both numbers.
+
+The owner's decisions for this run (2026-12-20):
+- The rows follow the owner's word of 2026-12-20 on the trainer partner's second review:
+  the recommended answer on decisions A to D, the new look left for later. The row's third
+  column is the owner's word; an item it leaves out is not built.
+- Far fewer tests (section 1; for a row this replaces AGENTS.md's "add Vitest coverage" and
+  its full backend suite). A web row (F1 to F4) writes no new test and no new spec file: it
+  changes an existing test only where its change makes that test fail. F4's paid question is
+  the one exception. A server row writes the tests its section names and no others. Never
+  run the whole backend suite or the whole of Vitest in a row. Once at the end, after your
+  own read of the diff: a row that changed server code builds the backend, runs the domain
+  and architecture test projects whole (seconds), and runs the integration test classes it
+  added or changed plus every class that calls an endpoint, service or table its diff
+  changed (search the test project for them), inside Start/Stop-TbGymTestPostgres with a
+  container name of your own; a row that changed web code runs format:check, lint, the
+  production build, the Vitest spec files of the code it changed and the mocked Playwright
+  spec files that mention a word or selector it changed. A failure an earlier row left is
+  fixed first, in its own commit, and named in your report. When the run ends, the runner
+  itself runs the full backend suite and Vitest once and starts a chat to fix what fails.
+- One live pass a row and no mockups: the owner judges in the app once the rows are built.
+  Each changed thing is looked at once at the sizes section 1 and the row name, with one or
+  two stills an item in artifacts/review-plan/<row>/: look at each one once.
+- Never stop the run for a decision. A technical question is yours (AGENTS.md). A word or
+  a layout the row does not give is written the way the screen beside it is written, and
+  listed nowhere. A choice that changes what a coach or a client can do or see: build the
+  way closest to the row and add a line to section 3, "Waiting for the owner" (the row, the
+  question, what you built, the other way, your recommendation). A new money rule, legal
+  wording or work outside the row: leave that item out and add it to section 3 with your
+  recommendation. F11's money rule is the owner's decision C: the row writes its ADR
+  first, then builds it. The row's status says how many lines you added to section 3.
+- A row too big to finish well in one chat: split it into parts (F9 into F9a and F9b),
+  each with its scope, build and commit the first, and leave the others Open for the next
+  chat.
+- Where a row changes a rule, update DOMAIN-RULES and the ADR the row names in a few
+  lines, as AGENTS.md asks. Write a memory note only for a trap the next rows will meet,
+  and keep your report short.
 '@
 }
 

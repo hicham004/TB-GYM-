@@ -5,10 +5,12 @@ Starts scripts/plan-runner.ps1 as the scheduled task "TB Gym plan runner", so it
 .DESCRIPTION
 Registers (or replaces) a scheduled task that runs the plan runner in its own PowerShell window
 under the current user with no time limit, then starts it. The runner builds the plan's Open rows
-(by default the trainee fix plan, -Plan trainee, since 2026-11-17; -Plan notes, -Plan motion,
+(by default the fixes from the trainer partner's second review, -Plan review, since 2026-12-20;
+-Plan trainee waits for the owner at its gate; -Plan notes, -Plan motion,
 -Plan critique, -Plan audit and -Plan ui are finished) one fresh
-chat at a time (on -Model at -Effort: Opus 5.5 at extra-high effort, the owner's word of 2026-11-14;
-Fable 5.2 from 2026-11-12, with Opus 5.5 at -FallbackEffort once Fable's weekly limit was used up)
+chat at a time (on -Model at -Effort: Opus 5.5 at max effort, the owner's word of 2026-12-20;
+at extra-high from 2026-11-14, Fable 5.2 from 2026-11-12, with Opus 5.5 at -FallbackEffort once
+Fable's weekly limit was used up)
 until every row is Done or waits for the owner, pushing each row that ends Done
 (-NoPush keeps commits local) and waiting out a used-up weekly limit (-OnWeeklyLimit stop ends the
 run instead), the owner's choices of 2026-10-29. It stops early at the first gate, Optional row or
@@ -28,8 +30,8 @@ the lid open). Windows asks for nothing: the task runs as you, already signed in
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('audit', 'ui', 'critique', 'motion', 'notes', 'trainee')]
-    [string]$Plan = 'trainee',
+    [ValidateSet('audit', 'ui', 'critique', 'motion', 'notes', 'trainee', 'review')]
+    [string]$Plan = 'review',
     # The most hours one chat may run before the runner ends it (and the run stops); the motion plan's
     # rows are sized for about an hour (the owner, 2026-11-01).
     [double]$StepHours = 8,
@@ -38,10 +40,11 @@ param(
     # The session id of the chat a limit stopped (runner.log names it); its work is still in the tree.
     [string]$ResumeSession = '',
     [int]$MaxSteps = 40,
-    # Every chat's model and effort (the owner: Opus 5.5 at extra-high from 2026-11-14; Fable 5.2 from 2026-11-12).
+    # Every chat's model and effort (the owner: Opus 5.5 at max from 2026-12-20; at extra-high from 2026-11-14;
+    # Fable 5.2 from 2026-11-12).
     [string]$Model = 'claude-opus-5-5',
     [ValidateSet('low', 'medium', 'high', 'xhigh', 'max')]
-    [string]$Effort = 'xhigh',
+    [string]$Effort = 'max',
     # The effort of a chat that carries on with Opus 5.5 after -Model's weekly limit (the owner: max on
     # 2026-11-12, extra-high from 2026-11-13 to save tokens).
     [ValidateSet('low', 'medium', 'high', 'xhigh', 'max')]
