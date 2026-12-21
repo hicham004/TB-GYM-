@@ -403,7 +403,15 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task CX21aOnlyTheHousesOwnTraineeReadsOrAnswersAnOffer()
     {
+        // The trainee signs up again on day 5, which needs another house week (Monday to Sunday) than day 0's sign-up,
+        // one a week: started on a Monday or a Tuesday day 5 stays in that week, so the test starts on its Wednesday.
         var dayZero = N9b1FStartAtMidday();
+        if (dayZero.DayOfWeek is DayOfWeek.Monday or DayOfWeek.Tuesday)
+        {
+            dayZero = dayZero.AddDays(DayOfWeek.Wednesday - dayZero.DayOfWeek);
+            N9b1FSetHouseDay(dayZero);
+        }
+
         using var setup = await CX11a2HouseAsync("cx21a-who");
         var house = setup.House;
         using var talia = await N9a1TraineeAsync(house.TenantId, "cx21a-who-talia@example.test", "Talia", "Wexford", address: "198.51.100.161");
