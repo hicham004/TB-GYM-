@@ -658,7 +658,7 @@ for (const [width, height] of [
     await expect(page.getByRole('button', { name: /weight line/ })).toHaveCount(0);
     await expect(page.locator('.measurement-list strong')).toHaveText(['73.2 cm']);
     await expect(page.locator('.measurement-list .measurement-delta')).toHaveText(
-      '-2.3 since 14 Aug',
+      '−2.3 cm since 14 Aug',
     );
     await expectNoHorizontalOverflow(page);
     await axe(page);

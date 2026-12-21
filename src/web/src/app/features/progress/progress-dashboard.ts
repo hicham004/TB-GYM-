@@ -25,6 +25,7 @@ import type {
   ClientPersonalRecordsResult,
   FeatureAccessReason,
   MeasurementType,
+  MeasurementUnit,
 } from '../../core/api/generated';
 import { AccountWeightLine } from '../../core/auth/account-weight-line';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -316,10 +317,19 @@ export class ProgressDashboardView {
     return measurementShown(value, this.locale);
   }
 
-  /** "+0.3" or "-1.0": the change between the two values as shown, so the numbers on the line add up. */
-  protected girthChange(change: DashboardChange): string {
+  /** "cm", "in" or "%": a measurement's unit as the list writes it. */
+  protected girthUnit(unit: MeasurementUnit): string {
+    return unit === 'Percent' ? '%' : unit === 'Inch' ? 'in' : 'cm';
+  }
+
+  /**
+   * "+0.3 cm" or "−1.0 cm": the change between the two values as shown, so the numbers on the line add up, in the
+   * measurement's unit and signed as the weight chart's change is (review fix plan F2).
+   */
+  protected girthChange(change: DashboardChange, unit: MeasurementUnit): string {
     const delta = tenthsChange(change.fromValue, change.toValue);
-    return `${delta > 0 ? '+' : ''}${measurementShown(delta, this.locale)}`;
+    const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
+    return `${sign}${measurementShown(Math.abs(delta), this.locale)} ${this.girthUnit(unit)}`;
   }
 
   /**

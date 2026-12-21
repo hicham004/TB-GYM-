@@ -2802,17 +2802,18 @@ describe('ProgressDashboardView, the weight line (CX42d)', () => {
     };
     const lines = (host: HTMLElement) =>
       Array.from(host.querySelectorAll('.measurement-list li')).map((line) => [
-        textOf(line.querySelector('strong')),
+        textOf(line.querySelector('.measurement-value')),
         textOf(line.querySelector('.measurement-delta')),
       ]);
 
-    it('writes each figure and its change from the values as shown', async () => {
+    it('writes each figure with its day, and its change in its unit from the values as shown', async () => {
       const { host } = await renderWith(of(contract({ measurements: girths })));
 
-      // 80.3 to 80.0 is 0.3 down, never the 0.25 between the stored values.
+      // 80.3 to 80.0 is 0.3 down, never the 0.25 between the stored values (review fix plan F2: the day measured
+      // beside the figure, the unit on the change).
       expect(lines(host)).toEqual([
-        ['80.0 cm', '-0.3 since 2 Aug'],
-        ['18.3 %', '+0.3 since 2 Aug'],
+        ['80.0 cm · 22 Aug', '−0.3 cm since 2 Aug'],
+        ['18.3 % · 22 Aug', '+0.3 % since 2 Aug'],
       ]);
     });
 
@@ -2828,7 +2829,7 @@ describe('ProgressDashboardView, the weight line (CX42d)', () => {
         { clientId: 'client-9' },
       );
 
-      expect(lines(host)[0]).toEqual(['80.0 cm', '-0.3 since 2 Aug']);
+      expect(lines(host)[0]).toEqual(['80.0 cm · 22 Aug', '−0.3 cm since 2 Aug']);
     });
   });
 

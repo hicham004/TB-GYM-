@@ -263,11 +263,12 @@ describe('TrendChart', () => {
       expect(host.querySelector('.change')).toBeNull();
       expect(host.querySelector('.readings')?.classList.contains('no-change')).toBe(true);
 
-      // The scrub still moves the latest reading.
+      // The day read shows in its own label; the latest reading stays (review fix plan F2).
       const slider = query<HTMLElement>(host, '.scrub');
       slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
       await flush();
-      expect(lastReading(host)).toBe('Thu 24 Sep · 81.8 kg');
+      expect(host.querySelector('.day-label')?.textContent?.trim()).toBe('Thu 24 Sep · 81.8 kg');
+      expect(lastReading(host)).toBe('28 Sep · 81.5 kg');
       expect(host.querySelector('.change')).toBeNull();
     });
 
@@ -291,8 +292,9 @@ describe('TrendChart', () => {
   });
 
   /**
-   * The scrub (motion plan W13): a finger, the mouse or the arrow keys rest on the nearest day and
-   * the readings' last reading becomes that day's; release returns to the latest.
+   * Reading a day (motion plan W13, review fix plan F2): the mouse reads the day it is over and a
+   * click keeps it, a finger's tap keeps the nearest day, the arrow keys keep the day they step to;
+   * the day read shows in a label beside its dot and the readings keep the latest.
    */
   describe('the scrub (W13)', () => {
     const points = [
@@ -304,14 +306,28 @@ describe('TrendChart', () => {
     const slider = (host: HTMLElement) => query<HTMLElement>(host, '.scrub');
     const lastReading = (host: HTMLElement) =>
       texts(host, '.readings .end > span').join(' · ').replace(/\s+/g, ' ');
+    const label = (host: HTMLElement) =>
+      host.querySelector('.day-label')?.textContent?.trim() ?? null;
     const key = (host: HTMLElement, name: string) => {
       const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
       slider(host).dispatchEvent(event);
       return event.defaultPrevented;
     };
-    function pointer(host: HTMLElement, type: string, clientX: number, pointerId = 1) {
+    function pointer(
+      host: HTMLElement,
+      type: string,
+      clientX: number,
+      { pointerId = 1, pointerType = 'mouse' } = {},
+    ) {
       slider(host).dispatchEvent(
-        new PointerEvent(type, { clientX, pointerId, button: 0, bubbles: true, cancelable: true }),
+        new PointerEvent(type, {
+          clientX,
+          pointerId,
+          pointerType,
+          button: 0,
+          bubbles: true,
+          cancelable: true,
+        }),
       );
     }
     /** The slider is 720 px wide from x = 100, so a client x maps onto the chart's own units. */
@@ -344,15 +360,17 @@ describe('TrendChart', () => {
       expect(host.querySelector('.guide')).toBeNull();
     });
 
-    it('steps a day with the arrow keys and reads the trend where no weigh-in was logged', async () => {
+    it('steps a day with the arrow keys, keeps it and reads the trend where no weigh-in was logged', async () => {
       const { host, flush } = await mount(points);
 
       expect(key(host, 'ArrowLeft')).toBe(true);
       await flush();
       expect(slider(host).getAttribute('aria-valuenow')).toBe('2');
       expect(slider(host).getAttribute('aria-valuetext')).toBe('Thu 24 Sep · 81.8 kg');
-      expect(lastReading(host)).toBe('Thu 24 Sep · 81.8 kg');
-      expect(host.querySelector('.change')?.textContent?.trim()).toBe('−0.2 kg');
+      expect(label(host)).toBe('Thu 24 Sep · 81.8 kg');
+      // The readings keep the latest weigh-in and its change.
+      expect(lastReading(host)).toBe('28 Sep · 81.5 kg');
+      expect(host.querySelector('.change')?.textContent?.trim()).toBe('−0.5 kg');
       // The cursor and the guide sit on that day.
       const cursor = host.querySelector<HTMLElement>('.cursor')!;
       expect(parseFloat(cursor.style.left)).toBeCloseTo((100 * (16 + 688 * (2 / 3))) / 720, 1);
@@ -361,14 +379,11 @@ describe('TrendChart', () => {
       key(host, 'ArrowLeft');
       await flush();
       expect(slider(host).getAttribute('aria-valuetext')).toBe('Tue 22 Sep · trend 82.0 kg');
-      expect(lastReading(host)).toBe('Tue 22 Sep · trend 82.0 kg');
-      // 82.0 and 82.0 as shown: no change, and no sign beside it.
-      expect(host.querySelector('.change')?.textContent?.trim()).toBe('0.0 kg');
+      expect(label(host)).toBe('Tue 22 Sep · trend 82.0 kg');
 
       key(host, 'Home');
       await flush();
       expect(slider(host).getAttribute('aria-valuetext')).toBe('Mon 21 Sep · 82.0 kg');
-      expect(host.querySelector('.change')?.textContent?.trim()).toBe('0.0 kg');
 
       key(host, 'End');
       await flush();
@@ -377,40 +392,89 @@ describe('TrendChart', () => {
       // A key the slider does not take is left to the page.
       expect(key(host, 'Tab')).toBe(false);
 
+      // The day stays kept when the slider loses focus; Escape lets it go.
       slider(host).dispatchEvent(new FocusEvent('blur'));
       await flush();
+      expect(host.querySelector('.cursor')).not.toBeNull();
+      expect(key(host, 'Escape')).toBe(true);
+      await flush();
       expect(host.querySelector('.cursor')).toBeNull();
-      expect(lastReading(host)).toBe('28 Sep · 81.5 kg');
+      expect(label(host)).toBeNull();
+      expect(slider(host).getAttribute('aria-valuetext')).toBe('Mon 28 Sep · 81.5 kg');
+      // With nothing read, Escape is left to the page.
+      expect(key(host, 'Escape')).toBe(false);
     });
 
-    it('follows a finger or the mouse to the nearest day and lets go to the latest', async () => {
+    it('reads the day under the mouse, keeps a day on a click or a tap, and lets it go', async () => {
       const { host, flush } = await mount(points);
       widen(host);
 
-      // Down 300 units in: nearest to the second day (245 of 720), the trend's estimate.
-      pointer(host, 'pointerdown', 400);
+      // The mouse 300 units in reads the nearest day (245 of 720), the trend's estimate, and the
+      // readings keep the latest; leaving the plot reads nothing.
+      pointer(host, 'pointermove', 400);
       await flush();
       expect(slider(host).getAttribute('aria-valuenow')).toBe('1');
-      expect(lastReading(host)).toBe('Tue 22 Sep · trend 82.0 kg');
-
-      pointer(host, 'pointermove', 790);
-      await flush();
-      expect(slider(host).getAttribute('aria-valuenow')).toBe('3');
-      // Another pointer's move is not this scrub's.
-      pointer(host, 'pointermove', 100, 2);
-      await flush();
-      expect(slider(host).getAttribute('aria-valuenow')).toBe('3');
-
-      pointer(host, 'pointerup', 790);
-      await flush();
-      expect(host.querySelector('.cursor')).toBeNull();
+      expect(label(host)).toBe('Tue 22 Sep · trend 82.0 kg');
       expect(lastReading(host)).toBe('28 Sep · 81.5 kg');
-
-      // The page taking the touch to scroll lets go too.
-      pointer(host, 'pointerdown', 100);
-      pointer(host, 'pointercancel', 100);
+      pointer(host, 'pointerleave', 400);
       await flush();
-      expect(host.querySelector('.cursor')).toBeNull();
+      expect(label(host)).toBeNull();
+
+      // A click keeps the day; the mouse over another reads that one, and leaving reads the kept day.
+      pointer(host, 'pointermove', 790);
+      pointer(host, 'pointerdown', 790);
+      pointer(host, 'pointerup', 790);
+      pointer(host, 'pointermove', 100);
+      await flush();
+      expect(label(host)).toBe('Mon 21 Sep · 82.0 kg');
+      pointer(host, 'pointerleave', 100);
+      await flush();
+      expect(label(host)).toBe('Mon 28 Sep · 81.5 kg');
+      expect(slider(host).getAttribute('aria-valuenow')).toBe('3');
+
+      // A click on the kept day lets it go, and the mouse resting there reads nothing until it moves on.
+      pointer(host, 'pointermove', 790);
+      pointer(host, 'pointerdown', 790);
+      pointer(host, 'pointerup', 790);
+      pointer(host, 'pointermove', 792);
+      await flush();
+      expect(label(host)).toBeNull();
+      pointer(host, 'pointermove', 400);
+      await flush();
+      expect(label(host)).toBe('Tue 22 Sep · trend 82.0 kg');
+
+      // A click outside the plot lets the kept day go; the press on the plot that kept it does not.
+      pointer(host, 'pointerdown', 400);
+      pointer(host, 'pointerup', 400);
+      pointer(host, 'pointerleave', 400);
+      await flush();
+      expect(label(host)).toBe('Tue 22 Sep · trend 82.0 kg');
+      document.body.dispatchEvent(
+        new PointerEvent('pointerup', { pointerType: 'mouse', bubbles: true }),
+      );
+      await flush();
+      expect(label(host)).toBeNull();
+
+      // A finger's tap keeps the nearest day; a sideways drag moves it, and it stays on release.
+      const touch = { pointerType: 'touch' };
+      pointer(host, 'pointerdown', 100, touch);
+      pointer(host, 'pointerup', 100, touch);
+      await flush();
+      expect(label(host)).toBe('Mon 21 Sep · 82.0 kg');
+      pointer(host, 'pointerdown', 100, touch);
+      pointer(host, 'pointermove', 600, touch);
+      // Another pointer's move is not this press's.
+      pointer(host, 'pointermove', 790, { ...touch, pointerId: 2 });
+      pointer(host, 'pointerup', 600, touch);
+      pointer(host, 'pointerleave', 600, touch);
+      await flush();
+      expect(label(host)).toBe('Thu 24 Sep · 81.8 kg');
+
+      // The page taking the touch to scroll keeps the day kept before it.
+      pointer(host, 'pointerdown', 790, touch);
+      pointer(host, 'pointercancel', 790, touch);
+      await flush();
+      expect(label(host)).toBe('Thu 24 Sep · 81.8 kg');
     });
 
     it('scrubs between two readings in the compact chart, and offers no slider for one', async () => {
@@ -421,8 +485,9 @@ describe('TrendChart', () => {
       expect(slider(host).getAttribute('aria-valuemax')).toBe('1');
       key(host, 'Home');
       await flush();
-      expect(lastReading(host)).toBe('Mon 21 Sep · 82.0 kg');
-      expect(host.querySelector('.change')?.textContent?.trim()).toBe('0.0 kg');
+      expect(label(host)).toBe('Mon 21 Sep · 82.0 kg');
+      expect(lastReading(host)).toBe('28 Sep · 81.5 kg');
+      expect(host.querySelector('.change')?.textContent?.trim()).toBe('−0.5 kg');
 
       const single = await render([day('2026-09-28', 81.5, null)]);
       expect(single.querySelector('.scrub')).toBeNull();

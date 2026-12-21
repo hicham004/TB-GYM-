@@ -242,6 +242,14 @@ app-trend-chart {
 .measurement-list strong small {
   font-size: 0.72rem;
 }
+// "80.9 cm · 12 Dec": on a narrow line the day goes under the value, whole.
+.measurement-value {
+  text-align: end;
+}
+.measurement-day {
+  color: var(--tb-muted, #4f6057);
+  white-space: nowrap;
+}
 .measurement-list li > small {
   grid-column: 1 / -1;
   color: var(--tb-muted, #4f6057);

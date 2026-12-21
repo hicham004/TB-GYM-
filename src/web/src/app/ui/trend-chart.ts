@@ -1,5 +1,13 @@
 import { DatePipe, formatDate } from '@angular/common';
-import { Component, computed, inject, input, LOCALE_ID, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  LOCALE_ID,
+} from '@angular/core';
 import { houseDay } from '../core/i18n/house-dates';
 import { bodyweightShown, tenthsChange } from '../core/units/body-units';
 import { toDate } from './calendar';
@@ -24,7 +32,7 @@ interface ChartMark {
 }
 
 /**
- * A day the scrub can rest on (motion plan W13): a weigh-in, or in the full chart a day with the
+ * A day the chart can read (motion plan W13): a weigh-in, or in the full chart a day with the
  * trend's estimate alone, which reads as the trend's.
  */
 export interface TrendReading {
@@ -48,6 +56,7 @@ const DAY = 86_400_000;
 @Component({
   selector: 'app-trend-chart',
   imports: [DatePipe, UiDisclosure, UiDisclosureContent],
+  host: { '(document:pointerup)': 'outside($event)' },
   template: `
     <div class="trend-chart">
       @if (hasData()) {
@@ -65,16 +74,10 @@ const DAY = 86_400_000;
                 {{ unit() }}</span
               >
             }
-            <p class="end" [class.scrubbed]="pair.scrubbed">
-              <span class="reading-date">{{
-                pair.last.date | date: (pair.scrubbed ? 'EEE d MMM' : 'd MMM')
-              }}</span>
-              <span class="reading-value">
-                @if (pair.last.estimate) {
-                  <span class="estimate-mark" i18n>trend</span>
-                }
-                {{ pair.lastShown }} {{ unit() }}</span
-              >
+            <!-- The latest weigh-in at all times (review fix plan F2): the day read has its own label. -->
+            <p class="end">
+              <span class="reading-date">{{ pair.last.date | date: 'd MMM' }}</span>
+              <span class="reading-value">{{ pair.lastShown }} {{ unit() }}</span>
             </p>
           </div>
         }
@@ -114,8 +117,9 @@ const DAY = 86_400_000;
               [style.top.%]="dotTop(mark)"
             ></i>
           }
-          <!-- The scrub (W13): a finger, the mouse or the arrow keys rest on the nearest day and
-               the readings' last reading becomes that day's; release returns to the latest. The
+          <!-- Reading a day (W13, review fix plan F2): the mouse reads the day it is over and a click
+               keeps it; a finger's tap keeps the nearest day and a sideways drag moves it; the arrow
+               keys keep the day they step to. The day read shows in a label beside its dot. The
                slider sits over the plot so the chart keeps its own name. -->
           @if (scrubbable()) {
             <div
@@ -127,13 +131,13 @@ const DAY = 86_400_000;
               [attr.aria-valuemax]="readable().length - 1"
               [attr.aria-valuenow]="valueNow()"
               [attr.aria-valuetext]="valueText()"
-              (pointerdown)="scrubStart($event)"
-              (pointermove)="scrubMove($event)"
-              (pointerup)="scrubEnd($event)"
-              (pointercancel)="scrubEnd($event)"
-              (lostpointercapture)="scrubEnd($event)"
+              (pointerdown)="pressStart($event)"
+              (pointermove)="pointerMove($event)"
+              (pointerup)="pressEnd($event)"
+              (pointercancel)="pressCancel($event)"
+              (lostpointercapture)="captureLost($event)"
+              (pointerleave)="pointerLeave($event)"
               (keydown)="scrubKey($event)"
-              (blur)="cursor.set(null)"
             >
               @if (cursorMark(); as mark) {
                 <i
@@ -142,6 +146,17 @@ const DAY = 86_400_000;
                   [style.left.%]="dotLeft(mark)"
                   [style.top.%]="dotTop(mark)"
                 ></i>
+                <!-- Above the dot, or below it in the plot's upper half, and slid along by the dot's
+                     share of the width, so it stays inside the plot at both edges. -->
+                <span
+                  class="day-label"
+                  [class.below]="mark.y < height / 2"
+                  aria-hidden="true"
+                  [style.left.%]="dotLeft(mark)"
+                  [style.top.%]="dotTop(mark)"
+                  [style.--at]="dotLeft(mark)"
+                  >{{ valueText() }}</span
+                >
               }
             </div>
           }
@@ -289,6 +304,27 @@ const DAY = 86_400_000;
         position: absolute;
         transform: translate(-50%, -50%);
       }
+      /* The dot's ring reaches about 0.8rem from its centre; the label is never wider than the plot
+         and wraps only at large text. */
+      .day-label {
+        --gap: 1.1rem;
+        background: var(--tb-surface, #fff);
+        border: 1px solid var(--tb-line, #d9dfd1);
+        border-radius: 0.4rem;
+        color: var(--tb-ink, #182d27);
+        font-size: 0.78rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        inline-size: max-content;
+        max-inline-size: 100%;
+        padding: 0.15rem 0.45rem;
+        pointer-events: none;
+        position: absolute;
+        transform: translate(calc(var(--at) * -1%), calc(-100% - var(--gap)));
+      }
+      .day-label.below {
+        transform: translate(calc(var(--at) * -1%), var(--gap));
+      }
       .readings {
         align-items: end;
         display: grid;
@@ -322,21 +358,10 @@ const DAY = 86_400_000;
         color: var(--tb-muted, #4f6057);
         font-size: 0.78rem;
       }
-      .end.scrubbed .reading-date {
-        color: var(--tb-accent-ink, #153d33);
-        font-weight: 600;
-      }
       .reading-value {
         font-size: 1.25rem;
         font-variant-numeric: tabular-nums;
         font-weight: 600;
-      }
-      .estimate-mark {
-        color: var(--tb-muted, #4f6057);
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
       }
       .change {
         background: var(--tb-accent, #d9ed94);
@@ -432,6 +457,7 @@ export class TrendChart {
    */
   readonly changeShownBeside = input(false);
   private readonly locale = inject(LOCALE_ID);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly width = WIDTH;
   protected readonly height = HEIGHT;
   protected readonly scrubLabel = $localize`Weigh-in to read`;
@@ -439,8 +465,17 @@ export class TrendChart {
   readonly hasData = computed(() =>
     this.points().some((point) => point.value !== null || point.estimate !== null),
   );
+  /**
+   * The days the plot draws (review fix plan F2): from the first day with a weigh-in or an estimate, so a range that
+   * opens before the client's first weigh-in has no empty start. The range and every number on the page stay as sent.
+   */
+  private readonly plotted = computed(() => {
+    const points = this.points();
+    const first = points.findIndex((point) => point.value !== null || point.estimate !== null);
+    return first > 0 ? points.slice(first) : points;
+  });
   private readonly observed = computed(() =>
-    this.points().flatMap((point, index) =>
+    this.plotted().flatMap((point, index) =>
       point.value === null ? [] : [{ index, date: point.date, value: point.value }],
     ),
   );
@@ -451,13 +486,13 @@ export class TrendChart {
   protected readonly missing = computed(() => TREND_MINIMUM_OBSERVATIONS - this.observed().length);
 
   /**
-   * The days the scrub rests on, in order: the weigh-ins, and in the full chart the days the trend
+   * The days the chart reads, in order: the weigh-ins, and in the full chart the days the trend
    * estimates alone (a compact chart of two readings has nothing between them).
    */
   readonly readable = computed<TrendReading[]>(() =>
     this.sparse()
       ? this.observed().map((entry): TrendReading => ({ ...entry, estimate: false }))
-      : this.points().flatMap((point, index): TrendReading[] =>
+      : this.plotted().flatMap((point, index): TrendReading[] =>
           point.value !== null
             ? [{ index, date: point.date, value: point.value, estimate: false }]
             : point.estimate !== null
@@ -465,16 +500,37 @@ export class TrendChart {
               : [],
         ),
   );
-  /** Where the scrub rests, as a place in `readable`; null at rest, which reads the latest. */
-  protected readonly cursor = signal<number | null>(null);
-  private pointerId: number | null = null;
+  /**
+   * The day a click, a tap or a key keeps, as a place in `readable` (review fix plan F2); null when none is. New days
+   * (a range tap, a weigh-in logged) let it go.
+   */
+  protected readonly kept = linkedSignal<readonly TrendReading[], number | null>({
+    source: this.readable,
+    computation: () => null,
+  });
+  /** The day the mouse is over, read while it moves across the plot; null once it leaves. */
+  protected readonly hovered = linkedSignal<readonly TrendReading[], number | null>({
+    source: this.readable,
+    computation: () => null,
+  });
+  /** The day read, as a place in `readable`: the one the mouse is over, else the one kept. */
+  protected readonly cursor = computed(() => this.hovered() ?? this.kept());
+  /** A finger or a mouse button held on the plot, and the day kept before it landed. */
+  private press: {
+    pointerId: number;
+    before: number | null;
+    start: number;
+    moved: boolean;
+  } | null = null;
+  /** After a click lets its day go, the mouse still over that day reads nothing until it moves on. */
+  private quiet: number | null = null;
   protected readonly scrubbable = computed(() => this.readable().length >= 2);
   protected readonly scrubbed = computed(() => {
     const cursor = this.cursor();
     return cursor === null ? null : (this.readable()[cursor] ?? null);
   });
   protected readonly valueNow = computed(() => this.cursor() ?? this.readable().length - 1);
-  /** "Tue 14 Oct · 71.2 kg", or the trend's estimate marked as such: what the slider says. */
+  /** "Tue 14 Oct · 71.2 kg", or the trend's estimate marked as such: what the slider says and the label shows. */
   protected readonly valueText = computed(() => {
     const reading = this.readable()[this.valueNow()];
     if (!reading) return '';
@@ -484,22 +540,20 @@ export class TrendChart {
     }`;
   });
   /**
-   * The first weigh-in, the latest (or the day the scrub rests on) and the change between them,
-   * from two weigh-ins up; a single weigh-in has nothing to compare.
+   * The first weigh-in, the latest and the change between them, from two weigh-ins up; a single
+   * weigh-in has nothing to compare. The latest stays whatever day is read (review fix plan F2).
    */
   protected readonly readings = computed(() => {
     const observed = this.observed();
     if (observed.length < 2) return null;
     const first = observed[0];
-    const scrub = this.scrubbed();
-    const last = scrub ?? { ...observed[observed.length - 1], estimate: false };
+    const last = observed[observed.length - 1];
     // The change is worked out from the two weights as shown, a tenth each, so the three numbers
     // add up and no sign stands beside "0.0"; rounding the tenths' difference drops float noise.
     const delta = tenthsChange(first.value, last.value);
     return {
       first,
       last,
-      scrubbed: scrub !== null,
       firstShown: bodyweightShown(first.value, this.locale),
       lastShown: bodyweightShown(last.value, this.locale),
       delta,
@@ -516,7 +570,7 @@ export class TrendChart {
     const values = this.sparse()
       ? this.observed().map((entry) => entry.value)
       : [
-          ...this.points().flatMap((point) => [point.value, point.estimate]),
+          ...this.plotted().flatMap((point) => [point.value, point.estimate]),
           ...this.weeks().map((week) => week.mean),
         ].filter((value): value is number => value !== null);
     const min = Math.min(...values);
@@ -525,7 +579,9 @@ export class TrendChart {
     return { min: min - padding, max: max + padding };
   });
   private x(index: number): number {
-    return 16 + (688 * index) / Math.max(1, this.points().length - 1);
+    const days = this.plotted().length;
+    // A plot of one day (a first weigh-in today) has no span: its dot sits in the middle.
+    return days < 2 ? WIDTH / 2 : 16 + (688 * index) / (days - 1);
   }
   private y(value: number): number {
     const { min, max } = this.scale();
@@ -562,7 +618,7 @@ export class TrendChart {
     let run: ChartMark[] = [];
     let previous: number | null = null;
     const warmup = this.warmupDays();
-    this.points().forEach((point, index) => {
+    this.plotted().forEach((point, index) => {
       if (point.estimate === null) return;
       const day = toDate(point.date).getTime();
       if (previous !== null && (day - previous) / DAY > warmup && run.length) {
@@ -603,7 +659,7 @@ export class TrendChart {
   readonly bands = computed(() => {
     return this.weeks().flatMap((week) => {
       if (week.mean === null) return [];
-      const positions = this.points().flatMap((point, position) =>
+      const positions = this.plotted().flatMap((point, position) =>
         point.date >= week.from && point.date < week.toExclusive ? [position] : [],
       );
       if (!positions.length) return [];
@@ -634,32 +690,95 @@ export class TrendChart {
     ),
   );
 
-  /** A finger or the mouse lands on the plot: the pointer is held and the nearest day read. */
-  protected scrubStart(event: PointerEvent): void {
+  /** A finger or the mouse button lands on the plot: the nearest day is kept while it is held. */
+  protected pressStart(event: PointerEvent): void {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const target = event.currentTarget as HTMLElement;
-    this.pointerId = event.pointerId;
+    const day = this.nearest(event.clientX, target);
+    if (day === null) return;
     // jsdom has no pointer capture; a browser keeps the moves coming once the finger leaves the plot.
     if (typeof target.setPointerCapture === 'function') target.setPointerCapture(event.pointerId);
-    this.scrubTo(event.clientX, target);
+    this.press = { pointerId: event.pointerId, before: this.kept(), start: day, moved: false };
+    this.quiet = null;
+    this.hovered.set(null);
+    this.kept.set(day);
   }
 
-  protected scrubMove(event: PointerEvent): void {
-    if (event.pointerId !== this.pointerId) return;
-    this.scrubTo(event.clientX, event.currentTarget as HTMLElement);
+  /** A held press moves the kept day sideways; a mouse with no button down reads the day it is over. */
+  protected pointerMove(event: PointerEvent): void {
+    const press = this.press;
+    if (press) {
+      if (event.pointerId !== press.pointerId) return;
+      const day = this.nearest(event.clientX, event.currentTarget as HTMLElement);
+      if (day === null) return;
+      if (day !== press.start) press.moved = true;
+      this.kept.set(day);
+      return;
+    }
+    if (event.pointerType !== 'mouse') return;
+    const day = this.nearest(event.clientX, event.currentTarget as HTMLElement);
+    if (day === null || day === this.quiet) return;
+    this.quiet = null;
+    this.hovered.set(day);
   }
 
-  /** Release (or the page taking the touch to scroll) returns the reading to the latest. */
-  protected scrubEnd(event: PointerEvent): void {
-    if (event.pointerId !== this.pointerId) return;
-    this.pointerId = null;
-    this.cursor.set(null);
+  /** The day stays kept on release; a click or a tap on the day already kept lets it go. */
+  protected pressEnd(event: PointerEvent): void {
+    const press = this.press;
+    if (!press || event.pointerId !== press.pointerId) return;
+    this.press = null;
+    if (!press.moved && press.start === press.before) {
+      this.kept.set(null);
+      if (event.pointerType === 'mouse') this.quiet = press.start;
+    }
   }
 
-  /** Arrow keys step a day, Home and End go to the first and the latest. */
+  /** The page took the touch to scroll: the day kept before it is kept again. */
+  protected pressCancel(event: PointerEvent): void {
+    const press = this.press;
+    if (!press || event.pointerId !== press.pointerId) return;
+    this.press = null;
+    this.kept.set(press.before);
+  }
+
+  /** The press lost its pointer some other way: it ends where it is. */
+  protected captureLost(event: PointerEvent): void {
+    if (this.press?.pointerId === event.pointerId) this.press = null;
+  }
+
+  /** The mouse leaves the plot: the kept day, if any, is read again. */
+  protected pointerLeave(event: PointerEvent): void {
+    if (event.pointerType !== 'mouse') return;
+    this.quiet = null;
+    this.hovered.set(null);
+  }
+
+  /**
+   * A click or a tap anywhere outside the plot lets the kept day go. It is read on release, not as a click: a phone
+   * may send no click for a tap on plain text, and a touch that scrolls the page ends in a cancel, so a scroll keeps it.
+   */
+  protected outside(event: PointerEvent): void {
+    if (this.kept() === null || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const plot = this.element.nativeElement.querySelector('.scrub');
+    if (plot && event.target instanceof Node && plot.contains(event.target)) return;
+    this.kept.set(null);
+  }
+
+  /**
+   * Arrow keys step a day and keep it, Home and End go to the first and the latest; Escape lets the
+   * day read go.
+   */
   protected scrubKey(event: KeyboardEvent): void {
     const last = this.readable().length - 1;
     const now = this.valueNow();
+    if (event.key === 'Escape') {
+      if (this.cursor() === null) return;
+      event.preventDefault();
+      this.quiet = this.hovered();
+      this.hovered.set(null);
+      this.kept.set(null);
+      return;
+    }
     let next: number;
     switch (event.key) {
       case 'ArrowRight':
@@ -680,16 +799,19 @@ export class TrendChart {
         return;
     }
     event.preventDefault();
-    this.cursor.set(next);
+    // A mouse resting on the plot reads nothing until it moves on, so the key's day shows.
+    this.quiet = this.hovered();
+    this.hovered.set(null);
+    this.kept.set(next);
   }
 
   /**
    * Maps the pointer onto the plot's drawn width (the SVG is drawn left to right whatever the
-   * page's direction) and rests on the nearest day.
+   * page's direction) and finds the nearest day, as a place in `readable`.
    */
-  private scrubTo(clientX: number, target: HTMLElement): void {
+  private nearest(clientX: number, target: HTMLElement): number | null {
     const rect = target.getBoundingClientRect();
-    if (!(rect.width > 0)) return;
+    if (!(rect.width > 0)) return null;
     const x = ((clientX - rect.left) / rect.width) * WIDTH;
     let nearest = 0;
     let distance = Infinity;
@@ -700,6 +822,6 @@ export class TrendChart {
         nearest = place;
       }
     });
-    this.cursor.set(nearest);
+    return nearest;
   }
 }

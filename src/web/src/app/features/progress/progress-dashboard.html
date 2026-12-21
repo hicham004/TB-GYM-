@@ -563,20 +563,20 @@
       @for (measurement of view.measurements; track measurement.measurementType) {
         <li>
           <span>{{ measurementLabel(measurement.measurementType) }}</span>
-          <!-- One decimal for every reader (CX42d, PRG-009); Your entries keeps the value as typed. -->
-          <strong
-            >{{ girth(measurement.latestDisplayValue) }}
-            <small>{{
-              measurement.displayUnit === 'Percent'
-                ? '%'
-                : measurement.displayUnit === 'Inch'
-                  ? 'in'
-                  : 'cm'
-            }}</small></strong
+          <!-- One decimal for every reader (CX42d, PRG-009); Your entries keeps the value as typed.
+               The day it was measured beside it, and the change in its unit (review fix plan F2). -->
+          <span class="measurement-value"
+            ><strong
+              >{{ girth(measurement.latestDisplayValue) }}
+              <small>{{ girthUnit(measurement.displayUnit) }}</small></strong
+            ><small class="measurement-day">
+              · {{ measurement.latestDate | date: 'd MMM' }}</small
+            ></span
           >
           @if (measurement.change; as change) {
             <small class="measurement-delta"
-              >{{ girthChange(change) }} since {{ change.fromDate | date: 'd MMM' }}</small
+              >{{ girthChange(change, measurement.displayUnit) }} since
+              {{ change.fromDate | date: 'd MMM' }}</small
             >
           } @else {
             <small i18n>First entry</small>
