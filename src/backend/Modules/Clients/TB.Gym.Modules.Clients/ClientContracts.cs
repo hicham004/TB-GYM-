@@ -93,8 +93,9 @@ public sealed record ClientSummary(
     string? AssignedCoachName);
 
 /// <summary>
-/// A client as staff read them. <paramref name="MayCoach"/> says whether the caller is the client's own coach
-/// (C8, ADR 0026): when false (the Owner on another coach's client, or on a former client someone else coached), the
+/// A client as staff read them. <paramref name="MayCoach"/> says whether the caller is the client's own coach, or the
+/// keeper of a former client's record (C8, ADR 0026, ADR 0027): when false (the Owner on another coach's client, or in
+/// the house on a former trainee someone else coached), the
 /// private side is withheld, so the birth date, height, work and steps, the intake answers, the health fields and the
 /// coach's notes are null, and only the business side is filled. While the client waits for a coach (CLI-012) the
 /// coach is null and their name empty, and nobody may coach them.
@@ -110,6 +111,15 @@ public sealed record ClientSummary(
 /// <param name="Answers">
 /// A self-directed trainee's answers (CLI-032, the trainee fix plan's CX13a): the private side, so null when
 /// <paramref name="MayCoach"/> is false, and null for anyone who is not a trainee.
+/// </param>
+/// <param name="EarlierRecords">
+/// The person's earlier relationships with this workspace, each a former client's record ended before this one began
+/// (CLI-016, the review fix plan's F10), newest first; empty for anyone who never left it. The business side, for
+/// whoever reads this record; each record's id only for the Owner, who alone keeps former records.
+/// </param>
+/// <param name="CurrentRecord">
+/// On a former client's record, the person's current one when they are a client here again (CLI-016, F10); null for
+/// a current client, for one who did not come back and for anyone but the Owner.
 /// </param>
 public sealed record CoachClientDetails(
     Guid Id,
@@ -143,7 +153,22 @@ public sealed record CoachClientDetails(
     bool HealthStepOpen = true,
     bool Trainee = false,
     TraineeTier? HouseTier = null,
-    TraineeAnswersView? Answers = null);
+    TraineeAnswersView? Answers = null,
+    IReadOnlyList<EarlierClientRecordView>? EarlierRecords = null,
+    CurrentClientRecordView? CurrentRecord = null);
+
+/// <summary>
+/// One earlier relationship of the person with this workspace (CLI-016, the review fix plan's F10): the day its record
+/// began, as the instant its profile was made, and the day it ended. <paramref name="ClientProfileId"/> opens that
+/// former client's record, so only the Owner, its keeper, is given it; null for anyone else.
+/// </summary>
+public sealed record EarlierClientRecordView(Guid? ClientProfileId, DateTimeOffset StartedAtUtc, DateTimeOffset EndedAtUtc);
+
+/// <summary>
+/// The person's current record, read on a former one of theirs by the Owner alone (CLI-016, F10): its id and the day
+/// they came back, as the instant its profile was made.
+/// </summary>
+public sealed record CurrentClientRecordView(Guid ClientProfileId, DateTimeOffset StartedAtUtc);
 
 /// <summary>
 /// When, why and by whom a client's relationship ended: released by the owner or left by the client.

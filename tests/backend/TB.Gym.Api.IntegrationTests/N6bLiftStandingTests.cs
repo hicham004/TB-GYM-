@@ -598,9 +598,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         await N6bRelationshipAsync(owner, scenario.ClientId, "unblock");
         Assert.HasCount(1, await N6bStandingsAsync(owner, scenario.ClientId, [block.Id], workout));
 
-        // Released (ADR 0027), the record is kept, the block still reads as it was, and no read says where the lift stands.
+        // Released (ADR 0027), the record is kept and its training reads open to the owner, read-only (F10); the block
+        // still reads as it was, and no read says where the lift stands: a former client has no coming session.
         await ReleaseAsync(owner, scenario.ClientId, "Moved away");
-        await N6bAssertClosedAsync(owner, scenario.ClientId, block.Id, workout, null);
+        var program = await ReadSliceAsync<CoachClientProgramView>(owner, R34aProgramUrl(scenario.ClientId));
+        Assert.AreEqual((true, 0), (program.IsAllowed, program.LiftStandings!.Count));
+        var detail = await ReadSliceAsync<CoachWorkoutDetailResult>(owner, N6bWorkoutUrl(scenario.ClientId, workout));
+        Assert.AreEqual((true, 0), (detail.IsAllowed, detail.LiftStandings!.Count));
+        Assert.IsNull((await ReadSliceAsync<TrainingMesocycleView>(owner, P2MesocycleUrl(block.Id))).LiftStandings);
     }
 
     [TestMethod]

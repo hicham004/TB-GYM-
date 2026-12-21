@@ -222,11 +222,19 @@ export interface CoachClientDetails extends ClientIntakeProfile {
   /**
    * Whether the caller coaches this client (CLI-013, N9d1a). When false the private side (the intake answers, the
    * health fields, the coach notes) comes back empty and every private route answers 404: the caller is an owner
-   * reading another coach's client, or a client waiting for a coach.
+   * reading another coach's client, or a client waiting for a coach. A former client's keeper, the owner, may
+   * (ADR 0027, F10), except in TB Gym's own space for a trainee they did not coach.
    */
   mayCoach: boolean;
   /** Present only on a former client: the record is then read-only (ADR 0027). */
   release: ClientRelease | null;
+  /**
+   * The person's earlier records in this workspace, newest first (CLI-016, F10); each id for the owner alone.
+   * Optional, as many test doubles build a client without it.
+   */
+  earlierRecords?: readonly EarlierClientRecord[];
+  /** On a former record, the current one while they are a client here again; the owner's alone (F10). */
+  currentRecord?: CurrentClientRecord | null;
   /**
    * A trainee of TB Gym's own space, on Max too (CLI-026, T15); false in a coach's space and for a client the house
    * invited. Optional, as many test doubles build a profile without it.
@@ -243,6 +251,19 @@ export interface CoachClientDetails extends ClientIntakeProfile {
 
 /** Who ended a former client's relationship: the owner, or the client themselves (ADR 0027). */
 export type ClientDepartureKind = 'ReleasedByOwner' | 'LeftByClient';
+
+/** A record of the person's that ended here before this one began: its first and end instants; the id is the owner's. */
+export interface EarlierClientRecord {
+  clientProfileId: string | null;
+  startedAtUtc: string;
+  endedAtUtc: string;
+}
+
+/** The person's current record, named on a former one while they are a client here again. */
+export interface CurrentClientRecord {
+  clientProfileId: string;
+  startedAtUtc: string;
+}
 
 /** When, why and by whom a client's relationship with the workspace ended. */
 export interface ClientRelease {

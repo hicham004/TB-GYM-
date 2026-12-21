@@ -483,7 +483,7 @@ internal sealed class CheckInApplicationService(
         int take,
         CancellationToken cancellationToken)
     {
-        var access = await ResolveClientAccessAsync(clientProfileId, cancellationToken);
+        var access = await accessResolver.ForClientReadAsync(clientProfileId, cancellationToken);
         return access.Status != CheckInCommandStatus.Success
             ? new CheckInAssignmentListResult(access.Status, AccessReason: access.Reason)
             : new CheckInAssignmentListResult(

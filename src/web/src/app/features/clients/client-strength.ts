@@ -94,6 +94,8 @@ export class ClientStrength extends GuardedSheets {
   private readonly entries = signal<readonly MaxEntry[]>([]);
 
   protected readonly clientId = computed(() => this.context.clientId());
+  /** A former client's record is read-only (ADR 0027, F10): their maxes read, and none is recorded. */
+  protected readonly readOnly = computed(() => this.context.isFormer());
   protected readonly name = computed(
     () => this.context.profile()?.firstName || $localize`This client`,
   );

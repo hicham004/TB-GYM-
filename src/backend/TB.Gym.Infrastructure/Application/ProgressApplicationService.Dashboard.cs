@@ -106,6 +106,13 @@ internal sealed partial class ProgressApplicationService
             tenantContext.TenantId,
             clientProfileId,
             cancellationToken);
+        // A former client's record opens to its keeper, read-only (the review fix plan's F10, ADR 0027): their ended
+        // profile answers MembershipInactive for every feature, which would leave both parts empty.
+        if (forCoach && await coachClientScope.KeepsFormerRecordAsync(clientProfileId, cancellationToken))
+        {
+            access = [.. access.Select(decision => decision with { IsAllowed = true })];
+        }
+
         var reach = forCoach ? null : await OwnReachAsync(clientProfileId, calendar, access, cancellationToken);
         (from, toExclusive) = ProgressReachWindow.Clamp(from, toExclusive, reach?.EarliestShown);
 

@@ -338,27 +338,23 @@ export class ClientWorkspace {
   });
 
   /**
-   * Training, nutrition and check-ins are not shown for a former client (ADR 0027), so their
-   * sections are not offered. Their records are kept. Someone who does not coach the client (the
-   * owner on a team member's client or a waiting one, or on a former client they did not coach when
-   * coaching ended) has the business side alone (N9d1a).
+   * Someone who does not coach the client (the owner on a team member's client or a waiting one, or in
+   * TB Gym's own space on a former trainee they did not coach) has the business side alone (N9d1a). A
+   * former client's every section opens to the owner, their record's keeper, read-only (ADR 0027, F10).
    */
   protected readonly sections = computed<SectionLink[]>(() => {
     const base = `/clients/${this.clientId}`;
     const overview = { label: $localize`Overview`, link: base };
-    const progress = { label: $localize`Progress`, link: `${base}/progress` };
     const service = { label: $localize`Service & access`, link: `${base}/service` };
     if (!this.context.mayCoach()) return [overview, service];
-    return this.context.isFormer()
-      ? [overview, progress, service]
-      : [
-          overview,
-          { label: $localize`Training`, link: `${base}/training` },
-          { label: $localize`Nutrition`, link: `${base}/nutrition` },
-          { label: $localize`Check-ins`, link: `${base}/checkins`, includesChildren: true },
-          progress,
-          service,
-        ];
+    return [
+      overview,
+      { label: $localize`Training`, link: `${base}/training` },
+      { label: $localize`Nutrition`, link: `${base}/nutrition` },
+      { label: $localize`Check-ins`, link: `${base}/checkins`, includesChildren: true },
+      { label: $localize`Progress`, link: `${base}/progress` },
+      service,
+    ];
   });
 
   constructor() {

@@ -761,8 +761,12 @@ test('a former client’s Overview shows how coaching ended and offers nothing t
   await expect(page.getByText('Moved to Dubai for work.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Message/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Edit notes' })).toHaveCount(0);
+  // The owner keeps the whole record to read (ADR 0027, F10).
   await expect(page.locator('app-section-nav a')).toHaveText([
     'Overview',
+    'Training',
+    'Nutrition',
+    'Check-ins',
     'Progress',
     'Service & access',
   ]);

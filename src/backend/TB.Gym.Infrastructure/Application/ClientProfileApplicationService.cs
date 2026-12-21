@@ -1092,11 +1092,58 @@ internal sealed class ClientProfileApplicationService(
             Answers = client.TraineeAnswers(),
         };
 
+        details = await WithOtherRecordsAsync(details, client, cancellationToken);
+
         // The business side to whoever may manage the client; the intake answers, the health fields and the coach's
-        // notes, the private side, only to the client's own coach (C8, ADR 0026).
+        // notes, the private side, only to the client's own coach, or to a former client's keeper (C8, ADR 0026, F10).
         var mayCoach = await coachClientScope.StaffUserIdAsync(cancellationToken) is { } staffUserId &&
             await coachClientScope.MayCoachAsync(staffUserId, client.Id, cancellationToken);
         return mayCoach ? details : WithoutPrivateSide(details);
+    }
+
+    /// <summary>
+    /// The person's other records in this workspace (CLI-016, the review fix plan's F10): each former one that ended
+    /// before this record began, newest first, and on a former record the current one when they are a client here
+    /// again. The days are the business side; the ids open those records, which only the Owner keeps, so a Coach reads
+    /// the days alone and no current record. The query filter keeps another workspace's records out.
+    /// </summary>
+    private async Task<CoachClientDetails> WithOtherRecordsAsync(
+        CoachClientDetails details,
+        ClientProfile client,
+        CancellationToken cancellationToken)
+    {
+        if (client.UserId is not { } userId)
+        {
+            return details with { EarlierRecords = [] };
+        }
+
+        var others = await dbContext.ClientProfiles
+            .AsNoTracking()
+            .Where(item => item.UserId == userId && item.Id != client.Id)
+            .Select(item => new { item.Id, item.CreatedAtUtc, item.ReleasedAtUtc })
+            .ToListAsync(cancellationToken);
+        if (others.Count == 0)
+        {
+            return details with { EarlierRecords = [] };
+        }
+
+        var isOwner = await coachClientScope.IsOwnerAsync(cancellationToken);
+        var earlier = others
+            .Where(item => item.ReleasedAtUtc is not null && item.CreatedAtUtc < client.CreatedAtUtc)
+            .OrderByDescending(item => item.CreatedAtUtc)
+            .ThenByDescending(item => item.Id)
+            .Select(item => new EarlierClientRecordView(
+                isOwner ? item.Id : null,
+                item.CreatedAtUtc,
+                item.ReleasedAtUtc!.Value))
+            .ToArray();
+        var current = client.ReleasedAtUtc is not null && isOwner
+            ? others
+                .Where(item => item.ReleasedAtUtc is null)
+                .Select(item => new CurrentClientRecordView(item.Id, item.CreatedAtUtc))
+                .SingleOrDefault()
+            : null;
+        return details with { EarlierRecords = earlier, CurrentRecord = current };
     }
 
     private static CoachClientDetails WithoutPrivateSide(CoachClientDetails details) =>

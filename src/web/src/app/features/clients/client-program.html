@@ -120,6 +120,7 @@
               [block]="block"
               [firstName]="firstName()"
               [firstRead]="maxesFirst()"
+              [readOnly]="context.isFormer()"
               (update)="openMaxesUpdate()"
             />
 
@@ -178,7 +179,7 @@
                           type="checkbox"
                           appControl
                           [checked]="week.share !== 'unshared'"
-                          [disabled]="block.terminal || sharing()"
+                          [disabled]="block.terminal || sharing() || context.isFormer()"
                           [attr.aria-label]="week.title + ': ' + shareText()"
                           (change)="toggleShare(week, $any($event.target))"
                         />
@@ -284,7 +285,7 @@
                 <button empty-state-action appButton type="button" (click)="openAssign()" i18n>
                   Assign program
                 </button>
-              } @else {
+              } @else if (!context.isFormer()) {
                 <a
                   empty-state-action
                   appButton

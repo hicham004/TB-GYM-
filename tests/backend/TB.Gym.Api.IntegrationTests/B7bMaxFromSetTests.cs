@@ -235,11 +235,11 @@ public sealed partial class Phase3TrainingWorkflowTests
         coach.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
         Assert.AreEqual("antiforgery_token_invalid", (await A10AnswerAsync(await coach.PostAsJsonAsync(url, set), HttpStatusCode.BadRequest)).Code);
 
-        // A released client is read-only for everyone (ADR 0027): their coach no longer reaches them at all, and nor
-        // does the owner, who keeps the record but not the private side of a client another coach had (C8, N9d1a).
+        // A released client is read-only for everyone (ADR 0027): their coach no longer reaches them at all, and the
+        // owner, who keeps the whole record to read whoever coached them (F10), is refused the change.
         await ReleaseAsync(owner, clientId, "Moved away");
         await RefreshCsrfAsync(owner);
-        await AssertStatusAsync(await owner.PostAsJsonAsync(url, set), HttpStatusCode.NotFound);
+        Assert.AreEqual("client_released", (await A10AnswerAsync(await owner.PostAsJsonAsync(url, set), HttpStatusCode.Conflict)).Code);
         await RefreshCsrfAsync(coach);
         await AssertStatusAsync(await coach.PostAsJsonAsync(url, set), HttpStatusCode.NotFound);
 

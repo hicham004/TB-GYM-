@@ -172,7 +172,7 @@ internal sealed partial class TrainingApplicationService
         }
 
         var today = await GetTenantTodayAsync(cancellationToken);
-        var access = await GetCoachTrainingAccessAsync(clientProfileId, cancellationToken);
+        var (access, kept) = await GetCoachTrainingReadAsync(clientProfileId, cancellationToken);
         if (!access.IsAllowed)
         {
             return new(false, access.Reason.ToString(), today, [],
@@ -295,7 +295,7 @@ internal sealed partial class TrainingApplicationService
         return new(true, access.Reason.ToString(), today, views,
             ClientSessionStatePolicy.Key, ClientSessionStatePolicy.Version,
             await ReadFinishedProgramsVisibilityAsync(clientProfileId, cancellationToken),
-            await ReadLiftStandingsAsync(clientProfileId, cancellationToken));
+            kept ? [] : await ReadLiftStandingsAsync(clientProfileId, cancellationToken));
     }
 
     /// <summary>

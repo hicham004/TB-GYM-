@@ -60,6 +60,7 @@ async function render(
           clientId: signal('client-1'),
           profile: signal(profile()),
           workspace: signal(recordWorkspace),
+          isFormer: signal(false),
         },
       },
       { provide: WorkspaceCalendar, useValue: calendar },

@@ -17,43 +17,24 @@ import { drawnTogether } from '../../ui/drawn-together';
  * intake (R5.3b) have their own files. Each is its own route under `/clients/:clientId`.
  */
 
-const FORMER_HIDDEN = $localize`This is a former client. Their records are kept but are not shown here.`;
-const FORMER_STYLES = `.former { color: var(--tb-muted); margin: 0; }`;
-
-/** A client's Training (C3): the program as a timeline, with what a coach can do about it. */
+/**
+ * A client's Training (C3): the program as a timeline, with what a coach can do about it. A former
+ * client's opens read-only to the owner, their record's keeper (ADR 0027, F10), with no action.
+ */
 @Component({
   selector: 'app-client-training-section',
   imports: [ClientProgram],
-  styles: FORMER_STYLES,
-  template: `
-    @if (context.isFormer()) {
-      <p class="former">{{ formerHidden }}</p>
-    } @else {
-      <app-client-program />
-    }
-  `,
+  template: `<app-client-program />`,
 })
-export class ClientTrainingSection {
-  protected readonly context = inject(ClientWorkspaceContext);
-  protected readonly formerHidden = FORMER_HIDDEN;
-}
+export class ClientTrainingSection {}
 
+/** A client's Nutrition (R5.3d); a former client's read-only, as Training is. */
 @Component({
   selector: 'app-client-nutrition-section',
   imports: [ClientNutrition],
-  styles: FORMER_STYLES,
-  template: `
-    @if (context.isFormer()) {
-      <p class="former">{{ formerHidden }}</p>
-    } @else {
-      <app-client-nutrition />
-    }
-  `,
+  template: `<app-client-nutrition />`,
 })
-export class ClientNutritionSection {
-  protected readonly context = inject(ClientWorkspaceContext);
-  protected readonly formerHidden = FORMER_HIDDEN;
-}
+export class ClientNutritionSection {}
 
 /**
  * A client's Progress (C3): charts and a photo compare first, in coach words. Recording a weigh-in

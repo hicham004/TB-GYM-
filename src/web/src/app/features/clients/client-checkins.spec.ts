@@ -332,12 +332,14 @@ describe('a client’s check-ins', () => {
     expect(host.querySelector('.more')).toBeNull();
   });
 
-  it('shows nothing of a former client’s check-ins', async () => {
+  it('reads a former client’s check-ins to their keeper, with nothing to assign (F10)', async () => {
     const { host, api } = await render({
       profile: { ...PROFILE, release: { reason: 'Moved' } } as unknown as CoachClientDetails,
+      checkIns: { isAllowed: false, reason: 'MembershipInactive' },
     });
 
-    expect(api.listClientCheckInAssignments).not.toHaveBeenCalled();
-    expect(host.textContent).toContain('This is a former client.');
+    expect(api.listClientCheckInAssignments).toHaveBeenCalled();
+    expect(host.textContent).not.toContain('This is a former client.');
+    expect(host.textContent).not.toContain('Assign a check-in');
   });
 });

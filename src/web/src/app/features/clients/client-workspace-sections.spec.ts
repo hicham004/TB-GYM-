@@ -78,11 +78,11 @@ describe('client record sections', () => {
     expect(host.querySelector('app-client-service')).not.toBeNull();
   });
 
-  it('does not show a former client’s training', async () => {
+  it('shows a former client’s training to their keeper, read-only (F10)', async () => {
     const { host } = await render(ClientTrainingSection, { profile: FORMER });
 
-    expect(host.querySelector('app-client-program')).toBeNull();
-    expect(host.textContent).toContain('This is a former client.');
+    expect(host.querySelector('app-client-program')).not.toBeNull();
+    expect(host.textContent).not.toContain('This is a former client.');
   });
 
   it('shows a current client’s training as the program timeline', async () => {

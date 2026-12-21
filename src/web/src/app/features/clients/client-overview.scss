@@ -162,6 +162,11 @@
   align-self: flex-start;
 }
 
+// The person's earlier records (F10): a line or two with no heading, so even padding.
+.earlier .panel-body {
+  padding-block: 1rem;
+}
+
 .load-failed {
   align-items: center;
   display: flex;

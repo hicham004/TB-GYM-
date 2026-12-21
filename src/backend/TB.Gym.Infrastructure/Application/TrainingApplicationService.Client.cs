@@ -33,7 +33,7 @@ internal sealed partial class TrainingApplicationService
             // Staff always read a PR's estimate (D6).
             ? await ReadPersonalRecordsAsync(
                 clientProfileId,
-                await GetCoachTrainingAccessAsync(clientProfileId, cancellationToken),
+                (await GetCoachTrainingReadAsync(clientProfileId, cancellationToken)).Access,
                 clientReader: null,
                 all: false,
                 cancellationToken)
@@ -1018,6 +1018,22 @@ internal sealed partial class TrainingApplicationService
                CoachTrainingReadPolicy.Opens(access, await GetTenantTodayAsync(cancellationToken))
             ? access with { IsAllowed = true }
             : access;
+    }
+
+    /// <summary>
+    /// The same access for the staff's reads alone, which also open a former client's record to its keeper, read-only
+    /// (TRN-023, the review fix plan's F10): an ended profile answers <c>MembershipInactive</c>, kept as the reason, and
+    /// <c>Kept</c> says so, since a former client has no coming session for a read to say where a lift stands. A write
+    /// never asks this; it is refused 409 <c>client_released</c> first.
+    /// </summary>
+    private async Task<(FeatureAccessDecision Access, bool Kept)> GetCoachTrainingReadAsync(
+        Guid clientProfileId,
+        CancellationToken cancellationToken)
+    {
+        var access = await GetCoachTrainingAccessAsync(clientProfileId, cancellationToken);
+        return !access.IsAllowed && await coachClientScope.KeepsFormerRecordAsync(clientProfileId, cancellationToken)
+            ? (access with { IsAllowed = true }, true)
+            : (access, false);
     }
 
     /// <summary>

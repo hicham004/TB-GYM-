@@ -359,7 +359,7 @@ export class ClientCheckInReview implements HoldsUnsavedWork {
       const workspace = this.context.workspace();
       const assignmentId = this.assignmentId();
       const key =
-        tenantId && clientId && workspace && assignmentId && !this.context.isFormer()
+        tenantId && clientId && workspace && assignmentId
           ? `${tenantId}:${clientId}:${assignmentId}`
           : null;
       if (key && key !== this.loadedKey) {
@@ -383,11 +383,12 @@ export class ClientCheckInReview implements HoldsUnsavedWork {
       const assignmentId = this.assignmentId();
       this.clearCheckIn();
       // The plan already says whether check-ins are included, so a client without them is not
-      // asked: the API would refuse with the same reason (CHK-011).
+      // asked: the API would refuse with the same reason (CHK-011). A former client's record opens
+      // to their keeper whatever their ended plan says (ADR 0027, F10), so the API is asked.
       const decision = this.context
         .plans()
         ?.featureAccess.find((item) => item.feature === 'CheckIns');
-      if (decision && !decision.isAllowed) {
+      if (decision && !decision.isAllowed && !this.context.isFormer()) {
         this.deniedReason.set(decision.reason);
         this.state.set('denied');
         return;

@@ -1653,6 +1653,8 @@ export type CoachClientDetails = {
   trainee?: boolean;
   houseTier?: null | TraineeTier;
   answers?: null | TraineeAnswersView;
+  earlierRecords?: null | Array<EarlierClientRecordView>;
+  currentRecord?: null | CurrentClientRecordView;
 };
 
 export type CoachClientProgramView = {
@@ -2255,6 +2257,11 @@ export type CsrfResponse = {
   token: string;
 };
 
+export type CurrentClientRecordView = {
+  clientProfileId: string;
+  startedAtUtc: string;
+};
+
 export type CurrentMonthEstimateView = {
   periodStart: string;
   periodEndExclusive: string;
@@ -2460,6 +2467,12 @@ export type DiscardProgramDraftRequest = {
 
 export type DiscardRecipeDraftRequest = {
   version: number | string;
+};
+
+export type EarlierClientRecordView = {
+  clientProfileId: null | string;
+  startedAtUtc: string;
+  endedAtUtc: string;
 };
 
 export type EditMessageRequest = {

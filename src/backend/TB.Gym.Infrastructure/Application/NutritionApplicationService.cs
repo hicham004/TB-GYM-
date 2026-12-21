@@ -826,7 +826,7 @@ internal sealed partial class NutritionApplicationService(
 
     public async Task<ClientNutritionRead<ClientAllergensView>> GetClientAllergensAsync(Guid clientProfileId, CancellationToken cancellationToken)
     {
-        var reach = await ReachClientAsync(clientProfileId, cancellationToken);
+        var reach = await ReadClientAsync(clientProfileId, cancellationToken);
         if (reach != ClientNutritionReach.Allowed)
         {
             return new(reach);
@@ -841,7 +841,7 @@ internal sealed partial class NutritionApplicationService(
 
     public async Task<ClientNutritionRead<NutritionCalculationRecord[]>> ListCalculationsAsync(Guid clientProfileId, int take, CancellationToken cancellationToken)
     {
-        var reach = await ReachClientAsync(clientProfileId, cancellationToken);
+        var reach = await ReadClientAsync(clientProfileId, cancellationToken);
         return reach != ClientNutritionReach.Allowed
             ? new(reach)
             : new(reach, await CalculationRecordsAsync(clientProfileId, null, Math.Clamp(take, 1, 20), cancellationToken));
@@ -875,7 +875,7 @@ internal sealed partial class NutritionApplicationService(
 
     public async Task<ClientNutritionRead<ClientNutritionPlanSummary[]>> ListClientPlansAsync(Guid clientProfileId, CancellationToken cancellationToken)
     {
-        var reach = await ReachClientAsync(clientProfileId, cancellationToken);
+        var reach = await ReadClientAsync(clientProfileId, cancellationToken);
         return reach != ClientNutritionReach.Allowed
             ? new(reach)
             : new(reach, await PlanSummariesAsync(clientProfileId, null, cancellationToken));
@@ -1641,6 +1641,20 @@ internal sealed partial class NutritionApplicationService(
         return (await GetNutritionAccessAsync(clientProfileId, cancellationToken)).IsAllowed
             ? ClientNutritionReach.Allowed
             : ClientNutritionReach.Forbidden;
+    }
+
+    /// <summary>
+    /// The same reach for the staff's reads alone, which also open a former client's record to its keeper, read-only
+    /// (the review fix plan's F10, ADR 0027): an ended profile's Nutrition answers <c>MembershipInactive</c>. A write
+    /// never asks this; it is refused 409 <c>client_released</c> first.
+    /// </summary>
+    private async Task<ClientNutritionReach> ReadClientAsync(Guid clientProfileId, CancellationToken cancellationToken)
+    {
+        var reach = await ReachClientAsync(clientProfileId, cancellationToken);
+        return reach == ClientNutritionReach.Forbidden &&
+               await coachClientScope.KeepsFormerRecordAsync(clientProfileId, cancellationToken)
+            ? ClientNutritionReach.Allowed
+            : reach;
     }
 
     private static NutritionCommandResult Refused(ClientNutritionReach reach) =>

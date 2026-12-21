@@ -159,10 +159,11 @@ client and coaches only their own (C8, decided 2026-10-14; notes plan N9d1a, 14 
 plan asks, the relationship and its coach history, and activity counts) is the Owner's for every client, while the
 private side (programs, workouts and their records, maxes, food logs and meal plans, nutrition targets, check-ins
 and their answers, weigh-ins, measurements, progress photos, the intake answers, a trainee's answers (CLI-032), the
-health fields and the coach's notes) opens only to the client's own coach, the Owner included. A former client's private side opens only to an
-Owner who was its coach when it ended: a release or a leave makes the Owner the record's keeper (ADR 0027), never its
-coach, and the coach the client left loses the whole record (CLI-015), so another coach's former client's private side
-is read by nobody. Every
+health fields and the coach's notes) opens only to the client's own coach, the Owner included. A former client's
+whole record, the private side included, opens read-only to the Owner as its keeper, whoever coached them when it
+ended (review fix plan F10, decision A of 20 Dec 2026, which changes C8 for former clients only): a release or a leave
+makes the Owner the record's keeper (ADR 0027), and the coach the client left loses the whole record (CLI-015). In the
+house (CLI-026) a former trainee's private side still opens only to an Owner who coached them when they left. Every
 route that names a client is sorted business or private (`ClientSide`), one that says neither counting as private,
 and another coach's client, or for the Owner the private side of one they do not coach, answers as a missing one.
 Lists and Today follow (CLI-018, CLI-020, CHK-014, NUT-008). The house's first weeks (CLI-030) are business side,
@@ -199,15 +200,19 @@ owner, from nobody when they were waiting for a coach (CLI-012). A released clie
 workspace, coach or reason named; when a client leaves, the owner and their coach, if they have one, are told
 in-app instead, naming the client (audit COACH-12), since a
 coach cannot open Former clients to learn who left. The record is kept read-only for the owner
-under Former clients, marked released or left: every change answers 409 `client_released`. The owner
-keeps its business side; its private side only when the owner was its coach when it ended (CLI-013), a private
-change on another coach's former client answering 404 as for any client the owner does not coach. There is
-no undo, and a former client is not an active client. See `docs/adr/0027-release-client.md`.
+under Former clients, marked released or left: every change answers 409 `client_released`, a private one
+included. The owner reads the whole record, training, nutrition, check-ins and progress too, whoever coached the
+client (CLI-013, F10; in the house only a trainee they coached); the To review inbox and Today stay current clients
+only, and chats stay with their participants. There is no undo, and a former client is not an active client. See
+`docs/adr/0027-release-client.md`.
 
 **CLI-016** A former client can be invited back as a client, never as a coach. Accepting starts a new
 relationship with a new profile and reactivates their one membership row; the old record stays
 read-only and is not shown to them. Following a coach to another workspace is a normal invitation
-from that workspace; history does not move between workspaces.
+from that workspace; history does not move between workspaces. The two records name each other (F10): a client's
+record lists the person's earlier records in this workspace (first day and end day, newest first), which the Owner
+opens and a Coach reads as days alone, and the Owner reads on an old record the current one while they are a client
+here again. Another workspace's records are never named.
 
 **CLI-017** A person's own display settings, light or dark mode and (R2.5c) the weight unit, are
 stored on the global account, not on a workspace membership, so they follow the person across
@@ -1577,8 +1582,8 @@ Most reps is a count, never a weight. The estimate shows under a PR, in whole un
 never. A coach reads a client's records
 (R3.3b, `GET /api/training/clients/{clientProfileId}/personal-records`) as the same list by the
 same rule, for their own clients only (CLI-013) and while the client's plan includes training
-(TRN-023): a lapsed or paused plan, a block or a former client closes it for the coach too, answering
-with the reason and no records, never an empty list.
+(TRN-023): a lapsed or paused plan or a block closes it for the coach too, answering
+with the reason and no records, never an empty list; a former client's records open to the owner alone (TRN-023).
 
 **TRN-020** Session state v2 (`WorkoutThenScheduledDate`, R2.5b; v2 audit A9) is what the client's
 Training page shows for each session of a visible week. The workout decides first: a completed workout
@@ -1629,8 +1634,8 @@ come; since CX47a so has one planned from today on in a house block whose plan i
 while an earlier one and a started one keep theirs. A workout always decides first. Counts cover every session of the block. `CurrentWeekNumber`
 is set only while the block is running: one past its last day with a missed session stays active,
 with none, until the coach closes it (TRN-013). Like every coach read of a client's training it
-follows the plan (TRN-023): a lapsed, paused or blocked client, a plan without training and a former
-client answer with the reason and no blocks, never an empty list. Changing a block (share a week,
+follows the plan (TRN-023): a lapsed, paused or blocked client and a plan without training answer with
+the reason and no blocks, never an empty list; a former client opens to the owner alone (TRN-023). Changing a block (share a week,
 reschedule, complete, cancel, add weeks) sends back the block's `Version`.
 
 **TRN-023** Coach training reads v1 (`TodayOrBeforeBookedPlan`, decided 2026-10-03,
@@ -1640,8 +1645,10 @@ booked plan begins (`NotStarted`, or `PaymentRequired` for a plan whose first da
 read opens, so a coach can check a program for a new client or across the gap before a renewal; they
 may already assign and change programs on those dates (TRN-014). The answer keeps the plan's own
 reason, so the page can say from when the client sees it. The client's own reads still follow today,
-but for a program shown early, below. A lapsed, paused or cancelled plan with nothing booked, a blocked
-relationship and a former client close it.
+but for a program shown early, below. A lapsed, paused or cancelled plan with nothing booked and a blocked
+relationship close it. A former client closes it to every Coach, and since the review fix plan's F10 opens it to the
+Owner as the record's keeper (CLI-013, CLI-015), read-only and with nothing said of where a lift stands, as the
+keeper's nutrition, check-in and progress dashboard reads open; the house keeps it for an Owner who coached the trainee.
 
 A program shown early v1 (`PaidPlanCoversProgram`, `ProgramShownEarlyPolicy`, critique B18, the partner's
 note of 2026-10-31). "The client sees it", on Assign program and on the menu of a program not begun, is

@@ -42,7 +42,7 @@ internal sealed class CheckInResponseApplicationService(
         Guid assignmentId,
         CancellationToken cancellationToken)
     {
-        var access = await accessResolver.ForClientAsync(clientProfileId, cancellationToken);
+        var access = await accessResolver.ForClientReadAsync(clientProfileId, cancellationToken);
         return access.Status != CheckInCommandStatus.Success
             ? Denied(access)
             : await ReadAsync(
@@ -286,7 +286,7 @@ internal sealed class CheckInResponseApplicationService(
         Guid secondResponseId,
         CancellationToken cancellationToken)
     {
-        var access = await accessResolver.ForClientAsync(clientProfileId, cancellationToken);
+        var access = await accessResolver.ForClientReadAsync(clientProfileId, cancellationToken);
         if (access.Status != CheckInCommandStatus.Success)
         {
             return new CheckInComparisonResult(access.Status, AccessReason: access.Reason);

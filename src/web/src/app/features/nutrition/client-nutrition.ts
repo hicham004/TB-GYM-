@@ -129,6 +129,8 @@ export class ClientNutrition {
   protected readonly refreshFailed = signal(false);
 
   protected readonly clientId = computed(() => this.context.clientId());
+  /** A former client's record (ADR 0027, F10): their nutrition reads, with nothing to work out, assign or stop. */
+  protected readonly readOnly = computed(() => this.context.isFormer());
   protected readonly firstName = computed(() => this.context.profile()?.firstName ?? '');
   protected readonly name = computed(() => this.firstName() || $localize`This client`);
   protected readonly timeZone = computed(() => this.context.workspace()?.timeZoneId ?? 'UTC');
@@ -229,11 +231,12 @@ export class ClientNutrition {
       this.state.set('loading');
       this.loadError.set(null);
       // The plan already says whether Nutrition is included, so a client without it is not asked:
-      // the server would refuse with the same reason.
+      // the server would refuse with the same reason. A former client's record opens to their keeper
+      // whatever their ended plan says (ADR 0027, F10), so the server is asked.
       const decision = this.context
         .plans()
         ?.featureAccess.find((item) => item.feature === 'Nutrition');
-      if (decision && !decision.isAllowed) {
+      if (decision && !decision.isAllowed && !this.readOnly()) {
         this.deniedReason.set(decision.reason);
         this.state.set('denied');
         return;

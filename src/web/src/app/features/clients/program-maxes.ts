@@ -118,7 +118,7 @@ export function maxesKey(id: string, version: number): string {
               } @else if (block().planClosed) {
                 <!-- A closed plan (TRN-053, the lead's call L324): nothing more to work out for this block. -->
                 <p class="note" i18n>Its plan isn’t running now, so its maxes stay as they were.</p>
-              } @else {
+              } @else if (!readOnly()) {
                 <button appButton type="button" (click)="update.emit()" i18n>
                   Update maxes for the coming weeks
                 </button>
@@ -276,6 +276,8 @@ export class ProgramMaxes {
    * rather than moving when they arrive (audit UIQ-5). Used for the program version they were read for.
    */
   readonly firstRead = input<FirstMaxes | null>(null);
+  /** A former client's record (ADR 0027, F10): the maxes read, with no way to change them. */
+  readonly readOnly = input(false);
   /** The coach asked to change the maxes: the page opens the sheet, which shares its data. */
   readonly update = output<void>();
 

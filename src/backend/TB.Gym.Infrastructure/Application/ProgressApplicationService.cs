@@ -16,7 +16,8 @@ internal sealed partial class ProgressApplicationService(
     IMediaApplicationService mediaService,
     ICoachingFeatureAccessService featureAccessService,
     HouseTierReader houseTierReader,
-    BodyDataConsentGate bodyDataConsent)
+    BodyDataConsentGate bodyDataConsent,
+    CoachClientScope coachClientScope)
     : IProgressApplicationService
 {
     private const int DefaultWindowDays = 84;

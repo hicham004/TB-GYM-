@@ -199,7 +199,8 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         SetTenant(stranger, strangerTenant);
 
-        // Once released, a client's Nutrition is closed to the coach too (ADR 0027), as the plan list is.
+        // Once released, a client's Nutrition stays readable to its keeper, the owner, all three reads alike (ADR 0027,
+        // the review fix plan's F10).
         var profile = await RequiredJsonAsync<TeamClientDetails>(await owner.GetAsync($"/api/clients/{ramiId}"));
         await RefreshCsrfAsync(owner);
         await AssertStatusAsync(
@@ -207,7 +208,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             HttpStatusCode.OK);
         foreach (var url in urls)
         {
-            await AssertStatusAsync(await owner.GetAsync(url), HttpStatusCode.Forbidden);
+            await AssertStatusAsync(await owner.GetAsync(url), HttpStatusCode.OK);
         }
     }
 

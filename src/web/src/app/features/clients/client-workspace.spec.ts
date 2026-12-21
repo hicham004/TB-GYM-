@@ -452,7 +452,7 @@ describe('ClientWorkspace', () => {
     );
   });
 
-  it('offers only the kept sections for a former client, and no message action', async () => {
+  it('offers every section of a former client’s record to read, and no message action', async () => {
     const { host, harness, api } = await render({
       profile: {
         ...PROFILE,
@@ -468,7 +468,15 @@ describe('ClientWorkspace', () => {
     expect(pill(host)).toBe('Former client');
     // A former client has no overview to read (it would answer 404).
     expect(api.getClientOverview).not.toHaveBeenCalled();
-    expect(sectionNames(host)).toEqual(['Overview', 'Progress', 'Service & access']);
+    // Their keeper, the owner, reads the whole record (ADR 0027, F10).
+    expect(sectionNames(host)).toEqual([
+      'Overview',
+      'Training',
+      'Nutrition',
+      'Check-ins',
+      'Progress',
+      'Service & access',
+    ]);
     expect(host.textContent).not.toContain('Message Maya');
     expect(host.querySelector('.plan-line')).toBeNull();
     // A former client's intake is read, not edited: it is the one thing behind Actions.

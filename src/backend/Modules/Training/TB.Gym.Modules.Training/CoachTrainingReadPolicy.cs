@@ -7,7 +7,8 @@ namespace TB.Gym.Modules.Training;
 /// access decides, as for the client, with one difference: before a booked plan begins (a new client,
 /// or the gap before a renewal) the coach reads it to prepare, because they may already assign and
 /// change programs on its dates (TRN-014). A lapsed, paused or cancelled plan with nothing booked, a
-/// blocked relationship or a former client still closes it.
+/// blocked relationship or a former client still closes it; since the review fix plan's F10 the staff's
+/// reads open a former client's record to its keeper, read-only, beside this policy.
 /// </summary>
 public static class CoachTrainingReadPolicy
 {

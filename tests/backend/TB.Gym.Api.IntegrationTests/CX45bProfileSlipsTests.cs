@@ -215,13 +215,16 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(("+96170000000", version), ((await CX45bOwnAsync(maya)).PhoneNumber, (await CX45bOwnAsync(maya)).Version));
 
         // Released (ADR 0027): the Owner's own client answers 409 client_released on the staff's route, from the
-        // tenant handler, before the phone is weighed; Lina's client, released by the Owner, is the private side's 404.
+        // tenant handler, before the phone is weighed; so does Lina's client, released by the Owner, whose whole record
+        // the Owner keeps to read since the review fix plan's F10.
         await ReleaseAsync(owner, mayaId, "Moved to Dubai");
         await ReleaseAsync(owner, ramiId, "Stopped training");
         var released = await CX45bSaveAsync(owner, CX45bStaffIntakeUrl(mayaId), bad);
         await AssertStatusAsync(released, HttpStatusCode.Conflict);
         StringAssert.Contains(await released.Content.ReadAsStringAsync(), "client_released");
-        await AssertStatusAsync(await CX45bSaveAsync(owner, CX45bStaffIntakeUrl(ramiId), bad), HttpStatusCode.NotFound);
+        var theirs = await CX45bSaveAsync(owner, CX45bStaffIntakeUrl(ramiId), bad);
+        await AssertStatusAsync(theirs, HttpStatusCode.Conflict);
+        StringAssert.Contains(await theirs.Content.ReadAsStringAsync(), "client_released");
 
         // Either client, at the workspace's door on their own route: 403.
         await AssertStatusAsync(await CX45bSaveAsync(maya, CX45bOwnIntakeUrl, bad), HttpStatusCode.Forbidden);

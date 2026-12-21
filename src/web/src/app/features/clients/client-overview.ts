@@ -163,6 +163,22 @@ export class ClientOverview {
     const timeZone = this.context.workspace()?.timeZoneId ?? null;
     return formatDate(dayInZone(release.releasedAtUtc, timeZone), 'EEE d MMM y', this.locale);
   });
+  /**
+   * The person's earlier records here, newest first, by their first and end days (CLI-016, F10).
+   * The id, and so the link, is the owner's alone; a coach is told who can open it.
+   */
+  protected readonly earlierRecords = computed(() =>
+    (this.profile()?.earlierRecords ?? []).map((record) => ({
+      id: record.clientProfileId,
+      from: this.day(record.startedAtUtc),
+      to: this.day(record.endedAtUtc),
+    })),
+  );
+  /** On a former record, the day the person came back and the record they are on now (the owner's, F10). */
+  protected readonly cameBack = computed(() => {
+    const current = this.profile()?.currentRecord;
+    return current ? { id: current.clientProfileId, on: this.day(current.startedAtUtc) } : null;
+  });
   private readonly today = computed(() => this.context.workspace()?.currentDate ?? null);
 
   private readonly profileContext = computed<ProfileContext>(() => ({
@@ -458,5 +474,11 @@ export class ClientOverview {
     this.checkIns.set(loading());
     this.blocks.set(loading());
     this.editingNote.set(false);
+  }
+
+  /** An instant as its day on the workspace's calendar, as "12 Sep 2025". */
+  private day(utc: string): string {
+    const timeZone = this.context.workspace()?.timeZoneId ?? null;
+    return formatDate(dayInZone(utc, timeZone), 'd MMM y', this.locale);
   }
 }

@@ -376,6 +376,9 @@ The lead's calls made while writing the rows (2026-12-20). Each is built as writ
   does not read it. The other way: the returning client's coach reads the old record too.
 - F10: the house is left as it is, so a former trainee's training and body data open to nobody new. The other way
   needs the lawyer first, since the trainee's yes names who sees them.
+- F10 (built): in the house an Owner who coached a trainee when they left now reads that former trainee's training,
+  nutrition and check-ins read-only, as every keeper does; an Owner who did not still reads nothing. The other way:
+  those stay closed to everyone, as before F10. I recommend keeping it: the trainee's yes named that coach.
 - F11: 1 to 28 days a time, any number of times, after a plan paid in full or free. The other ways: a longer limit,
   or once per plan.
 - Section 1: no mockups, the owner judges in the app after the rows are built.

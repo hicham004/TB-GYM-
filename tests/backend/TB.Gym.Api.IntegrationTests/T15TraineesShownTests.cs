@@ -16,17 +16,19 @@ public sealed partial class Phase3TrainingWorkflowTests
     // trainees (artifacts/trainee-plan/T15/head-pins.txt): T15 keeps the tier the scope already read, so none moves.
     // CX14e adds the trainees' weeks to the list and a trainee's page (TraineeWeekTag): their workouts in one read for
     // any staff (23 to 24 and 17 to 18 for the Owner, who coaches none of them), and the starters in a second for the
-    // trainees the caller coaches (26 to 28 and 24 to 26 for the Coach every sign-up named).
+    // trainees the caller coaches (26 to 28 and 24 to 26 for the Coach every sign-up named). The review fix plan's F10
+    // adds the person's other records in this workspace to a client's details, one command whoever reads them (15 to 16
+    // and 8 to 9 for the Owner, 16 to 17 and 9 to 10 for the Coach).
     private const int T15HouseTodayOwnerPin = 22;
     private const int T15HouseTodayCoachPin = 26;
     private const int T15HouseListOwnerPin = 24;
     private const int T15HouseListCoachPin = 28;
     private const int T15TraineePageOwnerPin = 18;
     private const int T15TraineePageCoachPin = 26;
-    private const int T15TraineeDetailsOwnerPin = 15;
-    private const int T15TraineeDetailsCoachPin = 16;
-    private const int T15InvitedDetailsOwnerPin = 8;
-    private const int T15InvitedDetailsCoachPin = 9;
+    private const int T15TraineeDetailsOwnerPin = 16;
+    private const int T15TraineeDetailsCoachPin = 17;
+    private const int T15InvitedDetailsOwnerPin = 9;
+    private const int T15InvitedDetailsCoachPin = 10;
 
     // The month page read no trainee before T15 (11 commands for the Owner, B10dMonthQueryPin, and 9 for a Coach); in
     // the house it now reads the caller's current trainees, their access decisions in one batch and their tiers: at most

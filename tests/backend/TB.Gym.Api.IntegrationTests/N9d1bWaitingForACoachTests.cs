@@ -1173,7 +1173,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     // ---------- 12. leaving and released from a wait ----------
 
     // Pins ADR 0027 from a wait: a waiting client who leaves moves to the owner as keeper from nobody, and the owner alone
-    // is told; one the owner releases does the same, told nobody in-app, and the keeper never opens their private side.
+    // is told; one the owner releases does the same, told nobody in-app, and the keeper reads their private side (F10).
     [TestMethod]
     public async Task N9d1bAWaitingClientLeavesOrIsReleasedAndOnlyTheOwnerIsTold()
     {
@@ -1206,7 +1206,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             "Maya Rahman left your coaching space",
             (await N9d1bInboxAsync(owner)).Single(item => item.Kind == "ClientLeft").Title);
 
-        // The owner releases Nour from hers: the record names the owner as keeper, with her private side closed to them.
+        // The owner releases Nour from hers: the record names the owner as keeper, who reads it whole (F10).
         await ReleaseAsync(owner, nourId, "Stopped training");
         var released = await N9d1bHistoryAsync(owner, nourId);
         Assert.AreEqual(
@@ -1215,9 +1215,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(((Guid?)ownerId, (Guid?)null), (released[2].CoachUserId, released[2].PreviousCoachUserId));
         var record = await ReadSliceAsync<CoachClientDetails>(owner, $"/api/clients/{nourId}");
         Assert.AreEqual(
-            ((Guid?)ownerId, false, (ClientDepartureKind?)ClientDepartureKind.ReleasedByOwner),
+            ((Guid?)ownerId, true, (ClientDepartureKind?)ClientDepartureKind.ReleasedByOwner),
             (record.AssignedCoachUserId, record.MayCoach, record.Release?.DepartureKind));
-        await N9d1aAssertReadAsync(owner, "the owner, her keeper", $"/api/training/clients/{nourId}/mesocycles", HttpStatusCode.NotFound);
+        await N9d1aAssertReadAsync(owner, "the owner, her keeper", $"/api/training/clients/{nourId}/mesocycles", HttpStatusCode.OK);
         Assert.AreEqual(0L, await N9a1QueuedAsync("ClientLeft", "AggregateId", nourId));
         CollectionAssert.AreEquivalent(
             new[] { mayaId, nourId },

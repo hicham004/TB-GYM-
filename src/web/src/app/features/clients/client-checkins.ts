@@ -121,9 +121,10 @@ export class ClientCheckIns extends GuardedSheets {
       this.state() !== 'denied' && this.context.workspace() !== null && !this.context.isFormer(),
   );
 
-  protected readonly emptyDescription = computed(
-    () =>
-      $localize`Assign one and ${this.firstName()}:name:’s answers come in here, ready to read beside the last.`,
+  protected readonly emptyDescription = computed(() =>
+    this.context.isFormer()
+      ? $localize`${this.firstName()}:name: had no check-ins here.`
+      : $localize`Assign one and ${this.firstName()}:name:’s answers come in here, ready to read beside the last.`,
   );
 
   constructor() {
@@ -134,10 +135,7 @@ export class ClientCheckIns extends GuardedSheets {
       const tenantId = this.tenants.selectedTenantId();
       const clientId = this.context.clientId();
       const workspace = this.context.workspace();
-      const key =
-        tenantId && clientId && workspace && !this.context.isFormer()
-          ? `${tenantId}:${clientId}`
-          : null;
+      const key = tenantId && clientId && workspace ? `${tenantId}:${clientId}` : null;
       if (key && key !== this.loadedKey) {
         this.loadedKey = key;
         void this.load();
@@ -194,11 +192,12 @@ export class ClientCheckIns extends GuardedSheets {
       this.error.set(null);
       this.moreError.set(null);
       // The plan already says whether check-ins are included, so a client without them is not
-      // asked; the refusal names its reason instead of drawing an empty list (CHK-011).
+      // asked; the refusal names its reason instead of drawing an empty list (CHK-011). A former
+      // client's record opens to their keeper whatever their ended plan says (ADR 0027, F10).
       const decision = this.context
         .plans()
         ?.featureAccess.find((item) => item.feature === 'CheckIns');
-      if (decision && !decision.isAllowed) {
+      if (decision && !decision.isAllowed && !this.context.isFormer()) {
         this.reason.set(decision.reason);
         this.state.set('denied');
         return;

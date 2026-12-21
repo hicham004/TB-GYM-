@@ -69,22 +69,16 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(await coach.GetAsync("/api/clients/former"), HttpStatusCode.Forbidden);
         Assert.AreEqual(0, (await TeamMembersAsync(owner)).Single(member => member.Role == "Owner").AssignedClientCount);
 
-        // The owner keeps the record, never as its coach (C8, notes plan N9d1a): its business side reads and nothing of
-        // it changes, however the write reaches it (409 client_released); its private side was the coach's, so it is
-        // missing to the owner, as for a client that does not exist, before the release is even looked at (404).
+        // The owner keeps the record as its keeper (ADR 0027) and, since the review fix plan's F10, reads it whole
+        // though they never coached the client; nothing of it changes, however the write reaches it, the private side's
+        // writes included (409 client_released).
         var kept = await RequiredJsonAsync<ReleasedDetails>(await owner.GetAsync($"/api/clients/{clientId}"));
-        Assert.IsFalse(kept.MayCoach, "The owner never coached this client.");
-        await AssertStatusAsync(await owner.GetAsync($"/api/training/mesocycles/{block.Id}"), HttpStatusCode.NotFound);
-        await AssertStatusAsync(await owner.GetAsync(P2MaxesUrl(block.Id)), HttpStatusCode.NotFound);
-        foreach (var (route, isPrivate, refused) in await ReleaseWritesAsync(owner, clientId, released.Version, block, resources, paid))
+        Assert.IsTrue(kept.MayCoach, "The owner reads a former client's whole record.");
+        await AssertStatusAsync(await owner.GetAsync($"/api/training/mesocycles/{block.Id}"), HttpStatusCode.OK);
+        Assert.IsTrue((await ReadSliceAsync<TrainingMaxesView>(owner, P2MaxesUrl(block.Id))).IsClosed, "A released client's program reads as closed.");
+        foreach (var (route, _, refused) in await ReleaseWritesAsync(owner, clientId, released.Version, block, resources, paid))
         {
             var body = await refused.Content.ReadAsStringAsync();
-            if (isPrivate)
-            {
-                Assert.AreEqual(HttpStatusCode.NotFound, refused.StatusCode, $"{route}: {body}");
-                continue;
-            }
-
             Assert.AreEqual(HttpStatusCode.Conflict, refused.StatusCode, $"{route}: {body}");
             StringAssert.Contains(body, "client_released", route);
         }

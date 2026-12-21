@@ -19,7 +19,11 @@
       >
         Another exercise
       </button>
-      <button appButton type="button" (click)="record(null)" data-record i18n>Record a max</button>
+      @if (!readOnly()) {
+        <button appButton type="button" (click)="record(null)" data-record i18n>
+          Record a max
+        </button>
+      }
     </div>
   </div>
 
@@ -76,16 +80,18 @@
                 >
                   How they have done
                 </button>
-                <button
-                  appButton
-                  type="button"
-                  variant="text"
-                  (click)="record(view.lift)"
-                  data-record-lift
-                  i18n
-                >
-                  Record a max
-                </button>
+                @if (!readOnly()) {
+                  <button
+                    appButton
+                    type="button"
+                    variant="text"
+                    (click)="record(view.lift)"
+                    data-record-lift
+                    i18n
+                  >
+                    Record a max
+                  </button>
+                }
               </div>
               <app-disclosure
                 class="history"

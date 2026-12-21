@@ -466,9 +466,13 @@ export class ProgramSession {
 
   private readonly blockId = computed(() => this.block().id);
 
-  /** Still to come and never started, in a program that is still open: the server's conditions. */
+  /**
+   * Still to come and never started, in a program that is still open: the server's conditions. Never on a former
+   * client's record, which is read-only (ADR 0027).
+   */
   protected readonly canSwap = computed(
     () =>
+      !this.isFormer() &&
       !this.block().terminal &&
       this.session().workoutId === null &&
       this.session().date >= this.today(),

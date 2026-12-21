@@ -183,6 +183,7 @@ export class ClientProgram {
   protected readonly shareText = computed(() => $localize`Shared with ${this.firstName()}:name:`);
   protected readonly emptyDescription = computed(() => {
     const name = this.firstName();
+    if (this.context.isFormer()) return $localize`${name}:name: had no program here.`;
     // Free covers a trainee's own workouts, never a program (N9c5a): nothing to assign until a plan is.
     if (!this.canAssign() && onFreeAlone(this.context.plans()?.enrollments ?? [])) {
       return freeAloneLine(name);
@@ -222,8 +223,13 @@ export class ClientProgram {
     () => this.others().coming.length + this.others().earlier.length > 0,
   );
 
-  /** "Can see finished programs" (TRN-031); the read leaves it out while training is closed. */
-  protected readonly finishedPrograms = computed(() => this.read()?.finishedPrograms ?? null);
+  /**
+   * "Can see finished programs" (TRN-031); the read leaves it out while training is closed, and a former client's
+   * record is read-only (ADR 0027, F10), so it is not offered there.
+   */
+  protected readonly finishedPrograms = computed(() =>
+    this.context.isFormer() ? null : (this.read()?.finishedPrograms ?? null),
+  );
   /** Why the last change was refused, said under the box: the page's banner is far above it. */
   protected readonly finishedProblem = signal<string | null>(null);
   protected readonly finishedProgramsHelp = computed(
@@ -234,14 +240,20 @@ export class ClientProgram {
   /** The week a phone shows; every week shows on a wide screen. */
   protected readonly shownWeek = computed(() => this.pickedWeek() ?? this.card()?.openWeek ?? 1);
 
-  /** A program can be assigned under a plan that includes training and is neither cancelled nor over. */
+  /**
+   * A program can be assigned under a plan that includes training and is neither cancelled nor over, never on a
+   * former client's record, which the owner reads with no action (ADR 0027, F10).
+   */
   protected readonly canAssign = computed(() => {
+    if (this.context.isFormer()) return false;
     const plans = this.context.plans();
     return plans ? planChoices(plans.enrollments, this.locale).length > 0 : true;
   });
 
   protected readonly menu = computed(() =>
-    programMenu(this.card(), this.canAssign(), this.programContext()),
+    this.context.isFormer()
+      ? []
+      : programMenu(this.card(), this.canAssign(), this.programContext()),
   );
 
   /**

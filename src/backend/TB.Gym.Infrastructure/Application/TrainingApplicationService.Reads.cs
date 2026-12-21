@@ -197,7 +197,7 @@ internal sealed partial class TrainingApplicationService
         {
             return null;
         }
-        var access = await GetCoachTrainingAccessAsync(clientProfileId, cancellationToken);
+        var (access, kept) = await GetCoachTrainingReadAsync(clientProfileId, cancellationToken);
         if (!access.IsAllowed)
         {
             return new(false, access.Reason.ToString(), null, null);
@@ -210,7 +210,7 @@ internal sealed partial class TrainingApplicationService
         var done = detail?.Workout.Exercises
             .Where(item => item.ActualExerciseId == item.PrescribedExerciseId)
             .Select(item => item.ActualExerciseId).ToHashSet() ?? [];
-        var standings = done.Count == 0
+        var standings = kept || done.Count == 0
             ? []
             : (await ReadLiftStandingsAsync(clientProfileId, cancellationToken))
                 .Where(item => done.Contains(item.ExerciseId)).ToArray();

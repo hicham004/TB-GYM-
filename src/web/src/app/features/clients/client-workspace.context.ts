@@ -60,6 +60,8 @@ export function closedSide(profile: CoachClientDetails | null): ClosedSide | nul
   // A missing flag (an older answer) reads as open, as the server's default does.
   if (profile === null || profile.mayCoach !== false) return null;
   const name = profile.firstName;
+  // The owner keeps a former client's whole record (ADR 0027, F10), so this is TB Gym's own space
+  // alone: an owner who did not coach the trainee when they left reads none of it (CLI-013).
   if (profile.release != null) {
     return {
       kind: 'former',

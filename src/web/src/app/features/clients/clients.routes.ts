@@ -38,8 +38,10 @@ export const clientRoutes: Routes = [
   },
   {
     // One client's record (C3): a header and one route per section, so each section can be linked
-    // to, bookmarked and reloaded. The API authorizes every read and change.
+    // to, bookmarked and reloaded. The API authorizes every read and change. Another client's
+    // record is built afresh (`newForEachParams`), as the record reads its client once.
     path: ':clientId',
+    data: { newForEachParams: true },
     canDeactivate: [confirmSheetLeave],
     loadComponent: () => import('./client-workspace').then((module) => module.ClientWorkspace),
     children: [

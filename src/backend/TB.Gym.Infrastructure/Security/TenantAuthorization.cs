@@ -65,8 +65,9 @@ internal sealed class TenantRoleAuthorizationHandler(
         tenantContext.SetTenant(tenantId);
 
         // A route that names a client reaches its business side or its private side (C8, ADR 0026): the business side
-        // whoever may manage the client, the private side only the client's own coach, the Owner included. A route
-        // that says neither counts as private. Both refusals answer 404, as for a client that does not exist.
+        // whoever may manage the client, the private side only the client's own coach, the Owner included, or a former
+        // client's keeper (ADR 0027, F10), whose writes are then refused below. A route that says neither counts as
+        // private. Both refusals answer 404, as for a client that does not exist.
         // The role is known here, so the Owner's business side costs no query and the private side one.
         var routeClientId = RouteClientId(httpContext);
         if (membership.Role is TenantRole.Owner or TenantRole.Coach &&

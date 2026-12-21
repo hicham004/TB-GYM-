@@ -25,34 +25,36 @@
           <section class="panel" aria-labelledby="targets-title" data-card="targets">
             <div class="panel-head">
               <h2 id="targets-title" i18n>Daily targets</h2>
-              <div class="head-actions">
-                @if (latest()) {
+              @if (!readOnly()) {
+                <div class="head-actions">
+                  @if (latest()) {
+                    <button
+                      appButton
+                      type="button"
+                      variant="outlined"
+                      (click)="adjustMacros()"
+                      data-adjust
+                      i18n
+                    >
+                      Adjust macros
+                    </button>
+                  }
                   <button
                     appButton
                     type="button"
-                    variant="outlined"
-                    (click)="adjustMacros()"
-                    data-adjust
-                    i18n
+                    [variant]="latest() ? 'outlined' : 'filled'"
+                    [loading]="preparing()"
+                    (click)="workOut()"
+                    data-work-out
                   >
-                    Adjust macros
+                    @if (latest()) {
+                      <span i18n>Work out again</span>
+                    } @else {
+                      <span i18n>Work out targets</span>
+                    }
                   </button>
-                }
-                <button
-                  appButton
-                  type="button"
-                  [variant]="latest() ? 'outlined' : 'filled'"
-                  [loading]="preparing()"
-                  (click)="workOut()"
-                  data-work-out
-                >
-                  @if (latest()) {
-                    <span i18n>Work out again</span>
-                  } @else {
-                    <span i18n>Work out targets</span>
-                  }
-                </button>
-              </div>
+                </div>
+              }
             </div>
             <div class="panel-body">
               @if (prepareFailed()) {
@@ -96,6 +98,10 @@
                     </ng-template>
                   </app-disclosure>
                 }
+              } @else if (readOnly()) {
+                <p class="empty" data-no-targets i18n>
+                  No targets were worked out for {{ name() }}.
+                </p>
               } @else {
                 <p class="empty" data-no-targets i18n>
                   No targets have been worked out for {{ name() }} yet. Work out their calories and
@@ -108,7 +114,7 @@
           <section class="panel" aria-labelledby="plan-title" data-card="plan">
             <div class="panel-head">
               <h2 id="plan-title" i18n>Meal plan</h2>
-              @if (covers().length > 0) {
+              @if (covers().length > 0 && !readOnly()) {
                 <button
                   appButton
                   type="button"
@@ -137,23 +143,25 @@
                     {{ plan.row.carbohydrate | number: '1.0-0' }} g carbs ·
                     {{ plan.row.fat | number: '1.0-0' }} g fat
                   </p>
-                  <div class="plan-actions">
-                    <button
-                      appButton
-                      type="button"
-                      variant="outlined"
-                      (click)="stop(plan.row)"
-                      data-stop-current
-                      i18n
-                    >
-                      Stop this meal plan
-                    </button>
-                  </div>
+                  @if (!readOnly()) {
+                    <div class="plan-actions">
+                      <button
+                        appButton
+                        type="button"
+                        variant="outlined"
+                        (click)="stop(plan.row)"
+                        data-stop-current
+                        i18n
+                      >
+                        Stop this meal plan
+                      </button>
+                    </div>
+                  }
                 </div>
               } @else {
                 <p class="empty" data-no-plan>
                   <span i18n>{{ name() }} has no meal plan running or coming.</span>
-                  @if (covers().length === 0) {
+                  @if (covers().length === 0 && !readOnly()) {
                     &ngsp;<span i18n>Their plan has no Nutrition to assign one under.</span>
                   }
                 </p>
@@ -184,7 +192,7 @@
                           />&ngsp;<span class="numbers" i18n
                             >{{ plan.row.calories | number: '1.0-0' }} calories</span
                           >
-                          @if (plan.stoppable) {
+                          @if (plan.stoppable && !readOnly()) {
                             <button
                               appButton
                               type="button"
@@ -211,16 +219,18 @@
           <section class="panel" aria-labelledby="allergens-title" data-card="allergens">
             <div class="panel-head">
               <h2 id="allergens-title" i18n>Allergens</h2>
-              <button
-                appButton
-                type="button"
-                variant="outlined"
-                (click)="editAllergens()"
-                data-edit-allergens
-                i18n
-              >
-                Edit allergens
-              </button>
+              @if (!readOnly()) {
+                <button
+                  appButton
+                  type="button"
+                  variant="outlined"
+                  (click)="editAllergens()"
+                  data-edit-allergens
+                  i18n
+                >
+                  Edit allergens
+                </button>
+              }
             </div>
             <div class="panel-body">
               @if (declaredNames().length > 0) {

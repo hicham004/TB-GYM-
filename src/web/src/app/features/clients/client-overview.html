@@ -23,6 +23,29 @@
         </section>
       }
     }
+    @if (earlierRecords().length > 0) {
+      <!-- The person was a client here before (CLI-016, F10): the owner opens that record, a coach
+           is told who can. -->
+      <section class="panel earlier" i18n-aria-label aria-label="Earlier records">
+        <div class="panel-body prose">
+          @for (earlier of earlierRecords(); track $index) {
+            @if (earlier.id; as earlierId) {
+              <p dir="auto">
+                <ng-container i18n
+                  >{{ client.firstName }} was a client before: {{ earlier.from }} to
+                  {{ earlier.to }}.</ng-container
+                >&ngsp;<a [routerLink]="['/clients', earlierId]" i18n>Open that record</a>.
+              </p>
+            } @else {
+              <p dir="auto" i18n>
+                {{ client.firstName }} was a client here before ({{ earlier.from }} to
+                {{ earlier.to }}). The owner can open that record.
+              </p>
+            }
+          }
+        </div>
+      </section>
+    }
     @if (client.release; as release) {
       <!-- A former client (ADR 0027): the record is kept and read-only. The API refuses every change. -->
       <section class="panel" aria-labelledby="former-title">
@@ -35,21 +58,33 @@
           } @else {
             <p i18n>Coaching ended on {{ releasedOn() }} by {{ release.releasedByName }}.</p>
           }
-          <p i18n>
-            Their access ended then, and their open plans and programs were closed. This record is
-            kept read-only. You can invite them back as a new client.
-          </p>
+          @if (cameBack(); as back) {
+            <p i18n>
+              Their access ended then, and their open plans and programs were closed. This record is
+              kept read-only.
+            </p>
+            <!-- They are a client here again (CLI-016, F10): the owner's link to that record. -->
+            <p dir="auto">
+              <ng-container i18n>{{ client.firstName }} came back on {{ back.on }}.</ng-container
+              >&ngsp;<a [routerLink]="['/clients', back.id]" i18n>Open their current record</a>.
+            </p>
+          } @else {
+            <p i18n>
+              Their access ended then, and their open plans and programs were closed. This record is
+              kept read-only. You can invite them back as a new client.
+            </p>
+          }
           <p>
-            <span class="muted" i18n>Reason</span>
-            <span dir="auto">{{ release.reason }}</span>
+            <span class="muted" i18n>Reason</span>&ngsp;<span dir="auto">{{ release.reason }}</span>
           </p>
           @if (closed(); as why) {
-            <!-- Not coached by this reader when coaching ended: the private side stays closed (N9d1a). -->
+            <!-- In TB Gym's own space, an owner who did not coach the trainee when they left reads
+                 none of their private side (CLI-013). -->
             <p dir="auto">{{ why.text }}</p>
           } @else {
+            <!-- The owner keeps the whole record, whoever coached them (ADR 0027, F10). -->
             <p class="muted" i18n>
-              Training, nutrition and detailed progress records are kept but are not shown for
-              former clients.
+              Their training, nutrition, check-ins and progress are kept here to read.
             </p>
           }
         </div>

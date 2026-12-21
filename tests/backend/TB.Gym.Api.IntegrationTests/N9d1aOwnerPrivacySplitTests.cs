@@ -584,10 +584,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsNotNull(leasPage.LastWorkout);
     }
 
-    // Pins former clients: the Owner's own released client keeps its private side for the Owner (read-only, so a write
-    // is 409), while a coach's client the Owner released stays closed to the Owner (404) and is on Former clients.
+    // Pins former clients: the Owner's own released client keeps its private side for the Owner, and since the review
+    // fix plan's F10 so does a coach's client the Owner released; both read-only (a write is 409) and on Former clients.
     [TestMethod]
-    public async Task N9d1aAFormerClientsPrivateSideStaysWithWhoeverCoachedThemWhenTheyLeft()
+    public async Task N9d1aAFormerClientsPrivateSideStaysWithTheOwnerReadOnlyWhoeverCoachedThem()
     {
         var today = R61aStartAtMidday();
         using var owner = CreateClient();
@@ -622,19 +622,19 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(ramisWeighIn, HttpStatusCode.Conflict);
         Assert.IsTrue((await ramisWeighIn.Content.ReadAsStringAsync()).Contains("client_released", StringComparison.Ordinal));
 
-        // Maya was Lea's: the release made the owner her record's keeper, never her coach.
-        await N9d1aAssertReadAsync(owner, "the owner, her keeper", $"/api/training/clients/{mayaId}/mesocycles", HttpStatusCode.NotFound);
-        await N9d1aAssertReadAsync(owner, "the owner, her keeper", $"/api/progress/clients/{mayaId}/dashboard", HttpStatusCode.NotFound);
+        // Maya was Lea's: the release made the owner her record's keeper, who reads it whole and changes nothing (F10).
+        await N9d1aAssertReadAsync(owner, "the owner, her keeper", $"/api/training/clients/{mayaId}/mesocycles", HttpStatusCode.OK);
+        await N9d1aAssertReadAsync(owner, "the owner, her keeper", $"/api/progress/clients/{mayaId}/dashboard", HttpStatusCode.OK);
         var maya = await ReadSliceAsync<CoachClientDetails>(owner, $"/api/clients/{mayaId}");
         Assert.AreEqual(
-            (false, ownerUserId, ClientDepartureKind.ReleasedByOwner),
+            (true, ownerUserId, ClientDepartureKind.ReleasedByOwner),
             (maya.MayCoach, maya.AssignedCoachUserId, maya.Release?.DepartureKind));
-        N9d1aAssertPrivateSideWithheld(maya);
+        N9d1aAssertPrivateSideShown(maya);
         await RefreshCsrfAsync(owner);
-        await AssertStatusAsync(
-            await owner.PostAsJsonAsync(
-                $"/api/progress/clients/{mayaId}/bodyweight", new { value = 60m, unit = "Kilogram", measurementDate = today }),
-            HttpStatusCode.NotFound);
+        var mayasWeighIn = await owner.PostAsJsonAsync(
+            $"/api/progress/clients/{mayaId}/bodyweight", new { value = 60m, unit = "Kilogram", measurementDate = today });
+        await AssertStatusAsync(mayasWeighIn, HttpStatusCode.Conflict);
+        Assert.Contains("client_released", await mayasWeighIn.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         var former = await ReadSliceAsync<FormerClientSummary[]>(owner, "/api/clients/former");
         CollectionAssert.AreEquivalent(new[] { ramiId, mayaId }, former.Select(item => item.Id).ToArray());
 

@@ -19,7 +19,8 @@ internal sealed class CheckInAccessResolver(
     GymDbContext dbContext,
     ICurrentUser currentUser,
     ITenantContext tenantContext,
-    ICoachingFeatureAccessService featureAccessService)
+    ICoachingFeatureAccessService featureAccessService,
+    CoachClientScope coachClientScope)
 {
     /// <summary>
     /// A coach-facing client subject. An unknown or foreign-workspace client is indistinguishable from
@@ -36,6 +37,22 @@ internal sealed class CheckInAccessResolver(
         return exists
             ? await DecideAsync(clientProfileId, cancellationToken)
             : new CheckInClientAccess(CheckInCommandStatus.NotFound, Guid.Empty, null);
+    }
+
+    /// <summary>
+    /// The same subject for a staff read alone, which also opens a former client's record to its keeper, read-only
+    /// (the review fix plan's F10, ADR 0027): an ended profile's check-ins answer <c>MembershipInactive</c>. A write
+    /// never asks this; it is refused 409 <c>client_released</c> first.
+    /// </summary>
+    public async Task<CheckInClientAccess> ForClientReadAsync(
+        Guid clientProfileId,
+        CancellationToken cancellationToken)
+    {
+        var access = await ForClientAsync(clientProfileId, cancellationToken);
+        return access.Status == CheckInCommandStatus.Forbidden &&
+               await coachClientScope.KeepsFormerRecordAsync(clientProfileId, cancellationToken)
+            ? new CheckInClientAccess(CheckInCommandStatus.Success, clientProfileId, null)
+            : access;
     }
 
     /// <summary>

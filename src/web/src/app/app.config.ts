@@ -14,6 +14,7 @@ import {
 } from '@angular/platform-browser';
 import {
   provideRouter,
+  RouteReuseStrategy,
   withInMemoryScrolling,
   withNavigationErrorHandler,
   withRouterConfig,
@@ -25,6 +26,7 @@ import { sessionInterceptor } from './core/auth/session.interceptor';
 import { readMotionSwitch } from './core/motion/motion-switch';
 import { InstallPrompt } from './core/pwa/install-prompt';
 import { NavigationFailure, reportNavigationFailure } from './core/routing/navigation-failure';
+import { RecordReuseStrategy } from './core/routing/record-reuse';
 import { keepPlaceOnRefusedBack } from './core/routing/refused-back';
 import { tenantInterceptor } from './core/tenancy/tenant.interceptor';
 import { devProviders } from './dev/dev-providers';
@@ -71,6 +73,8 @@ export const appConfig: ApplicationConfig = {
       withNavigationErrorHandler(reportNavigationFailure),
       withRouterConfig({ canceledNavigationResolution: 'computed' }),
     ),
+    // A client's record is built again for another client (F10's links between a person's records).
+    { provide: RouteReuseStrategy, useClass: RecordReuseStrategy },
     provideHttpClient(
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
       withInterceptors([tenantInterceptor, sessionInterceptor]),

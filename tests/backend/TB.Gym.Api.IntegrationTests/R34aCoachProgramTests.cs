@@ -246,12 +246,13 @@ public sealed partial class Phase3TrainingWorkflowTests
         var lapsed = await ReadSliceAsync<CoachClientProgramView>(owner, R34aProgramUrl(ramiId));
         Assert.AreEqual((false, "Expired", 0), (lapsed.IsAllowed, lapsed.AccessReason, lapsed.Blocks.Count));
 
-        // A released client's record is kept, but nothing of training is read for them (ADR 0027).
+        // A released client's record is kept, and its keeper, the owner, reads it all, the program included, whatever
+        // the plan said when it ended (ADR 0027, the review fix plan's F10).
         profile = await RequiredJsonAsync<TeamClientDetails>(await owner.GetAsync($"/api/clients/{ramiId}"));
         await RefreshCsrfAsync(owner);
         await AssertStatusAsync(await owner.PostAsJsonAsync($"/api/clients/{ramiId}/release",
             new { reason = "Moved away", profile.Version }), HttpStatusCode.OK);
         var released = await ReadSliceAsync<CoachClientProgramView>(owner, R34aProgramUrl(ramiId));
-        Assert.AreEqual((false, 0), (released.IsAllowed, released.Blocks.Count));
+        Assert.AreEqual((true, 1), (released.IsAllowed, released.Blocks.Count));
     }
 }

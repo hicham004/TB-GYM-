@@ -264,6 +264,10 @@ waiting client, while moving a client away from their current coach stays with t
 login is free, since seats are priced for coaching. **Status:** Decided, for later; not built (two small
 choices open).
 
+**Changed for former clients (owner, 2026-12-20; built 2026-12-21 as the review fix plan's F10):** the owner
+reads a former client's whole record, read-only, whoever coached them when it ended; chats stay private, the
+coach the client left still loses it, and current clients and the house do not change (CLI-013, ADR 0027).
+
 ## C9 Later: TB Gym as the coaching layer for gym chains
 
 **Seen:** the owner's plan (2026-10-14): later, bring TB Gym to well-known gym chains, possibly a custom

@@ -17,10 +17,11 @@ namespace TB.Gym.Infrastructure.Application;
 /// counts): the Owner may manage every client of the workspace, a Coach only the clients assigned to them.</item>
 /// <item><b>May coach</b>, the private side (training and food logs, check-in answers, weigh-ins, measurements,
 /// progress photos, intake answers and the health fields): only the client's own coach, the Owner included, so an
-/// Owner who coaches is simply the coach of their own clients. A former client's private side opens only to an Owner
-/// who coached them when they left: a release or a leave hands the record to the Owner as its keeper (ADR 0027),
-/// which never makes the Owner the coach of another coach's client, and that coach loses the record, so nobody reads
-/// another coach's former client's private side.</item>
+/// Owner who coaches is simply the coach of their own clients. A release or a leave hands the record to the Owner as
+/// its keeper (ADR 0027) and the coach the client left loses it; since the review fix plan's F10 (decision A,
+/// 2026-12-20) the keeper reads a former client's whole record, read-only, whoever coached them when it ended. The
+/// house keeps the earlier rule (CLI-026, ADR 0044): there a former trainee's private side opens only to an Owner who
+/// coached them when they left.</item>
 /// </list>
 /// A Client is not restricted here at all, because what a client may reach about themselves is decided by the
 /// self-service paths.
@@ -127,9 +128,11 @@ internal sealed class CoachClientScope(
 
     /// <summary>
     /// Whether <paramref name="staffUserId"/> may open this client's private side: they are an active Owner or Coach
-    /// of this workspace and the client's coach, and for a former client they were its coach when it left. A release
-    /// or a leave records the Owner as the keeper with a <c>Released</c> or <c>ClientLeft</c> history entry only when
-    /// someone else coached the client (ADR 0027), so such an entry means the private side is not the Owner's.
+    /// of this workspace and the client's coach, or for a former client its keeper, the Owner (ADR 0027, F10), whoever
+    /// coached it when it ended. In the house alone a former trainee's side stays with an Owner who was their coach
+    /// when they left (CLI-026, ADR 0044): a release or a leave records the Owner as the keeper with a
+    /// <c>Released</c> or <c>ClientLeft</c> history entry only when someone else coached the client, so there such an
+    /// entry closes it.
     /// </summary>
     public Task<bool> MayCoachAsync(Guid staffUserId, Guid clientProfileId, CancellationToken cancellationToken) =>
         dbContext.ClientProfiles
@@ -144,11 +147,24 @@ internal sealed class CoachClientScope(
                         membership.Status == MembershipStatus.Active &&
                         (membership.Role == TenantRole.Owner || membership.Role == TenantRole.Coach)) &&
                     (client.ReleasedAtUtc == null ||
+                     !dbContext.Tenants.Any(tenant => tenant.Id == client.TenantId && tenant.IsHouse) ||
                      !dbContext.ClientCoachAssignments.Any(entry =>
                          entry.ClientProfileId == client.Id &&
                          (entry.Reason == ClientCoachAssignmentReason.Released ||
                           entry.Reason == ClientCoachAssignmentReason.ClientLeft))),
                 cancellationToken);
+
+    /// <summary>
+    /// Whether the caller reads this former client's record as its keeper (ADR 0027, the review fix plan's F10): the
+    /// client ended here and the caller may open its private side (<see cref="MayCoachAsync"/>). An ended profile's
+    /// features all answer <c>MembershipInactive</c>, so each staff read that follows the client's plan (training,
+    /// nutrition, check-ins and the progress dashboard's parts) opens on this, read-only: every write still answers
+    /// 409 <c>client_released</c> before it gets that far. False for a Client, a current client and anyone else.
+    /// </summary>
+    public async Task<bool> KeepsFormerRecordAsync(Guid clientProfileId, CancellationToken cancellationToken) =>
+        await StaffUserIdAsync(cancellationToken) is { } staffUserId &&
+        await IsReleasedAsync(clientProfileId, cancellationToken) &&
+        await MayCoachAsync(staffUserId, clientProfileId, cancellationToken);
 
     /// <summary>
     /// Whether the owner released this client (ADR 0027). A released client is always with the owner,
