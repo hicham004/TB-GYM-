@@ -354,7 +354,7 @@ describe('Assign program', () => {
     const fieldset = query<HTMLElement>(host, 'fieldset.maxes');
     expect(textOf(fieldset.querySelector('legend'))).toBe('Training maxes');
     expect(textOf(fieldset.querySelector('.muted'))).toBe(
-      'This program works its weights out from these and keeps them as its own; you update them from its Training maxes. Each starts from the max you recorded, when there is one.',
+      'This program works its weights out from these and keeps them as its own; you update them from its Training maxes. Each starts from the max you recorded, when there is one. Type a true 1RM or a lighter training max, often about 90% of it.',
     );
     // A filled row folds to the lift and its number, and says why it is listed (critique B7a).
     const squat = fold(host, 'Back squat · 100 kg');
@@ -391,7 +391,7 @@ describe('Assign program', () => {
     expect(programApi['getPreviousMaxes']).toHaveBeenCalledWith('client-1');
     const fieldset = query<HTMLElement>(host, 'fieldset.maxes');
     expect(textOf(fieldset.querySelector('.muted'))).toBe(
-      'This program works its weights out from these and keeps them as its own; you update them from its Training maxes. Each starts where Maya’s last program left the lift, or from a max you recorded since.',
+      'This program works its weights out from these and keeps them as its own; you update them from its Training maxes. Each starts where Maya’s last program left the lift, or from a max you recorded since. Type a true 1RM or a lighter training max, often about 90% of it.',
     );
     // A filled row folds to the lift and the number it carries (critique B7a); nothing suggests another (N10b).
     expect(fold(host, 'Back squat · 105 kg').open).toBe(false);

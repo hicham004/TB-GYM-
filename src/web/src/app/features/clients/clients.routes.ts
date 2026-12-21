@@ -108,7 +108,7 @@ export const clientRoutes: Routes = [
       {
         path: 'intake',
         canDeactivate: [confirmSheetLeave],
-        title: $localize`Client intake | TB Gym`,
+        title: $localize`Client details | TB Gym`,
         data: PRIVATE,
         loadComponent: () => import('./client-intake').then((module) => module.ClientIntake),
       },

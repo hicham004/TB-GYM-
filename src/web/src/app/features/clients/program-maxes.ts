@@ -66,8 +66,10 @@ export function maxesKey(id: string, version: number): string {
           <section class="panel" aria-labelledby="maxes-title">
             <header class="head">
               <h2 id="maxes-title" i18n>Training maxes</h2>
+              <!-- Training maxes on purpose (ADR 0036): a coach may type a true 1RM in them all the same (F3). -->
               <p class="span" dir="auto" i18n>
-                What {{ block().name }} works its weights out from.
+                What {{ block().name }} works its % sets out from. Type a true 1RM or a lighter
+                training max, often about 90% of it.
               </p>
             </header>
             <ul class="lifts">

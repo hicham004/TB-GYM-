@@ -726,9 +726,9 @@ sell's price options (a coach's screen).
 - **Older training tools (from R3.4a), closed in R5.3d2.** Training max history, the form to record one and an
   exercise's history are the Strength history card at the foot of Training: sheets and a chart with the
   unsaved-changes guard (§9).
-- **Sheets on a wide screen (from R3.4a).** Every sheet opens from the bottom, centred, 40 rem wide,
-  at every width. A side drawer from about 960 px would suit the long ones, Assign program and Build
-  next block.
+- **Sheets on a wide screen (from R3.4a).** Since F3 of the review fix plan (2026-12-21) a sheet opens in
+  the middle of a window from 48 rem wide, as a dialog does, 40 rem wide, and from the bottom under it.
+  A side drawer from about 960 px would suit the long ones, Assign program and Build next block (later).
 - **Closing a program with a missed session (from R3.4a; decided and built 2026-10-03).** The owner
   left both R3.4a questions to Claude. Once a block's last day has passed the coach may close it as
   finished (TRN-013): Manage program's **Close program** says the missed sessions stay on record, and

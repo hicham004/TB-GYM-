@@ -94,7 +94,7 @@ describe('ClientIntake (the coach’s view)', () => {
   it('shows the answers a client gave, each group with an Edit, and says how setting up stands', async () => {
     const { host } = await render();
 
-    expect(textOf(host.querySelector('h2'))).toBe('Client intake');
+    expect(textOf(host.querySelector('h2'))).toBe('Client details');
     expect(textOf(host.querySelector('.lede'))).toBe(
       'The answers Rana gave when setting up. Correct any of them with Edit.',
     );

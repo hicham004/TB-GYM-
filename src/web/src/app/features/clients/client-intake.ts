@@ -44,7 +44,7 @@ import { ClientWorkspaceContext } from './client-workspace.context';
       <div class="intake">
         <header class="head">
           <div class="head-text">
-            <h2 i18n>Client intake</h2>
+            <h2 i18n>Client details</h2>
             <p class="lede">
               @if (context.isFormer()) {
                 <ng-container i18n>

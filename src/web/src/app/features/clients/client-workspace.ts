@@ -290,7 +290,7 @@ export class ClientWorkspace {
     const base = `/clients/${this.clientId}`;
     const mayCoach = this.context.mayCoach();
     if (this.context.isFormer()) {
-      return mayCoach ? [{ label: $localize`View intake`, link: `${base}/intake` }] : [];
+      return mayCoach ? [{ label: $localize`View details`, link: `${base}/intake` }] : [];
     }
     const workspace = this.context.workspace();
     const plans = this.context.plans();
@@ -326,7 +326,7 @@ export class ClientWorkspace {
       },
       service,
       {
-        label: $localize`Edit intake`,
+        label: $localize`Edit details`,
         // A trainee of TB Gym's own space off Max has no Health step to edit (N9c5a).
         hint:
           this.context.profile()?.healthStepOpen === false

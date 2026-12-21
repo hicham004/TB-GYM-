@@ -79,10 +79,10 @@ export interface ModalData {
 }
 
 /**
- * Content shell shared by the centred dialog and the mobile bottom sheet: the title bar, the body that
- * scrolls, and the footer the content's `appModalFooter` actions are drawn in (critique B2a). The footer
- * is outside the body, so it never covers the body's last line; it lifts on a soft shadow while there
- * is more to scroll to.
+ * Content shell shared by the centred dialog and the sheet (on a phone's bottom edge, centred on a wide
+ * window): the title bar, the body that scrolls, and the footer the content's `appModalFooter` actions
+ * are drawn in (critique B2a). The footer is outside the body, so it never covers the body's last line;
+ * it lifts on a soft shadow while there is more to scroll to.
  */
 @Component({
   selector: 'app-modal-surface',
@@ -139,7 +139,13 @@ export interface ModalData {
       animation: tb-modal-enter var(--tb-duration) var(--tb-ease) both;
     }
 
+    // In the middle of a wide window a sheet looks and enters as a dialog does, 1rem clear of every edge (F3).
     .tb-modal-pane--sheet app-modal-surface {
+      max-block-size: min(90dvh, 52rem, calc(100dvh - 2rem));
+    }
+
+    // On a phone's bottom edge it lies flat along the edge and rises from it.
+    .tb-modal-pane--bottom app-modal-surface {
       border-block-end: 0;
       border-end-end-radius: 0;
       border-end-start-radius: 0;
@@ -206,8 +212,8 @@ export interface ModalData {
       padding-block-end: 2rem;
     }
 
-    // A phone's home indicator sits under whatever ends the sheet: the footer, or the body without one.
-    .tb-modal-pane--sheet .tb-modal__body:not(:has(+ .tb-modal__footer)) {
+    // A phone's home indicator sits under whatever ends a sheet on the bottom edge: the footer, or the body.
+    .tb-modal-pane--bottom .tb-modal__body:not(:has(+ .tb-modal__footer)) {
       padding-block-end: calc(1.5rem + env(safe-area-inset-bottom));
     }
 
@@ -233,7 +239,7 @@ export interface ModalData {
       z-index: 1;
     }
 
-    .tb-modal-pane--sheet .tb-modal__footer {
+    .tb-modal-pane--bottom .tb-modal__footer {
       padding-block-end: calc(0.75rem + env(safe-area-inset-bottom));
     }
 

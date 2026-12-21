@@ -685,12 +685,13 @@ export class ProgramAssign {
 
   /**
    * What the maxes are and where each starts (STR-002, STR-014): the program keeps its own, and each
-   * starts where the client's last program left the lift, or from a max the coach recorded.
+   * starts where the client's last program left the lift, or from a max the coach recorded. They are
+   * training maxes on purpose (ADR 0036), and a true 1RM may be typed in them all the same (F3).
    */
   protected readonly maxesNote = computed(() =>
     this.previous()?.programName
-      ? $localize`This program works its weights out from these and keeps them as its own; you update them from its Training maxes. Each starts where ${this.firstName()}:name:’s last program left the lift, or from a max you recorded since.`
-      : $localize`This program works its weights out from these and keeps them as its own; you update them from its Training maxes. Each starts from the max you recorded, when there is one.`,
+      ? $localize`This program works its weights out from these and keeps them as its own; you update them from its Training maxes. Each starts where ${this.firstName()}:name:’s last program left the lift, or from a max you recorded since. Type a true 1RM or a lighter training max, often about 90% of it.`
+      : $localize`This program works its weights out from these and keeps them as its own; you update them from its Training maxes. Each starts from the max you recorded, when there is one. Type a true 1RM or a lighter training max, often about 90% of it.`,
   );
 
   /** A folded row's line: the lift, and the number it starts from once there is one. */

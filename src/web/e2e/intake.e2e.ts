@@ -1034,7 +1034,7 @@ async function openClientIntake(
     },
   });
   await page.goto(`/clients/${CLIENT_ID}/intake`);
-  await expect(page.getByRole('heading', { level: 2, name: 'Client intake' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Client details' })).toBeVisible();
   await waitForFonts(page);
   return writes;
 }
@@ -1058,7 +1058,7 @@ test('the coach reads a client’s answers as cards, light and dark, and passes 
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
-  await expect(page.getByRole('heading', { level: 2, name: 'Client intake' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Client details' })).toBeVisible();
   await axe(page);
   await page.screenshot({ path: 'test-results/r53b-coach-intake-dark-1440.png', fullPage: true });
 });
@@ -1192,7 +1192,7 @@ test('the owner on another coach’s client is told why the intake is closed, wi
   await expect(why).toContainText(
     'Their training, nutrition, check-ins and progress open only to their coach.',
   );
-  await expect(page.getByRole('heading', { level: 2, name: 'Client intake' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Client details' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
   expect(writes).toEqual([]);
   await axe(page);

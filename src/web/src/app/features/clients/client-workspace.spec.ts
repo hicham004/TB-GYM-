@@ -474,7 +474,7 @@ describe('ClientWorkspace', () => {
     // A former client's intake is read, not edited: it is the one thing behind Actions.
     press(host, 'Actions');
     await settle(harness.fixture);
-    expect(menuLabels(host)).toEqual(['View intake']);
+    expect(menuLabels(host)).toEqual(['View details']);
   });
 
   it('names the coach to an owner when the client is a team member’s, and not otherwise', async () => {
@@ -547,7 +547,7 @@ describe('ClientWorkspace', () => {
     press(host, 'Actions');
     await settle(harness.fixture);
 
-    expect(menuLabels(host)).toEqual(['Assign program', 'Plan and payments', 'Edit intake']);
+    expect(menuLabels(host)).toEqual(['Assign program', 'Plan and payments', 'Edit details']);
     const hrefs = Array.from(host.querySelectorAll('app-client-actions a.item')).map((anchor) =>
       anchor.getAttribute('href'),
     );
@@ -558,10 +558,10 @@ describe('ClientWorkspace', () => {
     ]);
   });
 
-  describe('Edit intake’s hint (N9c5a)', () => {
+  describe('Edit details’ hint (N9c5a)', () => {
     const hintOfEditIntake = (host: HTMLElement) =>
       Array.from(host.querySelectorAll('app-client-actions a.item'))
-        .find((item) => item.querySelector('.item-title')?.textContent?.trim() === 'Edit intake')
+        .find((item) => item.querySelector('.item-title')?.textContent?.trim() === 'Edit details')
         ?.querySelector('.item-hint')
         ?.textContent?.trim();
 
@@ -591,7 +591,7 @@ describe('ClientWorkspace', () => {
     press(host, 'Actions');
     await settle(harness.fixture);
 
-    expect(menuLabels(host)).toEqual(['Assign program', 'Renew plan', 'Edit intake']);
+    expect(menuLabels(host)).toEqual(['Assign program', 'Renew plan', 'Edit details']);
     expect(host.querySelectorAll('app-client-actions a.item')[1].getAttribute('href')).toBe(
       '/clients/client-1/service?renew=enrollment-1',
     );
@@ -860,7 +860,7 @@ describe('ClientWorkspace', () => {
 
       // No Progress either: it is their coach's to read.
       expect(sectionNames(host)).toEqual(['Overview', 'Service & access']);
-      // Not even View intake, so no Actions at all.
+      // Not even View details, so no Actions at all.
       expect(host.querySelector('app-client-actions')).toBeNull();
       const closed = why(host);
       expect(closed.heading).toBe('Former client');
@@ -903,7 +903,7 @@ describe('ClientWorkspace', () => {
       expect(host.textContent).not.toContain('Coached by');
       press(host, 'Actions');
       await settle(harness.fixture);
-      expect(menuLabels(host)).toEqual(['Assign program', 'Plan and payments', 'Edit intake']);
+      expect(menuLabels(host)).toEqual(['Assign program', 'Plan and payments', 'Edit details']);
     });
 
     it('draws a private section for the client’s own coach, and a missing flag counts as theirs', async () => {

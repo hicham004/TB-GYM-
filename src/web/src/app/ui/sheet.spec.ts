@@ -44,6 +44,32 @@ async function render() {
 
 const sheets = () => Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
 const pane = () => query<HTMLElement>(document, '.cdk-overlay-pane');
+const wrapper = () => query<HTMLElement>(document, '.cdk-global-overlay-wrapper');
+
+/** A window under 48rem wide or wider, which can cross that width; jsdom has no `matchMedia`. */
+function windowWidth(wide: boolean) {
+  type Listener = (event: MediaQueryListEvent) => void;
+  const listeners = new Set<Listener>();
+  const media = {
+    get matches() {
+      return wide;
+    },
+    addEventListener: (_type: string, listener: Listener) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: Listener) => listeners.delete(listener),
+  };
+  Object.defineProperty(document.defaultView, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: () => media,
+  });
+  return {
+    cross(toWide: boolean) {
+      wide = toWide;
+      listeners.forEach((listener) => listener({ matches: toWide } as MediaQueryListEvent));
+    },
+    followers: () => listeners.size,
+  };
+}
 
 function escape(): void {
   (document.activeElement ?? document.body).dispatchEvent(
@@ -55,24 +81,42 @@ describe('UiSheet', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     document.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+    delete (document.defaultView as { matchMedia?: unknown }).matchMedia;
   });
 
-  it('rises from the bottom edge, centred, as wide as the screen up to 40rem, over a backdrop', async () => {
+  it('rises from the bottom edge under 48rem and opens in the middle from 48rem, following the window, as wide as it up to 40rem, over a backdrop', async () => {
+    const width = windowWidth(false);
     const { fixture, host } = await render();
     host.open();
     await settle(fixture);
 
     expect([...pane().classList]).toEqual(
-      expect.arrayContaining(['tb-modal-pane', 'tb-modal-pane--sheet']),
+      expect.arrayContaining(['tb-modal-pane', 'tb-modal-pane--sheet', 'tb-modal-pane--bottom']),
     );
     expect(pane().classList).not.toContain('tb-modal-pane--dialog');
     expect(pane().classList).not.toContain('tb-modal-pane--printable');
-    const wrapper = query<HTMLElement>(document, '.cdk-global-overlay-wrapper');
-    expect(wrapper.style.alignItems).toBe('flex-end');
-    expect(wrapper.style.justifyContent).toBe('center');
+    expect(wrapper().style.alignItems).toBe('flex-end');
+    expect(wrapper().style.justifyContent).toBe('center');
     expect(pane().style.width).toBe('100%');
     expect(pane().style.maxWidth).toBe('40rem');
     expect(document.querySelector('.cdk-overlay-backdrop.tb-modal-backdrop')).not.toBeNull();
+
+    // The window widens while the sheet is open: it moves to the middle, without the bottom edge's looks.
+    width.cross(true);
+    expect(wrapper().style.alignItems).toBe('center');
+    expect(wrapper().style.justifyContent).toBe('center');
+    expect(pane().classList).toContain('tb-modal-pane--sheet');
+    expect(pane().classList).not.toContain('tb-modal-pane--bottom');
+    expect(pane().style.maxWidth).toBe('40rem');
+
+    // Closed, it stops following the window; the next sheet opens in the middle from the start.
+    query<HTMLButtonElement>(sheets()[0], 'button[aria-label="Close"]').click();
+    await settle(fixture);
+    expect(width.followers()).toBe(0);
+    host.open();
+    await settle(fixture);
+    expect(wrapper().style.alignItems).toBe('center');
+    expect(pane().classList).not.toContain('tb-modal-pane--bottom');
   });
 
   it('marks a sheet that prints alone when the page asks for it', async () => {
