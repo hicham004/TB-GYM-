@@ -142,10 +142,12 @@ if ($Fresh) {
             $house = "$(Invoke-DemoSql 'select "Slug" from tenancy."Tenants" where "IsHouse";' $building)".Trim()
             $null = Invoke-TbGymApiCommand -Step "The partner's exercises" -Folder $apiFolder -ConnectionString "$connection;Database=$building" -Arguments @('house-library', $house, $sheet)
         }
-        $meals = Join-Path $TbGymRoot 'artifacts\meal-plans\load-into-demo.ps1'
-        if (Test-Path $meals) {
-            Write-Step "Loading the partner's meal plans..."
-            Invoke-TbGymNative -Quiet -Step "The partner's meal plans" -Command 'powershell.exe' -Arguments @(
+        # The nine plans of 16 Dec, then the four EZ plans of 24 Dec, which share 25 foods with them.
+        foreach ($plans in 'meal-plans', 'ez-plan') {
+            $meals = Join-Path $TbGymRoot "artifacts\$plans\load-into-demo.ps1"
+            if (-not (Test-Path $meals)) { continue }
+            Write-Step "Loading the partner's meal plans ($plans)..."
+            Invoke-TbGymNative -Quiet -Step "The partner's meal plans ($plans)" -Command 'powershell.exe' -Arguments @(
                 '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $meals, '-Database', $building, '-ApiFolder', $apiFolder)
         }
         $null = Invoke-DemoSql "alter database $building reset synchronous_commit;"
