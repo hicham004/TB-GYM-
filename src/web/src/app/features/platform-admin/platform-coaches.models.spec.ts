@@ -25,7 +25,6 @@ import {
   matchesCoach,
   pillFor,
   roleLabel,
-  roleLine,
   toCertificateCoach,
   toCertificateLines,
 } from './platform-coaches.models';
@@ -83,13 +82,11 @@ describe('The certificate record’s words (notes plan N4a)', () => {
 
   describe('the list', () => {
     it('names the role in the space, and a former one for someone who no longer coaches there', () => {
-      expect(roleLine(certificateCoach())).toBe('Owner · Atlas Performance');
-      expect(roleLine(certificateCoach({ role: 'Coach' }))).toBe('Coach · Atlas Performance');
-      expect(roleLine(certificateCoach({ isActiveStaff: false }))).toBe(
-        'Former owner · Atlas Performance',
-      );
-      expect(roleLine(certificateCoach({ role: 'Coach', isActiveStaff: false }))).toBe(
-        'Former coach · Atlas Performance',
+      expect(roleLabel(certificateCoach())).toBe('Owner');
+      expect(roleLabel(certificateCoach({ role: 'Coach' }))).toBe('Coach');
+      expect(roleLabel(certificateCoach({ isActiveStaff: false }))).toBe('Former owner');
+      expect(roleLabel(certificateCoach({ role: 'Coach', isActiveStaff: false }))).toBe(
+        'Former coach',
       );
       // A client's membership shows only while it holds lines, given while they coached.
       expect(roleLabel({ role: 'Client', isActiveStaff: false })).toBe('Former coach');

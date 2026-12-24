@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type {
-  CheckInComparisonView,
-  CheckInQuestionView,
-  CheckInResponseDetail,
-} from '../../core/api/generated';
+import type { CheckInQuestionView, CheckInResponseDetail } from '../../core/api/generated';
 import {
-  comparisonRows,
-  formatAnswer,
   isAnswered,
   isEditable,
   issuesByQuestion,
@@ -20,7 +14,6 @@ import {
 const TEXT_KEY = 'a'.repeat(32);
 const SCALE_KEY = 'b'.repeat(32);
 const CHOICE_KEY = 'c'.repeat(32);
-const ADDED_KEY = 'd'.repeat(32);
 
 function question(overrides: Partial<CheckInQuestionView>): CheckInQuestionView {
   return {
@@ -244,135 +237,5 @@ describe('check-in submit guard', () => {
       { questionKey: SCALE_KEY, code: 'NumericOutOfRange', message: 'Answer between 1 and 10.' },
     ]);
     expect(issuesByQuestion(server)[SCALE_KEY]).toHaveLength(2);
-  });
-});
-
-describe('check-in comparison rendering', () => {
-  const comparison: CheckInComparisonView = {
-    clientProfileId: 'client-1',
-    formId: 'form-1',
-    formTitle: 'Weekly check-in',
-    first: {
-      responseId: 'response-1',
-      assignmentId: 'assignment-1',
-      formVersionId: 'version-1',
-      formVersionNumber: 1,
-      status: 'Reviewed',
-      dueDate: '2026-08-20',
-      submittedDate: '2026-08-20',
-      submittedAtUtc: '2026-08-20T09:00:00Z',
-      isLate: false,
-    },
-    second: {
-      responseId: 'response-2',
-      assignmentId: 'assignment-2',
-      formVersionId: 'version-2',
-      formVersionNumber: 2,
-      status: 'Submitted',
-      dueDate: '2026-08-27',
-      submittedDate: '2026-08-28',
-      submittedAtUtc: '2026-08-28T09:00:00Z',
-      isLate: true,
-    },
-    rows: [
-      {
-        questionKey: TEXT_KEY,
-        presence: 'InBoth',
-        first: {
-          questionId: 'question-1',
-          order: 1,
-          questionType: 'ShortText',
-          prompt: 'How is your body feeling?',
-          isRequired: true,
-          answer: {
-            questionId: 'question-1',
-            questionKey: TEXT_KEY,
-            questionType: 'ShortText',
-            textValue: 'Shoulders are tight.',
-            numericValue: null,
-            choices: [],
-          },
-        },
-        second: {
-          questionId: 'question-9',
-          order: 1,
-          questionType: 'ShortText',
-          prompt: 'How does your body feel today?',
-          isRequired: true,
-          answer: {
-            questionId: 'question-9',
-            questionKey: TEXT_KEY,
-            questionType: 'ShortText',
-            textValue: 'Much better.',
-            numericValue: null,
-            choices: [],
-          },
-        },
-      },
-      {
-        questionKey: ADDED_KEY,
-        presence: 'OnlyInSecond',
-        first: null,
-        second: {
-          questionId: 'question-10',
-          order: 4,
-          questionType: 'LongText',
-          prompt: 'Anything else?',
-          isRequired: false,
-          answer: null,
-        },
-      },
-    ],
-  };
-
-  it('keeps both wordings for a re-worded question and flags that it changed', () => {
-    const [shared] = comparisonRows(comparison);
-
-    expect(shared.presence).toBe('InBoth');
-    expect(shared.firstPrompt).toBe('How is your body feeling?');
-    expect(shared.secondPrompt).toBe('How does your body feel today?');
-    expect(shared.wordingChanged).toBe(true);
-    expect(shared.firstAnswer).toBe('Shoulders are tight.');
-    expect(shared.secondAnswer).toBe('Much better.');
-    expect(shared.isOneSided).toBe(false);
-  });
-
-  it('renders a one-sided question as not asked, never as an empty answer', () => {
-    const oneSided = comparisonRows(comparison)[1];
-
-    expect(oneSided.presence).toBe('OnlyInSecond');
-    expect(oneSided.isOneSided).toBe(true);
-    // Null means "this side was never asked"; an empty string would mean "asked and left blank".
-    expect(oneSided.firstPrompt).toBeNull();
-    expect(oneSided.firstAnswer).toBeNull();
-    expect(oneSided.secondPrompt).toBe('Anything else?');
-    expect(oneSided.secondAnswer).toBe('');
-  });
-
-  it('formats each answer type without interpreting it', () => {
-    expect(formatAnswer(null)).toBe('');
-    expect(
-      formatAnswer({
-        questionId: 'question-2',
-        questionKey: SCALE_KEY,
-        questionType: 'NumericScale',
-        textValue: null,
-        numericValue: '8.000',
-        choices: [],
-      }),
-    ).toBe('8');
-    expect(
-      formatAnswer({
-        questionId: 'question-3',
-        questionKey: CHOICE_KEY,
-        questionType: 'MultipleChoice',
-        textValue: null,
-        numericValue: null,
-        choices: [
-          { questionOptionId: 'option-low', order: 1, label: 'Low' },
-          { questionOptionId: 'option-high', order: 2, label: 'High' },
-        ],
-      }),
-    ).toBe('Low, High');
   });
 });

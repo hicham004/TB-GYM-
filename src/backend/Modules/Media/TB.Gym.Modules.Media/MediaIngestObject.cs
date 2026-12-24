@@ -130,17 +130,6 @@ public sealed class MediaIngestObject : TenantEntity
         StoredAtUtc = now;
     }
 
-    public void ScheduleCleanup(DateTimeOffset now)
-    {
-        if (Status == MediaIngestObjectStatus.Purged)
-        {
-            return;
-        }
-
-        Status = MediaIngestObjectStatus.CleanupPending;
-        PurgeAfterUtc = now;
-    }
-
     public void RecordScanEvidence(MediaScanEvidence evidence)
     {
         ArgumentNullException.ThrowIfNull(evidence);

@@ -36,11 +36,6 @@ public sealed class Phase6B2AMessagingDomainTests
         Assert.AreEqual(0L, conversation.LastSequence, "A new conversation has committed nothing.");
         Assert.IsNull(conversation.LastMessageId);
         Assert.AreEqual(Now, conversation.LastActivityAtUtc);
-        Assert.IsTrue(conversation.IsParticipant(CoachUserId));
-        Assert.IsTrue(conversation.IsParticipant(ClientUserId));
-        Assert.IsFalse(
-            conversation.IsParticipant(Guid.CreateVersion7()),
-            "Workspace membership is not participation.");
     }
 
     [TestMethod]

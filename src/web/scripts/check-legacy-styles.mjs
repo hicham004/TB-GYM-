@@ -78,12 +78,6 @@ const FORMER_GLOBAL_CLASSES = [
   'compact',
 ];
 
-/**
- * The R1.3 hero lab is a dev-only port of the clickable prototype (it is swapped out of the production
- * build by dev-routes). It is held to rule 1 but not to 2 and 3: its controls are the prototype's own.
- */
-const PROTOTYPE_PORTS = ['app/dev/hero-lab/'];
-
 const BROWSER_PICKER_KINDS = ['date', 'time', 'datetime-local', 'month', 'week'];
 // A type written out, bound to a string or interpolated, in any case: type="date", TYPE='Date',
 // [type]="'date'", [attr.type]="'time'", type="{{ 'week' }}". A bound expression stays unknown.
@@ -316,7 +310,6 @@ export function checkLegacyStyles(sourceRoot = root) {
     if (!file.endsWith('.ts')) continue;
 
     for (const template of componentTemplates(file, cache)) {
-      if (PROTOTYPE_PORTS.some((port) => name(template.file).startsWith(port))) continue;
       const rules = selectors(template.styles);
       const stylesClass = (token) =>
         new RegExp(`\\.${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![-\\w])`).test(rules);

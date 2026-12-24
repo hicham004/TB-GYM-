@@ -1,7 +1,7 @@
 import { backOut, linearEasing, type Motion } from '../../core/motion/motion';
 
 /**
- * The barbell's motion (docs/MOTION-PLAN-2026-11.md, W11): the plates load one by one from the
+ * The barbell's motion (the motion plan, W11): the plates load one by one from the
  * collar out, each sliding on from the right, and a plate that leaves slides off before the next
  * one slides on. Everything runs on the Web Animations API through `Motion` (no GSAP); the sheet
  * (plates-sheet.ts) calls these from its own redraws. Entering and leaving are the everyday layer

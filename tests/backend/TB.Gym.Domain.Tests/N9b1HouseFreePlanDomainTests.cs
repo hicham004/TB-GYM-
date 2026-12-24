@@ -78,10 +78,10 @@ public sealed class N9b1HouseFreePlanDomainTests
     public void N9b1ARowIsDueItsRenewalFromThirtyDaysBeforeItsEnd()
     {
         var end = new DateOnly(2027, 11, 12);
-        Assert.IsFalse(HouseFreePlanRule.IsDueForRenewal(end, new DateOnly(2027, 10, 12)), "31 days before its end.");
-        Assert.IsTrue(HouseFreePlanRule.IsDueForRenewal(end, new DateOnly(2027, 10, 13)), "30 days before its end.");
-        Assert.IsTrue(HouseFreePlanRule.IsDueForRenewal(end, new DateOnly(2027, 11, 11)), "Its last covered day.");
-        Assert.IsTrue(HouseFreePlanRule.IsDueForRenewal(end, new DateOnly(2028, 3, 1)), "A Worker down for months still renews.");
+        Assert.IsFalse(end <= HouseFreePlanRule.DueBy(new DateOnly(2027, 10, 12)), "31 days before its end.");
+        Assert.IsTrue(end <= HouseFreePlanRule.DueBy(new DateOnly(2027, 10, 13)), "30 days before its end.");
+        Assert.IsTrue(end <= HouseFreePlanRule.DueBy(new DateOnly(2027, 11, 11)), "Its last covered day.");
+        Assert.IsTrue(end <= HouseFreePlanRule.DueBy(new DateOnly(2028, 3, 1)), "A Worker down for months still renews.");
 
         // The day the sweep reads its rows by: every row ending on or before it, one already ended included.
         Assert.AreEqual(new DateOnly(2027, 12, 12), HouseFreePlanRule.DueBy(new DateOnly(2027, 11, 12)));

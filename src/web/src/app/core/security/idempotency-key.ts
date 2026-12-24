@@ -1,7 +1,7 @@
 /**
  * A fresh idempotency key for a command the server binds to its payload (AGENTS.md). A browser gives
  * `crypto.randomUUID` only in a secure context; on a plain http address on the laptop's own network
- * (docs/MOTION-PLAN-2026-11.md, W2) it has `getRandomValues` and nothing more, so the key is laid out
+ * (the motion plan, W2) it has `getRandomValues` and nothing more, so the key is laid out
  * there as a version 4 UUID from sixteen random bytes. The server reads it as a Guid either way.
  */
 export function newIdempotencyKey(): string {

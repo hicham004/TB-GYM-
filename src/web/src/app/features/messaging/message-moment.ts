@@ -1,7 +1,7 @@
 import type { Motion } from '../../core/motion/motion';
 
 /**
- * Messages that move (docs/MOTION-PLAN-2026-11.md, W8): the moves a message makes when it lands
+ * Messages that move (the motion plan, W8): the moves a message makes when it lands
  * live, on the Web Animations API through `Motion` (no GSAP). Messages (messages.ts) calls these
  * for the bubbles merged in after the thread's first render and for the inbox row whose last
  * message changed on a live refresh; Today's coach card (today-coach-message.ts) calls `replyLands`

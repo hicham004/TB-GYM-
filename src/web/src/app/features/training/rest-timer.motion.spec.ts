@@ -10,7 +10,7 @@ import { ringOffset } from './rest-moment';
 import { RestTimer } from './rest-timer';
 
 /**
- * The rest card's motion (docs/MOTION-PLAN-2026-11.md, W5), with `Element.animate` stubbed and
+ * The rest card's motion (the motion plan, W5), with `Element.animate` stubbed and
  * motion allowed, over the rest's clock (UI plan R7.3); rest-timer.spec.ts covers the card itself,
  * where jsdom's missing `animate` lands every move on its final state at once.
  */

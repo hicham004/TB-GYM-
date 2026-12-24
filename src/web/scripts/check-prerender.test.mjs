@@ -475,14 +475,6 @@ test('rejects a homepage without its three links to /train, and counts no other 
   );
 });
 
-test('rejects a production output holding the hero lab’s stylesheet, which a development build may hold', () => {
-  const withLab = { ...BUILD, 'hero-lab.css': 'app-hero-lab { color: red; }' };
-  assert.deepEqual(inspect(withLab), [
-    'the output holds hero-lab.css, which only the development build may (audit WEB-15).',
-  ]);
-  assert.deepEqual(inspect(withLab, { developmentBuild: true }), []);
-});
-
 test('rejects a page that still links the global stylesheet', () => {
   const findings = inspect({
     ...BUILD,

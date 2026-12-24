@@ -1,4 +1,4 @@
-// Coach Today hears the phone (docs/MOTION-PLAN-2026-11.md, W6): the strip a workout finished on a
+// Coach Today hears the phone (the motion plan, W6): the strip a workout finished on a
 // phone lands in under the greeting, the feed row it slides into, and the live dot beside the feed's
 // heading. The moves run from arrival-moment.ts on the Web Animations API; these are the rules they
 // need. The strip is a grid of one row, so its slide is grid-template-rows from 0fr to 1fr (never a

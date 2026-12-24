@@ -13,7 +13,7 @@ import { mapStartingLines, startingLineRows, type StartingLineRow } from './star
 import { countLines, movesWords, setsWords, startingLineHeading } from './workout-counts';
 
 /**
- * The finish (docs/MOTION-PLAN-2026-11.md, W4). The finish summary replaces the workout in one
+ * The finish (the motion plan, W4). The finish summary replaces the workout in one
  * render, complete from the server's answer, so the moment runs after that render and moves only
  * what is already there: the panel rises, its parts follow one after another with the records one
  * by one, the four numbers count up to the strings the page shows (the server's own, never

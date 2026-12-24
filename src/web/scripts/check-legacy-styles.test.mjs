@@ -78,14 +78,6 @@ test('accepts kit controls and styled tabs; ignores commented examples', () => {
   );
 });
 
-test('the prototype lab exemption never permits a legacy variable', () => {
-  const findings = inspect({
-    'app/dev/hero-lab/hero-lab.ts': `@Component({ template: '<button>Demo</button>', styles: 'button { color: var(--surface); }' }) class Lab {}`,
-  });
-  assert.equal(findings.length, 1);
-  assert.match(findings[0], /pre-brand-v2/);
-});
-
 test('rejects the pickers the browser draws, never the kit, a text box or a commented example', () => {
   const findings = inspect({
     'page.ts': `@Component({ template: \`<select name="unit"><option>g</option></select>

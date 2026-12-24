@@ -69,11 +69,11 @@ public sealed class T2aSignUpDoorDomainTests
     [TestMethod]
     public void TwoSpellingsOfOneGmailMailboxAreOneAndTwoOutlookAddressesAreTwo()
     {
-        Assert.IsTrue(TraineeMailboxRule.SameMailbox("dalia.mansour@gmail.com", "DaliaMansour+week2@googlemail.com"));
-        Assert.IsTrue(TraineeMailboxRule.SameMailbox("dalia+a@proton.me", "dalia+b@proton.me"));
-        Assert.IsFalse(TraineeMailboxRule.SameMailbox("dalia+a@outlook.com", "dalia+b@outlook.com"));
-        Assert.IsFalse(TraineeMailboxRule.SameMailbox("dalia.mansour@proton.me", "daliamansour@proton.me"));
-        Assert.IsFalse(TraineeMailboxRule.SameMailbox("dalia@gmail.com", "dalia@proton.me"));
+        Assert.AreEqual(TraineeMailboxRule.KeyOf("dalia.mansour@gmail.com"), TraineeMailboxRule.KeyOf("DaliaMansour+week2@googlemail.com"));
+        Assert.AreEqual(TraineeMailboxRule.KeyOf("dalia+a@proton.me"), TraineeMailboxRule.KeyOf("dalia+b@proton.me"));
+        Assert.AreNotEqual(TraineeMailboxRule.KeyOf("dalia+a@outlook.com"), TraineeMailboxRule.KeyOf("dalia+b@outlook.com"));
+        Assert.AreNotEqual(TraineeMailboxRule.KeyOf("dalia.mansour@proton.me"), TraineeMailboxRule.KeyOf("daliamansour@proton.me"));
+        Assert.AreNotEqual(TraineeMailboxRule.KeyOf("dalia@gmail.com"), TraineeMailboxRule.KeyOf("dalia@proton.me"));
     }
 
     /// <summary>

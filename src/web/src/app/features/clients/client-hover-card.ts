@@ -15,7 +15,7 @@ import type { ClientRow } from './clients.models';
 import { ROWS_MOMENT } from './rows-moment';
 
 /**
- * A client's hover card (docs/MOTION-PLAN-2026-11.md, W14): on a client's row, once the mouse has
+ * A client's hover card (the motion plan, W14): on a client's row, once the mouse has
  * rested on it for 700 ms, a card beside the name spells out the row's own last seven days and its
  * plan line, from the row's data and no new read; it closes 300 ms after the mouse leaves, and at
  * once on a press (the row opens the client). Only where a pointer hovers and points finely

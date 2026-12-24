@@ -220,7 +220,7 @@ function buildIfStale() {
     );
     if (inlined !== null) writeFileSync(path, inlined);
   }
-  const findings = checkPrerender(browser, { developmentBuild: true });
+  const findings = checkPrerender(browser);
   if (findings.length > 0) {
     console.error(findings.join('\n'));
     process.exit(1);

@@ -150,7 +150,7 @@ public sealed class Phase3TrainingDomainTests
     [TestMethod]
     public void RpeRirAreCanonicalAndLoadCalculationThenRoundingAreSeparated()
     {
-        var exertion = ExertionTarget.FromRir(2m);
+        var exertion = ExertionTarget.FromRpe(8m);
         Assert.AreEqual(8m, exertion.Rpe);
         Assert.AreEqual(2m, exertion.Rir);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ExertionTarget.FromRpe(8.2m));

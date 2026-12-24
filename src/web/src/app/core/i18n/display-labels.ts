@@ -1,14 +1,10 @@
-import { ClientOnboardingStatus, InvitationStatus } from '../api/api.models';
+import { ClientOnboardingStatus } from '../api/api.models';
 import type {
   ExerciseClassification,
   ExerciseEquipment,
   ExerciseLogging,
   FeatureAccessReason,
-  MediaAssetStatus,
-  MediaKind,
-  MediaSource,
   MessageDeletionKind,
-  MesocycleStatus,
   MovementPattern,
   MuscleGroup,
   StrengthMaxKind,
@@ -25,19 +21,6 @@ export function onboardingStatusLabel(status: ClientOnboardingStatus): string {
       return $localize`In progress`;
     case 'Completed':
       return $localize`Completed`;
-  }
-}
-
-export function invitationStatusLabel(status: InvitationStatus): string {
-  switch (status) {
-    case 'Pending':
-      return $localize`Pending`;
-    case 'Accepted':
-      return $localize`Accepted`;
-    case 'Revoked':
-      return $localize`Revoked`;
-    case 'Expired':
-      return $localize`Expired`;
   }
 }
 
@@ -172,74 +155,8 @@ export function strengthMaxKindLabel(value: StrengthMaxKind): string {
   return labels[value];
 }
 
-export function mesocycleStatusLabel(value: MesocycleStatus): string {
-  const labels: Record<MesocycleStatus, string> = {
-    Planned: $localize`Planned`,
-    Active: $localize`Active`,
-    Completed: $localize`Completed`,
-    Cancelled: $localize`Cancelled`,
-  };
-  return labels[value];
-}
-
 export function workoutStatusLabel(value: WorkoutExecutionStatus): string {
   return value === 'Completed' ? $localize`Completed` : $localize`In progress`;
-}
-
-export function mediaKindLabel(value: MediaKind): string {
-  return value === 'Image' ? $localize`Image` : $localize`Video`;
-}
-
-export function mediaSourceLabel(value: MediaSource): string {
-  return value === 'Upload' ? $localize`Protected upload` : $localize`External embed`;
-}
-
-export function mediaStatusLabel(value: MediaAssetStatus): string {
-  const labels: Record<MediaAssetStatus, string> = {
-    PendingScan: $localize`Pending scan`,
-    Ready: $localize`Ready`,
-    Rejected: $localize`Rejected`,
-    // Removed but still recoverable during retention, versus deleted for good.
-    Tombstoned: $localize`Removed`,
-    Purged: $localize`Deleted permanently`,
-  };
-  return labels[value];
-}
-
-export function trainingAccessReasonLabel(reason: string): string {
-  const labels: Record<string, string> = {
-    Granted: $localize`Training available`,
-    MembershipInactive: $localize`No longer a client`,
-    RelationshipBlocked: $localize`Access blocked by coach`,
-    NoEntitlement: $localize`Training is not in the plan`,
-    PaymentRequired: $localize`Payment required`,
-    NotStarted: $localize`Plan not started yet`,
-    Expired: $localize`Plan ended`,
-    Paused: $localize`Plan paused`,
-    Cancelled: $localize`Plan cancelled`,
-    PlatformBlocked: $localize`Account access blocked`,
-  };
-  return labels[reason] ?? $localize`Training unavailable`;
-}
-
-/**
- * Why a client's figures for one feature are not shown to their coach, in a few words for a
- * summary cell. The feature's own screen gives the full explanation.
- */
-export function featureUnavailableLabel(reason: FeatureAccessReason): string {
-  const labels: Record<FeatureAccessReason, string> = {
-    Granted: $localize`Not available`,
-    MembershipInactive: $localize`No longer a client`,
-    RelationshipBlocked: $localize`Blocked`,
-    NoEntitlement: $localize`Not in their plan`,
-    PaymentRequired: $localize`Plan awaiting payment`,
-    NotStarted: $localize`Plan not started`,
-    Expired: $localize`Plan ended`,
-    Paused: $localize`Plan paused`,
-    Cancelled: $localize`Plan cancelled`,
-    PlatformBlocked: $localize`Account blocked`,
-  };
-  return labels[reason];
 }
 
 /** The same decision as the coach reads it, about one named client. */

@@ -2,7 +2,7 @@ import { EASE, type Motion, type Stop } from '../../core/motion/motion';
 import type { ActivityRow } from './coach-today.models';
 
 /**
- * Coach Today hears the phone (docs/MOTION-PLAN-2026-11.md, W6): the beats of the quiet re-read,
+ * Coach Today hears the phone (the motion plan, W6): the beats of the quiet re-read,
  * which finished workouts count as just arrived, and the moves an arrival makes, on the Web
  * Animations API through `Motion` (no GSAP). Coach Today (coach-today.ts) calls these from its own
  * state changes; where motion is not allowed every move lands on its final state at once. The strip

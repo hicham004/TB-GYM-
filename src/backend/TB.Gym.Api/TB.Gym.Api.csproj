@@ -21,9 +21,7 @@
     <ProjectReference Include="..\Modules\CheckIns\TB.Gym.Modules.CheckIns\TB.Gym.Modules.CheckIns.csproj" />
     <ProjectReference Include="..\Modules\Clients\TB.Gym.Modules.Clients\TB.Gym.Modules.Clients.csproj" />
     <ProjectReference Include="..\Modules\ExerciseLibrary\TB.Gym.Modules.ExerciseLibrary\TB.Gym.Modules.ExerciseLibrary.csproj" />
-    <ProjectReference Include="..\Modules\Gamification\TB.Gym.Modules.Gamification\TB.Gym.Modules.Gamification.csproj" />
     <ProjectReference Include="..\Modules\Identity\TB.Gym.Modules.Identity\TB.Gym.Modules.Identity.csproj" />
-    <ProjectReference Include="..\Modules\Integrations\TB.Gym.Modules.Integrations\TB.Gym.Modules.Integrations.csproj" />
     <ProjectReference Include="..\Modules\Invitations\TB.Gym.Modules.Invitations\TB.Gym.Modules.Invitations.csproj" />
     <ProjectReference Include="..\Modules\Media\TB.Gym.Modules.Media\TB.Gym.Modules.Media.csproj" />
     <ProjectReference Include="..\Modules\Messaging\TB.Gym.Modules.Messaging\TB.Gym.Modules.Messaging.csproj" />

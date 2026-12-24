@@ -2,7 +2,7 @@ import { afterNextRender, type Injector } from '@angular/core';
 import type { Motion } from '../../core/motion/motion';
 
 /**
- * Clients' chips crossfade the rows (docs/MOTION-PLAN-2026-11.md, W14). A chip's change runs
+ * Clients' chips crossfade the rows (the motion plan, W14). A chip's change runs
  * inside `document.startViewTransition` when the browser has it and motion is allowed, so the list
  * fades from one set of rows to the next (200 ms) instead of swapping; the rest of the page, the
  * pressed chip included, cuts over at once. Scoped as W7 scopes its reveal: a class on `<html>`
@@ -15,9 +15,6 @@ import type { Motion } from '../../core/motion/motion';
 export const ROWS_MOMENT = 'W14';
 /** On `<html>` while the rows crossfade; `styles/_ui.scss` scopes the transition's rules under it. */
 export const ROWS_SWAP_CLASS = 'tb-rows-swap';
-/** On the panel the rows live in (and the empty state that takes its place), named under the class. */
-export const ROWS_CLASS = 'tb-client-rows';
-
 /**
  * Makes `change` inside a view transition that crossfades the rows, or at once where none can run.
  * `injector` lets the new rows' render be awaited before the new state is captured.

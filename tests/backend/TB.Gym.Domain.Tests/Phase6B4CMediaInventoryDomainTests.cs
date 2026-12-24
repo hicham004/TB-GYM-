@@ -408,14 +408,14 @@ public sealed class Phase6B4CMediaInventoryDomainTests
         Assert.AreEqual(1, finding.ConsecutiveObservations);
         Assert.IsFalse(finding.IsActionable, "One run made a single observation look actionable.");
         Assert.AreEqual(Now.AddMinutes(9), finding.LastObservedAtUtc);
-        Assert.IsTrue(finding.WasObservedBy(runId));
+        Assert.AreEqual(runId, finding.LastRunId);
 
         // The next run is a second look, and two looks are what makes a condition standing.
         var later = Guid.CreateVersion7();
         finding.Observe(Now.AddDays(1), later);
         Assert.AreEqual(2, finding.ConsecutiveObservations);
         Assert.IsTrue(finding.IsActionable);
-        Assert.IsFalse(finding.WasObservedBy(runId));
+        Assert.AreEqual(later, finding.LastRunId);
     }
 
     [TestMethod]

@@ -12,8 +12,6 @@ import type { StatusPillTone } from '../../ui/status-pill';
  * decides everything else: who may invite, what an adult is, which link works.
  */
 
-export type InvitationFilter = 'waiting' | 'earlier';
-
 export function statusLabel(status: InvitationStatus): string {
   switch (status) {
     case 'Pending':

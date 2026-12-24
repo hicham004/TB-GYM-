@@ -14,8 +14,6 @@ import type {
   MessagePage as ContractMessagePage,
   MessageView as ContractMessageView,
   MessagingRealtimeEventKind,
-  MessagingUnreadCount as ContractUnreadCount,
-  RealtimeAcknowledgementResult as ContractAcknowledgementResult,
   RealtimeEventPage as ContractRealtimeEventPage,
   RealtimeEventView as ContractRealtimeEventView,
 } from '../../core/api/generated';
@@ -182,13 +180,6 @@ export interface RealtimeEventPage {
   readonly latestEventSequence: number;
 }
 
-export interface RealtimeAcknowledgement {
-  readonly conversationId: string;
-  readonly accepted: number;
-  readonly alreadyAcknowledged: number;
-  readonly latestEventSequence: number;
-}
-
 export interface ConversationReadState {
   readonly conversationId: string;
   readonly userId: string;
@@ -330,17 +321,6 @@ export function mapRealtimeEventPage(value: ContractRealtimeEventPage): Realtime
   };
 }
 
-export function mapRealtimeAcknowledgement(
-  value: ContractAcknowledgementResult,
-): RealtimeAcknowledgement {
-  return {
-    conversationId: value.conversationId,
-    accepted: toCount(value.accepted),
-    alreadyAcknowledged: toCount(value.alreadyAcknowledged),
-    latestEventSequence: toCount(value.latestEventSequence),
-  };
-}
-
 /**
  * Whether an incoming projection is newer than the one already held.
  *
@@ -423,10 +403,6 @@ export function mapConversationDetail(value: ContractConversationDetail): Conver
     conversation: mapConversation(value.conversation),
     readState: mapReadState(value.readState),
   };
-}
-
-export function mapMessagingUnreadCount(value: ContractUnreadCount): number {
-  return toCount(value.unread);
 }
 
 /**

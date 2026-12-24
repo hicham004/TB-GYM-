@@ -1,7 +1,7 @@
 import type { Motion, Stop } from '../../core/motion/motion';
 
 /**
- * Today's first draw (docs/MOTION-PLAN-2026-11.md, W9). Today draws in three steps: the greeting at
+ * Today's first draw (the motion plan, W9). Today draws in three steps: the greeting at
  * once, the week and the day's card together once both have answered, and the tiles below once
  * they have too (drawnTogether, audit UIQ-5). Each step rises in as it lands (14 px up and
  * transparent to rest, 450 ms, 50 ms apart, six at most, the prototype's numbers), once per visit

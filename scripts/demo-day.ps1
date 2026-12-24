@@ -8,7 +8,7 @@ param(
     [string] $LibrarySheet
 )
 
-# Demo day (docs/MOTION-PLAN-2026-11.md, W2): one command that runs the app on this laptop for a phone
+# Demo day (the motion plan, W2): one command that runs the app on this laptop for a phone
 # in the same room. It starts Docker's PostgreSQL, drops and rebuilds the Atlas Performance demo into
 # tbgym_demo (never tbgym, which holds your own accounts), starts the API, makes a certificate for the
 # laptop's own addresses once, lets the toolchain's node.exe through the firewall once (a UAC prompt),

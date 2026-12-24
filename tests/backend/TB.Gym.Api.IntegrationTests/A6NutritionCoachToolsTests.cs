@@ -12,7 +12,7 @@ using TB.Gym.Modules.Nutrition;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// The audit's batch A6, the coach's nutrition tools (docs/FULL-AUDIT-2026-10.md, section 11): a coach
+/// The audit's batch A6, the coach's nutrition tools (the October 2026 audit, section 11): a coach
 /// stops a meal plan with a reason the plan list keeps (NCM-1); a coach's own macros become the targets
 /// the next plan carries (INV-2); a client that is not in the workspace is 404 (SEC-8); a label typed as
 /// an EU label prints it counts as printed (NCM-3); USDA's outages are the designed failures (BEA-2,

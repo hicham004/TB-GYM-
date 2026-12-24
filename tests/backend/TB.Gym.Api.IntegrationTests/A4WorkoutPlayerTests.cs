@@ -3,7 +3,7 @@ using TB.Gym.Modules.Training;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// Audit batch A4 (docs/FULL-AUDIT-2026-10.md section 11): the workout player. A finished workout's today read
+/// Audit batch A4 (the October 2026 audit, section 11): the workout player. A finished workout's today read
 /// carries the time it took, its finish summary's duration, so the player shows that instead of a clock still
 /// counting from the start (UIQ-1); a workout still running carries none, and the player counts from its start.
 /// </summary>

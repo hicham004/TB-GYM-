@@ -3,7 +3,7 @@ using TB.Gym.Modules.Clients;
 namespace TB.Gym.Domain.Tests;
 
 /// <summary>
-/// The audit's batch A8, coach screens and sheets (docs/FULL-AUDIT-2026-10.md, section 11): Coach Today asks a
+/// The audit's batch A8, coach screens and sheets (the October 2026 audit, section 11): Coach Today asks a
 /// coach to start a plan for a new client who has none (COACH-9, the owner's decision of 2026-10-19), ranked after
 /// a renewal request, and the attention rule said so as version 3 (CLI-018; version 4 is critique B4a's). Read on
 /// Thu 1 Oct 2026.

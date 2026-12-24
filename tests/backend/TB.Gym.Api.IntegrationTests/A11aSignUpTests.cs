@@ -15,7 +15,7 @@ using TB.Gym.Modules.Identity;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// Audit batch A11a, sign-up and the signed-out words (docs/FULL-AUDIT-2026-10.md, section 11, Batch 11): the
+/// Audit batch A11a, sign-up and the signed-out words (the October 2026 audit, section 11, Batch 11): the
 /// anonymous routes stop telling a caller about an account they cannot sign in to (BEB-4, SEC-9, the lead's
 /// call): sign-in reads the password before it says an account waits for its confirmation, and confirm-email
 /// judges only the link, whatever the account. Since T2c registration no longer says an email is taken: it

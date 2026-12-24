@@ -3,7 +3,6 @@ import type {
   NotificationEmailSuppressionReason,
   NotificationPage as ContractNotificationPage,
   NotificationPreferenceView as ContractPreferenceView,
-  NotificationUnreadCount as ContractUnreadCount,
   NotificationView as ContractNotificationView,
 } from '../../core/api/generated';
 
@@ -67,10 +66,6 @@ export function mapNotificationPage(value: ContractNotificationPage): Notificati
     hasMore: value.hasMore,
     items: value.items.map(mapNotification),
   };
-}
-
-export function mapUnreadCount(value: ContractUnreadCount): number {
-  return toCount(value.unread);
 }
 
 /**

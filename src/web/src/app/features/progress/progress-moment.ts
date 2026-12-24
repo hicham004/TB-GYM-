@@ -1,7 +1,7 @@
 import { EASE, type Motion, type Stop } from '../../core/motion/motion';
 
 /**
- * Progress draws itself (docs/MOTION-PLAN-2026-11.md, W13). The dashboard has all its data before
+ * Progress draws itself (the motion plan, W13). The dashboard has all its data before
  * it draws, so the moment runs after the render that drew it and moves only what is there: the
  * trend line draws in from its first day to its last (1.4 s, eased at both ends, the prototype's
  * `draw`), the weigh-ins' dots appear as the edge reaches them, the weekly averages and the soft

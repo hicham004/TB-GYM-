@@ -444,13 +444,6 @@ public sealed class WorkoutExecution : TenantEntity
             ?? throw new ArgumentException("The exercise performance does not belong to this workout.", nameof(performanceId));
     }
 
-    public WorkoutSetPerformance GetSet(Guid performanceId)
-    {
-        EnsureMutable();
-        return exercises.SelectMany(item => item.Sets).SingleOrDefault(item => item.Id == performanceId)
-            ?? throw new ArgumentException("The set performance does not belong to this workout.", nameof(performanceId));
-    }
-
     public void SelectActuallyPerformedExercise(
         Guid performanceId,
         Guid exerciseId,

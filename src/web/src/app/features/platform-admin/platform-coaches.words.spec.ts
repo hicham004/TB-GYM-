@@ -36,7 +36,7 @@ import {
   eraseErrors,
   erasureToast,
   pillFor,
-  roleLine,
+  roleLabel,
 } from './platform-coaches.models';
 
 /**
@@ -100,7 +100,7 @@ describe('The certificate record’s words', () => {
     const sentences = [
       ...[true, false].flatMap((isActiveStaff) =>
         (['Owner', 'Coach', 'Client'] as const).map((role) =>
-          roleLine(certificateCoach({ role, isActiveStaff })),
+          roleLabel(certificateCoach({ role, isActiveStaff })),
         ),
       ),
       ...[0, 1, 2].flatMap((count) => [

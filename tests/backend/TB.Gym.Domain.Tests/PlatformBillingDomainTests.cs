@@ -354,11 +354,8 @@ public sealed class PlatformBillingDomainTests
 
         var grant = IncludedClientGrant.Grant(TenantId, 4, start, end, "  Brought a coach  ", AdminUserId, LaunchedAt);
         Assert.AreEqual("Brought a coach", grant.Note);
-        Assert.IsTrue(grant.IsSameGrantAs(4, start, end, " Brought a coach "));
-        Assert.IsFalse(grant.IsSameGrantAs(7, start, end, "Brought a coach"));
         Assert.ThrowsExactly<ArgumentException>(() => grant.Revoke(Guid.Empty, LaunchedAt));
         grant.Revoke(AdminUserId, LaunchedAt);
-        Assert.IsFalse(grant.IsSameGrantAs(4, start, end, "Brought a coach"), "A revoked grant is no longer the one a repeat answers.");
         Assert.ThrowsExactly<InvalidOperationException>(() => grant.Revoke(AdminUserId, LaunchedAt));
     }
 

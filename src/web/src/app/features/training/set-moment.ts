@@ -3,7 +3,7 @@ import { backOut, EASE, linearEasing, type Motion } from '../../core/motion/moti
 import { recordFigures, type RecordKind } from './record-marks';
 
 /**
- * The set tick and the record burst (docs/MOTION-PLAN-2026-11.md, W3). A set is done when the
+ * The set tick and the record burst (the motion plan, W3). A set is done when the
  * server says so, so the moment runs on the answer, never on the tap: the row springs into its done
  * form, its tick draws, the exercise's segment fills, and on a record (a PR, a heaviest weight or most
  * reps, T12b) its chip pops and dots burst from it, the full burst for the workout's first record and a smaller one for every

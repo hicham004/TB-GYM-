@@ -1,4 +1,4 @@
-// A QR code of the address for scripts/demo-day.ps1 (docs/MOTION-PLAN-2026-11.md, W2), with no
+// A QR code of the address for scripts/demo-day.ps1 (the motion plan, W2), with no
 // package: byte mode, error correction level L, versions 1 to 5 (up to 106 bytes) and mask 0, laid
 // out as ISO/IEC 18004 says. Prints the symbol with its four-module quiet zone as rows of '#' (dark)
 // and ' ' (light); the script draws those with block characters. scripts/demo-day-qr.test.mjs checks

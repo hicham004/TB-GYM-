@@ -89,17 +89,6 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,
-              "assets": [
-                {
-                  "glob": "**/*",
-                  "input": "public"
-                },
-                {
-                  "glob": "hero-lab.css",
-                  "input": "src/app/dev/hero-lab",
-                  "output": "/"
-                }
-              ],
               "fileReplacements": [
                 {
                   "replace": "src/app/dev/dev-routes.ts",

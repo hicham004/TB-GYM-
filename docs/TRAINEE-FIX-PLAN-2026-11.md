@@ -2,8 +2,9 @@
 
 On 15 November 2026 two reviews checked how the app handles people who train without a coach (the house's
 trainees on Free, Pro+ and Max) and clients left waiting for a coach:
-[the first review](TRAINEE-REVIEW-2026-11.md), 63 findings and a comparison with fifteen other products, and
-[the second review](TRAINEE-SECOND-REVIEW-2026-11.md), five more defects and seven corrections to the first.
+the first review, 63 findings and a comparison with fifteen other products, and the second review, five more
+defects and seven corrections to the first. Git keeps both: `git show 6f90cade:docs/TRAINEE-REVIEW-2026-11.md` and
+`git show 6f90cade:docs/TRAINEE-SECOND-REVIEW-2026-11.md`.
 The owner then asked for a fix plan for all of it, with the small details written down and nothing assumed.
 
 This file is that plan. Section 0 says what is built. Before it was written:
@@ -3762,7 +3763,7 @@ plan and the profile. The dock's comment in `shell/client-tabs.ts` ("A feature o
 place") gains the branch. UI plan §5's My plan paragraph: Membership shows the plans on sale with "Paying opens soon"
 while asks are closed. ARCHITECTURE.md's client shell paragraph ("its places wait for the plan's answer"): the
 plan's and the profile's, and the Programs place. The notes plan's N9c4 default on where the page is reached
-(`docs/NOTES-PLAN-2026-11.md`) gains one line: superseded by CX16b. No ADR; TRN-034 is CX16a's.
+gains one line: superseded by CX16b. No ADR; TRN-034 is CX16a's.
 
 **Tests.** Vitest. `client-tabs.spec.ts`: a trainee's dock reads Training · plate · Programs, Progress, with
 addresses and labels; a coach's client, a Max trainee and an unknown profile have no Programs; the places wait for
@@ -5022,7 +5023,7 @@ A live pass, on a fresh demo in a throwaway database of the chat's own, set up a
 
 **Today.**
 
-- Nothing asks a trainee about their health. The Health step (allergies, medications, previous injuries) opens on Max alone (CLI-028; `healthStepOpen` on the own profile), and Max's health consent waits for the lawyer's text. No screen asks about the heart, chest pain or a pregnancy before a session, and the player never says when to stop: `src/web/src/app` holds no "chest pain", "doctor" or "dizz". The notes plan left "a readiness screen for people training without a coach" out, "only if the lawyer says so" (its N9 Left out, `docs/NOTES-PLAN-2026-11.md`).
+- Nothing asks a trainee about their health. The Health step (allergies, medications, previous injuries) opens on Max alone (CLI-028; `healthStepOpen` on the own profile), and Max's health consent waits for the lawyer's text. No screen asks about the heart, chest pain or a pregnancy before a session, and the player never says when to stop: `src/web/src/app` holds no "chest pain", "doctor" or "dizz". The notes plan left "a readiness screen for people training without a coach" out, "only if the lawyer says so" (its N9 Left out).
 - Where a session TB Gym hands over starts, after phase A and CX11a1 to CX11b2:
   - The shelf's Start, under Pro (`features/training/house-programs.ts`, `start`, which CX16b1 and CX16b2 left as built; the shelf, `/training/house-programs`, is what the dock's Programs place opens since CX16b1). "Start {program}" asks "Start {program}?" / "It runs {n} weeks, from today until {day}. One program at a time: TB Gym's other programs wait until it ends." with "Not now" and "Start program" (`startQuestion` in `house-programs.models.ts`, drawn by the kit's `app-confirm` in the page's `#startDialog`), then starts the program with its idempotency key and opens Training. The question is asked before the page's lane is taken, so a second press opens no second one (`confirming`, cleared as soon as the question closes). A Max trainee still holding a Pro plan can press it too. Since CX16b1 Max has no Programs place and Training no link to the shelf, but Membership's running Pro card still leads there ("Choose a program", `own-plan-card.html`).
   - A program's session: Training's "Do it now" (after "Do {session} now?") and "Start now" (`features/training/training-program.ts`, `doItNow` and `startEarly`, both through `startSession`), and the player's "Start workout" under "See your targets, then start when you're ready." (`features/training/today-training.ts`, `start`), all through `startMyWorkout`: the web app's only starts of a program's session.
@@ -5090,7 +5091,7 @@ A live pass, on a fresh demo in a throwaway database of the chat's own, set up a
 - CLI-028, one line: below Max the Health step stays closed, and the only health questions asked are the self-check's, whose answers never leave the phone.
 - CLI-019's phone rule (CX08b1) names first run's "Not now" as "the one such thing" kept: the self-check's date joins it. ARCHITECTURE.md §6's phone-rule bullet names nothing kept, so it does not change.
 - TRN-034, one line: on screen Start asks the self-check, and says the over-45 line for a program worked out from maxes.
-- ADR 0041, one line under Consequences. The notes plan's N9 Left out line on a readiness screen (`docs/NOTES-PLAN-2026-11.md`) gains one line: built by CX15 under the owner's word of 2 December 2026.
+- ADR 0041, one line under Consequences. The notes plan's N9 Left out line on a readiness screen gains one line: built by CX15 under the owner's word of 2 December 2026.
 - UI plan §5 M2 (the questions before a session TB Gym hands over; the stop line) and M3 (Training's Do it now and Start now: the questions). Since CX16b1 the shelf is one of "Programs' pages, never Training's", and it has no paragraph of its own: its Start (the questions and the over-45 line) takes one line where §5 M0's dock paragraph names Programs. §6's trainee words: the self-check is "Before you start", never the PAR-Q.
 - Section 3: the lines under Waiting for the owner, the owner's own steps (the lawyer) and Left out.
 
@@ -6721,7 +6722,7 @@ Unchanged and run: `ClientNutritionCustomFoodTests`, `Phase4NutritionHardeningTe
 - New calculations use version 1 unless `Nutrition:EnergyModel:Version` is 2 (`Application/NutritionApplicationService.Energy.cs`):
   - Development sets 2 (`src/backend/TB.Gym.Api/appsettings.Development.json`), production sets nothing (`compose.production.yaml`), and the integration tests pin 1 by the test's name, except version 2's own (the `B8aV2` and `B8bV2` prefixes in `tests/backend/TB.Gym.Api.IntegrationTests/Phase3TrainingWorkflowTests.cs`).
   - `PreviewEnergy` answers 409 `energy_version_2_off` under version 1.
-  - Version 2 becomes the coach's default only after B8c's review (`docs/CRITIQUE-FIXES-2026-10.md`). ADR 0008 says "A qualified reviewer must approve … before production launch".
+  - Version 2 becomes the coach's default only after B8c's review (`docs/ROADMAP.md`, Open points). ADR 0008 says "A qualified reviewer must approve … before production launch".
 - Every route is the staff's: `POST /api/nutrition/energy-preview` and `POST /api/nutrition/clients/{clientProfileId}/calculations` (`TenantCoach`). A calculation is an append-only `NutritionCalculationSnapshot` (`TR_CalculationSnapshots_AppendOnly`) whose inputs are the coach's request, with the age in years. A client sees its numbers only as the rings of an assigned meal plan. The client group has no target route.
 - A trainee's record (`Modules/Clients/ClientProfile.cs`) holds the date of birth (always, CLI-024), the height and average steps when given, work as free text and goals as words. There is no sex field. Since CX13a it also holds the first run's coded answers, among them `TrainingGoal` (`LoseFat`, `BuildMuscle`, `GetStronger`, `FeelFitter`) and `DaysPerWeek` (2 to 7, or empty), and a trainee off Max no longer meets the set-up form (CX13b), so a new trainee's height and steps are usually empty (plan-final 3.3).
 - Weigh-ins belong to Progress (`BodyweightObservation`, `Modules/Progress/ProgressModule.cs`): one a day, in kilograms, corrected with history. The observation keeps three decimals of a kilogram, with the value and unit as typed. Since CX45b2 screens show a body weight to one decimal (`bodyweightShown`, `core/units/body-units.ts`; PRG-001); the server, the API and what is stored did not change. The coach's sheet starts from the latest weigh-in of the last 84 days (`features/nutrition/client-nutrition.ts`, `readWeight`). Since CX43a, once the owner publishes the body-data consent, a new weigh-in is kept only after the person's yes (`BodyDataConsentGate`, 409 `body_data_consent_required`). Until then weigh-ins are kept as today, and those kept before stay (CX43a L103, L104).

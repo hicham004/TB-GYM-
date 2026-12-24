@@ -51,9 +51,6 @@ public static class HouseFreePlanRule
     /// </summary>
     public static DateOnly DueBy(DateOnly today) => today.AddDays(RenewWithinDays);
 
-    /// <summary>Whether a row ending on <paramref name="endExclusive"/> is due its renewal on <paramref name="today"/>.</summary>
-    public static bool IsDueForRenewal(DateOnly endExclusive, DateOnly today) => endExclusive <= DueBy(today);
-
     /// <summary>
     /// The assignment command id of a profile's first Free row: one per profile, so a confirmation that runs twice, or
     /// two that race, start Free once (the unique index on the command id settles it).

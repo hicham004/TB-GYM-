@@ -3,7 +3,7 @@ import { inject, Injectable, PLATFORM_ID } from '@angular/core';
 import { MOTION_KEY, readMotionSwitch, readStored, rowSwitchedOff } from './motion-switch';
 
 /**
- * The app's motion (docs/MOTION-PLAN-2026-11.md, W1): the reduced-motion read, the kill switch and
+ * The app's motion (the motion plan, W1): the reduced-motion read, the kill switch and
  * the moves the signature moments share. Everything runs on the Web Animations API and
  * `requestAnimationFrame`, so nothing downloads at a moment, `document.getAnimations()` can pause and
  * scrub every move (which is how a chat checks itself), and the module stays small enough for

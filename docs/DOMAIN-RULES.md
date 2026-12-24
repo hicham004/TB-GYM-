@@ -1,7 +1,7 @@
 # TB Gym Domain Rules
 
-Source: complete review of `plan.docx`, the legacy application, and implemented decisions
-through Phase 3, last updated 2026-08-20.
+Source: complete review of the first written plan and the first prototype (both in git at `6f90cade`), and
+implemented decisions through Phase 3, last updated 2026-08-20.
 
 This document turns the product description into rules that can be enforced and tested. A
 rule marked **proposed** is the safest interpretation of an ambiguous request and needs
@@ -3133,7 +3133,7 @@ sheet lists the amounts for their portion first: each amount × the portion's se
 recipe makes, shown in whole grams or millilitres from 10, one decimal from 1 and two below. That is a
 reading aid only: the portion's calories and macros stay the plan's own numbers.
 
-**NUT-007** `plan.docx` uses **BMR** incorrectly for the 2,500-calorie value after applying
+**NUT-007** The first written plan used **BMR** incorrectly for the 2,500-calorie value after applying
 activity/training intensity and as the basis for weight-loss calories. BMR is resting energy
 need. The calculated maintenance estimate is **TDEE**, and the coach-selected number (for
 example 2,000) is the **calorie target**. These must be separate fields:

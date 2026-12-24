@@ -148,11 +148,6 @@ export function roleLabel(coach: Membership): string {
   return coach.role === 'Owner' ? $localize`Former owner` : $localize`Former coach`;
 }
 
-/** "Owner · Atlas Performance". */
-export function roleLine(coach: Membership & Pick<CertificateCoach, 'spaceName'>): string {
-  return $localize`${roleLabel(coach)}:role: · ${coach.spaceName}:space:`;
-}
-
 /**
  * How many lines a coach has in the space, counting every line not erased, then what is waiting,
  * taken down and erased: "No lines yet", "2 lines · 1 waiting", "No lines · 2 erased".

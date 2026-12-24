@@ -57,7 +57,7 @@ const LB_LOOKS: Readonly<Record<string, PlateLook>> = {
 const FALLBACK_LOOK: PlateLook = { w: 10, h: 0.5, fill: '#8f979d', ink: LIGHT };
 
 /**
- * The barbell (docs/MOTION-PLAN-2026-11.md, W11): a weight in the client's own unit, drawn as a bar
+ * The barbell (the motion plan, W11): a weight in the client's own unit, drawn as a bar
  * loaded from the collar out on a fixed plate set, with the per-side list in words, steppers that
  * move to the next loadable weight, one tap to the lighter bar, and the nearest loadable weights
  * where no plate set makes the target. It is a reading of the set's draft weight and a guide, and

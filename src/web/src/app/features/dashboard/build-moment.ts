@@ -1,7 +1,7 @@
 import { EASE, type Motion, type Stop } from '../../core/motion/motion';
 
 /**
- * Coach Today builds itself (docs/MOTION-PLAN-2026-11.md, W12). On the first successful read per
+ * Coach Today builds itself (the motion plan, W12). On the first successful read per
  * app load the panels rise in reading order (18 px up and transparent to rest, 320 ms, 40 ms apart,
  * six at most: the prototype's coach screen, shortened as the plan says), on the Web Animations API
  * through `Motion` (no GSAP). The rows ride inside their panel, the greeting never moves (it is

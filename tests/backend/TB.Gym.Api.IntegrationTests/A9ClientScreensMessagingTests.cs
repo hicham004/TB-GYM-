@@ -3,7 +3,7 @@ using System.Net;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// The audit's batch A9 (docs/FULL-AUDIT-2026-10.md, section 11): a conversation in the list carries the newest
+/// The audit's batch A9 (the October 2026 audit, section 11): a conversation in the list carries the newest
 /// message still present that the other participant wrote, whoever spoke last, so the client's Today shows their
 /// coach's latest words rather than their own reply (CLIENT-13).
 /// </summary>

@@ -573,20 +573,6 @@ export function otherBlocks(
 // The Actions menu
 // ------------------------------------------------------------------------------------------------
 
-export type ProgramActionId =
-  | 'assign'
-  | 'rename'
-  | 'next-block'
-  | 'edit-weeks'
-  | 'reschedule'
-  | 'client-sees'
-  | 'reveal-all'
-  | 'reveal-weekly'
-  | 'ask-effort'
-  | 'stop-effort'
-  | 'complete'
-  | 'cancel';
-
 /**
  * What a coach can do about the block in front of them. Which ones are offered only follows the
  * block's state, to spare a trip to an error; the server decides every one of them again.

@@ -1,5 +1,5 @@
 /**
- * The motion switch (docs/MOTION-PLAN-2026-11.md, W1), on its own so the first download carries
+ * The motion switch (the motion plan, W1), on its own so the first download carries
  * these few lines and not the moves: `?motion=off` in the address writes `tb-motion = off` to local
  * storage (`?motion=on` clears it), `tb-motion-off = W3,W7` turns single rows off, and `<html>`
  * carries `data-tb-motion="off"` while the switch is on, so the stylesheet's everyday layer rests

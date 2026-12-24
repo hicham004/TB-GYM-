@@ -62,10 +62,6 @@ public static class TraineeMailboxRule
         return address;
     }
 
-    /// <summary>Whether two addresses reach one mailbox under this rule.</summary>
-    public static bool SameMailbox(string first, string second) =>
-        string.Equals(KeyOf(first), KeyOf(second), StringComparison.Ordinal);
-
     private static string WithoutTag(string name)
     {
         var plus = name.IndexOf('+', StringComparison.Ordinal);

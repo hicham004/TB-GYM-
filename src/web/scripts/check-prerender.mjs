@@ -81,9 +81,6 @@ export const HERO_MEDIA = '(min-width: 1100px)';
 /** The homepage's three ways to TB Gym's own sign-up: the hero's line, the Menu, the facts (CX06b, Q5). */
 export const TRAIN_DOORS = 3;
 
-/** Files only a development build carries: the hero lab's stylesheet (audit WEB-15). */
-export const DEVELOPMENT_ONLY_FILES = ['hero-lab.css'];
-
 /**
  * The folder the private pre-launch build serves its stand-in photographs from (UI plan R6.2h):
  * `src/web/placeholders/`, copied to this name in the output by the `placeholders` configuration
@@ -115,13 +112,9 @@ const DEFAULT_OUTPUT = join(
 /**
  * The problems with a build output, or none. `privatePreview` checks a private pre-launch build
  * (R6.2h): the same rules, except that its pages must carry the stand-ins and the noindex tag
- * that a production build must not. `developmentBuild` checks the development build the `built`
- * Playwright project serves, which may carry the development-only files.
+ * that a production build must not.
  */
-export function checkPrerender(
-  browserDirectory = DEFAULT_OUTPUT,
-  { privatePreview = false, developmentBuild = false } = {},
-) {
+export function checkPrerender(browserDirectory = DEFAULT_OUTPUT, { privatePreview = false } = {}) {
   const findings = [];
   const read = (name) => {
     const path = join(browserDirectory, name);
@@ -294,15 +287,6 @@ export function checkPrerender(
   }
 
   if (!privatePreview) findings.push(...placeholderLeaks(browserDirectory));
-  if (!developmentBuild) {
-    for (const file of DEVELOPMENT_ONLY_FILES) {
-      if (existsSync(join(browserDirectory, file))) {
-        findings.push(
-          `the output holds ${file}, which only the development build may (audit WEB-15).`,
-        );
-      }
-    }
-  }
 
   return findings;
 }

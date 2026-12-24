@@ -7,7 +7,7 @@ screens backed by partial logic. Phase ordering reflects dependency, not visual 
 
 Status: implemented by this architecture pass.
 
-- Preserve the legacy application under `base44/` as a reference.
+- Preserve the legacy application as a reference (`base44/`, removed on 2026-12-23; in git at `6f90cade`).
 - Establish .NET 10, EF Core 10, PostgreSQL 18, and Angular 22 workspaces.
 - Create module assemblies and enforce no direct module-to-module references.
 - Prove Identity cookie/XSRF setup, tenant membership authorization, EF tenant filtering,
@@ -123,7 +123,7 @@ Closed-beta Slice 1 extends the existing Phase 3 surface without opening a new d
 upcoming/resumable and coach-workout reads, a client-focused Today runner, client account navigation,
 coach-to-client message handoff, and read-only workout review. It preserves the existing write APIs,
 schema and invariants; RPE remains canonical and choosing a preferred client effort-input scale is
-deferred. See `docs/CLOSED-BETA-SLICE-1.md` for bounded-read and verification evidence.
+deferred.
 
 Explicitly deferred: supplemental mesocycles, completion correction, arbitrary edits to started
 sessions, large analytics/PR dashboards, a production object-store/scanner/CDN adapter, and media
@@ -379,9 +379,6 @@ here because they were found during 6A and would otherwise be re-discovered.
    dating from 2026-08-17. **5134 serves a stale pre-Phase-4 OpenAPI document.** Any contract
    regeneration must start a fresh API on another port with `ASPNETCORE_ENVIRONMENT=Development` and
    `TB_GYM_OPENAPI_URL`; regenerating against 5134 silently produces a contract several phases old.
-8. **`base44/` encoding is settled, not open** — 37 genuinely mojibake files, deliberately not
-   rewritten, with the project's own source verified clean. Recorded in `ARCHITECTURE.md` section 10
-   so it is not investigated a third time.
 
 Fixed during 6A-4 and 6A-5, no longer open: the check-in status badge running into the submitted
 date, the missing form version on the client's own check-in list, the "Workspace Workspace" topbar,
@@ -1108,7 +1105,7 @@ Work follows this order; anything outside it needs the user's approval first.
   follow during the founding period. The Step 4 infrastructure stays ready and unchanged.
   R5 is built through R5.3f (2026-10-10, committed 2026-10-11): legacy styling is removed and the
   remaining editor, focus and reflow fixes are verified. A UI review on 2026-10-11
-  (`docs/UI-REVIEW-2026-10-11.md`) led to six repairs, verified and committed in R5.3g, and to three
+  led to six repairs, verified and committed in R5.3g, and to three
   slices before the demo, R5.4a to R5.4c, all done on 2026-10-11. The owner then opened optional R6
   the same day: share cards (R6.1a, R6.1b), the homepage's pre-render (R6.2a) and a homepage rebuilt
   after research (R6.2b); the hero video (R6.2c) waits for the owner's Jitter assets. R6.1a, a client's
@@ -1116,7 +1113,7 @@ Work follows this order; anything outside it needs the user's approval first.
   photos with the server's record of every photo export (PRG-013), were built on 2026-10-12, and so was
   R6.2a: the homepage is rendered at build time for Google and link previews, served by nginx only for `/`
   and only to visitors without the sign-in cookie. R6.2b, the homepage rebuilt as one of one after
-  research (`docs/design/homepage-research.md`), was built the same day: one week of coaching told from
+  research, was built the same day: one week of coaching told from
   both sides with the real app on the Atlas demo, a GSAP scroll story on wide screens only. The owner
   judged it plain; after two research rounds R6.2d made the device pictures and mockups
   (2026-10-13) and R6.2f built the premium homepage from them: real screens of the sample demo
@@ -1132,16 +1129,16 @@ Work follows this order; anything outside it needs the user's approval first.
   R6.2k carried the scroll story below the week (rows that arrive, a closing line that rises, a
   header that marks where you are); the founding-coach demo follows.
 - Fixes from Toufic's critique (chosen by the owner 2026-10-24 to 27): an outside coach tested the test copy,
-  and the rows in section 0 of `docs/CRITIQUE-FIXES-2026-10.md` come next, in their order, one session each
-  (cloud or local). Its B10 rows add session packs, the next commercial slice: a sixth coaching feature
+  and the critique plan's rows B1 to B19 were built by 2026-11-01; only B8c, the energy model's review, is left (Open
+  points below). Its B10 rows added session packs, a commercial slice: a sixth coaching feature
   (ADR 0038, SES-001 to SES-009), and the This month page (SUB-018).
 - Trainees without a coach (approved by the owner 2026-11-12, outside this track's order): TB Gym's own
   coaching space, "the house", where a person signs up with no invitation. Free is an exercise pool and
   workouts of one's own; Pro+ sells the trainer partner's programs and Max is TB Gym coaching the trainee.
-  Rows N9a1 to N9c5 in section 0 of `docs/NOTES-PLAN-2026-11.md` come next, in their order, one chat each.
+  The notes plan's rows N9a1 to N9c5 built it by 2026-11-14.
   Everything is built switched off: sign-up, asks for a paid plan and Max each open only when the owner
   fills the setting that governs it, and no trainee pays before the company's Whish account exists. Its
-  N9d rows change every coaching space: an owner sees the business side of another coach's client and no
+  N9d rows changed every coaching space: an owner sees the business side of another coach's client and no
   longer the private side (C8 in `docs/CONCERNS-BRIEF.md`, decided 2026-10-14).
 - The trainee fix plan (the owner's go 2026-11-17, outside this track's order): two reviews of 2026-11-15
   found the house not ready for a stranger, nor to take money. The rows in section 0 of
@@ -1176,11 +1173,10 @@ Work follows this order; anything outside it needs the user's approval first.
   sent when it returns, the calendar file and the install moment at the first finish, and the group walked again.
   Phases D, E and H, and phase F's emails, are written into that table when the owner opens each one.
 - Fixes from the trainer partner's second review (the owner's word 2026-12-20, outside this track's order): he
-  tested the demo and wrote 21 points. Rows F1 to F11 in section 0 of `docs/REVIEW-FIXES-2026-12.md` come next,
-  in their order, one chat each: four rows of small web fixes, then a coach leaving, a client's own body entries,
+  tested the demo and wrote 21 points. The review plan's rows F1 to F11b were built on 2026-12-20 and 21: four rows of small web fixes, then a coach leaving, a client's own body entries,
   how hard each set felt, a reply that names its check-in, the good end of a check-in scale, the owner reading a
   former client's record (changes C8 for former clients), and free time after a plan (a new money rule with its
-  ADR). The new look he sketched waits. The trainee fix plan stays at its gate CXG.g meanwhile.
+  ADR). The new look he sketched waits (Open points below). The trainee fix plan stays at its gate CXG.g meanwhile.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.
 - Suggested follow-up, not scheduled (owner, 2026-10-13): show the client what their coach changed
@@ -1192,6 +1188,106 @@ Work follows this order; anything outside it needs the user's approval first.
   why. The idea: one line for each change to a max, a coming week or the next block (later, a meal
   plan's calorie target), such as "Squat up 5 kg: you beat last week's target". It needs a domain
   rule and a UI plan row before it is built.
+
+## Open points from the finished plans
+
+Finished plans and papers left the folder on 2026-12-23. Git keeps them at commit `6f90cade`; read one with
+`git show 6f90cade:<path>`. In `docs/`: `FULL-AUDIT-2026-10.md` (the October audit, A1 to A16b),
+`CRITIQUE-TOUFIC-2026-10.md` and `CRITIQUE-FIXES-2026-10.md` (B1 to B19), `MOTION-PLAN-2026-11.md` (W1 to W14),
+`NOTES-PLAN-2026-11.md` (N1 to N11b), `REVIEW-FIXES-2026-12.md` (F1 to F11b), `TRAINEE-REVIEW-2026-11.md`,
+`TRAINEE-SECOND-REVIEW-2026-11.md`, `CLOSED-BETA-READINESS.md`, `CLOSED-BETA-SLICE-1.md`,
+`UI-REVIEW-2026-10-11.md` and, under `design/`, the homepage research. At the root: `plan.docx` and `base44/`. A choice a
+row made for the owner stands as built; section 3 of its plan says the other way.
+
+What they left open is below, checked against the code on that day, with the row that left it. None is scheduled, and
+none is built before the owner opens it. A point with a row in the trainee fix plan (CX27, CX40, T23, its lawyer list)
+is not repeated.
+
+### Faults
+
+- Homepage, Talk to us: Send pressed before the page is live puts the visitor's name and contact in the address and in
+  nginx's log. Keep Send off until then, pinned in `check-prerender.mjs` (N1).
+- Invoices: one workspace whose invoice fails stops every later one, on each sweep of `PlatformInvoiceRun`. Catch, log
+  and carry on, with a test (N11a).
+- nginx keeps its default header buffers on `/api`: about nine demo grants in one answer already fail with 502, and the
+  coach's library asks for 32 (N9b4). Fix before go-live.
+- Program builder: a set switched from "% of training max" to "Direct load" keeps its number, so 75% becomes 75 kg
+  (N6a). And 0.0004 kg passes validation, then is stored as 0: judge every weight to three decimals (N6a).
+- Last time + step reads a lift trained on a heavy and a light day from the other day. Version 2 would prefer the same
+  weekly slot (N6b).
+- A coaching plan cancelled, paused, unpaid or still to come beside a running session pack reads "On track" (B13).
+- A coach who keeps flipping "Show to my clients" can have every take-down of a certificate line refused (N4b).
+- What changed: Skip to content loads the homepage and counts a visit (N1); the page stays light inside a dark app, and
+  its newest entry is 13 October (N2).
+- Homepage pictures: Messages still shows the removed "About 80 kg" suggestion, Today dates from before weights to
+  apply, and the week mixes demo builds. Retake them together (N6d, N10c). With less motion, the week's caption lies
+  over its picture (N10c).
+- Keyboard focus is lost after Stay on Password and security and the admin menu's four rows (N2), after a discount's
+  Revoke (N11b) and after saving a week's Shared with box (B19).
+- At 200% text a coach's card on Me squeezes the name unless it has certificate lines (N4b). On a phone, Coach Today's
+  feed rows sit further in than their heading (N5).
+- "You have 1 seats" in the free trial (N7).
+- Homepage on a phone: the word Menu sits at the top of its button, which has no `align-items: center` (seen 2026-12-24).
+- Log event ids 5502, 5503, 5520 and 6201 to 6205 each name two events (N9b1).
+
+### Before go-live
+
+- Publish the real prices before typing the first founding day: a workspace marked earlier is held at the placeholder
+  prices (N8).
+- When sign-up opens, watch the House page's waiting count: 20 attempts an hour can stop a gym that shares one
+  connection (N9a1).
+- Say beside GO-LIVE's 4 GB choice that without progress photos the library's demo videos cannot be loaded either
+  (N9b6). Add `/about` and Back to Today, in the installed app, to its real-phone list (N2).
+- Before the first price change, an invoice records that its price was held, by which rule and until when. When a plan
+  first publishes another seat number, three founding sentences say "the latest price plan's seat" (N8).
+
+### For the lawyer
+
+- The three preset reasons for ending founding status (N3b). The sentence clients read under a coach's certificate,
+  whether that line may say "certified", and the words to refuse in Arabic (N4a). How long a taken-down line is kept: 12
+  months is only an example (N4b).
+- Closing an account: whether what the client wrote may stay, whether staff notices may keep the name, whether a closed
+  email may come back, and how long each kind is kept (N9e).
+
+### For the owner, the partners and Toufic
+
+- **B8c, the energy model.** Version 2 becomes the default once Toufic and a dietitian have reviewed it and ADR 0008
+  records it. Ask them whether "Counts as ..." names the steps' band or the whole multiplier; whether the six picks from
+  1.40 to 2.40 are enough or tenths are wanted; 7,700 kcal a kilogram or a model that slows (Hall 2011); and whether to
+  bring back "They burn about 3,161 a day; 2,661 is the target".
+- Toufic: what else a pack can include (B10b); whether running out means 2 sessions or 14 days left (B10c); whether a gap
+  of up to 7 days still counts as the same client (B10d); a true 1RM or a lighter training max; whether 1-on-1 clients
+  pay before or after the first session; whether he meant the day of the latest value on measurements.
+- In a founding gym with several coaches, whether only the owner's seat gets the founding client number, who holds the
+  badge, and "your space's clients" instead of "your clients" (N11a, N3a, N3b).
+- Whether one program's page closes for a lapsed, paused or blocked client, as the coach's other reads do (N6b).
+- Whether staff may read a trainee's own workouts, what a Max trainee's notes on them tell the coach (N9b2), and what
+  becomes of the testers the house invited, who have no Free, when sign-up opens (N9b1).
+- Max's own words for not taking, full and waiting (N9c5a); a read of "Lifts ready to step up" (N6d) and of the words the
+  N9 rows wrote themselves.
+- Only if asked: the owner correcting another coach's client's name or phone (N9d1a); a client opening a shared week's
+  workout before its day (B18).
+
+### Small extras, each a small row
+
+- Coach's side: "Asked to renew on ..." on Ending soon and on Service & access (B14); the exercise pool and picker by
+  most used (N9b3, N9b4); Revoke on ended discounts and grants, and the founding sheet's title and toast (N11b); the
+  Overview's own links as the kit's (N5).
+- Client's side: Today calls a pack by its own words, "Your 1-on-1 sessions with Karim end on ..." (B14); a line on Today
+  before a plan begins, with the program shown early (B18); a link-only exercise without the empty clip box (N9b4); Show
+  all of a session pack as a link (N5); a trainee's photo on `/train` (N9a2).
+- Accounts: a former coach warned before the close-account dialog, "account closed" on every ended record, an admin sheet
+  to close an account on request (N9e); a departed coach's certificate lines taken down so their keeping period starts
+  (N4b); "one of the founding coaches" for "one of 10 coaches" in LAUNCH-CHECKLIST (N3a).
+- Code: the unused `spaceName` inputs of the intake and check-in flows (N9d2); the lift standing stored before step sets
+  without starting weights are common (N6d); the library loader's columns once the clip library is bought (N9b6).
+
+### Later
+
+- The new look: Messages and Coach Today drawn first with the app's own colours, the owner picks, then one pass over the
+  shared parts.
+- Only if coaches ask: a plan that carries a starting program and diet; a session on an unpaid pack recorded as money owed
+  (a new money rule); a side drawer for the longest sheets on a wide screen; an estimated 1RM beside a typed training max.
 
 ## Continuous requirements
 

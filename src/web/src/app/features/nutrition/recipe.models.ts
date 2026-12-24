@@ -9,7 +9,6 @@ import type {
   RecipeDraftFoodView,
   RecipeDraftSummary,
   RecipeDraftView,
-  RecipeIngredientRequest,
   RecipeListStatus,
   RecipeSummary,
 } from '../../core/api/generated';
@@ -487,24 +486,6 @@ export function recipeProblem(draft: RecipeDraft): RecipeProblem | null {
   return null;
 }
 
-/** The lines as the server takes them; only call once `recipeProblem` found nothing. */
-export function ingredientRequests(lines: readonly EditorLine[]): RecipeIngredientRequest[] {
-  return lines.flatMap((line) =>
-    line.food && line.quantity !== null
-      ? [
-          {
-            foodItemVersionId: line.food.versionId,
-            quantity: line.quantity,
-            unit: line.food.unit,
-            basis: line.cooked ? 'Cooked' : line.food.basis,
-            yieldFactorId: line.cooked?.yieldId ?? null,
-            retentionFactorId: line.cooked?.retentionId ?? null,
-          },
-        ]
-      : [],
-  );
-}
-
 // ---------- the coach's working draft on the server (NUT-014, critique B5d) ----------
 
 /**
@@ -620,25 +601,6 @@ function finiteOrNull(value: number | null): number | null {
 
 function nullableNumber(value: number | string | null | undefined): number | null {
   return value === null || value === undefined ? null : numeric(value);
-}
-
-/** What the editor compares to know whether anything changed since it opened or saved. */
-export function draftSignature(draft: RecipeDraft): string {
-  return JSON.stringify({
-    name: draft.name.trim(),
-    servings: draft.servings,
-    instructions: draft.instructions.trim(),
-    photo: draft.photoId,
-    prep: draft.prepMinutes,
-    cook: draft.cookMinutes,
-    lines: draft.lines.map((line) => [
-      line.food?.versionId ?? null,
-      line.quantity,
-      line.suggestion?.name ?? null,
-      line.cooked?.yieldId ?? null,
-      line.cooked?.retentionId ?? null,
-    ]),
-  });
 }
 
 // ---------- words ----------

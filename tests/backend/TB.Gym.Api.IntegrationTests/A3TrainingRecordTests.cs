@@ -7,7 +7,7 @@ using TB.Gym.Modules.Training;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// Audit batch A3 (docs/FULL-AUDIT-2026-10.md section 11): the training rules that protect the record. A set logged
+/// Audit batch A3 (the October 2026 audit, section 11): the training rules that protect the record. A set logged
 /// under a swapped lift stays that lift's (CLIENT-2), a swapped session keeps its day (TRAIN-3), a reschedule after
 /// a start is a conflict and not a crash (BEA-3, BEA-11), Build next block names the program in its way (BEA-1,
 /// BEA-12), the set save and the finish summary read records by one rule (BEA-4, BEA-14), a long week name and a

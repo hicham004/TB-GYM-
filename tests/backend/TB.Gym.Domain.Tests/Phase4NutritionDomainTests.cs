@@ -100,14 +100,6 @@ public sealed class Phase4NutritionDomainTests
     }
 
     [TestMethod]
-    public void PositiveMacroCannotRoundSilentlyToZero()
-    {
-        var result = MacroTargetCalculator.Calculate(new MacroTargetInput(1m, 0m, 1m));
-
-        Assert.ThrowsExactly<InvalidOperationException>(() => result.RoundForPrescription());
-    }
-
-    [TestMethod]
     public void AtwaterAndEu1169DifferForFibreButAgreeOnAlcohol()
     {
         // CarbohydrateGrams is TOTAL carbohydrate, so the 20 g here already contains the 10 g of

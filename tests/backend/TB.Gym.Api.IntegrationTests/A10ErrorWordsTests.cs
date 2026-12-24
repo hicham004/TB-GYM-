@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// The audit's batch A10a, error words and refusals (docs/FULL-AUDIT-2026-10.md, section 11, Batch 10): a request the
+/// The audit's batch A10a, error words and refusals (the October 2026 audit, section 11, Batch 10): a request the
 /// API cannot read is a 400 that names the field (SEC-1), text PostgreSQL cannot store is refused (SEC-2), a set-up
 /// profile keeps its required intake (SEC-3), the calculators ask for the token (SEC-4), refusals drop the
 /// framework's "(Parameter …)" and Identity speaks the app's words (CLIENT-5, NCM-10, AUTH-5, AUTH-6), somebody

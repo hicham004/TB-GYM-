@@ -2,7 +2,7 @@ import { afterNextRender, InjectionToken, type Injector } from '@angular/core';
 import type { Motion } from '../../core/motion/motion';
 
 /**
- * The card opens into the player (docs/MOTION-PLAN-2026-11.md, W7; UI plan R7.2c). Today's links to
+ * The card opens into the player (the motion plan, W7; UI plan R7.2c). Today's links to
  * the player are `RouterLink` anchors whose own listener navigates: the workout's name on the day's
  * card (stretched over it), View workout, and the dock's plate when it reads START or CONTINUE. So
  * Today listens on the document, in the capture phase, and takes only a plain left click on one of

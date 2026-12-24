@@ -142,9 +142,6 @@ public sealed class MediaInventoryFinding : TenantEntity
         ConsecutiveObservations++;
     }
 
-    /// <summary>Whether the run identified here already counted this condition.</summary>
-    public bool WasObservedBy(Guid runId) => runId != Guid.Empty && LastRunId == runId;
-
     /// <summary>
     /// Records that the condition is gone. One-way, and never a deletion: the row stays as the
     /// history of something that was once wrong here.

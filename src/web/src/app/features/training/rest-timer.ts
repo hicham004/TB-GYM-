@@ -35,7 +35,7 @@ export const REST_CARD_ROOM = '--tb-rest-card-room';
  * screen reader only when the rest ran out while it was on screen; elsewhere the dock says it. While
  * the card is up, focus never scrolls a control underneath it (WCAG 2.4.11).
  *
- * Its motion (docs/MOTION-PLAN-2026-11.md, W5, rest-moment.ts): the card slides in and out, the
+ * Its motion (the motion plan, W5, rest-moment.ts): the card slides in and out, the
  * ring drains in one sweep that the clock corrects, and the card pulses through the last three
  * seconds; a leaving card keeps what it showed until its slide has ended, and takes no tap. With
  * reduced motion or the switch on the card is in place and the ring steps.

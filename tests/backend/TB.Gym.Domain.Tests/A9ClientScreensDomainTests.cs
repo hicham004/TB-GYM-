@@ -3,7 +3,7 @@ using TB.Gym.Modules.Training;
 namespace TB.Gym.Domain.Tests;
 
 /// <summary>
-/// The audit's batch A9, the client's Today, Training and Progress (docs/FULL-AUDIT-2026-10.md, section 11): a
+/// The audit's batch A9, the client's Today, Training and Progress (the October 2026 audit, section 11): a
 /// client may start a missed session of a running program late ("Do it now", the owner's decision of 2026-10-19,
 /// CLIENT-12), it then counts as done rather than missed, and both reads say it was done late (TRN-020 v2).
 /// </summary>

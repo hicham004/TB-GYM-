@@ -37,7 +37,7 @@ module.exports = defineConfig([
     },
   },
   {
-    // GSAP stays on the homepage (docs/MOTION-PLAN-2026-11.md, W1): the app's moments run on the Web
+    // GSAP stays on the homepage (the motion plan, W1): the app's moments run on the Web
     // Animations API through core/motion, so nothing downloads at a moment.
     files: ['**/*.ts'],
     ignores: ['src/app/features/home/**'],

@@ -146,17 +146,6 @@ public sealed class IncludedClientGrant : TenantEntity
     }
 
     /// <summary>
-    /// Whether this unrevoked grant names the same clients, days and note: the same request sent twice
-    /// answers the grant that exists, so a double press grants once.
-    /// </summary>
-    public bool IsSameGrantAs(int clients, DateOnly startsOn, DateOnly endsOnExclusive, string note) =>
-        !IsRevoked &&
-        Clients == clients &&
-        StartsOn == startsOn &&
-        EndsOnExclusive == endsOnExclusive &&
-        string.Equals(Note, note.Trim(), StringComparison.Ordinal);
-
-    /// <summary>
     /// Every unrevoked grant that touches a billed window, oldest first. Each adds its clients: two that
     /// touch one month add up (notes plan N11a, Open 4). A revoked grant counts nowhere, whatever its days.
     /// </summary>

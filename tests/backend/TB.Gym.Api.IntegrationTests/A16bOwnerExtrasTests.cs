@@ -9,7 +9,7 @@ using OfferDurationUnit = TB.Gym.Modules.Subscriptions.OfferDurationUnit;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// The audit's batch A16b, the owner's extras (docs/FULL-AUDIT-2026-10.md, section 11, Batch 15): a coach weighs a
+/// The audit's batch A16b, the owner's extras (the October 2026 audit, section 11, Batch 15): a coach weighs a
 /// raw food cooked through a raw-to-cooked conversion of their own, its yield and retention factors saved together
 /// (INV-6); a plan is sold in days (INV-7); and the workspace's language is English or Arabic (INV-8).
 /// </summary>

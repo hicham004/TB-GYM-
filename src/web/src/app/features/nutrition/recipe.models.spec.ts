@@ -20,11 +20,9 @@ import {
   allergenText,
   draftFromDetail,
   draftFromStored,
-  draftSignature,
   emptyDraft,
   energySplit,
   foodFromView,
-  ingredientRequests,
   inProgressCard,
   keepsAmount,
   lineForFood,
@@ -126,9 +124,6 @@ describe('recipe totals as typed', () => {
       null,
     ]);
     expect(lineMacros(taken)?.protein).toBeCloseTo(22);
-    expect(draftSignature({ ...draft, lines: [draft.lines[0], taken] })).not.toBe(
-      draftSignature(draft),
-    );
 
     // Measured in another unit now: the amount is typed again, never converted.
     const remeasured = useNewerFood({ ...draft.lines[1], newer: foodFromView(perServing) });
@@ -242,32 +237,6 @@ describe('a raw food weighed cooked (INV-6)', () => {
     const raw = weighRaw(line);
     expect(raw.quantity).toBe(60);
     expect(lineMacros(raw)?.protein).toBeCloseTo(4.2);
-
-    // Sent as weighed: cooked through its two factors, or raw with none.
-    expect(ingredientRequests([line, raw])).toEqual([
-      {
-        foodItemVersionId: 'rice-v1',
-        quantity: 150,
-        unit: 'Gram',
-        basis: 'Cooked',
-        yieldFactorId: 'y-rice-weighed',
-        retentionFactorId: 'r-rice-weighed',
-      },
-      {
-        foodItemVersionId: 'rice-v1',
-        quantity: 60,
-        unit: 'Gram',
-        basis: 'Raw',
-        yieldFactorId: null,
-        retentionFactorId: null,
-      },
-    ]);
-    // Another conversion at the same amount is a change to save.
-    const other = {
-      ...line,
-      cooked: { ...line.cooked!, yieldId: 'y-other', retentionId: 'r-other' },
-    };
-    expect(draftSignature({ ...draft, lines: [other] })).not.toBe(draftSignature(draft));
   });
 
   it('keeps a line weighed cooked while its food’s new numbers are still a raw food in grams', () => {
@@ -357,27 +326,6 @@ describe('what stops a save', () => {
     expect(recipeProblem({ ...ready(), lines: [empty] })?.message).toBe(
       'Give “Greek yogurt” an amount above 0.',
     );
-  });
-
-  it('sends each line as its food version, amount, unit and basis', () => {
-    expect(ingredientRequests(ready().lines)).toEqual([
-      {
-        foodItemVersionId: 'oats-food-v1',
-        quantity: 80,
-        unit: 'Gram',
-        basis: 'AsSold',
-        yieldFactorId: null,
-        retentionFactorId: null,
-      },
-    ]);
-  });
-
-  it('sees a change only when something saved would change', () => {
-    const draft = ready();
-    expect(draftSignature({ ...draft, name: ' Overnight oats ' })).toBe(draftSignature(draft));
-    expect(draftSignature({ ...draft, photoId: 'photo-2' })).not.toBe(draftSignature(draft));
-    expect(draftSignature({ ...draft, prepMinutes: 5 })).not.toBe(draftSignature(draft));
-    expect(draftSignature({ ...draft, cookMinutes: 0 })).not.toBe(draftSignature(draft));
   });
 });
 

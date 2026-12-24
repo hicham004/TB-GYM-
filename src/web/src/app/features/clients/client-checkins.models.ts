@@ -713,19 +713,6 @@ export function poseLabel(pose: ProgressPhotoPose): string {
   }
 }
 
-/** The previews a review is about to show, each needing its own short-lived grant. */
-export function reviewPhotoAssetIds(poses: readonly PosePhotos[]): string[] {
-  return [
-    ...new Set(
-      poses.flatMap((pose) =>
-        [pose.latest, pose.earlier]
-          .filter((photo): photo is DashboardPhoto => photo !== null)
-          .map((photo) => photo.mediaAssetId),
-      ),
-    ),
-  ];
-}
-
 // ------------------------------------------------------------------------------------------------
 // The reply
 // ------------------------------------------------------------------------------------------------

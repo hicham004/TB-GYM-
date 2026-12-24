@@ -3,7 +3,7 @@ using TB.Gym.Modules.Clients;
 namespace TB.Gym.Domain.Tests;
 
 /// <summary>
-/// Audit batch A10a (docs/FULL-AUDIT-2026-10.md, section 11): a set-up profile keeps what completing asked for,
+/// Audit batch A10a (the October 2026 audit, section 11): a set-up profile keeps what completing asked for,
 /// refused by the domain in words before anything changes (SEC-3), where only the database's check said so, as a 500.
 /// </summary>
 [TestClass]

@@ -15,16 +15,6 @@ public readonly record struct ExertionTarget
 
     public static ExertionTarget FromRpe(decimal rpe) => new(rpe);
 
-    public static ExertionTarget FromRir(decimal rir)
-    {
-        if (rir is < 0m or > 5m || !IsHalfStep(rir))
-        {
-            throw new ArgumentOutOfRangeException(nameof(rir), "RIR must be between 0 and 5 in 0.5 steps.");
-        }
-
-        return new ExertionTarget(10m - rir);
-    }
-
     private static decimal ValidateRpe(decimal rpe)
     {
         if (rpe is < 5m or > 10m || !IsHalfStep(rpe))

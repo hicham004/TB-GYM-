@@ -1,7 +1,7 @@
 import { EASE, type Motion, type Stop } from '../../core/motion/motion';
 
 /**
- * The rest timer's motion (docs/MOTION-PLAN-2026-11.md, W5): the card slides in from below and out
+ * The rest timer's motion (the motion plan, W5): the card slides in from below and out
  * again, the ring drains in one continuous sweep to the end time instead of stepping once a second,
  * and the card pulses through the last three seconds. Everything runs on the Web Animations API
  * through `Motion` (no GSAP). The timer's clock stays the source of truth: the sweep is one

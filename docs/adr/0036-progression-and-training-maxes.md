@@ -226,7 +226,7 @@ history never rewritten.
 ## Removed on the owner's word (7 Nov 2026)
 
 The owner asked for maxes to review to go from every place in the app (decision 19's note in
-`docs/NOTES-PLAN-2026-11.md`): every place where the app tells a coach that a client's logged sets suggest a
+the notes plan): every place where the app tells a coach that a client's logged sets suggest a
 new training max and invites a review of it. It goes in three parts, the notes plan's rows N10a to N10c: Coach
 Today and the screens that share its items, then the client's Training and the rule itself, then the homepage.
 N10a took P4c's item (`MaxesToReview`, CLI-018 v2 to v6) off Coach Today, a client's page, the Messages client

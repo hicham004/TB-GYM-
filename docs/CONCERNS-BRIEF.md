@@ -179,8 +179,8 @@ total carbs and stay as they are. A reference test with the oats example; ADR 00
 
 **Decided (owner, 2026-10-14):** fix it this way. Source: EU Regulation 1169/2011, Annex I (EU
 "carbohydrate" is the carbohydrate the body digests, sugar alcohols included; fibre is defined and declared
-on its own). **Status:** Built in the audit's fix batch A6 (2026-10-20, `docs/FULL-AUDIT-2026-10.md`,
-section 0; NCM-3): under EU-style labels the Carbs box says "As the label prints them, without the fibre",
+on its own). **Status:** Built in the audit's fix batch A6 (2026-10-20;
+NCM-3): under EU-style labels the Carbs box says "As the label prints them, without the fibre",
 the fibre box is open from the start, the request says how the carbs were typed and the server adds the
 fibre back (`LabelCarbohydrateRule` v1); the oats come out at the label's 374 kcal, unflagged. Foods saved
 before keep their numbers.
@@ -646,7 +646,7 @@ the Render test copy).
 
 **Owner decides:** open links outside the app now, embed them later, or keep uploads only. **Status:** Decided
 (2026-10-19): a link opens the video on YouTube or Vimeo in a new tab now, embedding later. The first half is
-built in the audit's fix batch A1 (`docs/FULL-AUDIT-2026-10.md`, section 0; MED-016): "Watch on YouTube" in the
+built in the audit's fix batch A1 (MED-016): "Watch on YouTube" in the
 client's player and the coach's demo sheet, and the exercise sheet no longer says clients see it in their
 workout. **Closed** (2026-11-24, UI plan R8.1a, the owner's "the yt mini player"): a link now plays inside TB
 Gym after a press, in YouTube's privacy-enhanced player or Vimeo's with do-not-track, in the client's workout

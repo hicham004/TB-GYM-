@@ -3,7 +3,6 @@
 .env.*
 !.env.example
 !.env.production.example
-!base44/.env.example
 appsettings.*.local.json
 
 # Local toolchains
@@ -31,11 +30,6 @@ pnpm-debug.log*
 
 # Runtime data and logs
 *.log
-base44/data/db.json
-base44/data/*.db
-base44/data/*.db-*
-base44/data/.json-migrated-to-prisma
-base44/data/uploads/
 postgres-data/
 
 # Editor and OS files

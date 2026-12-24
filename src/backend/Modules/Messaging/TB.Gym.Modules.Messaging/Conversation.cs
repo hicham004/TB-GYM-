@@ -156,8 +156,6 @@ public sealed class Conversation : TenantEntity
         LastActivityAtUtc = now > LastActivityAtUtc ? now : LastActivityAtUtc;
     }
 
-    public bool IsParticipant(Guid userId) => userId == CoachUserId || userId == ClientUserId;
-
     public Guid CounterpartOf(Guid userId) => userId == CoachUserId ? ClientUserId : CoachUserId;
 }
 

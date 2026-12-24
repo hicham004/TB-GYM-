@@ -655,18 +655,6 @@ function weightErrors(values: IntakeValues, check: IntakeCheck): IntakeErrors {
   return errors;
 }
 
-/** Every check of the groups in `steps`, for a sheet or a whole profile. */
-export function allErrors(
-  steps: readonly IntakeStepId[],
-  values: IntakeValues,
-  check: IntakeCheck,
-): IntakeErrors {
-  return steps.reduce<IntakeErrors>(
-    (all, step) => ({ ...all, ...stepErrors(step, values, check) }),
-    {},
-  );
-}
-
 // ---------- what is sent ----------
 
 function textOrNull(value: string): string | null {

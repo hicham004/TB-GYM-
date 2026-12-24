@@ -6,7 +6,7 @@ using TB.Gym.Modules.Training;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// The audit's batch A8, coach screens and sheets (docs/FULL-AUDIT-2026-10.md, section 11): Coach Today asks for a
+/// The audit's batch A8, coach screens and sheets (the October 2026 audit, section 11): Coach Today asks for a
 /// plan for a new client who has none, and the client list says who never finished their profile (COACH-9,
 /// LOST-12, the owner's decision of 2026-10-19); a client's check-ins name the newest as well as the oldest
 /// (CLIENT-19); a program's history is read with the Training tab (LOST-6); and an invitation link says when it

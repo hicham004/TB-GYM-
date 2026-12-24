@@ -17,7 +17,7 @@ using ProductCatalog = TB.Gym.Modules.Subscriptions.ProductCatalog;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// The audit's batch A7, money and plans (docs/FULL-AUDIT-2026-10.md, section 11): money with a part of a cent
+/// The audit's batch A7, money and plans (the October 2026 audit, section 11): money with a part of a cent
 /// is refused, not rounded (BILL-1); a receipt is dated by the workspace's day, which the server stamps (WEA-6);
 /// a new price option counts the clients of the options it replaced (COACH-2); a cancelled plan carries the day
 /// it was cancelled (COACH-20); coverage rows and the intake history are append-only, except the overlap lock a

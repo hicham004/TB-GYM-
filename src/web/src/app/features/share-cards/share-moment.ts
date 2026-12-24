@@ -1,7 +1,7 @@
 import { EASE, linearEasing, type Motion } from '../../core/motion/motion';
 
 /**
- * The share card in the hand (docs/MOTION-PLAN-2026-11.md, W10). On the finish summary the share
+ * The share card in the hand (the motion plan, W10). On the finish summary the share
  * card's face follows the pointer: a mouse over it presses the face down where the pointer is (up
  * to 12° each way, `--rx` and `--ry` written once per frame, the card's own `perspective`) and a
  * sheen slides across it; a finger (or a held mouse) drags it, shifting and turning it against a

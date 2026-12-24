@@ -373,23 +373,6 @@ export function removeExercise(draft: ProgramDraft, ref: ExerciseRef): ProgramDr
   return next;
 }
 
-/** A new, empty session on a day. Returns its key so the page can open it. */
-export function addSession(
-  draft: ProgramDraft,
-  at: DayRef,
-  name: string,
-): { draft: ProgramDraft; sessionKey: string | null } {
-  const next = copy(draft);
-  const week = findWeek(next, at.weekKey);
-  if (!week) {
-    return { draft, sessionKey: null };
-  }
-  const session = emptySession(at.day);
-  session.name = name;
-  placeInDay(week, session, daySessions(week, at.day).length);
-  return { draft: next, sessionKey: session.key };
-}
-
 /**
  * An exercise dropped on a rest day starts a session there: from the library, or taken out of the
  * session it was in.
@@ -525,7 +508,6 @@ export interface ProgressionSteps {
   load: number;
 }
 
-export const NO_STEPS: Readonly<ProgressionSteps> = { rpe: 0, reps: 0, percentage: 0, load: 0 };
 export const MAX_COPIES = 12;
 export const MAX_WEEKS = 52;
 
@@ -981,8 +963,6 @@ export const RPE_CHART = {
 } as const;
 
 export type RpeFormula = Extract<TrainingLoadStrategy, 'RpeChart' | 'RpeBasedEpley'>;
-
-export const RPE_FORMULAS: readonly RpeFormula[] = ['RpeChart', 'RpeBasedEpley'];
 
 export function isRpeLoaded(set: DraftSet): boolean {
   return set.loadStrategy === 'RpeChart' || set.loadStrategy === 'RpeBasedEpley';

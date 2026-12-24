@@ -145,11 +145,6 @@ test('other files keep the browser’s own checks, and a missing one is a 404 ne
   expectSecurityHeaders(missing, '/sitemap.xml');
 });
 
-test('the development lab’s stylesheet is not in the build', async ({ request }) => {
-  const response = await request.get('/hero-lab.css');
-  expect(response.status()).toBe(404);
-});
-
 test('only the homepage and what changed ask for the homepage’s own faces, and the homepage alone for its pictures', async ({
   request,
 }) => {

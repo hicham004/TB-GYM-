@@ -1618,7 +1618,7 @@ function finishedWith(summary: Partial<WorkoutFinishSummaryView> = {}) {
   );
 }
 
-/** Audit batch A4 (docs/FULL-AUDIT-2026-10.md section 11): the workout player. */
+/** Audit batch A4 (the October 2026 audit, section 11): the workout player. */
 describe('TodayTraining, the audit’s player fixes', () => {
   afterEach(() => {
     document.body.replaceChildren();

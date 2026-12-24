@@ -9,8 +9,6 @@
 **/.angular
 **/coverage
 **/TestResults
-base44
-plan.docx
 postgres-data
 *.log
 .env

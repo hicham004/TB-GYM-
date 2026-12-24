@@ -1,4 +1,4 @@
-// The set tick and the record burst (docs/MOTION-PLAN-2026-11.md, W3): the rules the moment needs
+// The set tick and the record burst (the motion plan, W3): the rules the moment needs
 // that the player's other sheets do not hold. The moves themselves run from set-moment.ts.
 // The finish (W4) runs from finish-moment.ts; it needs the share card's delay, and the starting line's
 // rows (CX04) live here because the player's main sheet is at its style budget.

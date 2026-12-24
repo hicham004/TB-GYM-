@@ -12,12 +12,11 @@ of truth (plan §8); its token names remain as aliases until R5.3.
 | `src/web/src/styles/_tokens.scss` | Brand v2 and light/dark CSS properties, with v1 and legacy aliases during migration |
 | `src/web/src/app/core/theme/` | Validated brand colour derivation, mode state and the route marker for rebuilt pages |
 | `src/web/src/styles/_brand.scss` | The homepage's fixed TB Gym brand, the shared Instrument Serif italic, and the homepage's own faces (Plex Medium, Plex Mono Medium, the upright serif; R6.2f) |
-| `src/web/src/styles/_ui.scss` | Opt-in `.tb-*` classes: typography, buttons, native controls, field, checkbox, table, dialog |
+| `src/web/src/styles/_ui.scss` | Opt-in `.tb-*` classes: typography, buttons, native controls, field, checkbox, dialog |
 | `src/web/src/styles.scss` | Global styles; legacy colour names now resolve through `_tokens.scss` |
 | `src/web/src/app/ui/` | Component kit v2: surfaces, metrics, people/status, charts, selection controls and overlays, alongside the existing form primitives |
 | `src/web/src/app/shell/` | The coach shell and the client's dock (a deferred file of its own, UI plan R7.1a and R7.1b) |
-| `src/web/src/app/dev/` | Development-only routes: component kit (`/dev/ui-lab`) and the three prototype hero screens (`/dev/ui-lab/hero`) |
-| `src/web/public/hero-lab.css` | Prototype-scoped hero preview styles; loaded only by the development hero route |
+| `src/web/src/app/dev/` | Development-only route: the component kit (`/dev/ui-lab`) |
 | `src/web/e2e/` | Playwright + axe browser checks and their screenshot baselines; `e2e/built/` runs against a real build (the pre-rendered homepage and changelog, R6.2a, R6.2f) |
 | `src/web/scripts/` | Build-time checks: the style lint (`check-legacy-styles.mjs`), the pre-render check `npm run build` ends with (`check-prerender.mjs`), `serve-built.mjs`, which serves a build the way `nginx.conf` does for the `built` Playwright project, `home-pictures.mjs`, which photographs the sample demo for the homepage (R6.2d; Apple's bezel and `sharp` stay outside the repository), and `inline-home-styles.mjs`, which `npm run build` runs to put the global stylesheet inside the pre-rendered pages |
 | `src/web/public/fonts/` | The self-hosted faces: IBM Plex Sans (Latin subsets since R6.2b, Medium since R6.2f, see its README), IBM Plex Sans Arabic, IBM Plex Mono Medium and Instrument Serif (italic and upright) |
@@ -44,9 +43,6 @@ npx playwright install chromium          # once per machine
 - **R1.2 dependencies.** `@angular/aria` supplies tab keyboard, focus and RTL behavior;
   `@angular/cdk` supplies dialog focus management and overlay positioning for dialogs, sheets and
   toasts. Their styles load with the overlay components, keeping them out of the initial bundle.
-- **R1.3 preview.** The hero lab uses local demo fixtures and does not save a workout or coach action.
-  GSAP is imported only when a preview motion plays. Compare its 390 px and 1440 px Playwright
-  captures with the saved prototype captures in `e2e/hero-lab.e2e.ts-snapshots/`.
 - **No console noise.** `e2e/support.ts` fails a test on any unexpected console error. It answers the
   messaging hub (SignalR negotiate plus a mocked WebSocket) and `GET /api/billing/access`. When a
   shell-level request is added, add its mock here, or every shell test fails.

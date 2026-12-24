@@ -26,7 +26,7 @@ import { COACH_NAVIGATION, type CoachDestinationKey } from './coach-navigation';
 import { initialsOf } from './initials';
 
 /**
- * The coach's palette (docs/MOTION-PLAN-2026-11.md, W14): Ctrl+K (Cmd+K on a Mac) in the coach
+ * The coach's palette (the motion plan, W14): Ctrl+K (Cmd+K on a Mac) in the coach
  * shell opens it over the page, a CDK overlay as the kit's menu is. It lists the pages in the order
  * the plan names them and, once two letters are typed, the clients whose names begin with them,
  * from the same read the Clients page makes (CLI-013: the API already limits it to the clients this

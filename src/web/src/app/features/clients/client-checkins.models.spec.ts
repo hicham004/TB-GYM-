@@ -22,7 +22,6 @@ import {
   localDate,
   primaryReplyAction,
   replyIssues,
-  reviewPhotoAssetIds,
   reviewPhotos,
   reviewRows,
   reviewWeight,
@@ -352,11 +351,6 @@ describe('weight and photos up to the day it was sent', () => {
     ).toEqual([
       ['Front', '2026-10-01', '2026-09-23'],
       ['Side', '2026-10-01', undefined],
-    ]);
-    expect(reviewPhotoAssetIds(poses)).toEqual([
-      'asset-front-1-oct',
-      'asset-front-23-sep',
-      'asset-side-1-oct',
     ]);
   });
 

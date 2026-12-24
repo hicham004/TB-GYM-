@@ -267,32 +267,7 @@ public sealed record MacroTargetResult(
     decimal CarbohydrateCalories,
     string MethodKey,
     string MethodVersion,
-    IReadOnlyList<string> Warnings)
-{
-    public MacroTargetPrescription RoundForPrescription(int decimals = 0)
-    {
-        if (decimals is < 0 or > 3)
-        {
-            throw new ArgumentOutOfRangeException(nameof(decimals));
-        }
-
-        var protein = decimal.Round(ProteinGrams, decimals, MidpointRounding.AwayFromZero);
-        var fat = decimal.Round(FatGrams, decimals, MidpointRounding.AwayFromZero);
-        var carbohydrate = decimal.Round(CarbohydrateGrams, decimals, MidpointRounding.AwayFromZero);
-        if (ProteinGrams > 0m && protein == 0m || FatGrams > 0m && fat == 0m || CarbohydrateGrams > 0m && carbohydrate == 0m)
-        {
-            throw new InvalidOperationException("A positive macro target cannot silently round to zero.");
-        }
-
-        return new MacroTargetPrescription(protein, fat, carbohydrate, decimals);
-    }
-}
-
-public sealed record MacroTargetPrescription(
-    decimal ProteinGrams,
-    decimal FatGrams,
-    decimal CarbohydrateGrams,
-    int DecimalPlaces);
+    IReadOnlyList<string> Warnings);
 
 public static class MacroTargetCalculator
 {

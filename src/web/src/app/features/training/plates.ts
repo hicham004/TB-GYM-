@@ -1,7 +1,7 @@
 import type { TrainingLoadUnit } from '../../core/api/generated';
 
 /**
- * The plates for a target weight (docs/MOTION-PLAN-2026-11.md, W11): a reading of a weight in the
+ * The plates for a target weight (the motion plan, W11): a reading of a weight in the
  * client's own unit as a barbell loaded from the collar out, on a fixed set, since no domain data
  * describes a gym's plates. It is a guide and changes nothing in the set or the coach's numbers.
  *

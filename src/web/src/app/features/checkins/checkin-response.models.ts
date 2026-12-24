@@ -1,15 +1,13 @@
 import type {
   CheckInAnswerRequest,
   CheckInAnswerView,
-  CheckInComparisonRow,
-  CheckInComparisonView,
   CheckInQuestionType,
   CheckInQuestionView,
   CheckInResponseDetail,
   CheckInResponseView,
   SaveCheckInResponseRequest,
 } from '../../core/api/generated';
-import { CHECK_IN_LIMITS, isChoice, stepDividesRange } from './checkin-builder.models';
+import { isChoice, stepDividesRange } from './checkin-builder.models';
 
 /** Mirrors the server's answer limits so a refusal can be explained before it happens. */
 export const CHECK_IN_ANSWER_LIMITS = {
@@ -254,68 +252,4 @@ function toAnswerRequest(answer: AnswerDraft): CheckInAnswerRequest {
 
 export function isEditable(response: CheckInResponseView | null): boolean {
   return response === null || response.status === 'Draft';
-}
-
-/** How one comparison row should render, resolved once rather than re-derived in a template. */
-export interface ComparisonRowView {
-  questionKey: string;
-  presence: 'InBoth' | 'OnlyInFirst' | 'OnlyInSecond';
-  /** The wording each side used. A re-worded question shows both rather than one standing in. */
-  firstPrompt: string | null;
-  secondPrompt: string | null;
-  firstAnswer: string | null;
-  secondAnswer: string | null;
-  /**
-   * True when only one side asked this question. The other side is rendered as "not asked", never
-   * as an empty answer, because those mean different things.
-   */
-  isOneSided: boolean;
-  wordingChanged: boolean;
-}
-
-export function comparisonRows(comparison: CheckInComparisonView): ComparisonRowView[] {
-  return comparison.rows.map(toComparisonRowView);
-}
-
-function toComparisonRowView(row: CheckInComparisonRow): ComparisonRowView {
-  const firstPrompt = row.first?.prompt ?? null;
-  const secondPrompt = row.second?.prompt ?? null;
-  return {
-    questionKey: row.questionKey,
-    presence: row.presence,
-    firstPrompt,
-    secondPrompt,
-    firstAnswer: row.first === null ? null : formatAnswer(row.first.answer),
-    secondAnswer: row.second === null ? null : formatAnswer(row.second.answer),
-    isOneSided: row.presence !== 'InBoth',
-    wordingChanged:
-      row.presence === 'InBoth' && firstPrompt !== null && firstPrompt !== secondPrompt,
-  };
-}
-
-/**
- * Renders an answer for display. An unanswered optional question is an empty string rather than a
- * placeholder, and nothing here interprets, scores or compares the two values — a comparison shows
- * what was recorded, side by side, and draws no conclusion from it.
- */
-export function formatAnswer(answer: CheckInAnswerView | null): string {
-  if (answer === null) {
-    return '';
-  }
-
-  if (isChoice(answer.questionType)) {
-    return answer.choices.map((choice) => choice.label).join(', ');
-  }
-
-  if (answer.questionType === 'NumericScale') {
-    const value = toNumber(answer.numericValue);
-    return value === null ? '' : formatScaleValue(value);
-  }
-
-  return answer.textValue ?? '';
-}
-
-function formatScaleValue(value: number): string {
-  // Trailing zeros from the server's fixed decimal precision are noise on a 1-10 scale.
-  return String(Number(value.toFixed(CHECK_IN_LIMITS.scaleDecimals)));
 }

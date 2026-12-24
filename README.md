@@ -15,7 +15,7 @@ a workspace for coaches, and a phone-first app for their clients.
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![5,700+ automated tests](https://img.shields.io/badge/automated%20tests-5%2C700%2B-163A30)
+![14,400+ automated tests](https://img.shields.io/badge/automated%20tests-14%2C400%2B-163A30)
 
 [What it does](#what-it-does) · [Engineering](#engineering-highlights) · [Architecture](#architecture) · [Testing](#testing) · [Status](#status) · [Run it](#run-it-locally)
 
@@ -35,7 +35,7 @@ a workspace for coaches, and a phone-first app for their clients.
 
 <div align="center">
 
-| **5,700+** | **18** | **280** | **75** | **230+** | **37** |
+| **14,400+** | **16** | **382** | **124** | **320+** | **50** |
 | :-: | :-: | :-: | :-: | :-: | :-: |
 | automated tests | backend modules | API operations | database migrations | numbered domain rules | decision records |
 
@@ -87,7 +87,7 @@ Each coach or gym gets a private workspace. Inside it, one product serves four k
 - Approved alternatives on an exercise, so a program can offer safe swaps.
 - A **weeks-by-days grid** with drag and drop, plus a press-to-add path for phones: up to 52 weeks, 14 workouts a week, 40 exercises a workout and 20 sets an exercise.
 - **Set-by-set prescriptions**: reps or a range, set kind (warm-up, working, top, back-off, drop, failure), load, RPE or RIR, rest and tempo, with notes on the workout, the exercise and the set.
-- **Five ways to set a load**: left to the client, typed, a percentage of the training max, or worked out from RPE on the RTS chart or the Epley curve.
+- **Six ways to set a load**: left to the client, typed, last time plus a step, a percentage of the training max, or worked out from RPE on the RTS chart or the Epley curve.
 - Saved workouts, and duplicating a week with progression across 1 to 12 copies.
 - **Autosaved drafts** kept on the server and private to their author, a client's-eye preview, publish checks that jump to the problem, and numbered versions that never change.
 
@@ -271,8 +271,8 @@ the edge publishes ports, and a test reads the production compose file to hold t
 picks a real food for every line. Spend is reserved before any billed call under a per-workspace lock. The
 prompt carries only the coach's description, and the SDK stays behind one adapter.
 
-**Correctness is argued in writing first.** [37 decision records](docs/adr/) capture the reasoning, often with
-the alternatives rejected, and [230+ numbered rules](docs/DOMAIN-RULES.md) state what the code and the schema must
+**Correctness is argued in writing first.** [50 decision records](docs/adr/) capture the reasoning, often with
+the alternatives rejected, and [320+ numbered rules](docs/DOMAIN-RULES.md) state what the code and the schema must
 both uphold.
 
 ---
@@ -295,7 +295,7 @@ flowchart TB
     subgraph monolith["Modular monolith on .NET 10"]
         api["TB.Gym.Api<br/>REST and SignalR"]
         worker["TB.Gym.Worker<br/>notifications, mail, invoices"]
-        modules["18 modules and a tiny shared kernel"]
+        modules["16 modules and a tiny shared kernel"]
     end
 
     pg[("PostgreSQL 18<br/>one schema per module")]
@@ -321,7 +321,7 @@ flowchart TB
 | Coaching | Training, Strength, Exercise Library, Nutrition, Progress, Check-ins |
 | Money | Subscriptions, Platform Billing |
 | Communication | Messaging, Notifications |
-| Platform | Media, Website, Integrations (provider interfaces), Gamification (reserved, not built) |
+| Platform | Media, Website |
 
 A module owns its entities, tables and vocabulary, and may reference only the shared kernel, never another
 module. Architecture tests enforce that on the built assemblies rather than by convention. Work that crosses
@@ -347,20 +347,20 @@ connections to publish to.
 
 ## Testing
 
-**5,753 automated tests**, written beside the features they protect, plus 426 of them run a second time at UTC+14.
+**14,494 automated tests**, written beside the features they protect, plus 1,825 of them run a second time at UTC+14.
 
 | Layer | Tests | Runs against | What it proves |
 | --- | --: | --- | --- |
-| Domain | **759** | Plain .NET | Rules, state changes, formulas and every cell of the calculation tables |
-| Architecture | **57** | Built assemblies, the EF model, compose and nginx files | Module boundaries, tenancy rules on every entity, provider isolation, what the edge exposes |
-| API integration | **952** | Real PostgreSQL 18, real WebSockets, real Redis containers | Whole flows, wrong-workspace refusals, races, database guards, migration upgrades and reverts, multi-replica chat |
-| Angular unit and component | **3,358** | Vitest, in 271 spec files | Screen state, interaction, view models and the design kit |
-| Browser, mocked API | **526** | Playwright and axe | Screens at phone and desktop widths with accessibility checks, 13 of them on the production build, and 46 committed screenshot baselines |
-| Browser, live stack | **49** | Playwright, a real API and database | Sign-in, invitations, workouts, chat, cross-workspace security and an accessibility sweep through the real server |
+| Domain | **1,731** | Plain .NET | Rules, state changes, formulas and every cell of the calculation tables |
+| Architecture | **61** | Built assemblies, the EF model, compose and nginx files | Module boundaries, tenancy rules on every entity, provider isolation, what the edge exposes |
+| API integration | **1,837** | Real PostgreSQL 18, real WebSockets, real Redis containers | Whole flows, wrong-workspace refusals, races, database guards, migration upgrades and reverts, multi-replica chat |
+| Angular unit and component | **8,422** | Vitest, in 442 spec files | Screen state, interaction, view models and the design kit |
+| Browser, mocked API | **1,994** | Playwright and axe | Screens at phone and desktop widths with accessibility checks, 40 of them on the production build, and 70 committed screenshot baselines |
+| Browser, live stack | **390** | Playwright, a real API and database | Sign-in, invitations, workouts, chat, cross-workspace security and an accessibility sweep through the real server |
 | Private build and edge | **10** | Playwright | The private pre-launch build, and nginx's headers, cache rules and CSP |
-| Build scripts | **42** | `node --test` | The pre-render check, home page style inlining, the private build, the picture pipeline and the legacy-style lint |
+| Build scripts | **49** | `node --test` | The pre-render check, home page style inlining, the private build, the picture pipeline and the legacy-style lint |
 
-The 1,768 backend tests and 3,358 Vitest tests all passed on this code, with none skipped. Browser suites
+The 3,629 backend tests and 8,422 Vitest tests all passed on this code, with none skipped. Browser suites
 run by hand against each changed area.
 
 **Every push to `main` and every pull request runs CI:**
@@ -379,10 +379,7 @@ run by hand against each changed area.
 
 ## Status
 
-**Built and tested:** everything in the feature list above, across 280+ commits in eleven weeks.
-
-**In progress:** session packs for in-person 1-on-1 sessions, and the last fixes from the first outside coach's
-hands-on review.
+**Built and tested:** everything in the feature list above, across 830+ commits in eighteen weeks.
 
 **Before real customers:**
 
@@ -394,7 +391,7 @@ hands-on review.
 - Self-service data export and account deletion.
 
 **Not built yet:** online or recurring payments, refunds, WhatsApp delivery, an Arabic interface, gamification,
-offline workout logging, two-factor sign-in, supersets and timed sets.
+opening the app with no signal, two-factor sign-in, supersets, and timed sets in a coach's program.
 
 The go-live stack is prepared and has been run locally, but it has never been deployed to a real server.
 
@@ -439,7 +436,5 @@ PostgreSQL and takes about 35 minutes.
 | [DOMAIN-RULES.md](docs/DOMAIN-RULES.md) | Numbered business rules and invariants |
 | [docs/adr/](docs/adr/) | Decision records, many with the alternatives rejected |
 | [AGENTS.md](AGENTS.md) | Coding standards and constraints across the repository |
-
-The `base44/` folder keeps the earlier prototype as a reference only. It is not part of this architecture.
 
 <sub>© 2026 hicham004. All rights reserved. The source is public for review; no licence to reuse it is granted.</sub>

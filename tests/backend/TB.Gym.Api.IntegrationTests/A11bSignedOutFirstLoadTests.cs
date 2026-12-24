@@ -5,7 +5,7 @@ using TB.Gym.Modules.Nutrition;
 namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
-/// Audit batch A11b, the signed-out first load (docs/FULL-AUDIT-2026-10.md, section 11, Batch 11): "nothing here"
+/// Audit batch A11b, the signed-out first load (the October 2026 audit, section 11, Batch 11): "nothing here"
 /// is an answer, not an error (AUTH-12). The session check tells a visitor that nobody is signed in with a 200 and
 /// JSON null, where a 401 was a console error on every signed-out page; a client's nutrition day with no meal plan
 /// says so the same way, where a 404 was one for every day they opened. Every other route still refuses nobody.

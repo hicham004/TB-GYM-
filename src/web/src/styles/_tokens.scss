@@ -138,9 +138,6 @@ $light-line: #d9dfd1;
   --color-warning-subtle: var(--tb-warning-soft);
   --color-danger: var(--tb-danger);
   --color-danger-subtle: var(--tb-danger-soft);
-  --color-information: var(--tb-info);
-  --color-information-subtle: var(--tb-info-soft);
-  --color-text-on-inverse-muted: var(--tb-on-brand-muted);
   --elevation-overlay: var(--tb-shadow-overlay);
 }
 
@@ -188,10 +185,8 @@ $light-line: #d9dfd1;
   --control-height-40: 40px;
   --control-height-48: 48px;
   --content-width-720: 720px;
-  --content-width-960: 960px;
   --content-width-1200: 1200px;
   --page-padding-mobile: 16px;
-  --page-padding-desktop-compact: 24px;
   --page-padding-desktop: 32px;
   --focus-separation-gap: 2px;
   --focus-ring-width: 3px;
@@ -200,8 +195,6 @@ $light-line: #d9dfd1;
   --font-sans-arabic: 'Notebook Plex Arabic', 'Notebook Plex', system-ui, sans-serif;
   --font-weight-regular: 400;
   --font-weight-strong: 600;
-  --text-display-size: 2.25rem; // 36 / 44
-  --text-display-line-height: 2.75rem;
   --text-page-title-size: 1.75rem; // 28 / 36
   --text-page-title-line-height: 2.25rem;
   --text-section-title-size: 1.25rem; // 20 / 28

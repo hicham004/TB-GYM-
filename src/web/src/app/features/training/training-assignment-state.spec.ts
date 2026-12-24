@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeWorkingMaxUnit, IntentIdempotencyKey } from './training-assignment-state';
+import { IntentIdempotencyKey } from './training-assignment-state';
 
 describe('training assignment state', () => {
   it('keeps one idempotency key across retries and rotates it for a changed intent', () => {
@@ -13,14 +13,5 @@ describe('training assignment state', () => {
 
     keys.complete();
     expect(keys.forPayload(request)).toBe('key-3');
-  });
-
-  it('preserves a manual value when the assignment unit changes', () => {
-    const changed = changeWorkingMaxUnit(
-      [{ value: 140, unit: 'Kilogram' as const, sourceRecordId: 'record-1' }],
-      'Pound',
-    );
-
-    expect(changed).toEqual([{ value: 140, unit: 'Pound', sourceRecordId: null }]);
   });
 });

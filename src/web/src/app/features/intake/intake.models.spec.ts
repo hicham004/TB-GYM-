@@ -7,7 +7,6 @@ import {
   TODAY,
 } from '../../../testing/intake-fixtures';
 import {
-  allErrors,
   answerRows,
   answersAreOptional,
   answersRequired,
@@ -533,12 +532,6 @@ describe('checking the other steps', () => {
     expect(weighed({ weightValue: 70, weighedOn: '' })['weighedOn']).toEqual([
       'Choose the day you weighed.',
     ]);
-  });
-
-  it('checks every step of a sheet or a whole profile at once', () => {
-    const errors = allErrors(['about', 'goal'], blank(), STRICT);
-
-    expect(Object.keys(errors).sort()).toEqual(['birthDate', 'goals', 'heightValue']);
   });
 });
 

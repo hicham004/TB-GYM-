@@ -37,7 +37,7 @@ const edgeFiles = /[\\/]edge[\\/].*\.e2e\.ts$/;
 const privateFiles = /[\\/]private[\\/].*\.e2e\.ts$/;
 // Screens with no workspace day, or whose days are the reader's own (chat-timeline.ts, the inbox, a
 // platform legal document).
-const noWorkspaceDay = /[\\/](ui-lab|hero-lab|home|messages|notifications|legal)\.e2e\.ts$/;
+const noWorkspaceDay = /[\\/](ui-lab|home|messages|notifications|legal)\.e2e\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',

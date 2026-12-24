@@ -14,8 +14,8 @@ import { expect, json, mockSession, test } from '../support';
  */
 
 /**
- * The built file that holds the tabs: the one chunk that defines their component. Others name the
- * element (App draws it) or the label (the dev build's hero lab draws a bar of its own).
+ * The built file that holds the tabs: the one chunk that defines their component. Another names the
+ * element, as App draws it.
  */
 function tabsFile(): string {
   const browser = join(__dirname, '..', '..', '.e2e-dist', 'browser');

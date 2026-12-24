@@ -39,7 +39,6 @@ invariant.
 ## 2. Repository layout
 
 ```text
-base44/                  Legacy React/Base44-compatible reference application
 docs/                    Architecture, domain rules, and roadmap
 scripts/                 Repeatable local commands
 src/backend/
@@ -62,7 +61,7 @@ into additional projects only when that produces a measurable boundary benefit.
 | Module           | Owns                                                                                                                                                                                     |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Identity         | Global account, credential, lockout, platform roles, sessions, legal consent; coach certificate lines, its one tenant-owned record (CLI-021, ADR 0039) |
-| Tenancy          | Coach workspace, membership, tenant role, tenant lifecycle; the house: its mark on one workspace, its settings and the sign-ups into it (CLI-022 to CLI-025, ADR 0041)                  |
+| Tenancy          | Coach workspace, membership, tenant role, tenant lifecycle; the house: its mark on one workspace, its settings and the sign-ups into it (CLI-022 to CLI-025, ADR 0041); the workspace's brand colours (GAM-005)                  |
 | Clients          | Tenant-specific profile, onboarding/intake, relationship block state/history                                                                                                             |
 | Invitations      | Invite lifecycle, prefilled fields, acceptance and account linking                                                                                                                       |
 | Subscriptions    | Products, immutable offers, enrollments, entitlement coverage, payments, renewal, session packs and their ledger                                                                         |
@@ -75,13 +74,11 @@ into additional projects only when that produces a measurable boundary benefit.
 | Messaging        | Tenant-scoped direct coach/client conversations, explicit participants, message history, immutable revisions, one-way removal and moderation, per-participant read state                 |
 | Notifications    | Idempotent outbox, durable dispatch, versioned templates, per-channel delivery attempts, in-app notifications and read state, transactional email transport, provider events and mailbox suppression |
 | Media            | Object metadata, provider-neutral locators and ranges, scan evidence, protected access, subordinate renditions, external embeds, retention and leased purge                              |
-| Gamification     | Tenant theme, levels, ranks and auditable experience events                                                                                                                              |
-| Integrations     | AI, payment, nutrition-data and other external provider contracts                                                                                                                        |
 | Platform billing | What TB Gym charges workspaces: versioned price plans, monthly invoices, voids, payments, discounts, extra included clients granted to founding spaces, the `platform-invoice-v2` calculation (earlier invoices keep v1; ADR 0028); founding status, its terms, the founding seat's included clients and the founding price guarantee `founding-price-v1` (PBL-009, PBL-011, PBL-012) |
 | Website          | The public website: Talk-to-us requests from gyms (no tenant, facts frozen, the owner's email as the fourth action-mail queue, the platform admin's list of requests not yet emailed) and the settings the homepage reads (ADR 0037) |
 
-Theme and gamification currently share one boundary because theme-driven labels and rewards
-are one optional presentation capability. Split them only if their lifecycles diverge.
+Gamification (ROADMAP Phase 7) has no module until it is built, and an outside provider's contract lives in the module that
+uses it: the two empty modules kept for them went on 2026-12-23.
 
 ## 4. Dependency rules
 
@@ -1466,9 +1463,9 @@ sees the homepage for the moment the session check takes, then their Today); eve
 is the plain shell there too, so the rest of the browser checks are unchanged.
 
 R6.2b rebuilt that homepage as one week of coaching told from both sides with the real app on the
-demo (UI plan R6.2b; the research and the decision are in `docs/design/homepage-research.md`), and
+demo (UI plan R6.2b), and
 R6.2f rebuilt it again as the premium page the R6.2d mockups recommended
-(`docs/design/r62d-mockups.html`, after `docs/design/homepage-visual-research.md`). The page is
+(`docs/design/r62d-mockups.html`). The page is
 `features/home/`: `home` (the root, which starts the motion and reads the header's tone on scroll),
 `home-header` (sticky, clear over the dark hero, frosted cream over the body and frosted night over the dark ending (R6.2j), a disclosure
 menu on phones; `/changelog` uses it too), `home-hero` (one promise line, the coach's dark Today at
@@ -1589,8 +1586,7 @@ is `'self'` alone, which covers the same-origin chat socket, and `frame-src` nam
 player and Vimeo's alone, for a demo played after a press (UI plan R8.1a, MED-016; `e2e/built/video-frames`
 reads it). `Referrer-Policy: no-referrer` stays on every page; the player's frame alone carries
 `referrerpolicy="strict-origin-when-cross-origin"`, so it sends the page's origin, which YouTube's player
-needs, and never an address that may hold a token. `hero-lab.css` sits in the dev lab's folder
-and only the development build copies it. `scripts/edge-proof.ps1` runs `e2e/edge/`
+needs, and never an address that may hold a token. `scripts/edge-proof.ps1` runs `e2e/edge/`
 (`playwright.edge.config.ts`) against a real nginx started from `nginx.conf` and the production output,
 or against a deployment given with `-Url` such as the test copy, reading each kind of answer's headers.
 The coach shell has its own "Skip to content" link, its first tab stop: fixed, it shows over the
@@ -2088,16 +2084,9 @@ Scale in this order:
 
 Measured in Phase 6A-6 and recorded so this is not opened a third time.
 
-**`base44/` is mojibake-corrupted: 37 files, and it stays that way.** They carry the full
-signature — `â€` sequences from UTF-8 em dashes and curly quotes decoded as CP1252, `ðŸ` from
-mangled emoji, `Â` prefixes, and a BOM in all 37. The corruption is present in the initial commit
-`a256840`, the only commit that has ever touched `base44/`, so it was imported already broken and
-predates this repository's own code. It is double-encoded but _well-formed_ UTF-8, which is exactly
-what the PowerShell 5.1 ANSI round-trip produces: corruption that compiles and reviews clean.
-`base44/` is a preserved legacy reference, so it is deliberately not rewritten.
-
-**The project's own source is clean.** A repository-wide scan of tracked non-`base44` source found
-zero invalid UTF-8, zero mojibake signatures, and every tracked `.ps1` file pure ASCII. BOMs on
+**The project's own source is clean.** A repository-wide scan of tracked source found zero invalid
+UTF-8, zero mojibake signatures, and every tracked `.ps1` file pure ASCII; the only corrupted files, 37
+of the old prototype's, left with it on 2026-12-23. BOMs on
 SDK-generated .NET files are the SDK's own convention, not corruption.
 
 Two earlier sweeps reported this wrongly, both because of the measuring tool rather than the files.

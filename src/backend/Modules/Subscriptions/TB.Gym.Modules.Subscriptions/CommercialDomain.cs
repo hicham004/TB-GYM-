@@ -613,23 +613,6 @@ public sealed class ClientEnrollment : TenantEntity
         }
     }
 
-    public void Expire(DateOnly tenantToday, DateTimeOffset now)
-    {
-        if (tenantToday < EndDateExclusive)
-        {
-            throw new InvalidOperationException("An enrollment cannot expire before its end date.");
-        }
-
-        if (Status == EnrollmentStatus.Cancelled)
-        {
-            throw new InvalidOperationException("A cancelled enrollment cannot transition to expired.");
-        }
-
-        Status = EnrollmentStatus.Expired;
-        ExpiredAtUtc = now;
-        StatusReason = null;
-    }
-
     /// <summary>The workspace day the plan was cancelled (COACH-20); null unless it was.</summary>
     public DateOnly? CancelledOn(TimeZoneInfo workspaceZone) =>
         Status == EnrollmentStatus.Cancelled && CancelledAtUtc is { } cancelledAtUtc
