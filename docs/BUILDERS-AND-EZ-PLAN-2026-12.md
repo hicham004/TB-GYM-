@@ -12,9 +12,9 @@ later.
 
 | Step | What | What is left out | Status |
 | --- | --- | --- | --- |
-| DR1 | Dragging in the program builder, Edit weeks and the meal-plan builder (web): nothing on the page moves until you let go; a line shows the exact place; the whole card takes the drop; the page scrolls at its edges; letting go anywhere else changes nothing. | Dragging a meal's options, a day or a week: none can be dragged today, and they keep their buttons. | Built, not committed · 2026-12-24 |
-| EZ1 | The EZ Program's meals as a file the app can load: the foods the house lacks, 12 breakfast and dinner meals, 15 lunch and main plates, the shake, and plans for 1,500, 2,000, 2,500 and 3,000 kcal. Proved on a throwaway copy. | Loading them anywhere real (EZ2). Anything the two files do not say (section 3, line 3). | Built, not committed · 2026-12-24 |
-| EZ2 | The same file loaded into the owner's demo (`tbgym_demo`), and into the test copy on Render. | The copy on Render: it needs its own yes and that copy's password (section 3, line 1). | `tbgym_demo`: Done · 2026-12-24. Render: waits |
+| DR1 | Dragging in the program builder, Edit weeks and the meal-plan builder (web): nothing on the page moves until you let go; a line shows the exact place; the whole card takes the drop; the page scrolls at its edges; letting go anywhere else changes nothing. | Dragging a meal's options, a day or a week: none can be dragged today, and they keep their buttons. | Done · 2026-12-24 · 24e317ca |
+| EZ1 | The EZ Program's meals as a file the app can load: the foods the house lacks, 12 breakfast and dinner meals, 15 lunch and main plates, the shake, and plans for 1,500, 2,000, 2,500 and 3,000 kcal. Proved on a throwaway copy. | Loading them anywhere real (EZ2). Anything the two files do not say (section 3, line 3). | Done · 2026-12-24 · no product code; the load file is outside git |
+| EZ2 | The same file loaded into the owner's demo (`tbgym_demo`), and into the test copy on Render. | The copy on Render: it needs its own yes and that copy's password (section 3, line 1). | `tbgym_demo`: Done · 2026-12-24 · 80cd8f91. Render: waits |
 
 ## 1. How a row is built
 
