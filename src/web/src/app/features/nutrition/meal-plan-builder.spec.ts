@@ -1069,7 +1069,7 @@ describe('the meal-plan builder', () => {
     const { host, harness, api } = await render();
     const library = host.querySelector('app-meal-plan-library')!;
     const plus = named(library, 'Add Overnight oats');
-    const addingStatus = () => textOf(all(host, '[role="status"]').at(-1));
+    const addingStatus = () => textOf(all(host, '.save [role="status"]').at(-1));
 
     plus.click();
     await settle(harness.fixture);

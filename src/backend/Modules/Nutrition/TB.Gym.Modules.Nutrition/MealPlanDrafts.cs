@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using TB.Gym.SharedKernel;
@@ -105,13 +106,18 @@ public sealed class MealPlanDraft : TenantEntity
 }
 
 /// <summary>
-/// The meal plan as the builder holds it: a name, the daily targets and each day's meals in order.
-/// Values are kept as typed, so a target being typed may be missing; Publish checks them.
+/// The meal plan as the builder holds it: a name, the daily targets, each day's meals in order and
+/// the notes for the client. Values are kept as typed, so a target being typed may be missing;
+/// Publish checks them.
 /// </summary>
 /// <param name="TargetFatPercentage">
 /// The share of the calories "Fill in fat and carbs" worked the fat out at (NUT-008, critique B5c2), while
 /// the fat and carbohydrate are still its answer; null when the coach typed them. Publish works the split
 /// out again and keeps the share on the version only when its grams are these.
+/// </param>
+/// <param name="Notes">
+/// What holds for the whole plan, written for the client (NUT-019): plain text as typed, line breaks
+/// kept. Null in a draft stored before notes existed; Publish keeps them trimmed, and blank is none.
 /// </param>
 public sealed record MealPlanDraftContent(
     string? Name,
@@ -120,7 +126,8 @@ public sealed record MealPlanDraftContent(
     decimal? TargetCarbohydrateGrams,
     decimal? TargetFatGrams,
     IReadOnlyList<MealPlanDraftDay>? Days,
-    decimal? TargetFatPercentage = null);
+    decimal? TargetFatPercentage = null,
+    string? Notes = null);
 
 /// <summary>One day of the plan; its meals in the order the client sees them.</summary>
 public sealed record MealPlanDraftDay(IReadOnlyList<MealPlanDraftMeal>? Meals);
@@ -208,6 +215,12 @@ public sealed class MealPlanDraftShape
             return (null, nameRefusal);
         }
 
+        if (content.Notes is { } notes &&
+            Text(notes, MealPlanTemplateVersion.MaximumNotesLength, "notes", "Notes for your client") is { } notesRefusal)
+        {
+            return (null, notesRefusal);
+        }
+
         var days = content.Days ?? [];
         if (days.Count is < 1 or > MaximumDays)
         {
@@ -274,7 +287,7 @@ public sealed class MealPlanDraftShape
     /// </summary>
     private static Refusal? Text(string value, int maximum, string field, string what) =>
         value.Length > maximum
-            ? new Refusal(field, $"{what} can be at most {maximum} characters.")
+            ? new Refusal(field, string.Create(CultureInfo.InvariantCulture, $"{what} can be at most {maximum:N0} characters."))
             : value.Contains('\0', StringComparison.Ordinal)
                 ? new Refusal(field, $"{what} cannot contain a NUL character.")
                 : null;

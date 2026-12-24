@@ -3706,6 +3706,7 @@ export type MealPlanDraftContent = {
   targetFatGrams: null | number | string;
   days: null | Array<MealPlanDraftDay>;
   targetFatPercentage?: null | number | string;
+  notes?: null | string;
 };
 
 export type MealPlanDraftDay = {
@@ -3816,6 +3817,7 @@ export type MealPlanVersionView = {
   targetFatPercentage: null | number | string;
   targetMacroMethodKey: null | string;
   targetMacroMethodVersion: null | string;
+  notes: null | string;
 };
 
 export type MeasurementType = 'Waist' | 'Chest' | 'Hips' | 'Thigh' | 'Arm' | 'BodyFatPercentage';

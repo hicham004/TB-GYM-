@@ -7123,6 +7123,10 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("MealPlanTemplateId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<DateTimeOffset?>("PublishedAtUtc")
                         .HasColumnType("timestamp with time zone");
 

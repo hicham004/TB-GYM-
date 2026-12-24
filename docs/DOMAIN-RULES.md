@@ -3230,8 +3230,9 @@ A trainee's own calorie log is NUT-016's, a record of its own; an extra food sta
 changes as a `MealPlanDraft` on the server: one per person and plan, plus up to 20 new plans per
 person not published yet. Only its owner reads or writes it, the workspace owner included, and it
 never reaches a client. It holds the plan as the builder has it (a name, the daily targets, each day's
-meals with their recipe options and servings) with values unchecked, bounded only by a version's
-shape (1 to 365 days, 30 meals a day, 100 options a meal) and a total size. Each save carries the row
+meals with their recipe options and servings, the notes for the client as typed, NUT-019) with values
+unchecked, bounded only by a version's shape (1 to 365 days, 30 meals a day, 100 options a meal, 4,000
+characters of notes) and a total size. Each save carries the row
 version, so a second tab is told to reload instead of overwriting. Publish checks every rule a version
 has (a name, daily calories above 0, a meal on every day, every meal named with at least one recipe
 published in this workspace, servings above 0), works out each option's macros from its servings
@@ -3424,6 +3425,15 @@ latest check; a failed send keeps what is shown, and a 409 `body_data_consent_re
 no yes dialog. It words the latest check only for the house week holding today: `Moved` down or up by the whole kcal,
 `Held`, `PausedWeighIns`, `PausedFood`, `AtFloor` (and `stoppedAtFloor`) with the floor's sentence and Get help, and
 `LowBmi`'s sentence when the check names it.
+
+**NUT-019** A meal plan's notes for the client (MP2a, 2026-12-25; the trainer partner's ask of 18 Dec 2026). A meal
+plan carries one plain text for the whole plan, not one meal: up to 4,000 characters, line breaks kept, no formatting.
+They are part of the plan's content: the working draft (NUT-013) holds them as typed and refuses more than 4,000
+characters with the field `notes`; Publish keeps them on the new version trimmed, and a blank text is no notes (null).
+A version never changes, so its notes never change; changing them is a new version, like any other change to a plan.
+The builder writes them under its daily target as "Notes for your client". They are a coach's free text about a client's
+food and may hold health details, so they stay out of logs, analytics events, exceptions and notifications. Until MP2b,
+no client reads them.
 
 ## 7. Bodyweight and progress
 

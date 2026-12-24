@@ -526,6 +526,7 @@ public sealed record MealPlanVersionSummary(
 /// The share of the calories the fat was filled in at, when the fat and carbohydrate are the macro
 /// split's (NUT-008, critique B5c2), with the split that worked them out; all three null when typed.
 /// </param>
+/// <param name="Notes">The notes for the client the version keeps (NUT-019); null when it has none.</param>
 public sealed record MealPlanVersionView(
     Guid Id,
     Guid MealPlanTemplateId,
@@ -540,7 +541,8 @@ public sealed record MealPlanVersionView(
     IReadOnlyList<RecipeSummary> Recipes,
     decimal? TargetFatPercentage,
     string? TargetMacroMethodKey,
-    string? TargetMacroMethodVersion);
+    string? TargetMacroMethodVersion,
+    string? Notes);
 
 public sealed record MealPlanVersionSlotView(int DayOffset, int Order, string Name, IReadOnlyList<MealPlanVersionChoiceView> Choices);
 

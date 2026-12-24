@@ -87,6 +87,7 @@ import {
   MAX_CHOICES_PER_MEAL,
   MAX_DAYS,
   MAX_MEALS_PER_DAY,
+  MAX_NOTES_LENGTH,
   type MealPlanModel,
   type MealRef,
   mealTotal,
@@ -229,6 +230,9 @@ type TargetField = 'calories' | 'protein' | 'carbs' | 'fat';
 
 const TARGET_FIELDS: readonly TargetField[] = ['calories', 'protein', 'carbs', 'fat'];
 
+/** The notes' count shows once fewer characters than this are left, as the chat composer's does. */
+const NOTES_NEAR_LIMIT = 200;
+
 /**
  * The daily target as the server last answered it (critique B5c2): a fill, or a client's targets, with
  * its warnings in words and, for a client's, whose they were.
@@ -301,6 +305,7 @@ const RING = 2 * Math.PI * 16;
     './meal-plan-options.scss',
     './meal-plan-week-tools.scss',
     './meal-plan-targets.scss',
+    './meal-plan-notes.scss',
     '../training/builder-adding.scss',
     '../training/builder-drag.scss',
     './meal-plan-adding.scss',
@@ -452,6 +457,14 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
     const dayText = days.length === 1 ? $localize`1 day` : $localize`${days.length}:count: days`;
     const mealText = meals === 1 ? $localize`1 meal` : $localize`${meals}:count: meals`;
     return `${dayText} · ${mealText}`;
+  });
+  protected readonly notesLimit = MAX_NOTES_LENGTH;
+  /** MP2a: what is left of the notes for the client (NUT-019), once the end is near; null before. */
+  protected readonly notesCount = computed(() => {
+    const left = MAX_NOTES_LENGTH - this.plan().notes.length;
+    if (left >= NOTES_NEAR_LIMIT) return null;
+    const limit = formatNumber(MAX_NOTES_LENGTH, this.locale, '1.0-0');
+    return $localize`${formatNumber(Math.max(left, 0), this.locale, '1.0-0')}:left: of ${limit}:limit: characters left.`;
   });
   protected readonly split = computed(() => macroSplit(this.plan().targets));
   /** When the macros' own calories differ from the calorie target by more than 5%, it says so. */

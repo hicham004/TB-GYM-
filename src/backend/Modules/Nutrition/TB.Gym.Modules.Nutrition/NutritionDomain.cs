@@ -918,9 +918,10 @@ public sealed class MealPlanTemplate : TenantEntity
     /// then the NUT-008 split's for these calories and protein, which the version names. Null when the
     /// coach typed them.
     /// </param>
-    public MealPlanTemplateVersion AddDraft(int dayCount, decimal targetCalories, decimal targetProtein, decimal targetCarbohydrate, decimal targetFat, IEnumerable<MealSlotInput> slots, decimal? targetFatPercentage = null)
+    /// <param name="notes">The notes for the client (NUT-019), kept trimmed; blank or null is none.</param>
+    public MealPlanTemplateVersion AddDraft(int dayCount, decimal targetCalories, decimal targetProtein, decimal targetCarbohydrate, decimal targetFat, IEnumerable<MealSlotInput> slots, decimal? targetFatPercentage = null, string? notes = null)
     {
-        var version = MealPlanTemplateVersion.Create(TenantId, Id, ++CurrentRevision, dayCount, targetCalories, targetProtein, targetCarbohydrate, targetFat, slots, targetFatPercentage);
+        var version = MealPlanTemplateVersion.Create(TenantId, Id, ++CurrentRevision, dayCount, targetCalories, targetProtein, targetCarbohydrate, targetFat, slots, targetFatPercentage, notes);
         versions.Add(version);
         return version;
     }
@@ -932,18 +933,22 @@ public sealed record MealSlotInput(int DayOffset, int Order, string Name, IReadO
 
 public sealed class MealPlanTemplateVersion : TenantEntity
 {
+    /// <summary>The longest the notes for the client may be, in characters (NUT-019).</summary>
+    public const int MaximumNotesLength = 4_000;
+
     private readonly List<MealPlanSlot> slots = [];
 
     private MealPlanTemplateVersion()
     {
     }
 
-    private MealPlanTemplateVersion(Guid tenantId, Guid templateId, int revision, int dayCount, decimal targetCalories, decimal targetProtein, decimal targetCarbohydrate, decimal targetFat, IEnumerable<MealSlotInput> slotInputs, decimal? targetFatPercentage)
+    private MealPlanTemplateVersion(Guid tenantId, Guid templateId, int revision, int dayCount, decimal targetCalories, decimal targetProtein, decimal targetCarbohydrate, decimal targetFat, IEnumerable<MealSlotInput> slotInputs, decimal? targetFatPercentage, string? notes)
         : base(tenantId)
     {
         MealPlanTemplateId = templateId;
         Revision = revision;
         DayCount = dayCount is >= 1 and <= 365 ? dayCount : throw new ArgumentOutOfRangeException(nameof(dayCount));
+        Notes = NutritionRules.OptionalText(notes, MaximumNotesLength, nameof(notes));
         TargetCalories = NutritionRules.Positive(targetCalories, 100_000m, nameof(targetCalories));
         TargetProteinGrams = NutritionRules.NonNegative(targetProtein, nameof(targetProtein));
         TargetCarbohydrateGrams = NutritionRules.NonNegative(targetCarbohydrate, nameof(targetCarbohydrate));
@@ -1002,6 +1007,12 @@ public sealed class MealPlanTemplateVersion : TenantEntity
 
     public string? TargetMacroMethodVersion { get; private set; }
 
+    /// <summary>
+    /// What holds for the whole plan, written for the client (NUT-019): plain text, trimmed, line
+    /// breaks kept; null when there are none. Part of the version's content, so it never changes.
+    /// </summary>
+    public string? Notes { get; private set; }
+
     public IReadOnlyCollection<MealPlanSlot> Slots => slots;
 
     public void Publish(DateTimeOffset now, Guid userId)
@@ -1016,8 +1027,8 @@ public sealed class MealPlanTemplateVersion : TenantEntity
         PublishedByUserId = userId;
     }
 
-    internal static MealPlanTemplateVersion Create(Guid tenantId, Guid templateId, int revision, int dayCount, decimal targetCalories, decimal targetProtein, decimal targetCarbohydrate, decimal targetFat, IEnumerable<MealSlotInput> slots, decimal? targetFatPercentage) =>
-        new(tenantId, templateId, revision, dayCount, targetCalories, targetProtein, targetCarbohydrate, targetFat, slots, targetFatPercentage);
+    internal static MealPlanTemplateVersion Create(Guid tenantId, Guid templateId, int revision, int dayCount, decimal targetCalories, decimal targetProtein, decimal targetCarbohydrate, decimal targetFat, IEnumerable<MealSlotInput> slots, decimal? targetFatPercentage, string? notes) =>
+        new(tenantId, templateId, revision, dayCount, targetCalories, targetProtein, targetCarbohydrate, targetFat, slots, targetFatPercentage, notes);
 }
 
 public sealed class MealPlanSlot : TenantEntity

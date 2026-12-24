@@ -118,6 +118,27 @@ public sealed class MealPlanDraftDomainTests
     }
 
     [TestMethod]
+    public void AVersionKeepsItsNotesTrimmedBlankIsNoneAndFourThousandAndOneCharactersAreRefused()
+    {
+        // NUT-019: the draft keeps the notes as typed; the version keeps them trimmed, inner line breaks kept.
+        const string Written = "  Drink 3 L of water a day.\nاشرب الماء قبل كل وجبة.\n ";
+        Assert.IsTrue(MealPlanDraftShape.TryCreate(Content("Lean", Day()) with { Notes = Written }, out var shape, out _, out _));
+        Assert.AreEqual(Written, MealPlanDraftShape.Read(shape.Json).Notes);
+        var plan = MealPlanTemplate.Create(TenantId, "Lean");
+
+        Assert.AreEqual(Written.Trim(), plan.AddDraft(1, 2000m, 150m, 200m, 60m, [Breakfast()], notes: Written).Notes);
+        Assert.IsNull(plan.AddDraft(1, 2000m, 150m, 200m, 60m, [Breakfast()], notes: " \n\t ").Notes, "A blank text is no notes.");
+        Assert.IsNull(plan.AddDraft(1, 2000m, 150m, 200m, 60m, [Breakfast()]).Notes);
+        Assert.AreEqual(
+            MealPlanTemplateVersion.MaximumNotesLength,
+            plan.AddDraft(1, 2000m, 150m, 200m, 60m, [Breakfast()], notes: new string('n', 4_000)).Notes!.Length);
+
+        var tooLong = new string('n', 4_001);
+        Assert.ThrowsExactly<ArgumentException>(() => plan.AddDraft(1, 2000m, 150m, 200m, 60m, [Breakfast()], notes: tooLong));
+        AssertRefused(Content("Lean", Day()) with { Notes = tooLong }, "notes");
+    }
+
+    [TestMethod]
     public void AMealPlanIsRenamedTrimmedAndNeverToNothing()
     {
         var plan = MealPlanTemplate.Create(TenantId, "Lean");
@@ -144,4 +165,7 @@ public sealed class MealPlanDraftDomainTests
     private static MealPlanDraftMeal Meal(string name, params MealPlanChoiceRequest[] choices) => new(name, choices);
 
     private static MealPlanChoiceRequest Choice(decimal servings) => new(OatsId, servings);
+
+    private static MealSlotInput Breakfast() =>
+        new(0, 0, "Breakfast", [new MealChoiceInput(OatsId, "Oats", 1m, 510m, 20m, 70m, 15m)]);
 }

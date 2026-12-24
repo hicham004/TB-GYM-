@@ -527,6 +527,8 @@ public sealed partial class GymDbContext
             entity.Property(item => item.TargetFatPercentage).HasPrecision(7, 4);
             entity.Property(item => item.TargetMacroMethodKey).HasMaxLength(100);
             entity.Property(item => item.TargetMacroMethodVersion).HasMaxLength(50);
+            // The notes for the client (NUT-019): plain text, null when there are none.
+            entity.Property(item => item.Notes).HasMaxLength(MealPlanTemplateVersion.MaximumNotesLength);
             entity.HasIndex(item => new { item.TenantId, item.MealPlanTemplateId, item.Revision }).IsUnique();
             entity.HasMany(item => item.Slots).WithOne().HasForeignKey(item => new { item.TenantId, item.MealPlanTemplateVersionId }).HasPrincipalKey(item => new { item.TenantId, item.Id }).OnDelete(DeleteBehavior.Restrict);
             entity.ToTable(table =>

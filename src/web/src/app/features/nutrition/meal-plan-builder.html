@@ -191,6 +191,32 @@
         }
       </section>
 
+      <!-- MP2a: one plain text for the whole plan (NUT-019), saved with the draft as the name is. -->
+      <section class="notes panel" aria-labelledby="notes-title">
+        <div class="notes-head">
+          <h2 id="notes-title" class="panel-title" i18n>Notes for your client</h2>
+          <p class="notes-help" id="notes-help" i18n>
+            Your client reads this above their meals, on every day of the plan. Write what holds for
+            the whole plan: swaps, water, how to adjust a portion.
+          </p>
+        </div>
+        <div class="notes-entry">
+          <textarea
+            appControl
+            class="notes-input"
+            autocomplete="off"
+            rows="4"
+            [(ngModel)]="current.notes"
+            (ngModelChange)="touched()"
+            [maxlength]="notesLimit"
+            aria-labelledby="notes-title"
+            aria-describedby="notes-help notes-count"
+            dir="auto"
+          ></textarea>
+          <p class="notes-count" id="notes-count" role="status">{{ notesCount() }}</p>
+        </div>
+      </section>
+
       @if (olderLine(); as line) {
         <p class="older" dir="auto">{{ line }}</p>
       }

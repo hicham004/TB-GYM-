@@ -95,7 +95,8 @@ internal sealed partial class NutritionApplicationService
             recipes,
             version.TargetFatPercentage,
             version.TargetMacroMethodKey,
-            version.TargetMacroMethodVersion);
+            version.TargetMacroMethodVersion,
+            version.Notes);
     }
 
     public async Task<IReadOnlyList<MealPlanDraftSummary>> ListMealPlanDraftsAsync(CancellationToken cancellationToken)
@@ -267,7 +268,8 @@ internal sealed partial class NutritionApplicationService
                 targets.Carbohydrate,
                 targets.Fat,
                 slots,
-                targets.FatPercentage);
+                targets.FatPercentage,
+                content.Notes);
             version.Publish(clock.UtcNow, RequireUserId());
             // Added explicitly, with every meal and choice under it: keys are made here, so rows found
             // only through a navigation could be taken for rows already stored.

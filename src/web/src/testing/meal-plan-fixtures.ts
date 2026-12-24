@@ -184,6 +184,7 @@ export function versionView(overrides: Partial<MealPlanVersionView> = {}): MealP
     targetFatPercentage: null,
     targetMacroMethodKey: null,
     targetMacroMethodVersion: null,
+    notes: null,
     ...overrides,
   };
 }

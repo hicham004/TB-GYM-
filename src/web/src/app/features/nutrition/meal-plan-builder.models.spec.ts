@@ -614,6 +614,7 @@ describe('a recipe published again since the plan took it (R4.4d)', () => {
           ],
         },
       ],
+      notes: '',
     };
   }
 

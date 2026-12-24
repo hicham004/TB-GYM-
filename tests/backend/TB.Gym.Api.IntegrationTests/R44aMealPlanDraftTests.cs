@@ -309,6 +309,32 @@ public sealed partial class Phase3TrainingWorkflowTests
         await R44aCreateAsync(owner, new(null, null, null, content));
     }
 
+    [TestMethod]
+    public async Task R44aAMealPlansNotesArePublishedWithEachVersionAndNeverChangeAfter()
+    {
+        using var owner = CreateClient();
+        await RegisterCoachAsync(owner, "r44a-notes-owner@example.test", "Hicham Haddad", "R44a Notes");
+        var oats = await R44aRecipeAsync(owner, "Overnight oats", 20m);
+        var chicken = await R44aRecipeAsync(owner, "Chicken & rice", 40m);
+        var content = R44aContent(oats.VersionId, chicken.VersionId);
+        const string Written = "  Drink 3 L of water a day.\nاشرب الماء قبل كل وجبة.  ";
+
+        // MP2a, NUT-019: the draft keeps the notes as typed, and its version keeps them trimmed.
+        var draft = await R44aCreateAsync(owner, new(null, null, null, content with { Notes = Written }));
+        Assert.AreEqual(Written, (await ReadSliceAsync<MealPlanDraftView>(owner, R44aDraftUrl(draft.Id))).Content.Notes);
+        var first = await R44aPublishAsync(owner, draft.Id, draft.Version, replaceNewer: false);
+        Assert.AreEqual(Written.Trim(), (await ReadSliceAsync<MealPlanVersionView>(owner, R44aVersionUrl(first.VersionId))).Notes);
+
+        // Other notes are a new version; the first keeps its own.
+        var change = await R44aCreateAsync(owner, new(first.Id, first.VersionId, 1, content with { Notes = "Swap the rice for potatoes." }));
+        var second = await R44aPublishAsync(owner, change.Id, change.Version, replaceNewer: false);
+        Assert.AreEqual("Swap the rice for potatoes.", (await ReadSliceAsync<MealPlanVersionView>(owner, R44aVersionUrl(second.VersionId))).Notes);
+        Assert.AreEqual(Written.Trim(), (await ReadSliceAsync<MealPlanVersionView>(owner, R44aVersionUrl(first.VersionId))).Notes);
+
+        // One character past the limit is refused by field, as the other texts are.
+        await R44aAssertInvalidAsync(owner, content with { Notes = new string('n', MealPlanTemplateVersion.MaximumNotesLength + 1) }, "notes");
+    }
+
     /// <summary>
     /// Two days: day 1 has Breakfast (one serving of the first recipe) and Lunch (two servings of the
     /// first, or one of the second); day 2 has Breakfast (the second recipe).

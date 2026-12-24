@@ -71,6 +71,8 @@ export interface MealPlanModel {
   name: string;
   targets: PlanTargets;
   days: PlanDay[];
+  /** What holds for the whole plan, for the client (NUT-019): plain text as typed; '' when none. */
+  notes: string;
 }
 
 export interface MealRef {
@@ -83,6 +85,8 @@ export const MAX_DAYS = 365;
 export const MAX_MEALS_PER_DAY = 30;
 export const MAX_CHOICES_PER_MEAL = 100;
 export const DAYS_PER_WEEK = 7;
+/** The notes for the client, in characters, as the server counts them (NUT-019). */
+export const MAX_NOTES_LENGTH = 4000;
 
 const ZERO: Macros = { calories: 0, protein: 0, carbs: 0, fat: 0 };
 
@@ -134,6 +138,7 @@ export function emptyPlan(): MealPlanModel {
     name: '',
     targets: { calories: null, protein: null, carbs: null, fat: null, fatShare: null },
     days: Array.from({ length: DAYS_PER_WEEK }, () => ({ key: key(), meals: [] })),
+    notes: '',
   };
 }
 
@@ -160,6 +165,7 @@ export function planFromDraft(view: MealPlanDraftView): MealPlanModel {
         })),
       })),
     })),
+    notes: content.notes ?? '',
   };
 }
 
@@ -192,6 +198,7 @@ export function planFromVersion(view: MealPlanVersionView, name: string): MealPl
       fatShare: nullableNumber(view.targetFatPercentage),
     },
     days,
+    notes: view.notes ?? '',
   };
 }
 
@@ -241,6 +248,7 @@ export function toDraftContent(plan: MealPlanModel): MealPlanDraftContent {
         })),
       })),
     })),
+    notes: plan.notes,
   };
 }
 
@@ -666,7 +674,8 @@ function roundTo(value: number, places: number): number {
  * option's servings are multiplied, so each ingredient of a meal changes with them (NUT-006), to two
  * decimals and never below 0.01; the daily targets too, calories and grams whole. A target or a serving not
  * set stays as it is. The filled-in fat share (NUT-008) goes unless nothing changes, since rounded grams are
- * no longer the split's own. Days, meals, names, options and their order are kept, and × 1 is an exact copy.
+ * no longer the split's own. Days, meals, names, options and their order are kept, the notes for the client
+ * too (NUT-019), and × 1 is an exact copy.
  */
 export function scaledPlan(plan: MealPlanModel, multiplier: number): MealPlanModel {
   const same = multiplier === 1;
@@ -691,6 +700,7 @@ export function scaledPlan(plan: MealPlanModel, multiplier: number): MealPlanMod
         choices: meal.choices.map((choice) => ({ ...choice, servings: servings(choice.servings) })),
       })),
     })),
+    notes: plan.notes,
   };
 }
 
