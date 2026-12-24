@@ -566,6 +566,10 @@ $finalCheckHours = 4
 # process and test PostgreSQL. A part took 2 to 11 minutes; one that hangs is ended at the part limit.
 $finalCheckPartSize = 100
 $finalCheckPartHours = 1
+# The limits count awake time (2026-12-21: Sleep from the Start menu had cut four final checks). A wait
+# that returns this many seconds late is the laptop asleep, and Invoke-ChildScript gives that time back.
+$sleepSlackSeconds = 90
+$script:sleptSeconds = 0.0
 # The integration project's namespace: every test under it runs in the parts.
 $integrationTests = 'TB.Gym.Api.IntegrationTests'
 # The backend tests as check.ps1 runs them, in a child PowerShell. Written out as a file; ASCII only.
@@ -677,7 +681,11 @@ answer anything until it has finished. Fix these failures and nothing else.
 function Write-Note([string]$Message) {
     $line = '{0:yyyy-MM-dd HH:mm}  {1}' -f (Get-Date), $Message
     Write-Host $line
-    [IO.File]::AppendAllText((Join-Path $logDir 'runner.log'), $line + "`r`n", $utf8)
+    # A reader holding the log unshared for a moment must not end the run: a few tries, then the window alone has the line.
+    for ($try = 1; $try -le 5; $try++) {
+        try { [IO.File]::AppendAllText((Join-Path $logDir 'runner.log'), $line + "`r`n", $utf8); return }
+        catch { Start-Sleep -Seconds 1 }
+    }
 }
 
 function Get-RowModel([string]$RowId) {
@@ -1324,22 +1332,53 @@ function Invoke-Step($Row, [string]$ResumeId = '', [string]$FirstPrompt = '') {
     return $ok
 }
 
-# Runs a script in a hidden child PowerShell and waits for its exit code, at most $Hours; $null when
-# the STOP file or the time limit ended it (its process tree is killed, never anything by name).
-function Invoke-ChildScript([string]$Path, [string]$Arguments, [double]$Hours) {
+# The seconds of a wait the laptop spent asleep: what it took beyond its own length, once past the slack.
+function Get-SleptSeconds([datetime]$Started, [datetime]$Ended, [int]$WaitMs) {
+    $late = ($Ended - $Started).TotalSeconds - ($WaitMs / 1000.0)
+    if ($late -gt $sleepSlackSeconds) { return $late }
+    return 0.0
+}
+
+# Runs a script in a hidden child PowerShell and waits for its exit code, at most $Hours awake; $null
+# when the STOP file or the time limit ended it (its process tree is killed, never anything by name).
+function Invoke-ChildScript([string]$Path, [string]$Arguments, [double]$Hours, [int]$WaitMs = 30000) {
     $process = Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -PassThru `
         -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}" {1}' -f $Path, $Arguments)
     # Without the handle, a Start-Process object can lose its exit code.
     $null = $process.Handle
     $until = (Get-Date).AddHours($Hours)
-    while (-not $process.WaitForExit(30000)) {
-        if ((Test-Path $stopFile) -or (Get-Date) -gt $until) {
+    $waitStarted = Get-Date
+    while (-not $process.WaitForExit($WaitMs)) {
+        $now = Get-Date
+        $slept = Get-SleptSeconds $waitStarted $now $WaitMs
+        if ($slept -gt 0) {
+            $until = $until.AddSeconds($slept)
+            $script:sleptSeconds += $slept
+            Write-Note ('The laptop slept for about {0:0} min; the tests go on and their time limit waits that long too.' -f ($slept / 60))
+        }
+        $waitStarted = $now
+        if ((Test-Path $stopFile) -or $now -gt $until) {
             Stop-ProcessTree $process
             [void]$process.WaitForExit(30000)
             return $null
         }
     }
     return $process.ExitCode
+}
+
+# A log as text while something may still hold it: a tree ended at its limit can keep its log open for a
+# moment, and an unshared read of it ended the runner with no outcome (2026-12-21). '' when it cannot be read.
+function Read-LogText([string]$Path) {
+    $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+    for ($try = 1; $try -le 5; $try++) {
+        try {
+            $stream = New-Object IO.FileStream($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, $share)
+            try { return (New-Object IO.StreamReader($stream, $utf8)).ReadToEnd() }
+            finally { $stream.Dispose() }
+        }
+        catch { Start-Sleep -Seconds 2 }
+    }
+    return ''
 }
 
 # Every test a TRX file under $Directory reports as not passed (Class.Method, skipped tests aside), the
@@ -1406,7 +1445,7 @@ function Invoke-BackendTests([string]$Base, [string]$Filter = '', [switch]$NoBui
     if ($ListTo) { $arguments += ' -ListTo "{0}"' -f $ListTo }
     $exit = Invoke-ChildScript $path $arguments $Hours
     $text = ''
-    if (Test-Path $log) { $text = ([IO.File]::ReadAllText($log)).Replace([string][char]0, '') }
+    if (Test-Path $log) { $text = (Read-LogText $log).Replace([string][char]0, '') }
     $trx = Read-TrxResults $results
     $buildFailed = $text -match '(?m)^BUILD exit=[1-9]'
     # A run that never got to its tests (Docker, the container, a kill) is not the code's failure.
@@ -1435,7 +1474,8 @@ function Split-TestParts([string[]]$Names, [int]$Size = $finalCheckPartSize, [in
 
 # The integration methods $Names in parts, each a new test process and test PostgreSQL; the methods a
 # cut or crashed part left run once more. Stops at the STOP file, at $Until or when Docker is gone.
-function Invoke-IntegrationParts([string]$Directory, [string[]]$Names, [datetime]$Until) {
+# $Until moves by what the laptop has slept since it was set ($SleptBefore is the count at that moment).
+function Invoke-IntegrationParts([string]$Directory, [string[]]$Names, [datetime]$Until, [double]$SleptBefore = 0) {
     [IO.Directory]::CreateDirectory($Directory) | Out-Null
     $failed = New-Object System.Collections.Generic.List[string]
     $logs = New-Object System.Collections.Generic.List[string]
@@ -1452,11 +1492,12 @@ function Invoke-IntegrationParts([string]$Directory, [string[]]$Names, [datetime
         foreach ($part in $parts) {
             $index++
             if (Test-Path $stopFile) { $stopped = 'the STOP file'; break }
-            if ((Get-Date) -gt $Until) { $stopped = ('the {0}-hour limit' -f $finalCheckHours); break }
+            $limit = $Until.AddSeconds($script:sleptSeconds - $SleptBefore)
+            if ((Get-Date) -gt $limit) { $stopped = ('the {0}-hour limit' -f $finalCheckHours); break }
             if (-not (Confirm-Docker)) { $stopped = 'Docker stopped answering'; break }
             $number++
             $started = Get-Date
-            $hours = [Math]::Min($finalCheckPartHours, ($Until - $started).TotalHours)
+            $hours = [Math]::Min($finalCheckPartHours, ($limit - $started).TotalHours)
             $filter = ($part | ForEach-Object { 'FullyQualifiedName~' + $_ }) -join '|'
             $run = Invoke-BackendTests (Join-Path $Directory ('part-{0:00}' -f $number)) -Filter $filter -NoBuild -Hours $hours
             foreach ($name in $run.Methods) { [void]$ranAll.Add($name) }
@@ -1488,6 +1529,7 @@ function Invoke-IntegrationParts([string]$Directory, [string[]]$Names, [datetime
 # $finalCheckHours limit, which now covers the whole of it.
 function Invoke-BackendSuite([string]$Base) {
     $until = (Get-Date).AddHours($finalCheckHours)
+    $sleptBefore = $script:sleptSeconds
     $listFile = $Base + '-tests.txt'
     $first = Invoke-BackendTests $Base -Filter ('FullyQualifiedName!~' + $integrationTests + '.') -ListTo $listFile -Hours $finalCheckPartHours
     $suite = [pscustomobject]@{ Exit = $first.Exit; Ran = $first.Ran; BuildFailed = $first.BuildFailed; Failed = @($first.Failed); Counts = @($first.Counts); Log = $first.Log; Logs = @($first.Log); Notes = @() }
@@ -1502,7 +1544,7 @@ function Invoke-BackendSuite([string]$Base) {
         return $suite
     }
     Write-Note ('Final check: built; outside the integration project {0}; its {1} methods follow in parts of {2}.' -f ($first.Counts -join ', '), $names.Count, $finalCheckPartSize)
-    $parts = Invoke-IntegrationParts ($Base + '-parts') $names $until
+    $parts = Invoke-IntegrationParts ($Base + '-parts') $names $until $sleptBefore
     $failed = @(@($first.Failed) + @($parts.Failed) | Select-Object -Unique)
     $suite.Failed = $failed
     $suite.Counts = @($first.Counts)
@@ -1531,7 +1573,7 @@ function Invoke-Vitest([string]$Base) {
     $counts = ''
     if (Test-Path $log) {
         # Vitest colours its totals even into a file, so the colour codes go before the match.
-        $plain = [IO.File]::ReadAllText($log) -replace '\x1b\[[0-9;]*[A-Za-z]', ''
+        $plain = (Read-LogText $log) -replace '\x1b\[[0-9;]*[A-Za-z]', ''
         $counts = (@($plain -split "`r?`n" | Where-Object { $_ -match '^\s*(Test Files|Tests)\s' } | ForEach-Object { ($_.Trim() -replace '\s+', ' ') }) -join '; ')
     }
     return [pscustomobject]@{ Exit = $exit; Counts = $counts; Log = $log }
@@ -1590,9 +1632,12 @@ function Invoke-FinalPass([string]$Base) {
                 if ($flaky.Count -gt 0) { $lines.Add(('- Passed when rerun alone: {0}' -f ($flaky -join ', '))) }
                 $stillFailing = @($rerun.Failed)
             }
+            Write-Note ('Final check, the {0} backend tests that failed, run alone: {1} failed once more.' -f @($suite.Failed).Count, $stillFailing.Count)
         }
         foreach ($test in $stillFailing) { $failures.Add($test) }
     }
+    # The last part's line read as the end of the run, and the laptop was put to sleep on it (2026-12-21).
+    Write-Note 'Final check, the backend tests are through: Vitest follows (about 10 minutes), then the outcome.'
     $vitest = Invoke-Vitest ($Base + '-vitest')
     if ($null -ne $vitest.Exit -and $vitest.Exit -ne 0) { $vitest = Invoke-Vitest ($Base + '-vitest-rerun') }
     $logs.Add($vitest.Log)
@@ -1604,7 +1649,7 @@ function Invoke-FinalPass([string]$Base) {
 
 # The full backend suite and Vitest once when a run ends (the owner, 2026-11-10). What still fails
 # goes to one fix chat, and the check runs once more after it. No chat waits on the suite itself.
-function Invoke-FinalCheck([string]$RunStart) {
+function Invoke-FinalCheckSteps([string]$RunStart) {
     $lines = New-Object System.Collections.Generic.List[string]
     $lines.Add('## Final check')
     $head = @(Invoke-Git rev-parse --short HEAD)[0]
@@ -1657,6 +1702,17 @@ function Invoke-FinalCheck([string]$RunStart) {
     [IO.File]::AppendAllText($summaryPath, ($lines -join "`r`n") + "`r`n`r`n", $utf8)
     if (Test-Path $stopFile) { Remove-Item $stopFile }
     Write-Note ('Final check: {0}.' -f $outcome)
+}
+
+# The final check, never without an outcome: an error inside it once ended the runner without a word
+# (2026-12-21), and the guard waits for the outcome's line.
+function Invoke-FinalCheck([string]$RunStart) {
+    try { Invoke-FinalCheckSteps $RunStart }
+    catch {
+        $outcome = 'not finished: the runner met an error ({0})' -f (Get-ShortText $_.Exception.Message 300)
+        [IO.File]::AppendAllText($summaryPath, ("## Final check`r`n- Outcome: {0}`r`n`r`n" -f $outcome), $utf8)
+        Write-Note ('Final check: {0}.' -f $outcome)
+    }
 }
 
 function Invoke-SelfTest([string]$TestModel) {
@@ -1786,6 +1842,11 @@ try {
         if ($finished) { Invoke-FinalCheck $runStart }
         else { Write-Note 'No final check: the run did not finish its rows. When it has: .\scripts\plan-runner.ps1 -FinalCheck' }
     }
+}
+catch {
+    # Said in the log before the runner ends on it: the window's text goes with the window.
+    Write-Note ('Runner error: {0}' -f (Get-ShortText $_.Exception.Message 300))
+    throw
 }
 finally {
     Remove-Item $lockFile -ErrorAction SilentlyContinue
