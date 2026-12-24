@@ -326,6 +326,26 @@ test('the builder takes drags, keeps them as the coach’s draft, and publishes 
   await expect(first.locator('.day').nth(4).locator('.session-name')).toHaveText('Upper A');
   await expect(first.locator('.day').nth(2)).toHaveClass(/rest/);
 
+  // Let go on a workout's name it lands in that workout, not in the last list it crossed, and let go
+  // off the grid it changes nothing (DR1).
+  const upper = first.locator('.session-card', { hasText: 'Upper A' });
+  await drag(
+    page,
+    page.locator('app-program-library .lib-item', { hasText: 'Goblet squat' }),
+    upper.locator('.session-name'),
+  );
+  await expect(upper.locator('.exercise-name')).toHaveText(['Goblet squat', /Bench press/]);
+  await drag(
+    page,
+    lower.locator('.exercise-row').nth(0).locator('.exercise-grip'),
+    page.locator('app-program-library .help'),
+  );
+  await expect(lower.locator('.exercise-name')).toHaveText([
+    /Back squat/,
+    'Romanian deadlift',
+    'Goblet squat',
+  ]);
+
   // A library exercise onto an empty day starts a session there.
   await drag(
     page,
@@ -349,7 +369,7 @@ test('the builder takes drags, keeps them as the coach’s draft, and publishes 
   ).toEqual([
     ['Lower A', 0, ['squat', 'rdl', 'goblet']],
     ['Training day', 1, ['row']],
-    ['Upper A', 4, ['bench']],
+    ['Upper A', 4, ['goblet', 'bench']],
   ]);
   expect(content.weeks[1].sessions.map((session) => session.dayOffset)).toEqual([0, 2]);
 

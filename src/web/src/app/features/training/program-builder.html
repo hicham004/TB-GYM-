@@ -166,7 +166,6 @@
             <app-program-library
               mode="drag"
               [source]="library"
-              [connectedTo]="dropIds()"
               [chosen]="adding.chosen()"
               [tip]="adding.tipOpen()"
               (choose)="adding.choose($event)"
@@ -246,7 +245,13 @@
             </fieldset>
           }
 
-          <div class="weeks" cdkScrollable [style.--day-columns]="columns()">
+          <div
+            class="weeks"
+            cdkScrollable
+            [appDropGrid]="takes"
+            (landed)="dropped($event)"
+            [style.--day-columns]="columns()"
+          >
             @for (row of grid(); track row.key) {
               <section
                 class="week"
@@ -297,15 +302,7 @@
                 @if (row.folded) {
                   <!-- Folded: one line in place of the days, which still takes a drop (its first free day). -->
                   @if (row.fold; as fold) {
-                    <div
-                      class="week-fold"
-                      cdkDropList
-                      [id]="fold.listId"
-                      [cdkDropListConnectedTo]="dropIds()"
-                      [cdkDropListData]="fold.target"
-                      [cdkDropListEnterPredicate]="canEnter"
-                      (cdkDropListDropped)="dropped($event)"
-                    >
+                    <div class="week-fold" [appDropPlace]="fold.target">
                       <span class="week-summary">{{ row.summary }}</span>
                       @if (fold.addHere; as label) {
                         <!-- The days are folded away, so the button says which one. -->
@@ -335,11 +332,8 @@
                       class="day"
                       [class.rest]="cell.sessions.length === 0"
                       cdkDropList
-                      [id]="cell.listId"
-                      [cdkDropListConnectedTo]="dropIds()"
-                      [cdkDropListData]="cell.target"
-                      [cdkDropListEnterPredicate]="canEnter"
-                      (cdkDropListDropped)="dropped($event)"
+                      [appDropPlace]="cell.target"
+                      appDropPlaceRows=".session-card"
                     >
                       <span class="day-label">{{ cell.label }}</span>
                       @for (session of cell.sessions; track session.key) {
@@ -347,15 +341,15 @@
                           class="session-card"
                           cdkDrag
                           [cdkDragData]="session.drag"
-                          cdkDragPreviewClass="tb-drag-preview"
+                          (cdkDragStarted)="board.start($event)"
+                          [appDropPlace]="session.target"
+                          appDropPlaceRows=".exercise-row"
                         >
-                          <!-- Small while it moves: a full card left behind would stretch
-                               every day it passes and push the weeks below out of reach. -->
-                          <div *cdkDragPlaceholder class="session-placeholder"></div>
-                          <div *cdkDragPreview class="session-preview">
-                            <span class="session-preview-name" dir="auto">{{ session.name }}</span>
-                            <span class="session-preview-count">{{ session.countLabel }}</span>
-                          </div>
+                          <app-drag-chip
+                            *cdkDragPreview
+                            [name]="session.name"
+                            [detail]="session.countLabel"
+                          />
                           <div class="session-head">
                             <span class="session-grip" cdkDragHandle aria-hidden="true">
                               <app-icon name="grip" />
@@ -375,23 +369,20 @@
                               (chosen)="onSessionAction(session.ref, $event)"
                             />
                           </div>
-                          <ol
-                            class="exercise-list"
-                            cdkDropList
-                            [id]="session.listId"
-                            [cdkDropListConnectedTo]="dropIds()"
-                            [cdkDropListData]="session.target"
-                            [cdkDropListEnterPredicate]="canEnter"
-                            (cdkDropListDropped)="dropped($event)"
-                          >
+                          <ol class="exercise-list" cdkDropList>
                             @for (exercise of session.exercises; track exercise.key) {
                               <li
                                 class="exercise-row"
                                 cdkDrag
                                 [cdkDragData]="exercise.drag"
                                 [cdkDragStartDelay]="dragDelay"
-                                cdkDragPreviewClass="tb-drag-preview"
+                                (cdkDragStarted)="board.start($event)"
                               >
+                                <app-drag-chip
+                                  *cdkDragPreview
+                                  [name]="exercise.name"
+                                  [detail]="exercise.lines[0]"
+                                />
                                 <div class="exercise-heading">
                                   <span class="exercise-grip" cdkDragHandle aria-hidden="true"
                                     ><app-icon name="grip"

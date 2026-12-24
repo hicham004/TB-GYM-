@@ -1,4 +1,4 @@
-import { CdkDrag, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragPreview, CdkDropList } from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
@@ -20,6 +20,7 @@ import { RouterLink } from '@angular/router';
 import type { SavedSessionView } from '../../core/api/generated';
 import { Button } from '../../ui/button';
 import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
+import { DragBoard, DragChip } from '../../ui/drag-board';
 import { Icon } from '../../ui/icon';
 import { LIBRARY_SEARCH_PAUSE, PagedSearch } from '../../ui/paged-search';
 import { SegmentedControl } from '../../ui/segmented-control';
@@ -63,8 +64,9 @@ export function chosenKey(item: ChosenItem): string {
   imports: [
     Button,
     CdkDrag,
-    CdkDragPlaceholder,
+    CdkDragPreview,
     CdkDropList,
+    DragChip,
     Icon,
     NgTemplateOutlet,
     RouterLink,
@@ -81,13 +83,13 @@ export class ProgramLibrary {
   private readonly toast = inject(UiToast);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /** The grid's, beside this list. */
+  protected readonly board = inject(DragBoard);
 
   readonly source = input.required<ProgramLibrarySource>();
   readonly mode = input<'drag' | 'pick'>('drag');
   /** Saved sessions land on a day; a sheet adding to one session does not offer them. */
   readonly offerSaved = input(true);
-  /** The ids of the grid's lists a row from the library can be dropped into. */
-  readonly connectedTo = input<string[]>([]);
   /** Names the exercises already added from this sheet, so a second tap is visible. */
   readonly added = input<ReadonlySet<string>>(new Set());
   /** Edit weeks' grid has real days, and one already gone takes nothing: the tip says so. */
@@ -123,8 +125,6 @@ export class ProgramLibrary {
     { value: 'exercises', label: $localize`Exercises` },
     { value: 'saved', label: $localize`Saved workouts` },
   ];
-  /** Nothing is ever dropped back into the library. */
-  protected readonly never = () => false;
   protected readonly dragDelay = { touch: 250, mouse: 0 };
 
   protected readonly state = computed(() => this.source().state());

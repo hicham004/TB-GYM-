@@ -1,25 +1,6 @@
-// The program builder's grid while something is added (critique B5b): the places a drag can land,
-// loud enough to find, and the Add here a row chosen with + offers on a workout, a day or a folded
-// week. Over program-week.scss and program-week-session.scss, and shared with Edit weeks (critique
-// B16); kept apart so each stays under the component style budget.
-
-// Each place that takes what is dragged is outlined, the one under the pointer filled. An outline,
-// so nothing moves while the pointer crosses the days.
-.day.cdk-drop-list-receiving,
-.exercise-list.cdk-drop-list-receiving,
-.week-fold.cdk-drop-list-receiving {
-  background: color-mix(in srgb, var(--tb-accent-soft) 45%, transparent);
-  border-color: transparent;
-  outline: 2px dashed var(--tb-accent-ink);
-  outline-offset: -1px;
-}
-
-.day.cdk-drop-list-dragging,
-.exercise-list.cdk-drop-list-dragging,
-.week-fold.cdk-drop-list-dragging {
-  background: var(--tb-accent-soft);
-  outline-style: solid;
-}
+// The program builder's grid while something is added (critique B5b): the Add here a row chosen with +
+// offers on a workout, a day or a folded week. Over program-week.scss and program-week-session.scss,
+// and shared with Edit weeks (critique B16); kept apart so each stays under the component style budget.
 
 // Where + Exercise was, at the foot of a workout.
 .session-card > .add-here {

@@ -1083,7 +1083,12 @@ describe('the program builder', () => {
     expect(textOf(weeks[1].querySelector('.week-summary'))).toBe('2 workouts · 3 exercises');
     expect(named(host, 'Unfold week 2').getAttribute('aria-expanded')).toBe('false');
     // A drop on the folded week lands on its first free day (day 2).
-    expect(weeks[1].querySelector('.week-fold')?.id).toBe(`fold-${weeks[1].dataset['week']}`);
+    const page = harness.routeDebugElement!.componentInstance as ProgramBuilder;
+    expect(page['grid']()[1].fold?.target).toEqual({
+      kind: 'day',
+      at: { weekKey: weeks[1].dataset['week'], day: 1 },
+      empty: true,
+    });
     expect(localStorage.getItem('tb.program-folds:template-1')).toBe('[1]');
 
     named(host, 'More for week 1').click();

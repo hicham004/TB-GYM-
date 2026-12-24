@@ -1,11 +1,4 @@
-import {
-  CdkDrag,
-  type CdkDragDrop,
-  CdkDragHandle,
-  CdkDragPlaceholder,
-  CdkDragPreview,
-  CdkDropList,
-} from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragHandle, CdkDragPreview, CdkDropList } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { DOCUMENT, formatDate, Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -48,6 +41,14 @@ import { Button, ButtonLink } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import { UiConfirm } from '../../ui/confirm';
 import { UiDialog } from '../../ui/dialog';
+import {
+  DragBoard,
+  DragChip,
+  DropGrid,
+  DropPlace,
+  type Landing,
+  provideDragBoard,
+} from '../../ui/drag-board';
 import { Control } from '../../ui/field';
 import { FormSummary } from '../../ui/form-summary';
 import { Icon } from '../../ui/icon';
@@ -161,10 +162,8 @@ interface ExerciseCell {
 
 interface SessionCell {
   key: string;
-  /** The id of its exercise list, which every other list names to take drops from it. */
-  listId: string;
   name: string;
-  /** "5 exercises", on the small card that follows the pointer. */
+  /** "5 exercises", on the chip that follows the pointer. */
   countLabel: string;
   ref: SessionRef;
   drag: DragItem;
@@ -179,7 +178,6 @@ interface SessionCell {
 
 interface DayCell {
   day: number;
-  listId: string;
   label: string;
   at: DayRef;
   target: DropTarget;
@@ -207,7 +205,7 @@ interface WeekRow {
    * Where a drop on the folded week lands: its first free day, with an Add here while what was
    * chosen can land there; null when every day is taken.
    */
-  fold: { listId: string; target: DropTarget; day: string; addHere: string | null } | null;
+  fold: { target: DropTarget; day: string; addHere: string | null } | null;
 }
 
 /** How long leaving waits for the last changes to reach the server before it asks instead. */
@@ -239,12 +237,14 @@ const dayWords = (day: number) => $localize`day ${day + 1}:day:`;
     ButtonLink,
     CdkDrag,
     CdkDragHandle,
-    CdkDragPlaceholder,
     CdkDragPreview,
     CdkDropList,
     CdkScrollable,
     Checkbox,
     Control,
+    DragChip,
+    DropGrid,
+    DropPlace,
     ExerciseDemo,
     FormSummary,
     FormsModule,
@@ -263,12 +263,14 @@ const dayWords = (day: number) => $localize`day ${day + 1}:day:`;
     UiConfirm,
     UiMenu,
   ],
+  providers: [provideDragBoard()],
   templateUrl: './program-builder.html',
   styleUrls: [
     './program-builder.scss',
     './program-week.scss',
     './program-week-session.scss',
     './builder-adding.scss',
+    './builder-drag.scss',
     './program-adding.scss',
     './program-set-lines.scss',
   ],
@@ -397,6 +399,8 @@ export class ProgramBuilder implements HoldsUnsavedWork {
   protected readonly sharedLabel = $localize`Shared with client`;
   protected readonly hideLibraryLabel = $localize`Hide exercises`;
   protected readonly dragDelay = { touch: 250, mouse: 0 };
+  /** Where a drag lands (DR1): the library beside the grid shares it. */
+  protected readonly board = inject(DragBoard);
   /** A program holds up to 52 weeks, as the server allows (TRN-005). */
   protected readonly maxWeeks = 52;
   private readonly newSessionName = $localize`Training day`;
@@ -410,9 +414,8 @@ export class ProgramBuilder implements HoldsUnsavedWork {
     newSessionName: this.newSessionName,
   });
 
-  /** Each list takes only its own kind of item, so nested lists never take each other's drops. */
-  protected readonly canEnter = (drag: CdkDrag<DragItem>, drop: CdkDropList<DropTarget>) =>
-    accepts(drag.data, drop.data);
+  /** Each place takes only its own kind of thing, so a workout in a day never takes the day's drops. */
+  protected readonly takes = accepts;
 
   protected readonly shownWeek = computed(() => {
     const weeks = this.draft().weeks;
@@ -436,17 +439,6 @@ export class ProgramBuilder implements HoldsUnsavedWork {
   });
   protected readonly grid = computed(() =>
     this.rows(this.draft(), this.hasDraft() || this.unsaved(), this.folded(), this.adding.chosen()),
-  );
-  /**
-   * Every list on the grid, by id. The lists are connected by name rather than by a
-   * `cdkDropListGroup`, because the CDK keeps a list nested in another (a session's exercises
-   * inside its day) out of the outer list's group.
-   */
-  protected readonly dropIds = computed(() =>
-    this.grid().flatMap((row) => [
-      ...(row.fold ? [row.fold.listId] : []),
-      ...row.days.flatMap((cell) => [cell.listId, ...cell.sessions.map((item) => item.listId)]),
-    ]),
   );
   protected readonly pageTitle = computed(
     () => this.draft().name.trim() || (this.isNew() ? $localize`New program` : $localize`Program`),
@@ -788,19 +780,9 @@ export class ProgramBuilder implements HoldsUnsavedWork {
     this.autosave.changed();
   }
 
-  protected dropped(event: CdkDragDrop<DropTarget, unknown, DragItem>): void {
-    if (event.previousContainer === event.container && event.previousIndex === event.currentIndex) {
-      return;
-    }
+  protected dropped({ item, target, index }: Landing<DragItem, DropTarget>): void {
     const before = this.draft();
-    const item = event.item.data;
-    const next = applyDrop(
-      before,
-      item,
-      event.container.data,
-      event.currentIndex,
-      this.newSessionName,
-    );
+    const next = applyDrop(before, item, target, index, this.newSessionName);
     this.commit(next);
     // A row from the library ends a choice made with +, and folds the first-use tip.
     const fromLibrary = item.kind === 'library' || item.kind === 'saved';
@@ -1458,7 +1440,6 @@ export class ProgramBuilder implements HoldsUnsavedWork {
         fold:
           isFolded && foldTarget && freeDay !== undefined
             ? {
-                listId: `fold-${week.key}`,
                 target: foldTarget,
                 day: $localize`Day ${freeDay + 1}:day:`,
                 // The button shows "Add here · Day 2", so its name starts with those words.
@@ -1511,7 +1492,6 @@ export class ProgramBuilder implements HoldsUnsavedWork {
           const target: DropTarget = { kind: 'day', at, empty: sessions.length === 0 };
           return {
             day,
-            listId: `day-${week.key}-${day}`,
             label: $localize`Day ${day + 1}:day:`,
             at,
             target,
@@ -1540,7 +1520,6 @@ export class ProgramBuilder implements HoldsUnsavedWork {
     const target: DropTarget = { kind: 'session', ref };
     return {
       key: session.key,
-      listId: `exercises-${session.key}`,
       name,
       countLabel:
         session.exercises.length === 1

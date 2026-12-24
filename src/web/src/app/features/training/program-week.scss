@@ -181,20 +181,11 @@
 
 .week-fold {
   align-items: center;
-  border: 1px dashed transparent;
   border-radius: 10px;
   display: none;
   margin-block-start: 0.5rem;
   min-block-size: 2.5rem;
   padding: 0.25rem 0.5rem;
-}
-
-.week-fold.cdk-drop-list-receiving {
-  border-color: var(--tb-accent-ink);
-}
-
-.week-fold.cdk-drop-list-dragging {
-  background: var(--tb-accent-soft);
 }
 
 .week-summary {
@@ -294,17 +285,6 @@
   outline-offset: 1px;
 }
 
-// Where the dragged thing can land.
-.day.cdk-drop-list-receiving,
-.exercise-list.cdk-drop-list-receiving {
-  border-color: var(--tb-accent-ink);
-}
-
-.day.cdk-drop-list-dragging,
-.exercise-list.cdk-drop-list-dragging {
-  background: var(--tb-accent-soft);
-}
-
 // ---------- a narrow page: days one under another ----------
 
 @container builder (max-width: 47.99rem) {
@@ -353,11 +333,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fold app-icon,
-  .cdk-drop-list-dragging .exercise-row:not(.cdk-drag-placeholder),
-  .cdk-drop-list-dragging .session-card:not(.cdk-drag-placeholder),
-  .exercise-row.cdk-drag-animating,
-  .session-card.cdk-drag-animating {
+  .fold app-icon {
     transition: none;
   }
 }

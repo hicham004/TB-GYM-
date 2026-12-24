@@ -261,7 +261,6 @@
             <app-meal-plan-library
               mode="drag"
               [source]="library"
-              [connectedTo]="dropIds()"
               [chosen]="adding()?.versionId ?? null"
               [tip]="tipOpen()"
               (choose)="choose($event)"
@@ -360,7 +359,7 @@
             }
           </fieldset>
 
-          <div class="weeks" cdkScrollable>
+          <div class="weeks" cdkScrollable [appDropGrid]="takes" (landed)="dropped($event)">
             @for (week of grid(); track week.key) {
               <section
                 class="week"
@@ -388,6 +387,8 @@
                       [class.problem]="cell.isProblem"
                       [attr.aria-label]="cell.title"
                       [attr.data-day]="cell.key"
+                      [appDropPlace]="cell.target"
+                      appDropPlaceRows=".meal-card"
                       tabindex="-1"
                     >
                       <header class="day-head">
@@ -424,29 +425,23 @@
                         &ngsp;<span class="day-macros">{{ cell.macros }}</span>
                       </div>
 
-                      <ol
-                        class="meal-list"
-                        cdkDropList
-                        [id]="cell.listId"
-                        [cdkDropListConnectedTo]="dropIds()"
-                        [cdkDropListData]="cell.target"
-                        [cdkDropListEnterPredicate]="canEnter"
-                        (cdkDropListDropped)="dropped($event)"
-                      >
+                      <ol class="meal-list" cdkDropList>
                         @for (meal of cell.meals; track meal.key) {
                           <li
                             class="meal-card"
                             cdkDrag
                             [cdkDragData]="meal.drag"
                             [cdkDragStartDelay]="dragDelay"
-                            cdkDragPreviewClass="tb-drag-preview"
+                            (cdkDragStarted)="board.start($event)"
+                            [appDropPlace]="meal.target"
+                            appDropPlaceRows=".option-row"
+                            appDropPlaceLast
                           >
-                            <!-- Small while it moves, so a long meal never stretches the days it passes. -->
-                            <div *cdkDragPlaceholder class="meal-placeholder"></div>
-                            <div *cdkDragPreview class="meal-preview">
-                              <span class="meal-preview-name" dir="auto">{{ meal.name }}</span>
-                              <span class="meal-preview-kcal">{{ meal.kcal }}</span>
-                            </div>
+                            <app-drag-chip
+                              *cdkDragPreview
+                              [name]="meal.name"
+                              [detail]="meal.kcal"
+                            />
                             <div class="meal-head">
                               <span class="meal-grip" cdkDragHandle aria-hidden="true">
                                 <app-icon name="grip" />
@@ -465,16 +460,7 @@
                               <p class="pick-one">{{ pickOne }}</p>
                             }
                             <!-- The client sees the options in this order, option 1 first (NUT-005). -->
-                            <ol
-                              class="option-list"
-                              role="list"
-                              cdkDropList
-                              [id]="meal.listId"
-                              [cdkDropListConnectedTo]="dropIds()"
-                              [cdkDropListData]="meal.target"
-                              [cdkDropListEnterPredicate]="canEnter"
-                              (cdkDropListDropped)="dropped($event)"
-                            >
+                            <ol class="option-list" role="list">
                               @for (option of meal.options; track option.key) {
                                 <!-- &ngsp; keeps the words apart for a screen reader. -->
                                 <li class="option-row" [class.missing]="option.missing">
@@ -531,16 +517,7 @@
                         }
                       </ol>
 
-                      <div
-                        class="new-meal"
-                        cdkDropList
-                        cdkDropListSortingDisabled
-                        [id]="cell.newMealId"
-                        [cdkDropListConnectedTo]="dropIds()"
-                        [cdkDropListData]="cell.newMealTarget"
-                        [cdkDropListEnterPredicate]="canEnter"
-                        (cdkDropListDropped)="dropped($event)"
-                      >
+                      <div class="new-meal" [appDropPlace]="cell.newMealTarget">
                         @if (cell.addHere; as label) {
                           <button
                             class="add-here"

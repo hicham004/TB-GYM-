@@ -1,11 +1,4 @@
-import {
-  CdkDrag,
-  type CdkDragDrop,
-  CdkDragHandle,
-  CdkDragPlaceholder,
-  CdkDragPreview,
-  CdkDropList,
-} from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragHandle, CdkDragPreview, CdkDropList } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -46,6 +39,14 @@ import { Button, ButtonLink } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import { UiConfirm } from '../../ui/confirm';
 import { UiDialog } from '../../ui/dialog';
+import {
+  DragBoard,
+  DragChip,
+  DropGrid,
+  DropPlace,
+  type Landing,
+  provideDragBoard,
+} from '../../ui/drag-board';
 import { Control } from '../../ui/field';
 import { FormSummary } from '../../ui/form-summary';
 import { Icon } from '../../ui/icon';
@@ -142,7 +143,6 @@ interface ExerciseCell {
 
 interface SessionCell {
   key: string;
-  listId: string;
   name: string;
   countLabel: string;
   ref: SessionRef;
@@ -158,7 +158,6 @@ interface SessionCell {
 
 interface DayCell {
   day: number;
-  listId: string;
   /** "Mon 12". */
   label: string;
   /** A day already gone: it takes nothing new. */
@@ -209,12 +208,14 @@ interface EditFailure {
     ButtonLink,
     CdkDrag,
     CdkDragHandle,
-    CdkDragPlaceholder,
     CdkDragPreview,
     CdkDropList,
     CdkScrollable,
     Checkbox,
     Control,
+    DragChip,
+    DropGrid,
+    DropPlace,
     ExerciseDemo,
     FormSummary,
     FormsModule,
@@ -230,12 +231,14 @@ interface EditFailure {
     UiConfirm,
     UiMenu,
   ],
+  providers: [provideDragBoard()],
   templateUrl: './program-edit.html',
   styleUrls: [
     '../training/program-builder.scss',
     '../training/program-week.scss',
     '../training/program-week-session.scss',
     '../training/builder-adding.scss',
+    '../training/builder-drag.scss',
     '../training/program-adding.scss',
     './program-edit.scss',
     '../training/program-set-lines.scss',
@@ -322,6 +325,8 @@ export class ProgramEditPage implements HoldsUnsavedWork {
   protected readonly loadingLabel = $localize`Loading the program…`;
   protected readonly closeLabel = $localize`Close`;
   protected readonly dragDelay = { touch: 250, mouse: 0 };
+  /** Where a drag lands (DR1): the library beside the grid shares it. */
+  protected readonly board = inject(DragBoard);
   protected readonly maxWeeks = MAX_WEEKS;
   private readonly newSessionName = $localize`Training day`;
   /** Adding without dragging, as the builder has it (critique B5b, B16). */
@@ -334,8 +339,7 @@ export class ProgramEditPage implements HoldsUnsavedWork {
     newSessionName: this.newSessionName,
   });
 
-  protected readonly canEnter = (drag: CdkDrag<DragItem>, drop: CdkDropList<DropTarget>) =>
-    accepts(drag.data, drop.data);
+  protected readonly takes = accepts;
 
   protected readonly firstName = computed(() => this.context.profile()?.firstName ?? '');
   protected readonly sharedLabel = computed(() => $localize`Shared with ${this.firstName()}:name:`);
@@ -397,16 +401,6 @@ export class ProgramEditPage implements HoldsUnsavedWork {
       null;
     return columnsFor(used, editingDay);
   });
-
-  /** Every list a drag can land in; the days already gone are left out. */
-  protected readonly dropIds = computed(() =>
-    this.grid().flatMap((row) =>
-      row.days.flatMap((cell) => [
-        ...(cell.closed ? [] : [cell.listId]),
-        ...cell.sessions.map((item) => item.listId),
-      ]),
-    ),
-  );
 
   /** A phone shows one week: the one chosen, else the week that holds today. */
   protected readonly shownWeek = computed(() => {
@@ -552,19 +546,9 @@ export class ProgramEditPage implements HoldsUnsavedWork {
     this.inlineEditing.set(this.inlineEditing() === key ? null : key);
   }
 
-  protected dropped(event: CdkDragDrop<DropTarget, unknown, DragItem>): void {
-    if (event.previousContainer === event.container && event.previousIndex === event.currentIndex) {
-      return;
-    }
+  protected dropped({ item, target, index }: Landing<DragItem, DropTarget>): void {
     const before = this.draft();
-    const item = event.item.data;
-    const next = applyDrop(
-      before,
-      item,
-      event.container.data,
-      event.currentIndex,
-      this.newSessionName,
-    );
+    const next = applyDrop(before, item, target, index, this.newSessionName);
     this.commit(next);
     // A row from the library ends a choice made with +, and folds the first-use tip.
     const fromLibrary = item.kind === 'library' || item.kind === 'saved';
@@ -987,7 +971,6 @@ export class ProgramEditPage implements HoldsUnsavedWork {
           const target: DropTarget = { kind: 'day', at, empty: sessions.length === 0 };
           return {
             day,
-            listId: `day-${week.key}-${day}`,
             label,
             closed,
             at,
@@ -1017,7 +1000,6 @@ export class ProgramEditPage implements HoldsUnsavedWork {
     const target: DropTarget = { kind: 'session', ref };
     return {
       key: session.key,
-      listId: `exercises-${session.key}`,
       name,
       countLabel:
         session.exercises.length === 1

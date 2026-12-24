@@ -73,12 +73,10 @@
   white-space: nowrap;
 }
 
-// The copy that follows the pointer while something is dragged (CDK drag and drop, the program
-// builder). The CDK places it on <body>, outside any component's styles.
-.tb-drag-preview {
-  box-shadow: var(--tb-shadow-overlay);
-  cursor: grabbing;
-  opacity: 0.96;
+// The whole page while something is dragged (ui/drag-board.ts): a hand that holds, whatever is under it.
+.tb-dragging,
+.tb-dragging * {
+  cursor: grabbing !important;
 }
 
 // ----------------------------------------------------------------------------------------------

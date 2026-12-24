@@ -222,6 +222,22 @@ test('the builder takes drags, keeps them as the coach’s draft, and publishes 
     '≈ 350 kcal · protein 24 g · carbs 45 g · fat 8 g, the average of 2 options',
   );
 
+  // Let go on Lunch's name it becomes Lunch's option, not the last meal's it crossed, and let go off
+  // the grid it changes nothing (DR1).
+  const lunch = day(page, 0).locator('.meal-card', { hasText: 'Lunch' });
+  await drag(
+    page,
+    page.locator('app-meal-plan-library .lib-item', { hasText: 'Lentil soup' }),
+    lunch.locator('.meal-name'),
+  );
+  await expect(lunch.locator('.option-row')).toHaveCount(2);
+  await drag(
+    page,
+    page.locator('app-meal-plan-library .lib-item', { hasText: 'Lentil soup' }),
+    page.locator('app-meal-plan-library .help'),
+  );
+  await expect(day(page, 0).locator('.option-row')).toHaveCount(4);
+
   // Day 1's Lunch moves to day 2 by its grip.
   await drag(
     page,

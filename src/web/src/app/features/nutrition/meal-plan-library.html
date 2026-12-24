@@ -70,15 +70,7 @@
           </div>
         </ng-template>
       </app-disclosure>
-      <ul
-        class="items"
-        role="list"
-        cdkDropList
-        cdkDropListSortingDisabled
-        [cdkDropListConnectedTo]="connectedTo()"
-        [cdkDropListEnterPredicate]="never"
-        [attr.aria-busy]="list.searching() || null"
-      >
+      <ul class="items" role="list" cdkDropList [attr.aria-busy]="list.searching() || null">
         @for (row of rows(); track row.recipe.versionId) {
           @let isChosen = chosen() === row.recipe.versionId;
           <li
@@ -87,9 +79,9 @@
             cdkDrag
             [cdkDragData]="row.drag"
             [cdkDragStartDelay]="dragDelay"
-            cdkDragPreviewClass="tb-drag-preview"
+            (cdkDragStarted)="board.start($event)"
           >
-            <div *cdkDragPlaceholder class="drop-slot"></div>
+            <app-drag-chip *cdkDragPreview [name]="row.recipe.name" [detail]="row.kcal" />
             <span class="grip" aria-hidden="true"><app-icon name="grip" /></span>
             <span class="tile" aria-hidden="true">{{ row.recipe.initials }}</span>
             <span class="text">

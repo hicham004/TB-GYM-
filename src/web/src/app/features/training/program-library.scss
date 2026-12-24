@@ -163,15 +163,6 @@
   outline-offset: 1px;
 }
 
-// Where a dragged row would land: a slim slot, in the library as on the grid's narrow columns.
-.drop-slot {
-  background: var(--tb-accent-soft);
-  block-size: 2.25rem;
-  border: 1px dashed var(--tb-accent-ink);
-  border-radius: 8px;
-  box-sizing: border-box;
-}
-
 .tile {
   align-items: center;
   background: var(--tb-accent-soft);

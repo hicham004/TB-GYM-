@@ -1,11 +1,4 @@
-import {
-  CdkDrag,
-  type CdkDragDrop,
-  CdkDragHandle,
-  CdkDragPlaceholder,
-  CdkDragPreview,
-  CdkDropList,
-} from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragHandle, CdkDragPreview, CdkDropList } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { DOCUMENT, formatDate, formatNumber, Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -44,6 +37,14 @@ import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink } from '../../ui/button';
 import { UiConfirm } from '../../ui/confirm';
 import { UiDialog } from '../../ui/dialog';
+import {
+  DragBoard,
+  DragChip,
+  DropGrid,
+  DropPlace,
+  type Landing,
+  provideDragBoard,
+} from '../../ui/drag-board';
 import { Control, Field } from '../../ui/field';
 import { Icon } from '../../ui/icon';
 import { ModalFooter } from '../../ui/modal-footer';
@@ -184,7 +185,6 @@ interface MealCell {
   pickOne: string | null;
   /** What its options average, after the calories; null unless it counts more than one. */
   average: string | null;
-  listId: string;
   target: PlanDropTarget;
   drag: PlanDragItem;
   options: OptionCell[];
@@ -198,8 +198,6 @@ interface DayCell {
   key: string;
   number: number;
   title: string;
-  listId: string;
-  newMealId: string;
   target: PlanDropTarget;
   newMealTarget: PlanDropTarget;
   meals: MealCell[];
@@ -271,11 +269,13 @@ const RING = 2 * Math.PI * 16;
     ButtonLink,
     CdkDrag,
     CdkDragHandle,
-    CdkDragPlaceholder,
     CdkDragPreview,
     CdkDropList,
     CdkScrollable,
     Control,
+    DragChip,
+    DropGrid,
+    DropPlace,
     Field,
     FormsModule,
     Icon,
@@ -291,6 +291,7 @@ const RING = 2 * Math.PI * 16;
     UiConfirm,
     UiMenu,
   ],
+  providers: [provideDragBoard()],
   templateUrl: './meal-plan-builder.html',
   styleUrls: [
     './meal-plan-builder.scss',
@@ -299,6 +300,7 @@ const RING = 2 * Math.PI * 16;
     './meal-plan-week-tools.scss',
     './meal-plan-targets.scss',
     '../training/builder-adding.scss',
+    '../training/builder-drag.scss',
     './meal-plan-adding.scss',
   ],
   host: {
@@ -420,12 +422,13 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
   protected readonly loadingLabel = $localize`Loading the meal plan…`;
   protected readonly closeLabel = $localize`Close`;
   protected readonly dragDelay = { touch: 250, mouse: 0 };
+  /** Where a drag lands (DR1): the library beside the grid shares it. */
+  protected readonly board = inject(DragBoard);
   protected readonly maxDays = MAX_DAYS;
   protected readonly ring = RING;
 
-  /** Each list takes only its own kind of item, so nested lists never take each other's drops. */
-  protected readonly canEnter = (drag: CdkDrag<PlanDragItem>, drop: CdkDropList<PlanDropTarget>) =>
-    acceptsDrop(drag.data, drop.data);
+  /** Each place takes only its own kind of thing, so a meal in a day never takes the day's drops. */
+  protected readonly takes = acceptsDrop;
 
   protected readonly isNew = computed(() => this.planId() === null);
   protected readonly unsaved = computed(() => this.autosave.status() !== 'saved');
@@ -499,20 +502,6 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
     const chosen = this.phoneDay();
     return days.some((day) => day.key === chosen) ? chosen : (days[0]?.key ?? null);
   });
-  /**
-   * Every list on the grid, by id. The lists are connected by name rather than by a
-   * `cdkDropListGroup`, because the CDK keeps a list nested in another (a meal's options inside its
-   * day) out of the outer list's group.
-   */
-  protected readonly dropIds = computed(() =>
-    this.grid().flatMap((week) =>
-      week.days.flatMap((day) => [
-        day.listId,
-        day.newMealId,
-        ...day.meals.map((meal) => meal.listId),
-      ]),
-    ),
-  );
 
   private readonly isLatest = computed(
     () => this.detail()?.versions[0]?.id === this.openVersionId(),
@@ -850,16 +839,12 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
     this.offerUndo($localize`${pick.name}:name:’s targets are the daily target now.`, before);
   }
 
-  protected dropped(event: CdkDragDrop<PlanDropTarget, unknown, PlanDragItem>): void {
-    if (event.previousContainer === event.container && event.previousIndex === event.currentIndex) {
-      return;
-    }
-    const item = event.item.data;
+  protected dropped({ item, target, index }: Landing<PlanDragItem, PlanDropTarget>): void {
     if (item.kind === 'recipe') {
-      this.place(item.recipe, event.container.data, event.currentIndex);
+      this.place(item.recipe, target, index);
       return;
     }
-    this.commit(applyPlanDrop(this.plan(), item, event.container.data, event.currentIndex));
+    this.commit(applyPlanDrop(this.plan(), item, target, index));
   }
 
   /** An Add here on the grid: the chosen recipe goes there, last, and focus stays on its day. */
@@ -1545,8 +1530,6 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
           key: day.key,
           number,
           title: $localize`Day ${number}:day:`,
-          listId: `meals-${day.key}`,
-          newMealId: `new-meal-${day.key}`,
           target: { kind: 'meals', dayKey: day.key },
           newMealTarget: { kind: 'new-meal', dayKey: day.key },
           menuLabel: $localize`More for day ${number}:day:`,
@@ -1577,7 +1560,6 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
               average: total.isAverage
                 ? averageLine(total.macros, total.counted, this.locale)
                 : null,
-              listId: `options-${meal.key}`,
               target: { kind: 'options', ref },
               drag: { kind: 'meal', ref },
               openLabel: $localize`Edit ${name}:meal: on day ${number}:day:`,

@@ -40,14 +40,7 @@
   </p>
   @if (mode() === 'drag') {
     <ng-container [ngTemplateOutlet]="how" />
-    <ul
-      class="items"
-      role="list"
-      cdkDropList
-      cdkDropListSortingDisabled
-      [cdkDropListConnectedTo]="connectedTo()"
-      [cdkDropListEnterPredicate]="never"
-    >
+    <ul class="items" role="list" cdkDropList>
       @for (session of saved(); track session.id) {
         @let item = savedItem(session);
         @let picked = isChosen(item);
@@ -57,9 +50,9 @@
           cdkDrag
           [cdkDragData]="item"
           [cdkDragStartDelay]="dragDelay"
-          cdkDragPreviewClass="tb-drag-preview"
+          (cdkDragStarted)="board.start($event)"
         >
-          <div *cdkDragPlaceholder class="drop-slot"></div>
+          <app-drag-chip *cdkDragPreview [name]="session.name" [detail]="savedLine(session)" />
           <span class="grip" aria-hidden="true"><app-icon name="grip" /></span>
           <span class="tile saved" aria-hidden="true"><app-icon name="training" /></span>
           <span class="text">
@@ -168,15 +161,7 @@
       } @else if (mode() === 'drag') {
         <p class="help" i18n>Drag an exercise into a workout, or press + to add it.</p>
         <ng-container [ngTemplateOutlet]="how" />
-        <ul
-          class="items"
-          role="list"
-          cdkDropList
-          cdkDropListSortingDisabled
-          [cdkDropListConnectedTo]="connectedTo()"
-          [cdkDropListEnterPredicate]="never"
-          [attr.aria-busy]="list.searching() || null"
-        >
+        <ul class="items" role="list" cdkDropList [attr.aria-busy]="list.searching() || null">
           @for (exercise of shown(); track exercise.id) {
             @let item = exerciseItem(exercise);
             @let picked = isChosen(item);
@@ -186,9 +171,9 @@
               cdkDrag
               [cdkDragData]="item"
               [cdkDragStartDelay]="dragDelay"
-              cdkDragPreviewClass="tb-drag-preview"
+              (cdkDragStarted)="board.start($event)"
             >
-              <div *cdkDragPlaceholder class="drop-slot"></div>
+              <app-drag-chip *cdkDragPreview [name]="exercise.name" [detail]="exercise.detail" />
               <span class="grip" aria-hidden="true"><app-icon name="grip" /></span>
               @if (thumb(exercise); as src) {
                 <img

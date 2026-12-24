@@ -1,9 +1,15 @@
-// What both builders' libraries share for adding (critique B5b): a row lifts under the pointer the
-// way it will follow it, a + chooses it for the grid's Add here, and "How adding works" sits above
-// the first row. Rows are copied whole into the drag preview, so their styles use one class each.
+// What both builders' libraries share for adding (critique B5b): a row lifts under the pointer, a +
+// chooses it for the grid's Add here, and "How adding works" sits above the first row.
 
 .lib-item:active {
   cursor: grabbing;
+}
+
+// The row in the air keeps its place in the list, faded, until it is let go. Laid out at once, as this
+// copy of the row is new to the page: skipped for a frame, it would nudge the rows under it.
+.lib-item.cdk-drag-placeholder {
+  content-visibility: visible;
+  opacity: 0.4;
 }
 
 // Room for the + in a 17rem panel: the grip's box as narrow as its dots (7px), and closer gaps.
@@ -22,8 +28,7 @@
   }
 }
 
-// Never moved under reduced motion. `translate`, not `transform`: the drag preview is a copy of the
-// row placed by its transform, which must never lag behind the pointer.
+// Never moved under reduced motion.
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .lib-item:not(.pick) {
     transition:

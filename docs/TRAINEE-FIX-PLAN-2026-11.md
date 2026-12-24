@@ -14492,7 +14492,8 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   the run's third failure, far-zone's charcoal dark theme test, passed when rerun alone. CX48c's whole run on 14 Dec
   (3,820 passed, 6 failed) found it failing the same way in chromium and far-zone; its other failures were the printed
   recipe's title (fixed in CX48c) and the hero lab's prototype player 31 pixels off at 390 and 1440 px (a page of the
-  development build alone), which passed when rerun alone.
+  development build alone), which passed when rerun alone. Settled on 24 December 2026 by DR1
+  (`docs/BUILDERS-AND-EZ-PLAN-2026-12.md`): the drag was wrong, not the test, which now passes in both zones.
 - **T24c1 · The profile's steps break their names inside a word at 200% text.** Seen in the sweep's still
   `artifacts/trainee-plan/T24c/stills/final/max-mira/my-profile/360-200-light.png`: at 360 × 800 with 200% text the
   five even columns of `intake-steps` (`.name`, `overflow-wrap: anywhere`) leave each step's name too little room, so

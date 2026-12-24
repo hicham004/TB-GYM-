@@ -1,4 +1,4 @@
-import { CdkDrag, CdkDragPlaceholder, CdkDropList } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragPreview, CdkDropList } from '@angular/cdk/drag-drop';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -17,6 +17,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { Button } from '../../ui/button';
 import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
+import { DragBoard, DragChip } from '../../ui/drag-board';
 import { Icon } from '../../ui/icon';
 import { LIBRARY_SEARCH_PAUSE, PagedSearch } from '../../ui/paged-search';
 import { Skeleton } from '../../ui/skeleton';
@@ -57,8 +58,9 @@ let lists = 0;
   imports: [
     Button,
     CdkDrag,
-    CdkDragPlaceholder,
+    CdkDragPreview,
     CdkDropList,
+    DragChip,
     Icon,
     RouterLink,
     Skeleton,
@@ -74,11 +76,11 @@ export class MealPlanLibrary {
   private readonly toast = inject(UiToast);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /** The grid's, beside this list. */
+  protected readonly board = inject(DragBoard);
 
   readonly source = input.required<RecipeLibrarySource>();
   readonly mode = input<'drag' | 'pick'>('drag');
-  /** The ids of the grid's lists a row can be dropped into. */
-  readonly connectedTo = input<string[]>([]);
   /** Recipes the open meal already offers, so a second tap is visible and changes nothing. */
   readonly added = input<ReadonlySet<string>>(new Set());
   /** The recipe chosen with +, by version, while the grid offers Add here for it. */
@@ -107,8 +109,6 @@ export class MealPlanLibrary {
   );
 
   protected readonly loadingLabel = $localize`Loading your recipes…`;
-  /** Nothing is ever dropped back into the library. */
-  protected readonly never = () => false;
   protected readonly dragDelay = { touch: 250, mouse: 0 };
 
   protected readonly state = computed(() => this.source().state());

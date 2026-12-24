@@ -120,15 +120,6 @@
   outline-offset: 1px;
 }
 
-// Where a dragged recipe would land: a thin line, not a slot. A recipe crosses the meals of a day on
-// its way to the strip under it, and a full-height slot opening in each meal it passes would push
-// the strip out from under the pointer.
-.drop-slot {
-  background: var(--tb-accent-ink);
-  block-size: 0.25rem;
-  border-radius: 999px;
-}
-
 .tile {
   align-items: center;
   align-self: flex-start;

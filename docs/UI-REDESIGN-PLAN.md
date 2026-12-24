@@ -330,6 +330,7 @@ sell's price options (a coach's screen).
   empty day. Seen in R9.2b's whole mocked run and not looked into: `program-builder.e2e.ts` "the builder takes
   drags, keeps them as the coach’s draft, and publishes it" fails on the committed tree before R9.2b too
   (5dc847f, 2 of 2 in an export of it): the library's Goblet squat lands below Romanian deadlift, not above it.
+  Fixed on 24 December 2026 by DR1 (`docs/BUILDERS-AND-EZ-PLAN-2026-12.md`): the drag was wrong, not the test.
 - **Left by R9.3a (the coach's phone dock).** The dock is a third file of its own (`shell/coach-dock`, with
   `coach-dock-plate` and `coach-drawing`), drawn by App after `<main>` and fetched early beside the shell's; its
   stand-in and failed frame are the client's (`.frame-tabs` with `.frame-coach-dock`), since the plate is the
@@ -871,7 +872,8 @@ sell's price options (a coach's screen).
   stays in the plan's Versions and is published from the builder as the next version (ADR 0033). (8) A
   recipe dragged over the meals of a day leaves a thin line, not a slot, where it would land: a full slot
   opening in each meal it passed pushed the strip under the day out from under the pointer (found in the
-  live pass). (9) The Atlas demo has one meal plan; a second (a cut, say) would show the list better.
+  live pass). Since DR1 (2026-12-24) a line is all any drag draws, in the three builders alike. (9) The Atlas
+  demo has one meal plan; a second (a cut, say) would show the list better.
 - **Recipes, left for later (from R4.4b, built 2026-10-07; screenshots `docs/design/r44b-*.png`).**
   Decided by Claude for the owner after looking at Everfit, Trainerize, That Clean Life and
   MyFitnessPal: a recipe is saved as a draft or published (Everfit's model, and ours already), only a
@@ -2392,9 +2394,12 @@ limited to the coach's assigned clients.
     head folds a week to one line ("2 sessions · 3 exercises"); folded, it still takes a dropped
     session, on its first free day. Folds are kept per program in the browser
     (`tb.program-folds:<templateId>`, by position, since week keys are new on every load).
-  - Drags (CDK, lists connected by id): exercises from the library or another session into a
-    session; a session to another day or week; a saved session onto a day; an exercise onto a rest
-    day starts a session there.
+  - Drags: exercises from the library or another session into a session; a session to another day or
+    week; a saved session onto a day; an exercise onto a rest day starts a session there. Since DR1
+    (2026-12-24; Edit weeks and the meal-plan builder too) the CDK only carries the row and
+    `ui/drag-board.ts` decides where it lands: nothing on the page moves until it is let go, a line
+    shows the exact place, the whole card takes the drop, the page and the days scroll at their edges,
+    and letting go anywhere else, or Escape, changes nothing.
   - The keyboard and phone way: + on a rest day or a session opens an add sheet, and each card's
     menu offers Edit, Copy (to the next free day), Add to saved sessions and Delete.
   - Adding without dragging (critique B5b, 2026-10-29): a + on every library row (exercises and

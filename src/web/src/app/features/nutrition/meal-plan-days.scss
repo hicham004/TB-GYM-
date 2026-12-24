@@ -406,56 +406,6 @@
   cursor: default;
 }
 
-// Where the dragged thing can land.
-.meal-list.cdk-drop-list-receiving,
-.option-list.cdk-drop-list-receiving,
-.new-meal.cdk-drop-list-receiving {
-  border-color: var(--tb-accent-ink);
-}
-
-.meal-list.cdk-drop-list-dragging,
-.option-list.cdk-drop-list-dragging,
-.new-meal.cdk-drop-list-dragging {
-  background: var(--tb-accent-soft);
-}
-
-// While a meal moves: a slim slot where it would land, and a small card under the pointer.
-.meal-placeholder {
-  background: var(--tb-accent-soft);
-  block-size: 2.75rem;
-  border: 1px dashed var(--tb-accent-ink);
-  border-radius: 10px;
-  box-sizing: border-box;
-}
-
-.meal-preview {
-  background: var(--tb-surface);
-  border: 1px solid var(--tb-line-strong);
-  border-radius: 10px;
-  box-sizing: border-box;
-  color: var(--tb-ink);
-  display: flex;
-  flex-direction: column;
-  inline-size: 11rem;
-  padding: 0.5rem 0.75rem;
-}
-
-.meal-preview-name {
-  font-size: 0.875rem;
-  font-weight: 700;
-  overflow-wrap: break-word;
-}
-
-.meal-preview-kcal {
-  color: var(--tb-muted);
-  font-size: 0.75rem;
-}
-
-.cdk-drop-list-dragging .meal-card:not(.cdk-drag-placeholder),
-.meal-card.cdk-drag-animating {
-  transition: transform var(--tb-duration) var(--tb-ease);
-}
-
 // ---------- a narrow page: one week, its days one under another ----------
 
 @container builder (max-width: 47.99rem) {
@@ -482,9 +432,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ring-fill,
-  .cdk-drop-list-dragging .meal-card:not(.cdk-drag-placeholder),
-  .meal-card.cdk-drag-animating {
+  .ring-fill {
     transition: none;
   }
 }

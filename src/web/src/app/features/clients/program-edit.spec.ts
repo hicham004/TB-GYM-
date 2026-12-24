@@ -413,13 +413,7 @@ describe('editing a client’s weeks', () => {
 
       const page = harness.routeDebugElement!.componentInstance as ProgramEditPage;
       const target = page['grid']()[2].days[1].target;
-      page['dropped']({
-        previousContainer: {},
-        container: { data: target },
-        previousIndex: 0,
-        currentIndex: 0,
-        item: { data: page['adding'].chosen() },
-      } as never);
+      page['dropped']({ item: page['adding'].chosen()!, target, index: 0 });
       await settle(harness.fixture);
       expect(addHeres(host)).toEqual([]);
       expect(host.querySelector('app-adding-bar')).toBeNull();
