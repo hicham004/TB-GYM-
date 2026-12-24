@@ -945,6 +945,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.Contains("roll forward", refused.MessageText);
         Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
         Assert.AreEqual(1L, await A7ScalarAsync(columnSql));
+
+        // The refused way back had already taken every later migration down; the read needs them up again.
+        await migrator.MigrateAsync();
         Assert.AreEqual("Kept by the staff.", (await N9c3AListingsAsync(owner)).Single().About);
     }
 

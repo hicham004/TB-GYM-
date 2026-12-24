@@ -160,6 +160,7 @@ async function renderStrength(currentDate: string) {
           clientId: signal('client-1'),
           profile: signal(profile()),
           workspace: recordWorkspace,
+          isFormer: signal(false),
         },
       },
     ],

@@ -1130,9 +1130,11 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
     });
 
     it('says Free’s limit in the button’s place once the trainee keeps as many as they may, with what Pro keeps and costs', async () => {
-      const { host } = await render({
+      const { host, settle: done } = await render({
         own: routinesOn(routinesView([routineView(), routineView(), routineView()])),
       });
+      // The plans are read as the limit is drawn; the price lands a turn later.
+      await done();
 
       expect(host.querySelector('[data-save-routine]')).toBeNull();
       expect(textOf(query(host, '[data-routine-limit]'))).toBe(
