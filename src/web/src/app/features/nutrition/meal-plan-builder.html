@@ -61,6 +61,17 @@
               <button appButton type="button" variant="text" (click)="openHistory()" i18n>
                 Versions
               </button>
+              <!-- MP1: a copy at a multiplier, made from the plan as it is on screen. -->
+              <button
+                appButton
+                type="button"
+                variant="text"
+                [loading]="preparingCopy()"
+                (click)="openDuplicate()"
+                i18n
+              >
+                Duplicate…
+              </button>
             }
             <button
               appButton
@@ -636,6 +647,16 @@
     (picked)="applyClientTargets($event, sheet)"
     (cancelled)="sheet.close()"
   />
+</ng-template>
+
+<ng-template #duplicateSheet let-sheet>
+  @if (duplicateFrom(); as source) {
+    <app-meal-plan-duplicate
+      [source]="source"
+      (duplicated)="openCopy($event, sheet)"
+      (cancelled)="sheet.close()"
+    />
+  }
 </ng-template>
 
 <ng-template #historySheet let-sheet>

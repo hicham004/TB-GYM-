@@ -125,6 +125,7 @@ import {
 } from './daily-target.models';
 import { MealPlanClientTargets } from './meal-plan-client-targets';
 import { type CopyWeek, MealPlanDayCopy } from './meal-plan-day-copy';
+import { type DuplicateSource, MealPlanDuplicate } from './meal-plan-duplicate';
 import { type FillStart, MealPlanFillTargets } from './meal-plan-fill-targets';
 import { MealPlanLibrary } from './meal-plan-library';
 import { RecipeLibrarySource } from './meal-plan-library-source';
@@ -281,6 +282,7 @@ const RING = 2 * Math.PI * 16;
     Icon,
     MealPlanClientTargets,
     MealPlanDayCopy,
+    MealPlanDuplicate,
     MealPlanFillTargets,
     MealPlanLibrary,
     MealPlanMealEditor,
@@ -336,6 +338,7 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
   private readonly fillSheet = viewChild.required<TemplateRef<unknown>>('fillSheet');
   private readonly clientTargetsSheet =
     viewChild.required<TemplateRef<unknown>>('clientTargetsSheet');
+  private readonly duplicateSheet = viewChild.required<TemplateRef<unknown>>('duplicateSheet');
   private readonly confirmDialog = viewChild.required<TemplateRef<unknown>>('confirmDialog');
   private libraryTenant: string | null = null;
   private loadedKey: string | null = null;
@@ -401,6 +404,10 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
   protected readonly copying = signal<DayCopyTarget | null>(null);
   /** What the fill sheet opens with (critique B5c2), while it is open. */
   protected readonly fillStart = signal<FillStart | null>(null);
+  /** The plan the Duplicate sheet copies (MP1), while it is open. */
+  protected readonly duplicateFrom = signal<DuplicateSource | null>(null);
+  /** While Duplicate… waits for the changes on their way, as Publish does. */
+  protected readonly preparingCopy = signal(false);
   /** The client the daily target last started from, whose weight a fill's warnings use. */
   private readonly targetSource = signal<ClientTargetsPick | null>(null);
   /** The server's last answer for the daily target, said while the targets are still its own. */
@@ -1196,6 +1203,42 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
     });
   }
 
+  /**
+   * "Duplicate…" (MP1): a copy of the plan as it is on screen, once the changes on their way are kept, as
+   * Publish waits for them.
+   */
+  protected async openDuplicate(): Promise<void> {
+    if (this.preparingCopy()) return;
+    await this.scope.run('duplicate', async (owner) => {
+      this.preparingCopy.set(true);
+      this.saveError.set(null);
+      try {
+        if (!(await owner.wait(this.autosave.flush()))) {
+          this.saveError.set(
+            this.saveProblem()?.message ??
+              $localize`Your latest changes could not be saved, so the meal plan was not duplicated. Check your connection and try again.`,
+          );
+          return;
+        }
+      } finally {
+        if (owner.current) this.preparingCopy.set(false);
+      }
+      this.duplicateFrom.set({ kind: 'plan', plan: this.plan() });
+      const sheet = this.sheets.open(this.duplicateSheet(), {
+        title: $localize`Duplicate meal plan`,
+        closeLabel: this.closeLabel,
+      });
+      sheet.closed.subscribe(() => this.duplicateFrom.set(null));
+    });
+  }
+
+  /** The copy opens here, a draft only its maker sees until it is published. */
+  protected openCopy(draftId: string, sheet: Closable): void {
+    sheet.close();
+    void this.router.navigate(['/nutrition/plans', 'new'], { queryParams: { draft: draftId } });
+    this.toast.show($localize`Duplicated. Only you can see the copy until you publish it.`);
+  }
+
   /** Another version from the Versions sheet; changes not published are discarded first, if asked. */
   protected async openOtherVersion(versionId: string | null, sheet: Closable): Promise<void> {
     sheet.close();
@@ -1876,6 +1919,8 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
     this.picking.set(null);
     this.copying.set(null);
     this.fillStart.set(null);
+    this.duplicateFrom.set(null);
+    this.preparingCopy.set(false);
     this.targetSource.set(null);
     this.lastAnswer.set(null);
     this.adding.set(null);

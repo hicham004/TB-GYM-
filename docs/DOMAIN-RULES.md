@@ -3251,6 +3251,12 @@ draft's calories, protein and share. When the draft's grams are its answer, to a
 the version keeps the split's own unrounded grams and names the share, `Nut008MacroSplit` and its
 version; grams changed since are kept as typed and name nothing. The builder shows them whole while
 they are the server's, and the first typed target keeps them as shown and drops the share.
+Duplicate (MP1, 2026-12-25): a coach copies a saved plan's newest version (its card's menu), or the plan on the
+builder's screen once its pending save went through, into a new plan's draft at a multiplier from 0.25 to 3 in
+steps of 0.05. Every option's servings are multiplied, to two decimals and at least 0.01, so each ingredient of a
+meal changes with them (NUT-006); the daily targets too, to whole kcal and grams, a target not set staying so, and
+the fat share is kept only at × 1, which is an exact copy. The builder works it out (`scaledPlan`): the server sees
+an ordinary new draft, its maker's alone, the 20-draft limit included, and Publish checks it as any other.
 
 **NUT-014** Recipe working drafts (critique B5d, 2026-10-29, ADR 0033). The recipe editor keeps each
 coach's changes as a `RecipeDraft` on the server as they type: one per person and recipe, plus up to 20

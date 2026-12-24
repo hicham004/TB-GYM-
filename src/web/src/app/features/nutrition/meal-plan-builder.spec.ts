@@ -274,8 +274,12 @@ describe('the meal-plan builder', () => {
     expect(textOf(host.querySelector('.split-text'))).toBe('Protein 30% Carbs 40% Fat 30%');
     expect(host.querySelector('.split-warning')).toBeNull();
     expect(status(host)).toBe('Published: you can assign it');
-    expect(all(host, '.save-buttons button').map(textOf)).toEqual(['Versions', 'Publish']);
-    expect((all(host, '.save-buttons button')[1] as HTMLButtonElement).disabled).toBe(true);
+    expect(all(host, '.save-buttons button').map(textOf)).toEqual([
+      'Versions',
+      'Duplicate…',
+      'Publish',
+    ]);
+    expect((all(host, '.save-buttons button')[2] as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('lists the published recipes beside the grid, per serving, and searches them on the server', async () => {

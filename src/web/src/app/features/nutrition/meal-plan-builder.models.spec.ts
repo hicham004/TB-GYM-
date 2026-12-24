@@ -43,6 +43,7 @@ import {
   planVersionToOpen,
   recipeBook,
   removeDay,
+  scaledPlan,
   shiftMeal,
   standing,
   toDraftContent,
@@ -339,6 +340,27 @@ describe('meal-plan builder models', () => {
       const moved = moveMeal(plan, lunch, plan.days[1].key, 99);
       expect(mealNames(moved, 0)).toEqual(['Breakfast']);
       expect(mealNames(moved, 1)).toEqual(['Breakfast', 'Lunch']);
+    });
+  });
+
+  describe('duplicating (MP1)', () => {
+    it('multiplies the daily targets and every option’s servings: 2,000 kcal and 200 g × 1.2 give 2,400 and 240', () => {
+      const plan = opened();
+      plan.targets.protein = 200;
+      plan.targets.fatShare = 25;
+      plan.days[0].meals[1].choices[1].servings = 0.75;
+
+      const bigger = scaledPlan(plan, 1.2);
+      expect(bigger.targets).toEqual({
+        calories: 2400,
+        protein: 240,
+        carbs: 240,
+        fat: 80,
+        fatShare: null,
+      });
+      expect(bigger.days[0].meals[1].choices.map((choice) => choice.servings)).toEqual([1.2, 0.9]);
+      expect(mealNames(bigger, 0)).toEqual(['Breakfast', 'Lunch']);
+      expect(scaledPlan(plan, 1)).toEqual(plan);
     });
   });
 

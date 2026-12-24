@@ -653,6 +653,47 @@ export function shiftMeal(plan: MealPlanModel, ref: MealRef, step: -1 | 1): Meal
   return moveMeal(plan, ref, ref.dayKey, to);
 }
 
+// ---------- duplicating ----------
+
+/** Half up to `places` decimals, on the decimal value: 1.5 × 0.85 = 1.275 gives 1.28, not the float's 1.27. */
+function roundTo(value: number, places: number): number {
+  const factor = 10 ** places;
+  return Math.round(Number((value * factor).toPrecision(12))) / factor;
+}
+
+/**
+ * A copy of the plan at a multiplier (MP1): the trainer's 2,000 kcal plan × 1.2 is the 2,400 one. Every
+ * option's servings are multiplied, so each ingredient of a meal changes with them (NUT-006), to two
+ * decimals and never below 0.01; the daily targets too, calories and grams whole. A target or a serving not
+ * set stays as it is. The filled-in fat share (NUT-008) goes unless nothing changes, since rounded grams are
+ * no longer the split's own. Days, meals, names, options and their order are kept, and × 1 is an exact copy.
+ */
+export function scaledPlan(plan: MealPlanModel, multiplier: number): MealPlanModel {
+  const same = multiplier === 1;
+  const target = (value: number | null) =>
+    value === null || same ? value : roundTo(value * multiplier, 0);
+  const servings = (value: number | null) =>
+    value === null || !(value > 0) || same ? value : Math.max(0.01, roundTo(value * multiplier, 2));
+  const { calories, protein, carbs, fat, fatShare } = plan.targets;
+  return {
+    name: plan.name,
+    targets: {
+      calories: target(calories),
+      protein: target(protein),
+      carbs: target(carbs),
+      fat: target(fat),
+      fatShare: same ? fatShare : null,
+    },
+    days: plan.days.map((day) => ({
+      ...day,
+      meals: day.meals.map((meal) => ({
+        ...meal,
+        choices: meal.choices.map((choice) => ({ ...choice, servings: servings(choice.servings) })),
+      })),
+    })),
+  };
+}
+
 // ---------- drag and drop ----------
 
 /** What is dragged: a recipe from the panel, or a meal on the grid. */
@@ -848,6 +889,8 @@ export function daysText(count: number): string {
 export interface PlanCard {
   id: string;
   name: string;
+  /** The saved plan's newest version, which Duplicate copies (MP1); null for a draft, which has none. */
+  versionId: string | null;
   link: string[];
   query: Record<string, string> | null;
   status: string;
@@ -870,6 +913,7 @@ export function planCard(plan: MealPlanTemplateSummary, locale: string): PlanCar
   return {
     id: plan.id,
     name: plan.name,
+    versionId: plan.versionId,
     link: ['/nutrition/plans', plan.id],
     query: null,
     status: published ? $localize`Ready to assign` : $localize`Not published`,
@@ -898,6 +942,7 @@ export function draftPlanCard(draft: MealPlanDraftSummary, locale: string): Plan
   return {
     id: draft.id,
     name: draft.name.trim() || $localize`Untitled meal plan`,
+    versionId: null,
     link: ['/nutrition/plans', 'new'],
     query: { draft: draft.id },
     status: $localize`Draft`,

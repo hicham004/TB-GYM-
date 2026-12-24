@@ -48,6 +48,17 @@
             <li class="card">
               <div class="card-top">
                 <app-status-pill [label]="card.status" [tone]="card.tone" />
+                @if (card.versionId) {
+                  <!-- Above the card's stretched link, so a press on it never opens the plan (MP1). -->
+                  <app-menu
+                    class="card-menu"
+                    icon="more"
+                    label="More for {{ card.name }}"
+                    i18n-label
+                    [items]="cardMenu"
+                    (chosen)="cardAction(card, $event)"
+                  />
+                }
               </div>
               <div class="card-title">
                 <h2 class="card-name" dir="auto">
@@ -104,3 +115,13 @@
     }
   }
 </section>
+
+<ng-template #duplicateSheet let-sheet>
+  @if (duplicateFrom(); as source) {
+    <app-meal-plan-duplicate
+      [source]="source"
+      (duplicated)="openCopy($event, sheet)"
+      (cancelled)="sheet.close()"
+    />
+  }
+</ng-template>
