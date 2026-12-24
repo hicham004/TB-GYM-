@@ -5,7 +5,7 @@ Starts scripts/plan-runner.ps1 as the scheduled task "TB Gym plan runner", so it
 .DESCRIPTION
 Registers (or replaces) a scheduled task that runs the plan runner in its own PowerShell window
 under the current user with no time limit, then starts it. The runner builds the plan's Open rows
-(-Plan trainee, which waits for the owner at its gate; -Plan ui is finished) one fresh
+(-Plan trainee, which waits for the owner at its gate; -Plan meals, the trainer's meal plan asks; -Plan ui is finished) one fresh
 chat at a time (on -Model at -Effort: Opus 5.5 at max effort, the owner's word of 2026-12-20;
 at extra-high from 2026-11-14, Fable 5.2 from 2026-11-12, with Opus 5.5 at -FallbackEffort once
 Fable's weekly limit was used up)
@@ -28,7 +28,7 @@ the lid open). Windows asks for nothing: the task runs as you, already signed in
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('ui', 'trainee')]
+    [ValidateSet('ui', 'trainee', 'meals')]
     [string]$Plan = 'trainee',
     # The most hours one chat may run before the runner ends it (and the run stops).
     [double]$StepHours = 8,

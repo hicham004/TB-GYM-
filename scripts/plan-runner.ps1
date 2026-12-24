@@ -14,6 +14,9 @@ Done), the go of 2026-12-10 its phase C (CX20a1 to CXC.g, Done) and the go of 20
 phase C's faults and with phase F's calendar file (CX47a to CXG.g). Rows the owner has not opened read Waits.
 -Plan ui runs the section 0 table of docs/UI-REDESIGN-PLAN.md, which the owner marked complete on
 2026-10-13.
+-Plan meals runs docs/MEAL-PLAN-FEATURES-2026-12.md: what the trainer partner asked for on the meal
+plans (Duplicate with a multiplier, notes on a plan), each chat alone, with -NoPush on the owner's word
+of 2026-12-24.
 The finished plans (audit, critique, motion, notes and review) left the folder on 2026-12-23. Git keeps
 them and the prompts their chats got: git show 6f90cade:scripts/plan-runner.ps1. The review plan's prompt
 is the newest, the one to model a new plan's on.
@@ -76,7 +79,7 @@ the suite slowed as it ran and missed its 4 hours; in parts it took 2 hours, Vit
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('ui', 'trainee')]
+    [ValidateSet('ui', 'trainee', 'meals')]
     [string]$Plan = 'trainee',
     # A clock time such as 08:00: no step starts after its next occurrence (empty: no limit).
     [string]$NoNewStepAfter = '',
@@ -119,7 +122,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
-$planFiles = @{ ui = 'docs\UI-REDESIGN-PLAN.md'; trainee = 'docs\TRAINEE-FIX-PLAN-2026-11.md' }
+$planFiles = @{ ui = 'docs\UI-REDESIGN-PLAN.md'; trainee = 'docs\TRAINEE-FIX-PLAN-2026-11.md'; meals = 'docs\MEAL-PLAN-FEATURES-2026-12.md' }
 $planPath = Join-Path $repositoryRoot $planFiles[$Plan]
 $logDir = Join-Path $repositoryRoot 'artifacts\plan-runner'
 $stopFile = Join-Path $logDir 'STOP'
@@ -244,6 +247,76 @@ with the look at phase C left for later; Q13 (a) on 2026-12-13):
   and commit the first, and leave the others Open for the next chat.
 - Where a row changes a rule, update DOMAIN-RULES, the ADR or ARCHITECTURE in a few
   lines, as AGENTS.md asks.
+'@
+    meals = @'
+Read docs/MEAL-PLAN-FEATURES-2026-12.md: its sections 0 and 1 and, in section 2, the row you
+build. Do the next step: the first row of the section 0 status table that is Open, passing
+over rows marked "Waits" or "Open, not blocking". Build it as section 2 describes that row,
+under the rules of section 1.
+
+This chat runs unattended. scripts/plan-runner.ps1 started it, and nobody will see or
+answer anything until it has finished. The runner expects the next step to be <<ROW>>.
+If section 0 gives a different row, change nothing and say why.
+
+Work alone (the owner's word of 2026-12-20, to save tokens): do not use the Workflow tool and
+start no subagents. Read the files and the rules the row names, build, then read your own diff
+once against the row before the checks. Do not read the other rows of section 2, the trainer's
+files or the other plans. The runner sets this chat's model and effort.
+
+Traps on this laptop (your memory notes have more):
+- A backend test run started between 00:00 and 01:00 Beirut time fails R34a and R25b on
+  the day boundary: start it after 01:00 or rerun those two alone. The known flakes (the
+  rate-limit test, the Redis-outage SignalR test, the Step3Renewal double tap) pass when
+  rerun alone.
+- The live pass runs on a copy from the scratch-app skill
+  (.claude/skills/scratch-app/SKILL.md), named after the row: start it early in the
+  background, since the first copy of a day takes about twelve minutes, and stop it at the
+  end. Never the owner's own API (port 5134), web (port 4200) or the tbgym and tbgym_demo
+  databases, and no stack built by hand. Never drop a database you did not create; name
+  what you started in your report.
+- The trainer's content (artifacts/ez-plan, artifacts/meal-plans, artifacts/meal-features)
+  is git-ignored and lives on this laptop only: never commit it. Leave
+  artifacts/meal-features/voice and artifacts/meal-features/stt alone: the owner's own chat
+  writes out voice notes there, and its speech tool may use half the processor for a while,
+  so give a slow test one more try before you call it broken.
+- The first download is 482.70 kB against a 520 kB error budget (510 kB warning): measure
+  it before and after a web change and name both numbers.
+- Another chat of the owner's may be open in this folder: stage only your own files, by
+  path.
+
+The owner's decisions for this run (2026-12-24 and 2026-12-25):
+- The rows build what the trainer partner asked for in writing on 2026-12-18: Duplicate
+  with a multiplier, and notes on a whole meal plan. The owner asked for this plan and this
+  run on 2026-12-24. The row's third column is the owner's word; an item it leaves out is
+  not built. A row marked "Waits" is not yours: the owner opens it.
+- Far fewer tests (section 1; for a row this replaces AGENTS.md's "add Vitest coverage" and
+  its full backend suite). A row writes the tests its section names and no others, and
+  changes an existing test only where its change makes that test fail. Never run the whole
+  backend suite or the whole of Vitest in a row. Once at the end, after your own read of
+  the diff: a row that changed server code builds the backend, runs the domain and
+  architecture test projects whole (seconds), and runs the integration test classes it
+  added or changed plus every class that calls an endpoint, service or table its diff
+  changed (search the test project for them), inside Start/Stop-TbGymTestPostgres with a
+  container name of your own; a row that changed web code runs format:check, lint, the
+  production build, the Vitest spec files of the code it changed and the mocked Playwright
+  spec files that mention a word or selector it changed. A failure an earlier row left is
+  fixed first, in its own commit, and named in your report. When the run ends, the runner
+  itself runs the full backend suite and Vitest once and starts a chat to fix what fails.
+- One live pass a row and no mockups: the owner judges in the app once the rows are built.
+  Each changed thing is looked at once at the sizes section 1 names, with one or two stills
+  an item in artifacts/meal-features/<row>/: look at each one once.
+- Never stop the run for a decision. A technical question is yours (AGENTS.md). A word or
+  a layout the row does not give is written the way the screen beside it is written, and
+  listed nowhere. A choice that changes what a coach or a client can do or see: build the
+  way closest to the row and add a line to section 3, "Waiting for the owner" (the row, the
+  question, what you built, the other way, your recommendation). A new money rule, legal
+  wording or work outside the row: leave that item out and add it to section 3 with your
+  recommendation. The row's status says how many lines you added to section 3.
+- A row too big to finish well in one chat: split it into parts (MP2b into MP2b1 and
+  MP2b2), each with its scope, build and commit the first, and leave the others Open for
+  the next chat.
+- Where a row changes a rule, update DOMAIN-RULES in a few lines, as AGENTS.md asks. Write
+  a memory note only for a trap the next rows will meet, and keep your report short.
 '@
 }
 

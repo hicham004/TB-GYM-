@@ -177,6 +177,8 @@ The test copy on Render needs that copy's password and the owner's yes (section 
   Showing the option chosen, with the others one press away, would make it two or three. Worth drawing first, and
   before trainees get these plans.
 - **A note on a meal plan.** Both of the trainer's files carry advice a plan has no place for ("+200 kcal: 55 g more
-  dry rice", "add lean chicken"). One text field on a plan, read by the client under the day, would hold it.
+  dry rice", "add lean chicken"). One text field on a plan, read by the client under the day, would hold it. Since
+  25 December 2026 this is rows MP2a and MP2b of `docs/MEAL-PLAN-FEATURES-2026-12.md`, with the trainer's ask for a
+  Duplicate button with a multiplier (MP1).
 - **One portion for a whole meal.** To make a plan of 75% portions a coach sets the servings of every option one by
   one, 54 fields for a day of this program. The workbook has one number a meal.
