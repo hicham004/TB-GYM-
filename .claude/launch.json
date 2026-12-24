@@ -1,0 +1,11 @@
+{
+  // For the Browser pane of the Claude desktop app: it shows the app that /launch opened.
+  "version": "0.0.1",
+  "autoVerify": false,
+  "configurations": [
+    {
+      "name": "TB Gym",
+      "url": "http://localhost:4200"
+    }
+  ]
+}
