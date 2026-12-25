@@ -26,6 +26,7 @@ import { ClientWorkspaceContext } from '../clients/client-workspace.context';
 import { ProgressEntriesApi } from '../progress/progress-entries-api';
 import { ClientNutritionApi } from './client-nutrition-api';
 import { ClientNutritionSheets, type NutritionChange } from './client-nutrition-sheets';
+import { PlanNotes } from './plan-notes';
 import {
   addDaysIso,
   allergenList,
@@ -86,6 +87,7 @@ const PLAN_TONES: Record<PlanState, StatusPillTone> = {
     Button,
     ClientNutritionSheets,
     DecimalPipe,
+    PlanNotes,
     RouterLink,
     Skeleton,
     StatusPill,

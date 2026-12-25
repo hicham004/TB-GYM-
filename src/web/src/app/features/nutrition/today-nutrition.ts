@@ -39,6 +39,7 @@ import { addDays } from '../clients/client-overview.models';
 import { ClientRecipeSheet } from './client-recipe';
 import { NutritionChoiceDrafts } from './nutrition-choice-drafts';
 import { mapNutritionDay, NutritionChoice, NutritionDay, NutritionSlot } from './nutrition.models';
+import { PlanNotes } from './plan-notes';
 
 /** The server grants at most this many photos a call (MED-004). */
 const PHOTO_GRANT_BATCH = 32;
@@ -62,6 +63,7 @@ function dayOf(answer: Observable<ClientNutritionDayView>): Promise<NutritionDay
     FormsModule,
     Icon,
     MaxFeatureCard,
+    PlanNotes,
     ProgressRing,
     UiSelect,
   ],

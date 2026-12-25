@@ -628,6 +628,8 @@ public sealed partial class GymDbContext
             entity.Property(item => item.StartDate).HasColumnType("date");
             entity.Property(item => item.EndDateExclusive).HasColumnType("date");
             entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+            // The client's copy of the version's notes (NUT-019): plain text, null when there are none.
+            entity.Property(item => item.Notes).HasMaxLength(MealPlanTemplateVersion.MaximumNotesLength);
             entity.HasIndex(item => new { item.TenantId, item.ClientProfileId, item.StartDate, item.EndDateExclusive });
             entity.HasOne<ClientProfile>().WithMany().HasForeignKey(item => new { item.TenantId, item.ClientProfileId }).HasPrincipalKey(item => new { item.TenantId, item.Id }).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<ClientEnrollment>().WithMany().HasForeignKey(item => new { item.TenantId, item.EnrollmentId }).HasPrincipalKey(item => new { item.TenantId, item.Id }).OnDelete(DeleteBehavior.Restrict);

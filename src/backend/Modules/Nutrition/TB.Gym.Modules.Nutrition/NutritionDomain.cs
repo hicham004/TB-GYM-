@@ -1118,9 +1118,10 @@ public sealed class ClientNutritionPlan : TenantEntity
     {
     }
 
-    private ClientNutritionPlan(Guid tenantId, Guid clientProfileId, Guid enrollmentId, Guid sourceVersionId, Guid calculationSnapshotId, DateOnly startDate, DateOnly endDateExclusive, IReadOnlyList<MealSlotInput> slots, IReadOnlyList<PlanRecipeInput> recipeInputs)
+    private ClientNutritionPlan(Guid tenantId, Guid clientProfileId, Guid enrollmentId, Guid sourceVersionId, Guid calculationSnapshotId, DateOnly startDate, DateOnly endDateExclusive, IReadOnlyList<MealSlotInput> slots, IReadOnlyList<PlanRecipeInput> recipeInputs, string? notes)
         : base(tenantId)
     {
+        Notes = NutritionRules.OptionalText(notes, MealPlanTemplateVersion.MaximumNotesLength, nameof(notes));
         // The client reads their copy of each recipe the plan names (NUT-006), one per recipe version.
         var named = slots.SelectMany(slot => slot.Choices).Select(choice => choice.RecipeVersionId).ToHashSet();
         var copied = recipeInputs.Select(recipe => recipe.RecipeVersionId).ToArray();
@@ -1170,7 +1171,14 @@ public sealed class ClientNutritionPlan : TenantEntity
     /// <summary>The client's copy of each recipe the plan names, made when it was assigned (NUT-006).</summary>
     public IReadOnlyCollection<ClientNutritionPlanRecipe> Recipes => recipes;
 
-    public static ClientNutritionPlan Assign(Guid tenantId, Guid clientProfileId, Guid enrollmentId, Guid sourceVersionId, Guid calculationSnapshotId, DateOnly startDate, DateOnly endDateExclusive, IEnumerable<MealSlotInput> slots, IEnumerable<PlanRecipeInput> recipes, NutritionCoverageAuthorization coverage)
+    /// <summary>
+    /// The client's copy of the meal plan's notes (NUT-019), made when it was assigned from the version's: a later
+    /// version never reaches it. Null when the version had none, and for a plan assigned before notes were copied.
+    /// </summary>
+    public string? Notes { get; private set; }
+
+    /// <param name="notes">The version's notes for the client (NUT-019), copied trimmed; blank or null is none.</param>
+    public static ClientNutritionPlan Assign(Guid tenantId, Guid clientProfileId, Guid enrollmentId, Guid sourceVersionId, Guid calculationSnapshotId, DateOnly startDate, DateOnly endDateExclusive, IEnumerable<MealSlotInput> slots, IEnumerable<PlanRecipeInput> recipes, NutritionCoverageAuthorization coverage, string? notes = null)
     {
         var decision = NutritionCoveragePolicy.Evaluate(clientProfileId, startDate, endDateExclusive, coverage);
         if (!decision.IsAuthorized)
@@ -1178,7 +1186,7 @@ public sealed class ClientNutritionPlan : TenantEntity
             throw new InvalidOperationException(decision.Reason);
         }
 
-        return new ClientNutritionPlan(tenantId, clientProfileId, enrollmentId, sourceVersionId, calculationSnapshotId, startDate, endDateExclusive, slots.ToArray(), recipes.ToArray());
+        return new ClientNutritionPlan(tenantId, clientProfileId, enrollmentId, sourceVersionId, calculationSnapshotId, startDate, endDateExclusive, slots.ToArray(), recipes.ToArray(), notes);
     }
 
     /// <summary>

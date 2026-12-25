@@ -893,7 +893,7 @@ internal sealed partial class NutritionApplicationService(
                                on new { version.TenantId, Id = version.MealPlanTemplateId } equals new { template.TenantId, template.Id }
                            where plan.ClientProfileId == clientProfileId && (planId == null || plan.Id == planId)
                            orderby plan.StartDate descending
-                           select new ClientNutritionPlanSummary(plan.Id, plan.SourceMealPlanTemplateVersionId, plan.EnrollmentId, plan.StartDate, plan.EndDateExclusive, calculation.CalorieTarget, plan.Status, plan.Version, template.Name, calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, calculation.Id, null, null))
+                           select new ClientNutritionPlanSummary(plan.Id, plan.SourceMealPlanTemplateVersionId, plan.EnrollmentId, plan.StartDate, plan.EndDateExclusive, calculation.CalorieTarget, plan.Status, plan.Version, template.Name, calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, calculation.Id, null, null, plan.Notes))
             .ToArrayAsync(cancellationToken);
         var stoppedIds = plans.Where(item => item.Status == ClientNutritionPlanStatus.Cancelled).Select(item => item.Id).ToArray();
         if (stoppedIds.Length == 0)
@@ -979,7 +979,8 @@ internal sealed partial class NutritionApplicationService(
             version.Ingredients.OrderBy(line => line.Order).Select(line => new PlanRecipeIngredientInput(line.FoodName, line.Quantity, line.Unit, line.Basis)).ToArray())).ToArray();
         try
         {
-            var plan = ClientNutritionPlan.Assign(tenantContext.TenantId, clientProfileId, request.EnrollmentId, template.Id, calculation.Id, request.StartDate, endDate, slotInputs, recipeInputs, coverage.Authorization!);
+            // The notes are copied too (NUT-019): the client reads this copy, never the library's.
+            var plan = ClientNutritionPlan.Assign(tenantContext.TenantId, clientProfileId, request.EnrollmentId, template.Id, calculation.Id, request.StartDate, endDate, slotInputs, recipeInputs, coverage.Authorization!, template.Notes);
             dbContext.ClientNutritionPlans.Add(plan);
             dbContext.NutritionPlanLifecycleEvents.Add(NutritionPlanLifecycleEvent.Record(
                 tenantContext.TenantId,
@@ -997,7 +998,7 @@ internal sealed partial class NutritionApplicationService(
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
-            return new NutritionCommandResult(NutritionCommandStatus.Success, ClientPlan: new ClientNutritionPlanSummary(plan.Id, plan.SourceMealPlanTemplateVersionId, plan.EnrollmentId, plan.StartDate, plan.EndDateExclusive, calculation.CalorieTarget, plan.Status, plan.Version, await MealPlanNameAsync(template.Id, cancellationToken), calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, calculation.Id));
+            return new NutritionCommandResult(NutritionCommandStatus.Success, ClientPlan: new ClientNutritionPlanSummary(plan.Id, plan.SourceMealPlanTemplateVersionId, plan.EnrollmentId, plan.StartDate, plan.EndDateExclusive, calculation.CalorieTarget, plan.Status, plan.Version, await MealPlanNameAsync(template.Id, cancellationToken), calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, calculation.Id, Notes: plan.Notes));
         }
         catch (ArgumentException exception)
         {
@@ -1083,7 +1084,7 @@ internal sealed partial class NutritionApplicationService(
                          join calculation in dbContext.NutritionCalculationSnapshots.AsNoTracking()
                              on new { plan.TenantId, Id = plan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, calculation.Id }
                          where plan.ClientProfileId == client.Id && plan.Status == ClientNutritionPlanStatus.Active && day.Date == targetDate
-                         select new DayQueryRow(plan.Id, day.Id, day.Date, calculation.CalorieTarget, calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams))
+                         select new DayQueryRow(plan.Id, day.Id, day.Date, calculation.CalorieTarget, calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, plan.Notes))
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
         {
@@ -1718,7 +1719,7 @@ internal sealed partial class NutritionApplicationService(
                join plan in dbContext.ClientNutritionPlans.AsNoTracking() on new { day.TenantId, Id = day.ClientNutritionPlanId } equals new { plan.TenantId, plan.Id }
                join calculation in dbContext.NutritionCalculationSnapshots.AsNoTracking() on new { plan.TenantId, Id = plan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, calculation.Id }
                where day.Id == dayId
-               select new DayQueryRow(plan.Id, day.Id, day.Date, calculation.CalorieTarget, calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams)).SingleOrDefaultAsync(cancellationToken);
+               select new DayQueryRow(plan.Id, day.Id, day.Date, calculation.CalorieTarget, calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, plan.Notes)).SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>The plan's recipe copies and their photos, by the recipe version each was copied from (R4.4d).</summary>
     private async Task<Dictionary<Guid, PlanRecipeRow>> LoadPlanRecipesAsync(Guid planId, CancellationToken cancellationToken) =>
@@ -1753,7 +1754,8 @@ internal sealed partial class NutritionApplicationService(
                 return new NutritionSlotView(slot.Id, slot.Name, slot.Order, slot.Choices.OrderBy(choice => choice.Order).Select(choice => new NutritionChoiceView(choice.Id, choice.RecipeName, choice.Servings, choice.Calories, choice.ProteinGrams, choice.CarbohydrateGrams, choice.FatGrams, recipes.GetValueOrDefault(choice.SourceRecipeVersionId)?.Id, recipes.GetValueOrDefault(choice.SourceRecipeVersionId)?.PhotoMediaAssetId)).ToArray(), entry?.SelectedClientNutritionPlanChoiceId, entry?.Servings, entry?.Calories);
             }).ToArray(),
             log?.CustomFoods.Where(item => log.CustomFoodReversals.All(reversal => reversal.CustomFoodId != item.Id)).OrderBy(item => item.CreatedAtUtc).Select(item => new NutritionCustomFoodView(item.Id, item.Name, item.Amount, item.Unit, item.Calories, item.ProteinGrams, item.CarbohydrateGrams, item.FatGrams)).ToArray() ?? [],
-            "Allergen declarations may be incomplete. Absence of a declared conflict is not evidence of absence; TB Gym does not assert any meal is safe.");
+            "Allergen declarations may be incomplete. Absence of a declared conflict is not evidence of absence; TB Gym does not assert any meal is safe.",
+            row.PlanNotes);
     }
 
     // Carbohydrate typed as an EU label prints it gets its fibre back, since total is what is kept (C6).
@@ -1938,7 +1940,7 @@ internal sealed partial class NutritionApplicationService(
     private static NutritionCommandResult Conflict(string code, string message) => new(NutritionCommandStatus.Conflict, Code: code, Message: message);
 
     private sealed record CoverageLookup(bool Found, NutritionCoverageDecision Decision, NutritionCoverageAuthorization? Authorization);
-    private sealed record DayQueryRow(Guid PlanId, Guid DayId, DateOnly Date, decimal TargetCalories, decimal TargetProtein, decimal TargetCarbohydrate, decimal TargetFat);
+    private sealed record DayQueryRow(Guid PlanId, Guid DayId, DateOnly Date, decimal TargetCalories, decimal TargetProtein, decimal TargetCarbohydrate, decimal TargetFat, string? PlanNotes);
     private sealed record ValidatedAiDraft(string Name, IReadOnlyList<ValidatedAiIngredient> Ingredients);
     private sealed record ValidatedAiIngredient(string Name, decimal Quantity, string Unit, bool Uncertain);
 

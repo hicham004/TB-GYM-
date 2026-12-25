@@ -3126,7 +3126,8 @@ linked to the subscription, following the same template rule as training. Client
 notes refer to the snapshot/choice that existed on that date. Since R4.4d the snapshot also holds the
 client's own copy of each recipe the plan names, once per recipe version: its name as the plan gives
 it, the method, servings, prep and cook time, cover photo and ingredient lines (food name, amount in
-the food's own unit, raw or cooked). The client reads only that copy, while the plan is active and
+the food's own unit, raw or cooked); since MP2b it holds the plan's notes for the client too (NUT-019).
+The client reads only that copy, while the plan is active and
 their nutrition access lasts; a library edit, rename or new version never reaches it. Plans assigned
 before R4.4d were given the same copy by the migration, since recipe versions never change. The client's
 sheet lists the amounts for their portion first: each amount × the portion's servings ÷ the servings the
@@ -3432,8 +3433,13 @@ They are part of the plan's content: the working draft (NUT-013) holds them as t
 characters with the field `notes`; Publish keeps them on the new version trimmed, and a blank text is no notes (null).
 A version never changes, so its notes never change; changing them is a new version, like any other change to a plan.
 The builder writes them under its daily target as "Notes for your client". They are a coach's free text about a client's
-food and may hold health details, so they stay out of logs, analytics events, exceptions and notifications. Until MP2b,
-no client reads them.
+food and may hold health details, so they stay out of logs, analytics events, exceptions and notifications.
+Since MP2b (2026-12-25), assigning a plan copies the version's notes onto the client's own plan with the rest of their
+copy (NUT-006). The client reads only that copy, as "From your coach" above their meals on every day of the plan (the
+day's `planNotes`), and their coach reads the same text under the plan on the client's Nutrition tab (the plan's
+`notes`); who may read either is unchanged. A later version, with other notes or none, never reaches a plan already
+assigned, and the notes cannot be changed for one client after assigning: the coach changes the plan and assigns it
+again. A plan assigned before MP2b has none.
 
 ## 7. Bodyweight and progress
 

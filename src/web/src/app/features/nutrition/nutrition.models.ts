@@ -73,6 +73,8 @@ export interface NutritionDay {
   }[];
   safetyNotice: string;
   logVersion: number | null;
+  /** The notes the plan copied when it was assigned (NUT-019), the same every day; null for none. */
+  planNotes: string | null;
 }
 
 export function mapNutritionDay(value: ContractClientNutritionDayView): NutritionDay {
@@ -121,6 +123,7 @@ export function mapNutritionDay(value: ContractClientNutritionDayView): Nutritio
     })),
     safetyNotice: value.safetyNotice,
     logVersion: value.dailyLogVersion === null ? null : numeric(value.dailyLogVersion),
+    planNotes: value.planNotes ?? null,
   };
 }
 

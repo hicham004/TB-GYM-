@@ -112,6 +112,7 @@ input:focus-visible {
   margin-block: 0.55rem 1.4rem;
 }
 .hero-card,
+.coach-notes,
 .meal-card,
 .finish-card,
 .state-card {
@@ -120,8 +121,14 @@ input:focus-visible {
   border-radius: var(--tb-radius-card);
   box-shadow: var(--tb-shadow-card);
 }
-.hero-card {
+.hero-card,
+.coach-notes {
   padding: clamp(1.1rem, 3vw, 1.7rem);
+}
+.coach-notes {
+  display: grid;
+  gap: 0.35rem;
+  margin-block-start: 1.8rem;
 }
 .hero-top,
 .section-head,

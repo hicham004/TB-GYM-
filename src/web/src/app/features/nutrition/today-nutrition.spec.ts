@@ -87,6 +87,7 @@ function day(overrides: Partial<NutritionDay> = {}): NutritionDay {
     customFoods: [],
     safetyNotice: 'This plan is guidance, not medical advice.',
     logVersion: 2,
+    planNotes: null,
     ...overrides,
   };
 }

@@ -66,6 +66,14 @@
   margin-block-start: 0.5rem;
 }
 
+// The notes the client reads above their meals (NUT-019), under the plan they came with.
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-block-start: 0.5rem;
+}
+
 // A stopped plan's why, from the coach who stopped it (NCM-1).
 .stop-reason {
   white-space: pre-line;

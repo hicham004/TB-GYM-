@@ -5557,6 +5557,10 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("EnrollmentId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<Guid>("NutritionCalculationSnapshotId")
                         .HasColumnType("uuid");
 

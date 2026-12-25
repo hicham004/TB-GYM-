@@ -938,6 +938,7 @@ export type ClientNutritionDayView = {
   slots: Array<NutritionSlotView>;
   customFoods: Array<NutritionCustomFoodView>;
   safetyNotice: string;
+  planNotes?: null | string;
 };
 
 export type ClientNutritionPlanStatus = 'Active' | 'Cancelled';
@@ -958,6 +959,7 @@ export type ClientNutritionPlanSummary = {
   calculationSnapshotId: string;
   stoppedAtUtc?: null | string;
   stopReason?: null | string;
+  notes?: null | string;
 };
 
 export type ClientOnboardingStatus = 'NotStarted' | 'InProgress' | 'Completed';

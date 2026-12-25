@@ -79,19 +79,25 @@ internal sealed partial class DemoWorkspaceGenerator
             (5, 10),
             ("banana", 120m), ("egg", 100m), ("oats", 50m));
         const int dayCount = 7;
-        var slots = Enumerable.Range(0, dayCount).SelectMany(day => new[]
-        {
-            new MealPlanSlotRequest(day, 0, "Breakfast", [new MealPlanChoiceRequest(breakfast, 1m)]),
-            new MealPlanSlotRequest(day, 1, "Lunch", [new MealPlanChoiceRequest(lunch, 1m), new MealPlanChoiceRequest(alternative, 1m)]),
-            new MealPlanSlotRequest(day, 2, "Afternoon snack", [new MealPlanChoiceRequest(snack, 1m)]),
-            new MealPlanSlotRequest(day, 3, "Dinner", [new MealPlanChoiceRequest(lunch, 1m), new MealPlanChoiceRequest(alternative, 1m)]),
-        }).ToArray();
-        var plan = await As<INutritionApplicationService, NutritionCommandResult>(OwnerActor,
-            (service, token) => service.CreateMealPlanAsync(new CreateMealPlanRequest(
-                $"{people.ShortName} everyday meals", dayCount, 2000m, 120m, 220m, 65m, slots), token));
-        var draftPlan = Require(plan.MealPlan, plan.Status == NutritionCommandStatus.Success, "create demo meal plan", plan);
+        // Made as the builder makes a plan (NUT-013), so it carries notes for the client (NUT-019): the clients it
+        // is assigned to read them above their meals, and their coach on their Nutrition tab.
+        var content = new MealPlanDraftContent(
+            $"{people.ShortName} everyday meals", 2000m, 120m, 220m, 65m,
+            [.. Enumerable.Range(0, dayCount).Select(_ => new MealPlanDraftDay(
+            [
+                new MealPlanDraftMeal("Breakfast", [new MealPlanChoiceRequest(breakfast, 1m)]),
+                new MealPlanDraftMeal("Lunch", [new MealPlanChoiceRequest(lunch, 1m), new MealPlanChoiceRequest(alternative, 1m)]),
+                new MealPlanDraftMeal("Afternoon snack", [new MealPlanChoiceRequest(snack, 1m)]),
+                new MealPlanDraftMeal("Dinner", [new MealPlanChoiceRequest(lunch, 1m), new MealPlanChoiceRequest(alternative, 1m)]),
+            ]))],
+            Notes: "Drink 2 to 3 litres of water a day, more on training days.\n"
+                + "Lunch and dinner are built to the same numbers, so swap them freely.\n"
+                + "Hungry in the evening? Have the afternoon snack later rather than skipping it.");
+        var draft = await As<INutritionApplicationService, NutritionCommandResult>(OwnerActor,
+            (service, token) => service.CreateMealPlanDraftAsync(new CreateMealPlanDraftRequest(null, null, null, content), token));
+        var started = Require(draft.MealPlanDraft, draft.Status == NutritionCommandStatus.Success, "start demo meal plan", draft);
         var publication = await As<INutritionApplicationService, NutritionCommandResult>(OwnerActor,
-            (service, token) => service.PublishMealPlanVersionAsync(draftPlan.VersionId, token));
+            (service, token) => service.PublishMealPlanDraftAsync(started.Id, new PublishMealPlanDraftRequest(started.Version, false), token));
         mealPlanVersionId = Require(publication.MealPlan, publication.Status == NutritionCommandStatus.Success, "publish demo meal plan", publication).VersionId;
     }
 

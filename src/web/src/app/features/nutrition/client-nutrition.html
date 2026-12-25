@@ -143,6 +143,13 @@
                     {{ plan.row.carbohydrate | number: '1.0-0' }} g carbs ·
                     {{ plan.row.fat | number: '1.0-0' }} g fat
                   </p>
+                  <!-- What the client reads above their meals: the plan's copy, read only (NUT-019). -->
+                  @if (plan.row.notes; as notes) {
+                    <div class="notes" data-plan-notes>
+                      <p class="meta" i18n>Notes your client reads</p>
+                      <app-plan-notes [text]="notes" />
+                    </div>
+                  }
                   @if (!readOnly()) {
                     <div class="plan-actions">
                       <button

@@ -798,7 +798,9 @@ public sealed record CancelNutritionPlanRequest(string Reason, uint Version);
 /// <param name="CalculationSnapshotId">That calculation (R5.3d).</param>
 /// <param name="StoppedAtUtc">When a coach stopped the plan (NUT-011); null while it was never stopped.</param>
 /// <param name="StopReason">Why, as the coach wrote it (NCM-1).</param>
-public sealed record ClientNutritionPlanSummary(Guid Id, Guid SourceMealPlanTemplateVersionId, Guid EnrollmentId, DateOnly StartDate, DateOnly EndDateExclusive, decimal CalorieTarget, ClientNutritionPlanStatus Status, uint Version, string MealPlanName, decimal ProteinGrams, decimal CarbohydrateGrams, decimal FatGrams, Guid CalculationSnapshotId, DateTimeOffset? StoppedAtUtc = null, string? StopReason = null);
+/// <param name="Notes">The notes for the client the plan copied when it was assigned (NUT-019), as the client reads
+/// them; null for none.</param>
+public sealed record ClientNutritionPlanSummary(Guid Id, Guid SourceMealPlanTemplateVersionId, Guid EnrollmentId, DateOnly StartDate, DateOnly EndDateExclusive, decimal CalorieTarget, ClientNutritionPlanStatus Status, uint Version, string MealPlanName, decimal ProteinGrams, decimal CarbohydrateGrams, decimal FatGrams, Guid CalculationSnapshotId, DateTimeOffset? StoppedAtUtc = null, string? StopReason = null, string? Notes = null);
 
 /// <param name="RecipeId">The client's copy of the recipe (R4.4d), which the client opens; null for none.</param>
 /// <param name="RecipePhotoMediaAssetId">
@@ -813,6 +815,8 @@ public sealed record NutritionSlotView(Guid Id, string Name, int Order, IReadOnl
 
 public sealed record NutritionCustomFoodView(Guid Id, string Name, decimal Amount, FoodQuantityUnit Unit, decimal Calories, decimal ProteinGrams, decimal CarbohydrateGrams, decimal FatGrams);
 
+/// <param name="PlanNotes">The notes for the client the day's plan copied when it was assigned (NUT-019), the same
+/// on every day of the plan; null for none.</param>
 public sealed record ClientNutritionDayView(
     Guid PlanId,
     Guid PlanDayId,
@@ -830,7 +834,8 @@ public sealed record ClientNutritionDayView(
     decimal SelectedFatGrams,
     IReadOnlyList<NutritionSlotView> Slots,
     IReadOnlyList<NutritionCustomFoodView> CustomFoods,
-    string SafetyNotice);
+    string SafetyNotice,
+    string? PlanNotes = null);
 
 /// <summary>
 /// A recipe as the client's plan copied it (NUT-006, R4.4d): what the coach wrote for the whole

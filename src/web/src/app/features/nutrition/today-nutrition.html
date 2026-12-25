@@ -137,6 +137,15 @@
       </p>
     </section>
 
+    <!-- The plan's notes as it copied them when assigned (NUT-019): the same on every day of it. -->
+    @if (plan.planNotes; as notes) {
+      <section class="coach-notes" aria-labelledby="coach-notes-heading">
+        <p class="eyebrow" i18n>FOR THE WHOLE PLAN</p>
+        <h2 id="coach-notes-heading" i18n>From your coach</h2>
+        <app-plan-notes [text]="notes" size="touch" />
+      </section>
+    }
+
     <section class="meals" aria-labelledby="meals-heading">
       <div class="section-head">
         <div>

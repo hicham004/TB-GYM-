@@ -1,0 +1,30 @@
+// A meal plan's notes for the client (NUT-019, MP2b): the coach's text with its line breaks, folded
+// to six lines past eight. The line height is in em so the fold can be measured in pixels.
+:host {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+
+.text {
+  color: var(--tb-ink);
+  justify-self: stretch;
+  line-height: 1.5em;
+  margin: 0;
+  max-inline-size: 70ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.folded {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+
+// Its edge on the text's, as a text button under a sentence is elsewhere (CX13c2).
+.tb-button--link {
+  padding-inline: 0;
+}

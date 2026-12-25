@@ -853,6 +853,8 @@ export interface PlanRow {
   /** When a coach stopped it, and why (NCM-1); null for a plan never stopped. */
   readonly stoppedAtUtc: string | null;
   readonly stopReason: string | null;
+  /** The notes the client reads, as the plan copied them when it was assigned (NUT-019); null for none. */
+  readonly notes: string | null;
 }
 
 export function addDaysIso(date: string, days: number): string {
@@ -894,6 +896,7 @@ export function mapPlan(plan: ClientNutritionPlanSummary, today: string): PlanRo
     calculationId: plan.calculationSnapshotId,
     stoppedAtUtc: plan.stoppedAtUtc ?? null,
     stopReason: plan.stopReason ?? null,
+    notes: plan.notes ?? null,
   };
 }
 
