@@ -611,6 +611,10 @@ not the runner.
 18. **MP4c, a later plan already set.** When the house's coach has set a Max trainee's next meal plan to start
     later, a plan the trainee picks today ends the day before it, so the coach's days stay as they are. The other
     way: refuse the start until that plan has run. Recommended: end the pick before it.
+19. **MP4e, the meals page after a start.** Start opens the meals of the day, whose words are written for a coach's
+    plan: "See what your coach planned, then log what you ate.", "Targets come from your coach's plan." and "Food
+    you log outside your coach's plan will appear here." A trainee on Pro has no coach. Nothing is built for it
+    here, since that page is outside this row. Recommended: MP4f words that page for a plan the trainee picked.
 
 ## 4. Later, not rows
 

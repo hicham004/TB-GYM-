@@ -31,6 +31,18 @@
             <a appButton variant="outlined" size="touch" routerLink="/nutrition/today" i18n
               >Open your meal plan</a
             >
+            @if (!today.mealPlanDay) {
+              <!-- No plan covers today (MP4e): TB Gym's meal plans, the closest to their target first. -->
+              <a
+                appButton
+                variant="outlined"
+                size="touch"
+                routerLink="/food/plans"
+                data-pick-meal-plan
+                i18n
+                >Pick a meal plan</a
+              >
+            }
             @if (fastingMealPlan()) {
               <!-- While "I'm fasting" is on (CX38b item 4): it stays on this phone, so the coach is told in Messages. -->
               <p class="muted" data-meal-plan-fasting i18n>
@@ -220,6 +232,10 @@
                 @if (pro.price.getPro) {
                   <a class="door-link" routerLink="/plan" data-get-pro i18n>Get {{ proName }}</a>
                 }
+                <!-- The meal plans Pro holds (MP4e): Free reads the shelf too. -->
+                <a class="door-link" routerLink="/food/plans" data-see-meal-plans i18n
+                  >See the meal plans</a
+                >
               </div>
             }
             @if (door.max; as max) {

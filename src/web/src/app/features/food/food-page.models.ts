@@ -287,12 +287,13 @@ export function toFoodDay(view: FoodLogDayView, locale: string): FoodDay {
 /**
  * Food's doors (CX17b1 item 8; the coachless plan's default 5, prices at each Free limit): on Free, what Pro adds, with
  * the shelf's price line; on Free and Pro, the meal plan Max holds; on Max, none. Each tier's name comes from the one
- * source. Pro's sentence names only what is built: the daily target since CX17b2, the plate guide since CX17c.
+ * source. Pro's sentence names only what is built: the daily target since CX17b2, the plate guide since CX17c, meal
+ * plans since MP4e, whose shelf the door also opens.
  */
 export interface FoodDoors {
   /**
-   * Free alone: "With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your
-   * plate." over CX16b2's price line, whose `getPro` links Membership.
+   * Free alone: "With Pro: protein, carbs and fat, a daily target worked out for you, a guide to filling your plate,
+   * and meal plans." over CX16b2's price line, whose `getPro` links Membership.
    */
   readonly pro: { readonly line: string; readonly price: PriceLine } | null;
   /** Free and Pro: "A meal plan made for you comes with Max."; "See Max" only while the plans read lists a Max plan. */
@@ -318,7 +319,7 @@ export function foodDoors(
     pro: macrosShown
       ? null
       : {
-          line: $localize`:Food; Free's door, what Pro adds:With ${pro}:tier:: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.`,
+          line: $localize`:Food; Free's door, what Pro adds:With ${pro}:tier:: protein, carbs and fat, a daily target worked out for you, a guide to filling your plate, and meal plans.`,
           price: priceLine(plans, locale),
         },
     max: {

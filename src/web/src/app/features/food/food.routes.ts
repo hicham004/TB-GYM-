@@ -42,4 +42,21 @@ export const foodRoutes: Routes = [
     data: REDESIGNED,
     loadComponent: () => import('./food-page').then((module) => module.FoodPage),
   },
+  {
+    // TB Gym's meal plans for its trainee (MP4e, NUT-021): the closest to their target first. Under Food's path, so
+    // Food stays the lit place; the same door decides, and the API its own.
+    path: 'plans',
+    canActivate: [traineeFoodGuard],
+    title: $localize`Meal plans | TB Gym`,
+    data: REDESIGNED,
+    loadComponent: () => import('./food-plans').then((module) => module.FoodPlans),
+  },
+  {
+    // One plan's page (MP4e): its facts, notes, allergens, what a day looks like, and Start.
+    path: 'plans/:listingId',
+    canActivate: [traineeFoodGuard],
+    title: $localize`Meal plan | TB Gym`,
+    data: REDESIGNED,
+    loadComponent: () => import('./food-plan-page').then((module) => module.FoodPlanPage),
+  },
 ];

@@ -65,7 +65,7 @@ const CHECK_START =
 const CHECK_FREE = `${CHECK_START} A doctor or dietitian can set yours.`;
 const CHECK_PLATE = `${CHECK_START} Your plate still works, and a doctor or dietitian can set yours.`;
 const PRO_DOOR =
-  'With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.';
+  'With Pro: protein, carbs and fat, a daily target worked out for you, a guide to filling your plate, and meal plans.';
 /** Pro's price while asks are closed, as T24a leaves them (no Whish number). */
 const PRO_PRICE_CLOSED = 'With Pro · USD 10 for 5 weeks · paying opens soon';
 const MAX_DOOR = 'A meal plan made for you comes with Max.';

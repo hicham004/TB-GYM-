@@ -619,7 +619,7 @@ describe('Food', () => {
     expect(housePlans.plans).toHaveBeenCalledTimes(1);
     const pro = host.querySelector('[data-door-pro]')!;
     expect(Array.from(pro.querySelectorAll('p'), words)).toEqual([
-      'With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.',
+      'With Pro: protein, carbs and fat, a daily target worked out for you, a guide to filling your plate, and meal plans.',
       'With Pro · USD 47.50 for 4 weeks',
     ]);
     const getPro = pro.querySelector<HTMLAnchorElement>('a[data-get-pro]')!;

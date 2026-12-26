@@ -1,0 +1,231 @@
+<div class="food-plans tb-theme">
+  @if (state() !== 'gone') {
+    <!-- The way back to the shelf, in the app: the browser's Back returns there too. -->
+    <a class="back" routerLink="/food/plans" data-back>
+      <app-icon name="chevron-right" class="back-icon" />
+      <span i18n>Meal plans</span>
+    </a>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel pad" aria-busy="true">
+        <app-skeleton [label]="loadingLabel" [lines]="6" />
+      </div>
+    }
+    @case ('failed') {
+      <div class="panel pad load-failed" data-plan-failed>
+        <p role="alert" i18n>This meal plan couldn’t load.</p>
+        <button appButton type="button" variant="outlined" size="touch" (click)="load()" i18n>
+          Try again
+        </button>
+      </div>
+    }
+    @case ('closed') {
+      <div class="panel pad" data-plan-closed>
+        <h1 tabindex="-1" i18n>Food is closed for now</h1>
+        <p role="status">{{ closedWords() }}</p>
+      </div>
+    }
+    @case ('not-offered') {
+      <!-- A listing TB Gym does not offer now (taken off the shelf, or of another space). -->
+      <div class="panel pad" data-not-offered>
+        <h1 tabindex="-1" i18n>TB Gym doesn’t offer this meal plan now.</h1>
+        <a appButton variant="outlined" size="touch" routerLink="/food/plans" i18n>Meal plans</a>
+      </div>
+    }
+    @case ('gone') {
+      <app-empty-state
+        class="panel"
+        [headingLevel]="1"
+        heading="Meal plans aren’t open here"
+        i18n-heading
+        description="TB Gym’s meal plans are for people who train with TB Gym on their own."
+        i18n-description
+        data-plans-gone
+      >
+        <a appButton empty-state-action variant="outlined" size="touch" routerLink="/food" i18n
+          >Back to Food</a
+        >
+      </app-empty-state>
+    }
+    @default {
+      @if (page(); as read) {
+        @if (read.plan; as plan) {
+          <header class="page-head">
+            <h1 tabindex="-1">
+              <bdi dir="auto">{{ plan.summary.name }}</bdi>
+            </h1>
+            @if (plan.summary.fit; as fit) {
+              <p class="fit" data-fit>{{ fit }}</p>
+            }
+          </header>
+
+          <section class="panel pad" aria-labelledby="plan-who" data-who>
+            <h2 id="plan-who" i18n>Who it’s for</h2>
+            @if (plan.summary.suits) {
+              <p dir="auto" data-suits>{{ plan.summary.suits }}</p>
+            }
+            <div class="facts">
+              <p class="figure" data-calories>{{ plan.summary.calories }}</p>
+              <p class="muted figures" data-macros>{{ plan.summary.macros }}</p>
+              <p class="muted" data-days>
+                <span>{{ plan.summary.days }}</span>
+                @if (plan.summary.meals; as meals) {
+                  <span aria-hidden="true"> · </span><span>{{ meals }}</span>
+                }
+              </p>
+            </div>
+          </section>
+
+          @if (plan.notes; as notes) {
+            <!-- The plan's notes for the client (NUT-019), folded as the client's day folds them (MP2b). -->
+            <section class="panel pad" aria-labelledby="plan-notes" data-plan-notes>
+              <h2 id="plan-notes" i18n>About this plan</h2>
+              <app-plan-notes class="notes-text" [text]="notes" size="touch" />
+            </section>
+          }
+
+          @if (plan.allergens; as allergens) {
+            <section class="panel pad" aria-labelledby="plan-allergens" data-allergens>
+              <h2 id="plan-allergens" i18n>Allergens</h2>
+              <p>{{ allergens }}</p>
+              <p class="muted" i18n>TB Gym can’t tell you a recipe is safe.</p>
+            </section>
+          }
+
+          @if (shownDay(); as day) {
+            <section class="panel pad" aria-labelledby="plan-sample" data-sample>
+              <h2 id="plan-sample" i18n>What a day looks like</h2>
+              @if (dayOptions().length > 1) {
+                <app-segmented-control
+                  class="days-pick"
+                  [label]="dayLabel"
+                  [options]="dayOptions()"
+                  [(selected)]="dayValue"
+                  data-day-pick
+                />
+              }
+              <ol class="meals" data-meals>
+                @for (meal of day.meals; track meal.key) {
+                  <li class="meal" data-meal>
+                    <p class="kicker">{{ meal.kicker }}</p>
+                    <h3 class="meal-name" dir="auto">{{ meal.name }}</h3>
+                    @if (meal.options.length > 1) {
+                      <p class="muted" i18n>You pick one on the day.</p>
+                    }
+                    <ul class="options">
+                      @for (option of meal.options; track $index) {
+                        <li class="option" data-option>
+                          <span class="option-name" dir="auto">{{ option.name }}</span>
+                          <span class="muted figures">{{ option.amount }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </li>
+                }
+              </ol>
+            </section>
+          }
+
+          <div class="panel pad start" [attr.data-foot]="foot()" data-plan-foot>
+            @switch (foot()) {
+              @case ('running') {
+                <!-- One plan a day (MP4's decision 6): a plan of theirs runs, so nothing starts here now. -->
+                @if (shelf()?.running; as running) {
+                  @if (running.pickedByClient) {
+                    <p data-running i18n>
+                      <bdi dir="auto">{{ running.name }}</bdi> runs until {{ running.until }}. One
+                      meal plan runs at a time.
+                    </p>
+                  } @else {
+                    <p data-running i18n>
+                      Your coach’s meal plan runs until {{ running.until }}. One meal plan runs at a
+                      time.
+                    </p>
+                  }
+                  <a
+                    appButton
+                    variant="outlined"
+                    size="touch"
+                    routerLink="/nutrition/today"
+                    data-open-meal-plan
+                    i18n
+                    >Open your meal plan</a
+                  >
+                }
+              }
+              @case ('pro') {
+                <!-- Off a plan that covers Nutrition: the door to Pro where Start would be, as Food words it. -->
+                <div class="door" data-door-pro>
+                  <p i18n>Meal plans come with {{ proName }}.</p>
+                  <p class="price-line" data-price-line>{{ price().text }}</p>
+                  @if (price().getPro) {
+                    <a class="door-link" routerLink="/plan" data-get-pro i18n>Get {{ proName }}</a>
+                  }
+                </div>
+              }
+              @default {
+                @if (refusal(); as said) {
+                  <p class="problem" role="alert" data-start-problem>{{ said.message }}</p>
+                  @switch (said.way) {
+                    @case ('numbers') {
+                      <a class="door-link" routerLink="/food" data-work-out i18n
+                        >Work out your numbers</a
+                      >
+                    }
+                    @case ('help') {
+                      <a class="door-link" routerLink="/get-help" data-get-help i18n>Get help</a>
+                    }
+                    @case ('plan') {
+                      <a class="door-link" routerLink="/nutrition/today" data-open-meal-plan i18n
+                        >Open your meal plan</a
+                      >
+                    }
+                  }
+                }
+                <button appButton type="button" size="touch" (click)="start()" data-start i18n>
+                  Start this meal plan
+                </button>
+              }
+            }
+          </div>
+        } @else {
+          <!-- Numbers off (NUT-017): no plan, and Food's own words for it. -->
+          <header class="page-head">
+            <h1 tabindex="-1" i18n>Meal plan</h1>
+          </header>
+          <section class="panel pad" data-numbers-off aria-labelledby="plan-off-heading">
+            <h2 id="plan-off-heading" i18n>Numbers are off.</h2>
+            <p class="muted" i18n>Meal plans show while numbers are on.</p>
+            <a class="door-link" routerLink="/food" i18n>Back to Food</a>
+          </section>
+        }
+      }
+    }
+  }
+</div>
+
+<ng-template #startSheet let-sheet>
+  @if (page()?.plan; as plan) {
+    @if (lines(); as words) {
+      <app-food-plan-start
+        [listingId]="plan.summary.listingId"
+        [lines]="words"
+        (closed)="startClosed($event, sheet)"
+      />
+    }
+  }
+</ng-template>
+
+<ng-template #confirmDialog let-dialog>
+  @if (asking(); as question) {
+    <app-confirm
+      size="touch"
+      [message]="question.message"
+      [confirmLabel]="question.confirm"
+      [cancelLabel]="question.cancel"
+      (answer)="dialog.close($event)"
+    />
+  }
+</ng-template>

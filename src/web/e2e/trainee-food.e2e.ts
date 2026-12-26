@@ -953,7 +953,7 @@ test.describe('Food’s doors and Get help', () => {
     await openFood(page, { checked: true, plans: housePlansView() });
     const pro = food(page).locator('[data-door-pro]');
     await expect(pro.locator('p')).toHaveText([
-      'With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.',
+      'With Pro: protein, carbs and fat, a daily target worked out for you, a guide to filling your plate, and meal plans.',
       'With Pro · USD 47.50 for 4 weeks',
     ]);
     await expect(food(page).locator('[data-door-max] p')).toHaveText(
@@ -1014,10 +1014,12 @@ test.describe('Food’s doors and Get help', () => {
     await expect(food(page).locator('[data-food-foot]')).toHaveText(
       'General guidance, not medical advice. Get help',
     );
-    // From Hide numbers: the doors' link, then the foot's.
+    // From Hide numbers: the doors' links, then the foot's.
     await page.getByRole('button', { name: 'Hide numbers' }).focus();
     await page.keyboard.press('Tab');
     await expect(food(page).getByRole('link', { name: 'Get Pro' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(food(page).getByRole('link', { name: 'See the meal plans' })).toBeFocused();
     await page.keyboard.press('Tab');
     const foot = food(page).locator('[data-food-foot]').getByRole('link', { name: 'Get help' });
     await expect(foot).toBeFocused();
@@ -1188,7 +1190,7 @@ test.describe('the plate guide', () => {
     await openFood(page, { tier: 'Free', checked: true, entries: [BANANA_ENTRY] });
     await expect(food(page).locator('[data-day]')).toBeVisible();
     await expect(food(page).locator('[data-food-doors]')).toContainText(
-      'With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.',
+      'With Pro: protein, carbs and fat, a daily target worked out for you, a guide to filling your plate, and meal plans.',
     );
     await expect(guide(page)).toHaveCount(0);
     await expect(food(page)).not.toContainText('Your plate');

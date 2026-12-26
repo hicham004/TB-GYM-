@@ -229,7 +229,7 @@ describe('Food’s doors (CX17b1 item 8)', () => {
   it('on Free names what Pro adds, then Pro’s price line in its states, and Max’s meal plan', () => {
     const open = foodDoors('trainee', false, plans(), LOCALE);
     expect(open?.pro).toEqual({
-      line: 'With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate.',
+      line: 'With Pro: protein, carbs and fat, a daily target worked out for you, a guide to filling your plate, and meal plans.',
       price: { text: 'With Pro · USD 47.50 for 4 weeks', getPro: true },
     });
     expect(open?.max).toEqual({

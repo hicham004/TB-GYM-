@@ -1,0 +1,162 @@
+<div class="food-plans tb-theme">
+  <!-- The way back to Food, in the app: the browser's Back returns there too. -->
+  <a class="back" routerLink="/food" data-back>
+    <app-icon name="chevron-right" class="back-icon" />
+    <span i18n>Food</span>
+  </a>
+  <header class="page-head">
+    <h1 tabindex="-1" i18n>Meal plans</h1>
+    <p class="lede" i18n>
+      Meal plans written by TB Gym’s coach. While one runs, its meals and its daily target are
+      yours.
+    </p>
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel pad" aria-busy="true">
+        <app-skeleton [label]="loadingLabel" [lines]="4" />
+      </div>
+    }
+    @case ('failed') {
+      <div class="panel pad load-failed" data-plans-failed>
+        <p role="alert" i18n>TB Gym’s meal plans couldn’t load.</p>
+        <button appButton type="button" variant="outlined" size="touch" (click)="load()" i18n>
+          Try again
+        </button>
+      </div>
+    }
+    @case ('closed') {
+      <div class="panel pad" data-plans-closed>
+        <p role="status">{{ closedWords() }}</p>
+      </div>
+    }
+    @case ('gone') {
+      <!-- Not TB Gym's own space, or no self-directed trainee of it: the meal plans are theirs alone. -->
+      <app-empty-state
+        class="panel"
+        heading="Meal plans aren’t open here"
+        i18n-heading
+        description="TB Gym’s meal plans are for people who train with TB Gym on their own."
+        i18n-description
+        data-plans-gone
+      >
+        <a appButton empty-state-action variant="outlined" size="touch" routerLink="/food" i18n
+          >Back to Food</a
+        >
+      </app-empty-state>
+    }
+    @default {
+      @if (shelf(); as read) {
+        @if (read.numbersOff) {
+          <!-- Numbers off (NUT-017): no plan, and Food's own words for it. -->
+          <section class="panel pad" data-numbers-off aria-labelledby="plans-off-heading">
+            <h2 id="plans-off-heading" i18n>Numbers are off.</h2>
+            <p class="muted" i18n>Meal plans show while numbers are on.</p>
+            <a class="door-link" routerLink="/food" i18n>Back to Food</a>
+          </section>
+        } @else {
+          @if (!read.covered) {
+            <!-- Off a plan that covers Nutrition (Free): what Pro adds, written as Food's door. -->
+            <div class="panel pad door" data-door-pro>
+              <p i18n>Meal plans come with {{ proName }}.</p>
+              <p class="price-line" data-price-line>{{ price().text }}</p>
+              @if (price().getPro) {
+                <a class="door-link" routerLink="/plan" data-get-pro i18n>Get {{ proName }}</a>
+              }
+            </div>
+          } @else if (!read.hasTarget) {
+            <!-- No target in force yet: the way to the numbers Food already has. -->
+            <div class="panel pad door" data-no-target>
+              <p i18n>
+                TB Gym shows the plan closest to your target once your numbers are worked out.
+              </p>
+              <a appButton variant="outlined" size="touch" routerLink="/food" data-work-out i18n
+                >Work out your numbers</a
+              >
+            </div>
+          }
+
+          @if (read.closest; as closest) {
+            <section class="group" aria-labelledby="plans-closest" data-closest>
+              <h2 id="plans-closest" class="group-title" i18n>Closest to your target</h2>
+              <div class="plan panel pad" [attr.data-plan]="closest.listingId">
+                <ng-container *ngTemplateOutlet="card; context: { $implicit: closest, level: 3 }" />
+              </div>
+            </section>
+            @if (read.others.length > 0) {
+              <section class="group" aria-labelledby="plans-others" data-others>
+                <h2 id="plans-others" class="group-title" i18n>Other meal plans</h2>
+                <ul class="plans" role="list">
+                  @for (plan of read.others; track plan.listingId) {
+                    <li class="plan panel pad" [attr.data-plan]="plan.listingId">
+                      <ng-container
+                        *ngTemplateOutlet="card; context: { $implicit: plan, level: 3 }"
+                      />
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+          } @else if (read.others.length > 0) {
+            <ul class="plans" role="list" data-others>
+              @for (plan of read.others; track plan.listingId) {
+                <li class="plan panel pad" [attr.data-plan]="plan.listingId">
+                  <ng-container *ngTemplateOutlet="card; context: { $implicit: plan, level: 2 }" />
+                </li>
+              }
+            </ul>
+          } @else {
+            <app-empty-state
+              class="panel"
+              heading="No meal plans yet"
+              i18n-heading
+              description="TB Gym hasn’t offered a meal plan yet. Check back soon."
+              i18n-description
+              data-plans-empty
+            />
+          }
+        }
+      }
+    }
+  }
+</div>
+
+<!-- One plan's card: a level lower under the shelf's own headings. -->
+<ng-template #card let-plan let-level="level">
+  @if (level === 2) {
+    <h2 class="name">
+      <bdi dir="auto">{{ plan.name }}</bdi>
+    </h2>
+  } @else {
+    <h3 class="name">
+      <bdi dir="auto">{{ plan.name }}</bdi>
+    </h3>
+  }
+  @if (plan.fit; as fit) {
+    <p class="fit" data-fit>{{ fit }}</p>
+  }
+  @if (plan.suits) {
+    <p class="suits" i18n>
+      Who it’s for: <bdi dir="auto">{{ plan.suits }}</bdi>
+    </p>
+  }
+  <div class="facts">
+    <p class="figure" data-calories>{{ plan.calories }}</p>
+    <p class="muted figures" data-macros>{{ plan.macros }}</p>
+    <p class="muted" data-days>
+      <span>{{ plan.days }}</span>
+      @if (plan.meals; as meals) {
+        <span aria-hidden="true"> · </span><span>{{ meals }}</span>
+      }
+    </p>
+  </div>
+  <a
+    class="door-link"
+    [routerLink]="['/food/plans', plan.listingId]"
+    [attr.aria-label]="plan.seeName"
+    data-see-plan
+    i18n
+    >See the plan</a
+  >
+</ng-template>
