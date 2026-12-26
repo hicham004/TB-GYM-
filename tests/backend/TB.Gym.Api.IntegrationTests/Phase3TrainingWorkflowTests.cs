@@ -50,6 +50,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestInitialize]
     public async Task InitializeAsync()
     {
+        await WorkspaceMidnight.StayClearAsync();
         adminConnection = PostgreSqlTestEnvironment.RequireAdminConnection();
         databaseName = await PostgreSqlTestEnvironment.CreateMigratedDatabaseAsync("tbgym_p3");
 

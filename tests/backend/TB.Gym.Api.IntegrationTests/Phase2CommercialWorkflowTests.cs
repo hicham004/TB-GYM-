@@ -27,6 +27,7 @@ public sealed class Phase2CommercialWorkflowTests
     [TestInitialize]
     public async Task InitializeAsync()
     {
+        await WorkspaceMidnight.StayClearAsync();
         adminConnection = PostgreSqlTestEnvironment.RequireAdminConnection();
         databaseName = await PostgreSqlTestEnvironment.CreateMigratedDatabaseAsync("tbgym_p2");
 

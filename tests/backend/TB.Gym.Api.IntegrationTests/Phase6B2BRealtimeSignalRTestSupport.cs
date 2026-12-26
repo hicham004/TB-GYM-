@@ -62,6 +62,7 @@ public sealed partial class Phase6B2BRealtimeSignalRTests : IDisposable
     [TestInitialize]
     public async Task InitializeAsync()
     {
+        await WorkspaceMidnight.StayClearAsync();
         adminConnection = PostgreSqlTestEnvironment.RequireAdminConnection();
         databaseName = await PostgreSqlTestEnvironment.CreateMigratedDatabaseAsync("tbgym_p6b2b_ws");
         databaseConnection = new NpgsqlConnectionStringBuilder(adminConnection)
