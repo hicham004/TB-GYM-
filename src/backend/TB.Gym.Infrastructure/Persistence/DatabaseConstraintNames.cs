@@ -200,6 +200,10 @@ internal static class DatabaseConstraintNames
     public const string OneMealPlanDraftPerPersonAndPlan =
         "IX_MealPlanDrafts_TenantId_OwnerUserId_MealPlanTemplateId";
 
+    /// <summary>One listing a meal plan in the house's list for trainees (NUT-020, MP4a).</summary>
+    public const string OneHouseMealPlanListing =
+        "UX_HouseMealPlanListings_Plan";
+
     /// <summary>
     /// One working copy per person and recipe (NUT-014, critique B5d), as for meal plans: a second tab that
     /// starts one loses the race and is told to reload.

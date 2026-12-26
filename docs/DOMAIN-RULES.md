@@ -3441,6 +3441,20 @@ day's `planNotes`), and their coach reads the same text under the plan on the cl
 assigned, and the notes cannot be changed for one client after assigning: the coach changes the plan and assigns it
 again. A plan assigned before MP2b has none.
 
+**NUT-020** The house's meal plans for its trainees (MP4a, 2026-12-26, on the owner's word of that day, which MP4b
+records in ADR 0045). In TB Gym's own space the Owner or a Coach offers a meal plan to the house's self-directed
+trainees (CLI-026): one listing a plan (unique per workspace), with a line on whom it suits (one line, 1 to 200
+characters, trimmed), an optional order (1 to 99) and whether it is offered or withdrawn. Offering, changing an offer
+and offering again need a published version whose daily target has calories, protein, carbs and fat, each above 0 (a
+target left out is kept as 0 g): 409 `meal_plan_not_published` with none, 409 `meal_plan_targets_needed` when the
+newest published version lacks one. The listing names the plan, so the shelf always shows its newest published
+version; an offered plan whose newer version lost a target stays listed and says why it is off the shelf
+(`offShelfCode`). Each change carries the listing's version (409 `concurrency_conflict` when stale); withdrawing
+changes nothing a trainee started. The routes (`GET /api/nutrition/house-meal-plans`,
+`PUT /api/nutrition/meal-plans/{mealPlanTemplateId}/house-listing`, `.../withdraw`) are the staff's and the house's
+alone: 404 elsewhere, 403 to a client, and a trigger keeps the rows in the house. Whom a plan suits is the staff's text
+and stays out of logs.
+
 ## 7. Bodyweight and progress
 
 **PRG-001** A client can have at most one daily bodyweight observation per tenant and local

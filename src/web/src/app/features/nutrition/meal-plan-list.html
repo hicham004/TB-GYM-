@@ -47,7 +47,18 @@
           @for (card of cards(); track card.id) {
             <li class="card">
               <div class="card-top">
-                <app-status-pill [label]="card.status" [tone]="card.tone" />
+                <div class="pills">
+                  <app-status-pill [label]="card.status" [tone]="card.tone" />
+                  <!-- MP4a: in TB Gym's own space, a plan offered to its trainees says so. -->
+                  @if (offers().get(card.id)?.isOffered) {
+                    <app-status-pill
+                      label="Offered to trainees"
+                      i18n-label
+                      tone="info"
+                      data-offered-pill
+                    />
+                  }
+                </div>
                 @if (card.versionId) {
                   <!-- Above the card's stretched link, so a press on it never opens the plan (MP1). -->
                   <app-menu
@@ -55,7 +66,7 @@
                     icon="more"
                     label="More for {{ card.name }}"
                     i18n-label
-                    [items]="cardMenu"
+                    [items]="menuFor(card)"
                     (chosen)="cardAction(card, $event)"
                   />
                 }
@@ -88,6 +99,12 @@
               <p class="card-meta">
                 @if (card.note) {
                   <span class="note">{{ card.note }}</span>
+                }
+                @if (offers().get(card.id)?.offShelf) {
+                  <span class="note" data-off-shelf i18n
+                    >Trainees don’t see it until its daily target has calories, protein, carbs and
+                    fat.</span
+                  >
                 }
                 <span>{{ card.changed }}</span>
               </p>
@@ -122,6 +139,17 @@
       [source]="source"
       (duplicated)="openCopy($event, sheet)"
       (cancelled)="sheet.close()"
+    />
+  }
+</ng-template>
+
+<ng-template #offerSheet let-sheet>
+  @if (offerFor(); as plan) {
+    <app-meal-plan-house-offer
+      [plan]="plan"
+      [offer]="offers().get(plan.id) ?? null"
+      (closed)="offerClosed($event, sheet)"
+      (stale)="readOffers()"
     />
   }
 </ng-template>

@@ -617,6 +617,31 @@ public sealed partial class GymDbContext
                 .OnDelete(DeleteBehavior.Restrict);
             ConfigureTenantEntity(entity);
         });
+
+        // The house's meal plans for its trainees (NUT-020, MP4a): a mutable setting with a row version, one a plan, kept
+        // in the house alone by the migration's trigger.
+        builder.Entity<HouseMealPlanListing>(entity =>
+        {
+            entity.ToTable("HouseMealPlanListings", "nutrition", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_HouseMealPlanListings_Suits",
+                    $"length(btrim(\"Suits\")) > 0 AND length(\"Suits\") <= {HouseMealPlanRules.SuitsMaximumLength}");
+                table.HasCheckConstraint(
+                    "CK_HouseMealPlanListings_ShelfOrder",
+                    $"\"ShelfOrder\" IS NULL OR \"ShelfOrder\" BETWEEN 1 AND {HouseMealPlanRules.MaximumShelfOrder}");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Suits).HasMaxLength(HouseMealPlanRules.SuitsMaximumLength).IsRequired();
+            entity.HasIndex(item => new { item.TenantId, item.MealPlanTemplateId }, DatabaseConstraintNames.OneHouseMealPlanListing)
+                .IsUnique();
+            entity.HasOne<MealPlanTemplate>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.MealPlanTemplateId })
+                .HasPrincipalKey(template => new { template.TenantId, template.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            ConfigureTenantEntity(entity);
+        });
     }
 
     private void ConfigureAssignedPlansAndLogs(ModelBuilder builder)

@@ -73,6 +73,24 @@ public interface INutritionApplicationService
     /// <summary>One version's days and meals, with the recipes they name, for the builder.</summary>
     Task<MealPlanVersionView?> GetMealPlanVersionAsync(Guid mealPlanVersionId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Every meal plan the house lists for its trainees (NUT-020, MP4a), offered first in the trainees' order, then the
+    /// withdrawn ones by name. Null outside the house.
+    /// </summary>
+    Task<IReadOnlyList<HouseMealPlanListingView>?> ListHouseMealPlansAsync(CancellationToken cancellationToken);
+
+    /// <summary>Offers a published meal plan to the house's trainees, changes the offer, or offers it again (NUT-020).</summary>
+    Task<NutritionCommandResult> OfferHouseMealPlanAsync(
+        Guid mealPlanTemplateId,
+        OfferHouseMealPlanRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>Stops offering a meal plan to the house's trainees; what they started stays theirs (NUT-020).</summary>
+    Task<NutritionCommandResult> WithdrawHouseMealPlanAsync(
+        Guid mealPlanTemplateId,
+        WithdrawHouseMealPlanRequest request,
+        CancellationToken cancellationToken);
+
     /// <summary>The caller's own meal-plan drafts in this workspace (NUT-013), newest change first.</summary>
     Task<IReadOnlyList<MealPlanDraftSummary>> ListMealPlanDraftsAsync(CancellationToken cancellationToken);
 
@@ -501,6 +519,37 @@ public sealed record MealPlanTemplateSummary(
 
 public sealed record MealPlanTemplatePage(int Total, int Skip, int Take, IReadOnlyList<MealPlanTemplateSummary> Items);
 
+/// <summary>
+/// Offers a meal plan to the house's trainees, changes the offer or offers it again (NUT-020): whom it suits and an
+/// optional order, both sent again with every change. <c>Version</c> is the listing's as read, withdrawn too; none for a
+/// plan never offered.
+/// </summary>
+public sealed record OfferHouseMealPlanRequest(string? Suits, int? ShelfOrder = null, uint? Version = null);
+
+public sealed record WithdrawHouseMealPlanRequest(uint Version);
+
+/// <summary>
+/// A meal plan the house offers its trainees, or offered once and withdrawn, as its staff read it (NUT-020). The
+/// version, its days and its four daily targets are the plan's newest published version's, which the shelf shows.
+/// <c>OffShelfCode</c> says why an offered plan is not on the trainees' shelf: <c>meal_plan_targets_needed</c> when that
+/// version lacks calories, protein, carbs or fat (a newer version lost one); null on the shelf and when withdrawn.
+/// </summary>
+public sealed record HouseMealPlanListingView(
+    Guid ListingId,
+    Guid MealPlanTemplateId,
+    string PlanName,
+    Guid MealPlanVersionId,
+    int DayCount,
+    decimal TargetCalories,
+    decimal TargetProteinGrams,
+    decimal TargetCarbohydrateGrams,
+    decimal TargetFatGrams,
+    string Suits,
+    int? ShelfOrder,
+    bool IsOffered,
+    string? OffShelfCode,
+    uint Version);
+
 public sealed record MealPlanTemplateDetail(
     Guid Id,
     string Name,
@@ -907,7 +956,8 @@ public sealed record NutritionCommandResult(
     string? Message = null,
     MacroSplitView? MacroSplit = null,
     RecipeDraftSaveView? RecipeDraft = null,
-    EnergyPreviewView? EnergyPreview = null);
+    EnergyPreviewView? EnergyPreview = null,
+    HouseMealPlanListingView? HouseMealPlan = null);
 
 public enum NutritionCommandStatus
 {

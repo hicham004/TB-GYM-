@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError, type Observable } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MealPlanDraftSummary, MealPlanTemplatePage } from '../../core/api/generated';
+import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { press, settle } from '../../../testing/dom';
 import { draftSummary, planSummary } from '../../../testing/meal-plan-fixtures';
@@ -21,7 +22,11 @@ async function render(
     providers: [
       provideRouter([{ path: 'nutrition/plans', component: MealPlanList }]),
       { provide: MealPlanApi, useValue: api },
-      { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+      {
+        provide: TenantStore,
+        useValue: { selectedTenantId: signal('tenant-1'), selectedMembership: signal(null) },
+      },
+      { provide: CsrfService, useValue: { refresh: () => Promise.resolve() } },
     ],
   });
   const harness = await RouterTestingHarness.create();

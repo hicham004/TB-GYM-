@@ -266,6 +266,8 @@ public sealed partial class GymDbContext(
 
     public DbSet<MealPlanDraft> MealPlanDrafts => Set<MealPlanDraft>();
 
+    public DbSet<HouseMealPlanListing> HouseMealPlanListings => Set<HouseMealPlanListing>();
+
     public DbSet<ClientNutritionPlan> ClientNutritionPlans => Set<ClientNutritionPlan>();
 
     public DbSet<ClientNutritionPlanDay> ClientNutritionPlanDays => Set<ClientNutritionPlanDay>();

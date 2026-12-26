@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import type {
   ClientTargetsList,
   CreateMealPlanDraftRequest,
+  HouseMealPlanListingView,
   MacroSplitView,
   MealPlanDraftSaveView,
   MealPlanDraftSummary,
@@ -12,9 +13,11 @@ import type {
   MealPlanTemplatePage,
   MealPlanTemplateSummary,
   MealPlanVersionView,
+  OfferHouseMealPlanRequest,
   PublishMealPlanDraftRequest,
   RecipePage,
   SaveMealPlanDraftRequest,
+  WithdrawHouseMealPlanRequest,
 } from '../../core/api/generated';
 
 /**
@@ -107,6 +110,36 @@ export class MealPlanApi {
   /** "Start from a client's targets": the caller's current clients with Nutrition, each with their latest targets. */
   listClientTargets(): Observable<ClientTargetsList> {
     return this.http.get<ClientTargetsList>('/api/nutrition/client-targets');
+  }
+
+  /**
+   * The meal plans TB Gym's own space offers its trainees (MP4a, NUT-020), offered first, then withdrawn ones. Asked
+   * only in TB Gym's own space: every route answers 404 anywhere else, and the server lets its staff alone write.
+   */
+  listHouseOffers(): Observable<HouseMealPlanListingView[]> {
+    return this.http.get<HouseMealPlanListingView[]>('/api/nutrition/house-meal-plans');
+  }
+
+  /** Offers a plan to the trainees, changes its offer, or offers it again. */
+  offerToTrainees(
+    planId: string,
+    request: OfferHouseMealPlanRequest,
+  ): Observable<HouseMealPlanListingView> {
+    return this.http.put<HouseMealPlanListingView>(
+      `/api/nutrition/meal-plans/${encodeURIComponent(planId)}/house-listing`,
+      request,
+    );
+  }
+
+  /** Stops offering it; trainees who started it keep their copy. */
+  stopOffering(
+    planId: string,
+    request: WithdrawHouseMealPlanRequest,
+  ): Observable<HouseMealPlanListingView> {
+    return this.http.post<HouseMealPlanListingView>(
+      `/api/nutrition/meal-plans/${encodeURIComponent(planId)}/house-listing/withdraw`,
+      request,
+    );
   }
 }
 

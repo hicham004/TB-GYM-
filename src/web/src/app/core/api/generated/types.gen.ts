@@ -3086,6 +3086,23 @@ export type HouseContactView = {
   hours: null | string;
 };
 
+export type HouseMealPlanListingView = {
+  listingId: string;
+  mealPlanTemplateId: string;
+  planName: string;
+  mealPlanVersionId: string;
+  dayCount: number | string;
+  targetCalories: number | string;
+  targetProteinGrams: number | string;
+  targetCarbohydrateGrams: number | string;
+  targetFatGrams: number | string;
+  suits: string;
+  shelfOrder: null | number | string;
+  isOffered: boolean;
+  offShelfCode: null | string;
+  version: number | string;
+};
+
 export type HousePlanAskOutcomeKind = 'Booked' | 'Closed';
 
 export type HousePlanAskOutcomeView = {
@@ -4188,6 +4205,12 @@ export type OfferFeatureRequest = {
 export type OfferFeatureView = {
   feature: CoachingFeature;
   allowsConcurrentCoverage: boolean;
+};
+
+export type OfferHouseMealPlanRequest = {
+  suits: null | string;
+  shelfOrder?: null | number | string;
+  version?: null | number | string;
 };
 
 export type OfferHouseProgramRequest = {
@@ -6370,6 +6393,10 @@ export type WeightLineRequest = {
 
 export type WeightUnitRequest = {
   unit: string;
+};
+
+export type WithdrawHouseMealPlanRequest = {
+  version: number | string;
 };
 
 export type WithdrawHouseProgramRequest = {
@@ -13807,6 +13834,99 @@ export type GetMealPlanTemplateVersionResponses = {
 
 export type GetMealPlanTemplateVersionResponse =
   GetMealPlanTemplateVersionResponses[keyof GetMealPlanTemplateVersionResponses];
+
+export type ListHouseMealPlansData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/nutrition/house-meal-plans';
+};
+
+export type ListHouseMealPlansErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type ListHouseMealPlansResponses = {
+  /**
+   * OK
+   */
+  200: Array<HouseMealPlanListingView>;
+};
+
+export type ListHouseMealPlansResponse =
+  ListHouseMealPlansResponses[keyof ListHouseMealPlansResponses];
+
+export type OfferHouseMealPlanData = {
+  body: OfferHouseMealPlanRequest;
+  path: {
+    mealPlanTemplateId: string;
+  };
+  query?: never;
+  url: '/api/nutrition/meal-plans/{mealPlanTemplateId}/house-listing';
+};
+
+export type OfferHouseMealPlanErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type OfferHouseMealPlanError = OfferHouseMealPlanErrors[keyof OfferHouseMealPlanErrors];
+
+export type OfferHouseMealPlanResponses = {
+  /**
+   * OK
+   */
+  200: HouseMealPlanListingView;
+};
+
+export type OfferHouseMealPlanResponse =
+  OfferHouseMealPlanResponses[keyof OfferHouseMealPlanResponses];
+
+export type WithdrawHouseMealPlanData = {
+  body: WithdrawHouseMealPlanRequest;
+  path: {
+    mealPlanTemplateId: string;
+  };
+  query?: never;
+  url: '/api/nutrition/meal-plans/{mealPlanTemplateId}/house-listing/withdraw';
+};
+
+export type WithdrawHouseMealPlanErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type WithdrawHouseMealPlanError =
+  WithdrawHouseMealPlanErrors[keyof WithdrawHouseMealPlanErrors];
+
+export type WithdrawHouseMealPlanResponses = {
+  /**
+   * OK
+   */
+  200: HouseMealPlanListingView;
+};
+
+export type WithdrawHouseMealPlanResponse =
+  WithdrawHouseMealPlanResponses[keyof WithdrawHouseMealPlanResponses];
 
 export type ListMealPlanDraftsData = {
   body?: never;

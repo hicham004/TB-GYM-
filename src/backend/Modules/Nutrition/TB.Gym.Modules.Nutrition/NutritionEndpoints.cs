@@ -157,6 +157,24 @@ public static class NutritionEndpoints
             return version is null ? Results.NotFound() : Results.Ok(version);
         }).WithName("GetMealPlanTemplateVersion").Produces<MealPlanVersionView>().Produces(StatusCodes.Status404NotFound);
 
+        // The house's meal plans for its trainees (NUT-020, MP4a): its staff offer a published plan with whom it suits
+        // and an optional order, by the listing's version. Every route answers 404 outside the house.
+        coach.MapGet("/house-meal-plans", async (INutritionApplicationService service, CancellationToken token) =>
+        {
+            var listings = await service.ListHouseMealPlansAsync(token);
+            return listings is null ? Results.NotFound() : Results.Ok(listings);
+        }).WithName("ListHouseMealPlans").Produces<IReadOnlyList<HouseMealPlanListingView>>().Produces(StatusCodes.Status404NotFound);
+        coach.MapPut("/meal-plans/{mealPlanTemplateId:guid}/house-listing", async (Guid mealPlanTemplateId, OfferHouseMealPlanRequest request, HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.OfferHouseMealPlanAsync(mealPlanTemplateId, request, token));
+        }).WithName("OfferHouseMealPlan").Produces<HouseMealPlanListingView>().ProducesValidationProblem().Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        coach.MapPost("/meal-plans/{mealPlanTemplateId:guid}/house-listing/withdraw", async (Guid mealPlanTemplateId, WithdrawHouseMealPlanRequest request, HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.WithdrawHouseMealPlanAsync(mealPlanTemplateId, request, token));
+        }).WithName("WithdrawHouseMealPlan").Produces<HouseMealPlanListingView>().Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
         // The meal-plan builder's working copies (NUT-013, R4.4a), as the program builder keeps them.
         coach.MapGet("/meal-plan-drafts", async (INutritionApplicationService service, CancellationToken token) =>
             Results.Ok(await service.ListMealPlanDraftsAsync(token)))
@@ -365,7 +383,7 @@ public static class NutritionEndpoints
 
     private static IResult ToResult(NutritionCommandResult result) => result.Status switch
     {
-        NutritionCommandStatus.Success => Results.Ok((object?)result.Settings ?? result.Food ?? (object?)result.Recipe ?? result.MealPlan ?? (object?)result.Calculation ?? result.CookingConversion ?? (object?)result.CalculationRecord ?? result.ClientPlan ?? (object?)result.Day ?? (object?)result.AiDraft ?? (object?)result.MealPlanDraft ?? (object?)result.MacroSplit ?? result.RecipeDraft ?? (object?)result.EnergyPreview),
+        NutritionCommandStatus.Success => Results.Ok((object?)result.Settings ?? result.Food ?? (object?)result.Recipe ?? result.MealPlan ?? (object?)result.Calculation ?? result.CookingConversion ?? (object?)result.CalculationRecord ?? result.ClientPlan ?? (object?)result.Day ?? (object?)result.AiDraft ?? (object?)result.MealPlanDraft ?? (object?)result.MacroSplit ?? result.RecipeDraft ?? (object?)result.EnergyPreview ?? result.HouseMealPlan),
         NutritionCommandStatus.NotFound => Results.NotFound(),
         NutritionCommandStatus.Forbidden => Results.Forbid(),
         NutritionCommandStatus.Invalid => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
