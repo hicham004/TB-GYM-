@@ -250,9 +250,11 @@ with the look at phase C left for later; Q13 (a) on 2026-12-13):
 '@
     meals = @'
 Read docs/MEAL-PLAN-FEATURES-2026-12.md: its sections 0 and 1 and, in section 2, the row you
-build. Do the next step: the first row of the section 0 status table that is Open, passing
-over rows marked "Waits" or "Open, not blocking". Build it as section 2 describes that row,
-under the rules of section 1.
+build. For a row from MP4a to MP4f, read also the part of section 2 titled "A trainee picks
+a meal plan", which stands before those rows and holds what is already decided. Do the next
+step: the first row of the section 0 status table that is Open, passing over rows marked
+"Waits" or "Open, not blocking". Build it as section 2 describes that row, under the rules
+of section 1.
 
 This chat runs unattended. scripts/plan-runner.ps1 started it, and nobody will see or
 answer anything until it has finished. The runner expects the next step to be <<ROW>>.
@@ -276,19 +278,21 @@ Traps on this laptop (your memory notes have more):
   what you started in your report.
 - The trainer's content (artifacts/ez-plan, artifacts/meal-plans, artifacts/meal-features)
   is git-ignored and lives on this laptop only: never commit it. Leave
-  artifacts/meal-features/voice and artifacts/meal-features/stt alone: the owner's own chat
-  writes out voice notes there, and its speech tool may use half the processor for a while,
-  so give a slow test one more try before you call it broken.
+  artifacts/meal-features/voice, artifacts/meal-features/stt and
+  artifacts/meal-features/voice-notes.md alone: they belong to the owner's own chat.
 - The first download is 482.70 kB against a 520 kB error budget (510 kB warning): measure
   it before and after a web change and name both numbers.
 - Another chat of the owner's may be open in this folder: stage only your own files, by
   path.
 
-The owner's decisions for this run (2026-12-24 and 2026-12-25):
-- The rows build what the trainer partner asked for in writing on 2026-12-18: Duplicate
-  with a multiplier, and notes on a whole meal plan. The owner asked for this plan and this
-  run on 2026-12-24. The row's third column is the owner's word; an item it leaves out is
-  not built. A row marked "Waits" is not yours: the owner opens it.
+The owner's decisions for this run (2026-12-24 to 2026-12-26):
+- The rows build what the trainer partner asked for: in writing on 2026-12-18, Duplicate
+  with a multiplier and notes on a whole meal plan (MP1 to MP2b, built); and from his voice
+  notes of 2026-12-04, a trainee picking a meal plan themself (MP4a to MP4f), which the
+  owner decided on 2026-12-26: on Pro and on Max, with no swapping of meals across the day.
+  The owner asked for this plan and its run on 2026-12-24. The row's third column is the
+  owner's word; an item it leaves out is not built. A row marked "Waits" is not yours: the
+  owner opens it.
 - Far fewer tests (section 1; for a row this replaces AGENTS.md's "add Vitest coverage" and
   its full backend suite). A row writes the tests its section names and no others, and
   changes an existing test only where its change makes that test fail. Never run the whole
