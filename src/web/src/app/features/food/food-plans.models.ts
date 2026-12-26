@@ -12,8 +12,9 @@ import { addDays, dayWords, decimal, kcalWords, macroWords } from './food-page.m
 
 /**
  * TB Gym's meal plans as a trainee of its own space reads them on Food (MP4e on NUT-021): the shelf, a plan's page and
- * the start sheet's words. Every number and every day the server holds is the server's: the closeness of each plan to
- * the reader's target, the closest one, the days a Start takes and every refusal. Nothing here is kept or sent anywhere.
+ * the start sheet's words; since MP4f Food's card, the plan that runs and the stop sheet's day. Every number and every
+ * day the server holds is the server's: the closeness of each plan to the reader's target, the closest one, the days a
+ * Start takes, the day a Stop frees, the house's today and every refusal. Nothing here is kept or sent anywhere.
  */
 
 /** The most days a picked plan runs (MP4's decision 4; the server's `HouseMealPlanRules.MaximumPickDays`). */
@@ -40,12 +41,31 @@ export interface ShelfPlan {
   readonly seeName: string;
 }
 
+/** What Stop needs and says for the running plan they picked (MP4f on MP4d's Stop). */
+export interface StopPlan {
+  readonly planId: string;
+  readonly name: string;
+  /** The plan's row version as read, which Stop sends. */
+  readonly version: number;
+  /** "From tomorrow, you log what you eat on Food again.", on the day the server says a Stop now frees. */
+  readonly from: string;
+  /** The Stop button's name for a screen reader, its visible words first: "Stop this plan: {name}". */
+  readonly stopName: string;
+}
+
 /** The plan of the reader's own that runs, as the shelf names it. */
 export interface RunningPlan {
+  readonly planId: string;
   readonly name: string;
   readonly pickedByClient: boolean;
+  /** Its listing while TB Gym still offers it on the shelf; null otherwise. */
+  readonly listingId: string | null;
   /** Its last day: "Sun 24 Jan". */
   readonly until: string;
+  /** "Runs until Sun 24 Jan.", or "Starts tomorrow and runs until Sun 24 Jan." for one that begins after today. */
+  readonly runs: string;
+  /** Stop's plan for a plan they picked; null for their coach's, which only the coach ends (MP4's decision 7). */
+  readonly stop: StopPlan | null;
 }
 
 /** The shelf as `/food/plans` draws it. */
@@ -60,7 +80,28 @@ export interface FoodShelf {
   readonly others: readonly ShelfPlan[];
   /** The day a Start would begin (today, or the day after a stopped plan that still holds today); null while one runs. */
   readonly startsOn: string | null;
+  /** "Starts tomorrow." when a Start would begin after today (MP4f); null when it begins today or one runs. */
+  readonly starts: string | null;
   readonly running: RunningPlan | null;
+}
+
+/**
+ * Food's card "Your meal plan" (MP4f), from the shelf's read: the plan that runs with its last day, and Stop for a plan
+ * they picked; once nothing runs, the plan that ended last with the day it ended, and Start again while TB Gym still
+ * offers it; with neither, nothing but the way to the shelf.
+ */
+export interface MealPlanCard {
+  readonly kind: 'none' | 'running' | 'ended';
+  /** The plan that runs, or the one that ended last; null with none. */
+  readonly name: string | null;
+  /** "Runs until Sun 24 Jan." or "Ended on Sun 24 Jan."; null with none. */
+  readonly when: string | null;
+  /** Stop's plan, under a plan they picked that runs; null otherwise. */
+  readonly stop: StopPlan | null;
+  /** On Max, under a plan they picked that runs: their coach can end it and give one of their own. */
+  readonly coachLine: boolean;
+  /** "Start it again" leads to this listing: the plan that ended last, while it is still offered; null otherwise. */
+  readonly againListingId: string | null;
 }
 
 /** "150 kcal under your target", "120 kcal over your target", or "On your target" for less than half a kcal apart. */
@@ -111,11 +152,95 @@ export function toShelfPlan(item: HouseMealPlanShelfItemView, locale: string): S
   };
 }
 
-export function toRunningPlan(plan: HouseMealPlanOwnPlanView, locale: string): RunningPlan {
+/** "Runs until Sun 24 Jan."; a plan that begins after today: "Starts tomorrow and runs until Sun 24 Jan.". */
+export function runsWords(
+  startDate: string,
+  endDateExclusive: string,
+  today: string | null,
+  locale: string,
+): string {
+  const last = dayWords(addDays(endDateExclusive, -1), today ?? startDate, locale);
+  if (today === null || startDate <= today) {
+    return $localize`:Meal plans; a plan of theirs that holds today, its last day:Runs until ${last}:last:.`;
+  }
+  return startDate === addDays(today, 1)
+    ? $localize`:Meal plans; a plan of theirs that begins tomorrow:Starts tomorrow and runs until ${last}:last:.`
+    : $localize`:Meal plans; a plan of theirs that begins on a later day:Starts ${dayWords(startDate, today, locale)}:first: and runs until ${last}:last:.`;
+}
+
+/** The stop sheet's day (MP4f): "From today, you log what you eat on Food again.", tomorrow, or a later day. */
+export function stopFromWords(
+  stopsFrom: string | null,
+  today: string | null,
+  locale: string,
+): string {
+  if (stopsFrom === null) {
+    return $localize`:Meal plans; the stop sheet, when the day a stop frees is not known:From the first day you haven’t logged, you log what you eat on Food again.`;
+  }
+  if (today !== null && stopsFrom <= today) {
+    return $localize`:Meal plans; the stop sheet, a stop that frees today:From today, you log what you eat on Food again.`;
+  }
+  if (today !== null && stopsFrom === addDays(today, 1)) {
+    return $localize`:Meal plans; the stop sheet, a stop that frees tomorrow:From tomorrow, you log what you eat on Food again.`;
+  }
+  return $localize`:Meal plans; the stop sheet, a stop that frees a later day:From ${dayWords(stopsFrom, today ?? stopsFrom, locale)}:day:, you log what you eat on Food again.`;
+}
+
+/** "Starts tomorrow." or "Starts Sat 28 Dec." when a Start would begin after today; null when it begins today. */
+export function startsWords(
+  startsOn: string | null,
+  today: string | null,
+  locale: string,
+): string | null {
+  if (startsOn === null || today === null || startsOn <= today) return null;
+  return startsOn === addDays(today, 1)
+    ? $localize`:Meal plans; a Start that would begin tomorrow:Starts tomorrow.`
+    : $localize`:Meal plans; a Start that would begin on a later day:Starts ${dayWords(startsOn, today, locale)}:day:.`;
+}
+
+/**
+ * The day the plan that ended last ended, from its days: "Ended on Sun 24 Jan." (its last day); "Ends today." for a
+ * stopped plan that still holds today; "Stopped before its first day." for a pick a stop withdrew whole.
+ */
+export function endedWords(
+  plan: HouseMealPlanOwnPlanView,
+  today: string | null,
+  locale: string,
+): string {
+  if (plan.endDateExclusive <= plan.startDate) {
+    return $localize`:Meal plans; the plan that ended last, stopped before it held a day:Stopped before its first day.`;
+  }
+  const lastDay = addDays(plan.endDateExclusive, -1);
+  if (today !== null && lastDay === today) {
+    return $localize`:Meal plans; the plan that ended last, a stopped plan whose last day is today:Ends today.`;
+  }
+  if (today !== null && lastDay > today) {
+    return $localize`:Meal plans; the plan that ended last, a stopped plan whose last day is to come:Ends ${dayWords(lastDay, today, locale)}:day:.`;
+  }
+  return $localize`:Meal plans; the plan that ended last, its last day:Ended on ${dayWords(lastDay, today ?? lastDay, locale)}:day:.`;
+}
+
+export function toRunningPlan(
+  plan: HouseMealPlanOwnPlanView,
+  today: string | null,
+  locale: string,
+): RunningPlan {
   return {
+    planId: plan.planId,
     name: plan.planName,
     pickedByClient: plan.pickedByClient,
-    until: dayWords(addDays(plan.endDateExclusive, -1), plan.startDate, locale),
+    listingId: plan.listingId ?? null,
+    until: dayWords(addDays(plan.endDateExclusive, -1), today ?? plan.startDate, locale),
+    runs: runsWords(plan.startDate, plan.endDateExclusive, today, locale),
+    stop: plan.pickedByClient
+      ? {
+          planId: plan.planId,
+          name: plan.planName,
+          version: decimal(plan.version) ?? 0,
+          from: stopFromWords(plan.stopsFrom ?? null, today, locale),
+          stopName: $localize`:Meal plans; the Stop button's name for a screen reader:Stop this plan: ${plan.planName}:plan:`,
+        }
+      : null,
   };
 }
 
@@ -127,6 +252,7 @@ export function toFoodShelf(view: HouseMealPlanShelfView, locale: string): FoodS
   const hasTarget = !view.numbersOff && decimal(view.targetCalories ?? null) !== null;
   const plans = view.numbersOff ? [] : view.plans.map((item) => toShelfPlan(item, locale));
   const closest = hasTarget ? (plans.find((plan) => plan.closest) ?? null) : null;
+  const today = view.today ?? null;
   return {
     covered: view.mealPlansCovered,
     numbersOff: view.numbersOff,
@@ -134,7 +260,49 @@ export function toFoodShelf(view: HouseMealPlanShelfView, locale: string): FoodS
     closest,
     others: plans.filter((plan) => plan !== closest),
     startsOn: view.startsOn ?? null,
-    running: view.running ? toRunningPlan(view.running, locale) : null,
+    starts: view.running ? null : startsWords(view.startsOn ?? null, today, locale),
+    running: view.running ? toRunningPlan(view.running, today, locale) : null,
+  };
+}
+
+/**
+ * Food's card from the shelf's read (MP4f): the plan that runs, Stop under a pick and, on Max, the line that their coach
+ * can give their own; else the plan that ended last, with Start again while TB Gym still offers it; else none.
+ */
+export function mealPlanCard(
+  view: HouseMealPlanShelfView,
+  max: boolean,
+  locale: string,
+): MealPlanCard {
+  const today = view.today ?? null;
+  if (view.running) {
+    const running = toRunningPlan(view.running, today, locale);
+    return {
+      kind: 'running',
+      name: running.name,
+      when: running.runs,
+      stop: running.stop,
+      coachLine: max && running.pickedByClient,
+      againListingId: null,
+    };
+  }
+  if (view.endedLast) {
+    return {
+      kind: 'ended',
+      name: view.endedLast.planName,
+      when: endedWords(view.endedLast, today, locale),
+      stop: null,
+      coachLine: false,
+      againListingId: view.endedLast.listingId ?? null,
+    };
+  }
+  return {
+    kind: 'none',
+    name: null,
+    when: null,
+    stop: null,
+    coachLine: false,
+    againListingId: null,
   };
 }
 

@@ -70,6 +70,13 @@ h2 {
 .meal-plan {
   justify-items: start;
 }
+.meal-plan-about {
+  display: grid;
+  gap: 0.125rem;
+}
+.meal-plan-name {
+  font-weight: 600;
+}
 
 // ---------- the check and numbers off ----------
 

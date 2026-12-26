@@ -120,7 +120,7 @@ export class ClientAccount {
   protected readonly healthStepOpen = signal(true);
   /**
    * A trainee's plan on their card, its name and line (CX03b2): "Free · training with TB Gym", "Pro · TB Gym’s
-   * programs"; with no tier named (a blocked trainee), "Training with TB Gym".
+   * programs and meal plans" (MP4f); with no tier named (a blocked trainee), "Training with TB Gym".
    */
   protected readonly traineePlan = computed(() => {
     const tier = this.self.profile()?.houseTier;

@@ -27,21 +27,88 @@
         @if (mealPlanCard()) {
           <!-- Max (CX17b1 item 9): the meal plan opens from Food, as the Nutrition place did. -->
           <section class="panel pad meal-plan" data-meal-plan aria-labelledby="food-meal-plan">
-            <h2 id="food-meal-plan" i18n>Your meal plan</h2>
-            <a appButton variant="outlined" size="touch" routerLink="/nutrition/today" i18n
-              >Open your meal plan</a
-            >
-            @if (!today.mealPlanDay) {
-              <!-- No plan covers today (MP4e): TB Gym's meal plans, the closest to their target first. -->
-              <a
-                appButton
-                variant="outlined"
-                size="touch"
-                routerLink="/food/plans"
-                data-pick-meal-plan
-                i18n
-                >Pick a meal plan</a
+            <h2 id="food-meal-plan" tabindex="-1" i18n>Your meal plan</h2>
+            @if (planCard(); as card) {
+              <!-- From the shelf's read (MP4f): the plan that runs, or the one that ended last, with its day. -->
+              @if (card.name !== null) {
+                <div class="meal-plan-about" [attr.data-meal-plan-state]="card.kind">
+                  <p class="meal-plan-name">
+                    <bdi dir="auto">{{ card.name }}</bdi>
+                  </p>
+                  <p class="muted" data-meal-plan-when>{{ card.when }}</p>
+                </div>
+              }
+              @if (card.kind === 'running' || today.mealPlanDay) {
+                <a
+                  appButton
+                  variant="outlined"
+                  size="touch"
+                  routerLink="/nutrition/today"
+                  data-open-meal-plan
+                  i18n
+                  >Open your meal plan</a
+                >
+              }
+              @if (card.stop; as stop) {
+                <!-- A plan they picked (MP4d's Stop); named with the plan, its visible words first. -->
+                <button
+                  appButton
+                  type="button"
+                  variant="text"
+                  size="touch"
+                  [attr.aria-label]="stop.stopName"
+                  (click)="openStop(stop)"
+                  data-stop-meal-plan
+                  i18n
+                >
+                  Stop this plan
+                </button>
+              }
+              @if (card.againListingId; as listingId) {
+                <a
+                  appButton
+                  variant="outlined"
+                  size="touch"
+                  [routerLink]="['/food/plans', listingId]"
+                  data-start-again
+                  i18n
+                  >Start it again</a
+                >
+              }
+              @if (card.kind !== 'running') {
+                <a
+                  appButton
+                  variant="outlined"
+                  size="touch"
+                  routerLink="/food/plans"
+                  data-pick-meal-plan
+                  i18n
+                  >Pick a meal plan</a
+                >
+              }
+              @if (card.coachLine) {
+                <!-- Max (MP4's decision 7): the coach ends a pick and gives their own. -->
+                <p class="muted" data-meal-plan-coach i18n>
+                  Your coach can end it and give you one of their own.
+                </p>
+              }
+            } @else {
+              <!-- The shelf's read failed or is not read: the card as MP4e drew it. -->
+              <a appButton variant="outlined" size="touch" routerLink="/nutrition/today" i18n
+                >Open your meal plan</a
               >
+              @if (!today.mealPlanDay) {
+                <!-- No plan covers today (MP4e): TB Gym's meal plans, the closest to their target first. -->
+                <a
+                  appButton
+                  variant="outlined"
+                  size="touch"
+                  routerLink="/food/plans"
+                  data-pick-meal-plan
+                  i18n
+                  >Pick a meal plan</a
+                >
+              }
             }
             @if (fastingMealPlan()) {
               <!-- While "I'm fasting" is on (CX38b item 4): it stays on this phone, so the coach is told in Messages. -->
@@ -268,6 +335,12 @@
       (added)="added($event, sheet)"
       (notNow)="closeAsking(sheet)"
     />
+  }
+</ng-template>
+
+<ng-template #stopSheet let-sheet>
+  @if (stopping(); as plan) {
+    <app-food-plan-stop [plan]="plan" (stale)="load(true)" (closed)="stopClosed($event, sheet)" />
   }
 </ng-template>
 

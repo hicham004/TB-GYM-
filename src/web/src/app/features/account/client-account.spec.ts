@@ -795,7 +795,7 @@ describe('ClientAccount', () => {
       });
 
       expect(textOf(host.querySelector('[data-self-directed] [data-house-tier]'))).toBe(
-        'Pro · TB Gym’s programs',
+        'Pro · TB Gym’s programs and meal plans',
       );
       expect(host.textContent).not.toMatch(/Pro\+|ProPlus/);
     });
@@ -869,7 +869,7 @@ describe('ClientAccount', () => {
 
       expect(host.querySelector('.coach--waiting')).toBeNull();
       expect(textOf(host.querySelector('[data-self-directed] strong'))).toBe(
-        'Pro · TB Gym’s programs',
+        'Pro · TB Gym’s programs and meal plans',
       );
       expect(api.getOwnCoach).not.toHaveBeenCalled();
     });
@@ -930,7 +930,7 @@ describe('ClientAccount', () => {
       expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
       expect(host.querySelector('a.coach')).toBeNull();
       expect(textOf(host.querySelector('[data-self-directed] strong'))).toBe(
-        'Pro · TB Gym’s programs',
+        'Pro · TB Gym’s programs and meal plans',
       );
       expect(host.textContent).not.toContain('Lea Haddad');
     });

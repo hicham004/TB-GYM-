@@ -1021,8 +1021,8 @@ invites does. `house clear` takes Free off sale with the mark, and is refused wh
 grants (SUB-009): the highest of Max, Pro+ and Free among plans covering the day, active and paid in full; a plan
 waiting for its money, paused, cancelled, ended or to come grants none, and a block grants none at all. When Free and
 another plan both grant a feature, the access decision names the other one. The tiers' names (the owner's Q3, 2 Dec
-2026, trainee plan CX03a): a person reads Free · Pro · Max, with the lines "training with TB Gym", "TB Gym's programs"
-and "coached by TB Gym"; Q3 renames the 11 November table's Pro+ "Pro", which also holds decision 32's maths since CX39a (NUT-017).
+2026, trainee plan CX03a): a person reads Free · Pro · Max, with the lines "training with TB Gym", "TB Gym's programs
+and meal plans" (meal plans added on 26 Dec 2026, MP4f, since Pro holds them, NUT-021) and "coached by TB Gym"; Q3 renames the 11 November table's Pro+ "Pro", which also holds decision 32's maths since CX39a (NUT-017).
 `ProPlus` stays the code's name, in the database, the API, query values (`?tier=proplus`), settings and logs, and "Pro+"
 in these rules is the tier screens call Pro. Each side names the tiers from one source: `HouseTierNames` (Subscriptions,
 for its own sentences and Infrastructure's; Clients, Training and Tenancy name only Free and Max, in their own words) and
@@ -3513,6 +3513,10 @@ names, and a daily log only falls on a day its plan holds (it waits on the profi
 names the plan that runs (name, days, whether they picked it, its listing while still offered, its version), the one
 that ended last and `startsOn`. A coach's Stop of a pick (NUT-011) ends it the same way with the coach's reason, and
 their list marks it `pickedByClient`. Nothing of a stop is logged.
+Since MP4f the shelf's read also gives the house's `today` and, on a running pick, `stopsFrom`: the first day a Stop
+now would free, as Stop would place it (never before the plan's first day nor past its end); null on a coach's plan,
+which only the coach ends. Food's card "Your meal plan" is drawn from that read: the plan that runs with its last day,
+and Stop for a pick; once nothing runs, the plan that ended last and Start again while it is still offered.
 
 ## 7. Bodyweight and progress
 

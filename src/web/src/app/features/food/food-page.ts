@@ -6,19 +6,25 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
   LOCALE_ID,
   signal,
   TemplateRef,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { apiErrorMessage } from '../../core/api/api-error';
-import type { FoodLogDayView } from '../../core/api/generated';
+import type {
+  FoodLogDayView,
+  HouseMealPlanShelfView,
+  HouseMealPlanStoppedView,
+} from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
@@ -37,6 +43,9 @@ import type { HousePlans } from '../account/house-plans.models';
 import { FoodAddSheet } from './food-add-sheet';
 import { FoodApi } from './food-api';
 import { FoodNumbers } from './food-numbers';
+import { FoodPlanStopSheet } from './food-plan-stop-sheet';
+import { FoodPlansApi } from './food-plans-api';
+import { mealPlanCard, type StopPlan } from './food-plans.models';
 import {
   dayWords,
   decimal,
@@ -71,6 +80,7 @@ type FoodLoad = 'loading' | 'ready' | 'failed' | 'closed';
     ButtonLink,
     FoodAddSheet,
     FoodNumbers,
+    FoodPlanStopSheet,
     PlateGuide,
     RouterLink,
     Skeleton,
@@ -82,6 +92,7 @@ type FoodLoad = 'loading' | 'ready' | 'failed' | 'closed';
 })
 export class FoodPage extends GuardedSheets {
   private readonly api = inject(FoodApi);
+  private readonly plansApi = inject(FoodPlansApi);
   private readonly csrf = inject(CsrfService);
   private readonly auth = inject(AuthStore);
   private readonly kept = inject(KeptOnThisPhone);
@@ -97,6 +108,7 @@ export class FoodPage extends GuardedSheets {
   private readonly destroyRef = inject(DestroyRef);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly addSheet = viewChild.required<TemplateRef<unknown>>('addSheet');
+  private readonly stopSheet = viewChild.required<TemplateRef<unknown>>('stopSheet');
   private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmDialog');
 
   protected readonly loadingLabel = $localize`Loading Food…`;
@@ -136,6 +148,18 @@ export class FoodPage extends GuardedSheets {
     return decision !== null && decision.reason !== 'NoEntitlement';
   });
   /**
+   * The shelf's read behind the card (MP4f): undefined until it is asked, null when it failed, which leaves the card as
+   * MP4e drew it.
+   */
+  private readonly ownPlans = signal<HouseMealPlanShelfView | null | undefined>(undefined);
+  /** What the card says of their meal plans: the one that runs, the one that ended last, or none (MP4f). */
+  protected readonly planCard = computed(() => {
+    const view = this.ownPlans();
+    return view ? mealPlanCard(view, this.selves.voice() === 'max', this.locale) : null;
+  });
+  /** The plan the stop sheet is about: the running pick when it opened, kept fresh by a read of the same plan. */
+  protected readonly stopping = signal<StopPlan | null>(null);
+  /**
    * "I'm fasting" on this phone (CX38a): under Max's meal plan, a line that the coach does not see it (CX38b item 4),
    * since the switch is never sent. Max's voice alone: a trainee off Max never reads "your coach".
    */
@@ -165,6 +189,13 @@ export class FoodPage extends GuardedSheets {
     void this.load();
     void this.readPlans();
     void this.fetchGuide();
+    // The card's plans are read with the day (load); when the plan's access answers only after it, they are read then.
+    effect(() => {
+      if (!this.mealPlanCard() || this.state() !== 'ready') return;
+      untracked(() => {
+        if (this.ownPlans() === undefined) void this.readOwnPlans();
+      });
+    });
     afterNextRender(() => {
       const view = this.document.defaultView;
       let hiddenAt: number | null = null;
@@ -195,12 +226,25 @@ export class FoodPage extends GuardedSheets {
     return this.confirmTemplate();
   }
 
-  /** Reads the day: with the skeleton at first and on Try again, quietly when shown again (a failure keeps the page). */
+  /**
+   * Reads the day: with the skeleton at first and on Try again, quietly when shown again (a failure keeps the page). While
+   * the card shows, the shelf's read comes with it (MP4f), so the card is drawn whole; a quiet read that fails keeps it.
+   */
   async load(quiet = false): Promise<void> {
     await this.scope.run('read', async (owner) => {
       if (!quiet) this.state.set('loading');
+      const plans = this.mealPlanCard()
+        ? this.plansApi.shelf().then(
+            (view) => view,
+            () => null,
+          )
+        : null;
       try {
         const view = await owner.wait(this.api.day());
+        if (plans !== null) {
+          const read = await owner.wait(plans);
+          if (read !== null || !quiet) this.keepOwnPlans(read);
+        }
         this.draw(view);
       } catch (error) {
         if (!owner.current) return;
@@ -213,6 +257,52 @@ export class FoodPage extends GuardedSheets {
         this.state.set('failed');
       }
     });
+  }
+
+  /** The card's plans alone, when the plan's access answered after the day (a failure leaves MP4e's card). */
+  private async readOwnPlans(): Promise<void> {
+    await this.scope.run('own-plans', async (owner) => {
+      const read = await owner.wait(
+        this.plansApi.shelf().then(
+          (view) => view,
+          () => null,
+        ),
+      );
+      this.keepOwnPlans(read);
+    });
+  }
+
+  /** The card's plans as read; an open stop sheet takes the same plan's new version and day with them. */
+  private keepOwnPlans(view: HouseMealPlanShelfView | null): void {
+    this.ownPlans.set(view);
+    const open = this.stopping();
+    const fresh = this.planCard()?.stop ?? null;
+    if (open !== null && fresh !== null && fresh.planId === open.planId) this.stopping.set(fresh);
+  }
+
+  // ---------- Stop (MP4f) ----------
+
+  /** "Stop this plan" on the card: the stop sheet, titled "Stop {plan}". */
+  protected openStop(plan: StopPlan): void {
+    this.stopping.set(plan);
+    this.show(
+      this.stopSheet(),
+      $localize`:Meal plans; the stop sheet's title:Stop ${plan.name}:plan:`,
+    );
+  }
+
+  /** The stop sheet closed: stopped, the toast says so and the day and the card are read again; else nothing changed. */
+  protected async stopClosed(
+    stopped: HouseMealPlanStoppedView | null,
+    sheet: Closable,
+  ): Promise<void> {
+    if (stopped === null) {
+      await this.closeAsking(sheet);
+      return;
+    }
+    this.done(sheet, $localize`:Meal plans; a stop's toast:${stopped.planName}:plan: stopped.`);
+    await this.load(true);
+    this.focus('#food-meal-plan');
   }
 
   /**

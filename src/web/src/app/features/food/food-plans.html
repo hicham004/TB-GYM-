@@ -133,6 +133,10 @@
       <bdi dir="auto">{{ plan.name }}</bdi>
     </h3>
   }
+  @if (plan.listingId === runningListingId()) {
+    <!-- The plan of theirs that runs (MP4f). -->
+    <app-status-pill label="Your plan" i18n-label tone="success" data-your-plan />
+  }
   @if (plan.fit; as fit) {
     <p class="fit" data-fit>{{ fit }}</p>
   }

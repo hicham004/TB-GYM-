@@ -56,6 +56,10 @@
             <h1 tabindex="-1">
               <bdi dir="auto">{{ plan.summary.name }}</bdi>
             </h1>
+            @if (yours()) {
+              <!-- The plan of theirs that runs (MP4f). -->
+              <app-status-pill label="Your plan" i18n-label tone="success" data-your-plan />
+            }
             @if (plan.summary.fit; as fit) {
               <p class="fit" data-fit>{{ fit }}</p>
             }
@@ -133,16 +137,38 @@
               @case ('running') {
                 <!-- One plan a day (MP4's decision 6): a plan of theirs runs, so nothing starts here now. -->
                 @if (shelf()?.running; as running) {
-                  @if (running.pickedByClient) {
-                    <p data-running i18n>
-                      <bdi dir="auto">{{ running.name }}</bdi> runs until {{ running.until }}. One
-                      meal plan runs at a time.
-                    </p>
+                  @if (yours()) {
+                    <!-- This plan is theirs and runs (MP4f): its days, and Stop for a plan they picked. -->
+                    <p data-running>{{ running.runs }}</p>
                   } @else {
-                    <p data-running i18n>
-                      Your coach’s meal plan runs until {{ running.until }}. One meal plan runs at a
-                      time.
-                    </p>
+                    <div class="running-line">
+                      @if (running.pickedByClient) {
+                        <p id="plan-running" data-running i18n>
+                          <bdi dir="auto">{{ running.name }}</bdi> runs until {{ running.until }}.
+                          One meal plan runs at a time.
+                        </p>
+                      } @else {
+                        <p id="plan-running" data-running i18n>
+                          Your coach’s meal plan runs until {{ running.until }}. One meal plan runs
+                          at a time.
+                        </p>
+                      }
+                      @if (running.stop; as stop) {
+                        <!-- Beside the line that names the plan it stops (MP4f). -->
+                        <button
+                          appButton
+                          type="button"
+                          variant="text"
+                          size="touch"
+                          aria-describedby="plan-running"
+                          (click)="openStop(stop)"
+                          data-stop-it
+                          i18n
+                        >
+                          Stop it
+                        </button>
+                      }
+                    </div>
                   }
                   <a
                     appButton
@@ -153,6 +179,22 @@
                     i18n
                     >Open your meal plan</a
                   >
+                  @if (yours()) {
+                    @if (running.stop; as stop) {
+                      <button
+                        appButton
+                        type="button"
+                        variant="text"
+                        size="touch"
+                        [attr.aria-label]="stop.stopName"
+                        (click)="openStop(stop)"
+                        data-stop-meal-plan
+                        i18n
+                      >
+                        Stop this plan
+                      </button>
+                    }
+                  }
                 }
               }
               @case ('pro') {
@@ -183,6 +225,10 @@
                       >
                     }
                   }
+                }
+                @if (shelf()?.starts; as starts) {
+                  <!-- After a stop that kept today (MP4f): a Start begins on the first free day. -->
+                  <p class="muted" data-starts>{{ starts }}</p>
                 }
                 <button appButton type="button" size="touch" (click)="start()" data-start i18n>
                   Start this meal plan
@@ -215,6 +261,12 @@
         (closed)="startClosed($event, sheet)"
       />
     }
+  }
+</ng-template>
+
+<ng-template #stopSheet let-sheet>
+  @if (stopping(); as plan) {
+    <app-food-plan-stop [plan]="plan" (stale)="load(true)" (closed)="stopClosed($event, sheet)" />
   }
 </ng-template>
 

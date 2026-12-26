@@ -1674,7 +1674,7 @@ test.describe('a self-directed trainee of TB Gym’s own space (notes plan N9a2)
   });
 
   for (const [tier, line] of [
-    ['ProPlus', 'Pro · TB Gym’s programs'],
+    ['ProPlus', 'Pro · TB Gym’s programs and meal plans'],
     [null, 'Training with TB Gym'],
   ] as const) {
     test(`Me names ${tier ? 'Pro' : 'no plan'} on a trainee’s card as “${line}” (CX03b2)`, async ({

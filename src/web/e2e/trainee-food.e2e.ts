@@ -18,6 +18,7 @@ import {
   FOOD_TODAY,
   FOOD_WEEK_START,
   noTargetNumbers,
+  ownMealPlans,
   ownNumbers,
   ownNumberTarget,
   PITA_FOOD,
@@ -274,6 +275,9 @@ async function openFood(
         options.paused
           ? json(route, 403, { code: 'house_trainee_blocked' })
           : json(route, 200, day()),
+      // Food's meal plan card reads the shelf beside the day (MP4f): a day the meal plan covers is their coach's plan's.
+      'GET /api/nutrition/me/meal-plans': (route: Route) =>
+        json(route, 200, ownMealPlans(options.mealPlanDay ? {} : { running: null })),
       'GET /api/nutrition/me/foods': (route: Route) => {
         const url = new URL(route.request().url());
         const query = (url.searchParams.get('query') ?? '').toLowerCase();

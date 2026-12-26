@@ -1,10 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  Injector,
   linkedSignal,
   LOCALE_ID,
   signal,
@@ -16,6 +19,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
+import type { HouseMealPlanStoppedView } from '../../core/api/generated';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { foodClosedMessage } from '../../core/client-self/closed-words';
 import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
@@ -28,12 +32,14 @@ import { EmptyState } from '../../ui/empty-state';
 import { Icon } from '../../ui/icon';
 import { SegmentedControl, type SegmentOption } from '../../ui/segmented-control';
 import { Skeleton } from '../../ui/skeleton';
+import { StatusPill } from '../../ui/status-pill';
 import { HousePlansApi } from '../account/house-plans-api';
 import type { HousePlans } from '../account/house-plans.models';
 import { PlanNotes } from '../nutrition/plan-notes';
 import { priceLine } from '../training/house-programs.models';
 import { addDays, dayWords } from './food-page.models';
 import { FoodPlanStartSheet, type FoodPlanStartOutcome } from './food-plan-start-sheet';
+import { FoodPlanStopSheet } from './food-plan-stop-sheet';
 import { FoodPlansApi } from './food-plans-api';
 import {
   startLines,
@@ -42,6 +48,7 @@ import {
   type FoodPlanPage as PlanPageRead,
   type FoodShelf,
   type StartRefusal,
+  type StopPlan,
 } from './food-plans.models';
 
 type PageState = 'loading' | 'ready' | 'failed' | 'closed' | 'gone' | 'not-offered';
@@ -52,8 +59,10 @@ type PageState = 'loading' | 'ready' | 'failed' | 'closed' | 'gone' | 'not-offer
  * the client's day folds them; the allergens its recipes declare; and what a day looks like, a day picker over the days
  * the read gives with each meal and its options as the client's day lists them, nothing to pick. At its foot Start, which
  * opens the start sheet; the door to Pro off a plan that covers Nutrition; or, while a plan of theirs runs, that plan. A
- * refused Start is said there in the server's words with its way on. Presentation only: the server decides who reads it,
- * whether it may start, and from which day to which.
+ * refused Start is said there in the server's words with its way on. Since MP4f the plan that runs is marked "Your plan",
+ * a plan they picked stops from here in the stop sheet ("Stop it" beside another plan's line), and Start says "Starts
+ * tomorrow" when the read does. Presentation only: the server decides who reads it, whether it may start or stop, and
+ * from which day to which.
  */
 @Component({
   selector: 'app-food-plan-page',
@@ -62,11 +71,13 @@ type PageState = 'loading' | 'ready' | 'failed' | 'closed' | 'gone' | 'not-offer
     ButtonLink,
     EmptyState,
     FoodPlanStartSheet,
+    FoodPlanStopSheet,
     Icon,
     PlanNotes,
     RouterLink,
     SegmentedControl,
     Skeleton,
+    StatusPill,
     UiConfirm,
   ],
   templateUrl: './food-plan-page.html',
@@ -81,8 +92,11 @@ export class FoodPlanPage extends GuardedSheets {
   private readonly tenants = inject(TenantStore);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly startSheet = viewChild.required<TemplateRef<unknown>>('startSheet');
+  private readonly stopSheet = viewChild.required<TemplateRef<unknown>>('stopSheet');
   private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmDialog');
   private readonly listingId = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('listingId') ?? '')),
@@ -104,6 +118,14 @@ export class FoodPlanPage extends GuardedSheets {
   /** The last Start the server refused with a way on, said at the foot until the next Start or a fresh read. */
   protected readonly refusal = signal<StartRefusal | null>(null);
   protected readonly starting = signal(false);
+  /** The plan the stop sheet is about: the running pick when it opened, kept fresh by a read of the same plan (MP4f). */
+  protected readonly stopping = signal<StopPlan | null>(null);
+  /** This page's plan is the one of theirs that runs (MP4f): marked "Your plan", and the foot says so. */
+  protected readonly yours = computed(() => {
+    const running = this.shelf()?.running;
+    const plan = this.page()?.plan;
+    return !!running && !!plan && running.listingId === plan.summary.listingId;
+  });
 
   /** The day the sample shows: the first, and the same one after a quiet read that still has it. */
   protected readonly dayValue = linkedSignal<readonly { value: string }[], string>({
@@ -150,6 +172,7 @@ export class FoodPlanPage extends GuardedSheets {
       this.plans.set(null);
       this.refusal.set(null);
       this.starting.set(false);
+      this.stopping.set(null);
     });
     effect(() => {
       this.scope.epoch();
@@ -193,10 +216,48 @@ export class FoodPlanPage extends GuardedSheets {
       const profile = await owner.wait(this.selves.read().catch(() => null));
       if (!page.covered && !page.numbersOff) this.plans.set(await this.readPlans(owner));
       this.tier.set(profile?.houseTier === 'Max' ? 'Max' : 'ProPlus');
-      this.shelf.set(toFoodShelf(shelfRead.value, this.locale));
+      const shelf = toFoodShelf(shelfRead.value, this.locale);
+      this.shelf.set(shelf);
+      // An open stop sheet takes the same plan's new version and day; another plan's leaves it as it opened.
+      const open = this.stopping();
+      const fresh = shelf.running?.stop ?? null;
+      if (open !== null && fresh !== null && fresh.planId === open.planId) this.stopping.set(fresh);
       this.page.set(page);
       this.state.set('ready');
     });
+  }
+
+  /** "Stop this plan", or "Stop it" beside another plan's line (MP4f): the stop sheet, titled "Stop {plan}". */
+  protected openStop(plan: StopPlan): void {
+    this.refusal.set(null);
+    this.stopping.set(plan);
+    this.show(
+      this.stopSheet(),
+      $localize`:Meal plans; the stop sheet's title:Stop ${plan.name}:plan:`,
+    );
+  }
+
+  /**
+   * The stop sheet closed. Stopped: the toast says so, the page and the shelf read again, and Start, which took the
+   * place of what was pressed, takes focus. Not now: nothing changed.
+   */
+  protected async stopClosed(
+    stopped: HouseMealPlanStoppedView | null,
+    sheet: Closable,
+  ): Promise<void> {
+    if (stopped === null) {
+      await this.closeAsking(sheet);
+      return;
+    }
+    this.done(sheet, $localize`:Meal plans; a stop's toast:${stopped.planName}:plan: stopped.`);
+    await this.load(true);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('[data-start], [data-open-meal-plan]')
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /** "Start this meal plan": the start sheet, titled "Start {plan}". */

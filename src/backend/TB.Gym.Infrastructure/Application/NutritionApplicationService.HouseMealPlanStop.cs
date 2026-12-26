@@ -185,6 +185,26 @@ internal sealed partial class NutritionApplicationService
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// The first day a Stop of the running pick would free (NUT-021, MP4f), as <see cref="EndPickAsync"/> and
+    /// <see cref="ClientNutritionPlan.EndPickFrom"/> would end it now: the day after its last daily log, today at the earliest,
+    /// never before its first day (a pick that would keep none is withdrawn whole) nor past its own end. Null for a coach's
+    /// plan, which only the coach ends. Read without the trainee's lock: Stop itself decides under it.
+    /// </summary>
+    private async Task<DateOnly?> StopsFromAsync(OwnMealPlan plan, DateOnly today, CancellationToken cancellationToken)
+    {
+        if (!plan.Picked || plan.Stopped)
+        {
+            return null;
+        }
+
+        var lastLogged = await dbContext.DailyNutritionLogs.AsNoTracking()
+            .Where(log => log.ClientNutritionPlanId == plan.Id)
+            .MaxAsync(log => (DateOnly?)log.Date, cancellationToken);
+        var free = HouseMealPlanRules.FirstFreeDay(today, lastLogged);
+        return free <= plan.StartDate ? plan.StartDate : free >= plan.EndDateExclusive ? plan.EndDateExclusive : free;
+    }
+
     /// <summary>Whether a stop already ended this plan (an Ended event, NUT-021).</summary>
     private Task<bool> PickStoppedAsync(Guid planId, CancellationToken cancellationToken) =>
         dbContext.NutritionPlanLifecycleEvents.AsNoTracking()

@@ -5,7 +5,12 @@ import { provideRouter } from '@angular/router';
 import { from } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../../core/access/client-access.store';
-import type { FeatureAccessReason, FoodLogDayView, OwnNumbersView } from '../../core/api/generated';
+import type {
+  FeatureAccessReason,
+  FoodLogDayView,
+  HouseMealPlanShelfView,
+  OwnNumbersView,
+} from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import type { ClientSelfProfile } from '../../core/api/api.models';
 import { ClientSelfStore, type ClientVoice } from '../../core/client-self/client-self.store';
@@ -21,6 +26,7 @@ import {
   emptyDay,
   freeDay,
   maxMealPlanDay,
+  ownMealPlans,
   ownNumbers,
   proDay,
   proTargetDay,
@@ -30,6 +36,7 @@ import { type HousePlans, toHousePlans } from '../account/house-plans.models';
 import { BodyDataConsentApi } from '../progress/body-data-consent-api';
 import { FoodApi } from './food-api';
 import { FoodPage } from './food-page';
+import { FoodPlansApi } from './food-plans-api';
 
 const ACCOUNT = 'account-lina';
 const CHECK_KEY = `tb.me:${ACCOUNT}:food-check`;
@@ -47,6 +54,8 @@ interface Answers {
   readonly target?: () => Promise<OwnNumbersView>;
   /** "I'm fasting" on this phone since this day, or off (CX38a; CX38b reads it on Food). */
   readonly fasting?: string | null;
+  /** The shelf's read behind the meal plan card (MP4f): their coach's plan runs unless a test says otherwise. */
+  readonly shelf?: () => Promise<HouseMealPlanShelfView>;
 }
 
 /** The profile the guard read, for each voice (T3's `voiceOf`). */
@@ -107,6 +116,13 @@ async function render(answers: Answers = {}) {
       { provide: CsrfService, useValue: csrf },
       { provide: UiToast, useValue: toast },
       { provide: HousePlansApi, useValue: housePlans },
+      {
+        provide: FoodPlansApi,
+        useValue: {
+          shelf: vi.fn(answers.shelf ?? (() => Promise.resolve(ownMealPlans()))),
+          stop: vi.fn(),
+        },
+      },
       {
         provide: BodyDataConsentApi,
         useValue: { read: vi.fn(() => Promise.resolve(BODY_DATA_NOT_DUE)), accept: vi.fn() },

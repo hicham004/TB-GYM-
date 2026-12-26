@@ -11,7 +11,10 @@ public static class HouseTierNames
 {
     public const string Free = "Free";
 
-    /// <summary>The name of <see cref="HouseTier.ProPlus"/>: TB Gym's programs, and later the app's maths (decision 32).</summary>
+    /// <summary>
+    /// The name of <see cref="HouseTier.ProPlus"/>, whose line is "TB Gym's programs and meal plans" (MP4f, 26 December
+    /// 2026), with the app's maths (decision 32).
+    /// </summary>
     public const string Pro = "Pro";
 
     public const string Max = "Max";

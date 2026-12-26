@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { HouseMealPlanShelfItemView, HouseMealPlanShelfView } from '../../core/api/generated';
-import { fitWords, toFoodShelf } from './food-plans.models';
+import type {
+  HouseMealPlanOwnPlanView,
+  HouseMealPlanShelfItemView,
+  HouseMealPlanShelfView,
+} from '../../core/api/generated';
+import { fitWords, mealPlanCard, toFoodShelf } from './food-plans.models';
 
 const LOCALE = 'en-US';
 
@@ -79,6 +83,75 @@ describe('TB Gym’s meal plans on Food (MP4e)', () => {
       ['b', null],
       ['c', null],
     ]);
+  });
+
+  it('draws Food’s card from the read: none, a pick running, a coach’s plan running, the last one ended (MP4f)', () => {
+    const today = '2026-12-26';
+    const own = (overrides: Partial<HouseMealPlanOwnPlanView> = {}): HouseMealPlanOwnPlanView => ({
+      planId: 'plan-1',
+      planName: 'Lean plates',
+      startDate: '2026-12-20',
+      endDateExclusive: '2026-12-29',
+      pickedByClient: true,
+      listingId: 'b',
+      stopped: false,
+      version: 4,
+      stopsFrom: '2026-12-27',
+      ...overrides,
+    });
+
+    expect(mealPlanCard(shelf({ today }), false, LOCALE)).toEqual({
+      kind: 'none',
+      name: null,
+      when: null,
+      stop: null,
+      coachLine: false,
+      againListingId: null,
+    });
+
+    // Their own pick, on Max: Stop with the day the server gives, and the line that their coach can give their own.
+    expect(mealPlanCard(shelf({ today, running: own(), startsOn: null }), true, LOCALE)).toEqual({
+      kind: 'running',
+      name: 'Lean plates',
+      when: 'Runs until Mon 28 Dec.',
+      stop: {
+        planId: 'plan-1',
+        name: 'Lean plates',
+        version: 4,
+        from: 'From tomorrow, you log what you eat on Food again.',
+        stopName: 'Stop this plan: Lean plates',
+      },
+      coachLine: true,
+      againListingId: null,
+    });
+
+    // Their coach's plan: no Stop, and no line about a coach's plan of their own.
+    const coachs = own({
+      planName: 'Everyday plates',
+      pickedByClient: false,
+      listingId: null,
+      stopsFrom: null,
+    });
+    expect(
+      mealPlanCard(shelf({ today, running: coachs, startsOn: null }), true, LOCALE),
+    ).toMatchObject({
+      kind: 'running',
+      name: 'Everyday plates',
+      when: 'Runs until Mon 28 Dec.',
+      stop: null,
+      coachLine: false,
+    });
+
+    // Nothing runs: the plan that ended last, its last day, and Start again while it is still offered.
+    const ended = own({ endDateExclusive: '2026-12-25', stopped: true, stopsFrom: null });
+    expect(mealPlanCard(shelf({ today, endedLast: ended }), false, LOCALE)).toEqual({
+      kind: 'ended',
+      name: 'Lean plates',
+      when: 'Ended on Thu 24 Dec.',
+      stop: null,
+      coachLine: false,
+      againListingId: 'b',
+    });
   });
 
   it('while numbers are off lists no plan and says no target', () => {

@@ -25,8 +25,10 @@ internal sealed partial class NutritionApplicationService
 
         var reader = await HouseMealPlanReaderAsync(caller!, cancellationToken);
         HouseShelfMealPlan[] shelf = reader.NumbersOff ? [] : await HouseMealPlanShelfAsync(reader.TargetCalories, cancellationToken);
-        // Their own plans (MP4d): the one that runs, the one that ended last and the day a Start would take.
-        var own = await OwnMealPlansTodayAsync(caller!.ProfileId, caller.Calendar.Today, cancellationToken);
+        // Their own plans (MP4d): the one that runs, the one that ended last and the day a Start would take; since MP4f the day
+        // a Stop of their running pick would free, and the house's day itself.
+        var today = caller!.Calendar.Today;
+        var own = await OwnMealPlansTodayAsync(caller.ProfileId, today, cancellationToken);
         return new HouseMealPlanShelfResult(
             NutritionCommandStatus.Success,
             Shelf: new HouseMealPlanShelfView(
@@ -34,9 +36,12 @@ internal sealed partial class NutritionApplicationService
                 reader.NumbersOff,
                 reader.TargetCalories,
                 [.. shelf.Select(item => item.Summary)],
-                own.Running is { } running ? await OwnPlanViewAsync(running, cancellationToken) : null,
+                own.Running is { } running
+                    ? await OwnPlanViewAsync(running, cancellationToken) with { StopsFrom = await StopsFromAsync(running, today, cancellationToken) }
+                    : null,
                 await EndedLastAsync(caller.ProfileId, own.Horizon, cancellationToken),
-                own.StartsOn));
+                own.StartsOn,
+                today));
     }
 
     public async Task<HouseMealPlanShelfResult> GetOwnHouseMealPlanAsync(Guid listingId, CancellationToken cancellationToken)

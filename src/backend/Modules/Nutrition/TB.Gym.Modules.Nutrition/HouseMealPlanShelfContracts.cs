@@ -7,7 +7,8 @@ namespace TB.Gym.Modules.Nutrition;
 /// plan's <c>CaloriesFromTarget</c> is measured from; null without one. While <c>NumbersOff</c> no plan is listed.
 /// Since MP4d it names the reader's own plans too: the one that runs (today's, or the one that follows a plan a stop
 /// already ended), the one that ended last, and <c>StartsOn</c>, the day a Start would begin (today, or the day after a
-/// stopped plan that still holds today), null while a plan runs.
+/// stopped plan that still holds today), null while a plan runs. Since MP4f it says <c>Today</c>, the house's day the read
+/// was made on, so a screen words those days as today or tomorrow.
 /// </summary>
 public sealed record HouseMealPlanShelfView(
     bool MealPlansCovered,
@@ -16,12 +17,15 @@ public sealed record HouseMealPlanShelfView(
     IReadOnlyList<HouseMealPlanShelfItemView> Plans,
     HouseMealPlanOwnPlanView? Running = null,
     HouseMealPlanOwnPlanView? EndedLast = null,
-    DateOnly? StartsOn = null);
+    DateOnly? StartsOn = null,
+    DateOnly? Today = null);
 
 /// <summary>
 /// A plan of the reader's own as the shelf names it (NUT-021, MP4d): its name, its days as the half-open
 /// <c>[StartDate, EndDateExclusive)</c> (empty for a pick stopped before it kept a day), whether they picked it, its listing
 /// while the house still offers the plan on the shelf, whether a stop ended it, and its row version, which Stop sends.
+/// <c>StopsFrom</c> (MP4f) is, for the running plan they picked, the first day a Stop now would free (its first day when it
+/// would keep none); null for a coach's plan and for a plan that ended.
 /// </summary>
 public sealed record HouseMealPlanOwnPlanView(
     Guid PlanId,
@@ -31,7 +35,8 @@ public sealed record HouseMealPlanOwnPlanView(
     bool PickedByClient,
     Guid? ListingId,
     bool Stopped,
-    uint Version);
+    uint Version,
+    DateOnly? StopsFrom = null);
 
 /// <summary>
 /// A meal plan on the house's shelf at its newest published version (NUT-021): whom it suits as the staff typed it, its

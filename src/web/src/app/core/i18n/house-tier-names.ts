@@ -25,7 +25,7 @@ export function houseTierLine(tier: HouseTierKey): string {
     case 'Free':
       return $localize`:house tier line|The house's free plan, its line under the name:training with TB Gym`;
     case 'ProPlus':
-      return $localize`:house tier line|The house's Pro plan, its line under the name:TB Gym’s programs`;
+      return $localize`:house tier line|The house's Pro plan, its line under the name:TB Gym’s programs and meal plans`;
     case 'Max':
       return $localize`:house tier line|The house's Max plan, its line under the name:coached by TB Gym`;
   }

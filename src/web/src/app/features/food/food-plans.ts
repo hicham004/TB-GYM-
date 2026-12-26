@@ -21,6 +21,7 @@ import { Button, ButtonLink } from '../../ui/button';
 import { EmptyState } from '../../ui/empty-state';
 import { Icon } from '../../ui/icon';
 import { Skeleton } from '../../ui/skeleton';
+import { StatusPill } from '../../ui/status-pill';
 import { HousePlansApi } from '../account/house-plans-api';
 import type { HousePlans } from '../account/house-plans.models';
 import { priceLine } from '../training/house-programs.models';
@@ -35,11 +36,21 @@ type ShelfState = 'loading' | 'ready' | 'failed' | 'closed' | 'gone';
  * each saying how far it is; with none, a line that TB Gym shows the closest once their numbers are worked out and the
  * way to them on Food; while numbers are off, no plan. Each card names the plan, whom it suits, its daily target, its
  * days and meals, and leads to its page. Off a plan that covers Nutrition (Free), the door to Pro stands above the plans.
- * Presentation only: the server decides who reads the shelf, which plans are on it, and which is closest.
+ * The plan of theirs that runs is marked "Your plan" (MP4f). Presentation only: the server decides who reads the shelf,
+ * which plans are on it, and which is closest.
  */
 @Component({
   selector: 'app-food-plans',
-  imports: [Button, ButtonLink, EmptyState, Icon, NgTemplateOutlet, RouterLink, Skeleton],
+  imports: [
+    Button,
+    ButtonLink,
+    EmptyState,
+    Icon,
+    NgTemplateOutlet,
+    RouterLink,
+    Skeleton,
+    StatusPill,
+  ],
   templateUrl: './food-plans.html',
   styleUrl: './food-plans.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +72,8 @@ export class FoodPlans {
   private readonly plans = signal<HousePlans | null>(null);
   protected readonly price = computed(() => priceLine(this.plans(), this.locale));
   protected readonly closedWords = computed(() => foodClosedMessage(this.selves.voice()));
+  /** The listing of the plan of theirs that runs, whose card says "Your plan"; null when none runs or it is not offered. */
+  protected readonly runningListingId = computed(() => this.shelf()?.running?.listingId ?? null);
 
   constructor() {
     this.scope.onReset(() => {

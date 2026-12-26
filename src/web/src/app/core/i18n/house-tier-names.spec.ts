@@ -13,7 +13,7 @@ describe('house tier names', () => {
   it("gives each plan the owner's line", () => {
     expect(tiers.map(houseTierLine)).toEqual([
       'training with TB Gym',
-      'TB Gym’s programs',
+      'TB Gym’s programs and meal plans',
       'coached by TB Gym',
     ]);
   });

@@ -9,7 +9,7 @@ import {
   starterView,
 } from '../src/testing/house-program-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
-import { emptyDay } from '../src/testing/trainee-food-fixtures';
+import { emptyDay, ownMealPlans } from '../src/testing/trainee-food-fixtures';
 import { personFacing } from './axe-target-size';
 import {
   starterDay,
@@ -293,9 +293,11 @@ const ON_MAX = {
     json(route, 200, finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
 };
 
-/** A trainee's Food under mocks (CX17b1): CX17a's calorie log, nothing logged today. */
+/** A trainee's Food under mocks (CX17b1): CX17a's calorie log, nothing logged today, and no meal plan of theirs (MP4f). */
 const FOOD_READS = {
   'GET /api/nutrition/me/food-log': (route: Route) => json(route, 200, emptyDay()),
+  'GET /api/nutrition/me/meal-plans': (route: Route) =>
+    json(route, 200, ownMealPlans({ running: null })),
 };
 
 /**

@@ -4,6 +4,7 @@ import type {
   FoodLogFoodPage,
   FoodLogFoodView,
   FoodLogWeekDayView,
+  HouseMealPlanShelfView,
   OwnNumbersView,
   OwnTargetView,
   OwnTargetWeeklyCheckView,
@@ -340,4 +341,34 @@ export function proTargetDay(overrides: Partial<FoodLogDayView> = {}): FoodLogDa
     target: { calories: 2300, proteinGrams: 131.2, fromMealPlan: false },
     ...overrides,
   });
+}
+
+/**
+ * The shelf's read behind Food's card (MP4f), with nothing of theirs on the shelf: their coach's meal plan runs from the
+ * week's Monday for four weeks, as Max's day the meal plan covers says; `running: null` for none.
+ */
+export function ownMealPlans(
+  overrides: Partial<HouseMealPlanShelfView> = {},
+): HouseMealPlanShelfView {
+  return {
+    mealPlansCovered: true,
+    numbersOff: false,
+    targetCalories: null,
+    plans: [],
+    running: {
+      planId: 'plan-from-coach',
+      planName: 'Everyday plates',
+      startDate: FOOD_WEEK_START,
+      endDateExclusive: '2026-12-28',
+      pickedByClient: false,
+      listingId: null,
+      stopped: false,
+      version: 3,
+      stopsFrom: null,
+    },
+    endedLast: null,
+    startsOn: null,
+    today: FOOD_TODAY,
+    ...overrides,
+  };
 }

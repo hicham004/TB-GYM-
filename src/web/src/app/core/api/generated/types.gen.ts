@@ -3136,6 +3136,7 @@ export type HouseMealPlanOwnPlanView = {
   listingId: null | string;
   stopped: boolean;
   version: number | string;
+  stopsFrom?: null | string;
 };
 
 export type HouseMealPlanPageView = {
@@ -3167,6 +3168,7 @@ export type HouseMealPlanShelfView = {
   running?: null | HouseMealPlanOwnPlanView;
   endedLast?: null | HouseMealPlanOwnPlanView;
   startsOn?: null | string;
+  today?: null | string;
 };
 
 export type HouseMealPlanStartedView = {
