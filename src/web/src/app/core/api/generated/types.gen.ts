@@ -3086,6 +3086,18 @@ export type HouseContactView = {
   hours: null | string;
 };
 
+export type HouseMealPlanDayView = {
+  day: number | string;
+  meals: Array<HouseMealPlanMealView>;
+};
+
+export type HouseMealPlanDetailView = {
+  summary: HouseMealPlanShelfItemView;
+  notes: null | string;
+  allergens: Array<AllergenCode>;
+  days: Array<HouseMealPlanDayView>;
+};
+
 export type HouseMealPlanListingView = {
   listingId: string;
   mealPlanTemplateId: string;
@@ -3101,6 +3113,45 @@ export type HouseMealPlanListingView = {
   isOffered: boolean;
   offShelfCode: null | string;
   version: number | string;
+};
+
+export type HouseMealPlanMealView = {
+  name: string;
+  options: Array<HouseMealPlanOptionView>;
+};
+
+export type HouseMealPlanOptionView = {
+  recipeName: string;
+  servings: number | string;
+  calories: number | string;
+};
+
+export type HouseMealPlanPageView = {
+  mealPlansCovered: boolean;
+  numbersOff: boolean;
+  targetCalories: null | number | string;
+  plan: null | HouseMealPlanDetailView;
+};
+
+export type HouseMealPlanShelfItemView = {
+  listingId: string;
+  planName: string;
+  suits: string;
+  dayCount: number | string;
+  firstDayMealCount: number | string;
+  calories: number | string;
+  proteinGrams: number | string;
+  carbohydrateGrams: number | string;
+  fatGrams: number | string;
+  caloriesFromTarget: null | number | string;
+  closest: boolean;
+};
+
+export type HouseMealPlanShelfView = {
+  mealPlansCovered: boolean;
+  numbersOff: boolean;
+  targetCalories: null | number | string;
+  plans: Array<HouseMealPlanShelfItemView>;
 };
 
 export type HousePlanAskOutcomeKind = 'Booked' | 'Closed';
@@ -14921,6 +14972,64 @@ export type ListOwnFoodLogFoodsResponses = {
 
 export type ListOwnFoodLogFoodsResponse =
   ListOwnFoodLogFoodsResponses[keyof ListOwnFoodLogFoodsResponses];
+
+export type ListOwnHouseMealPlansData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/nutrition/me/meal-plans';
+};
+
+export type ListOwnHouseMealPlansErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type ListOwnHouseMealPlansResponses = {
+  /**
+   * OK
+   */
+  200: HouseMealPlanShelfView;
+};
+
+export type ListOwnHouseMealPlansResponse =
+  ListOwnHouseMealPlansResponses[keyof ListOwnHouseMealPlansResponses];
+
+export type GetOwnHouseMealPlanData = {
+  body?: never;
+  path: {
+    listingId: string;
+  };
+  query?: never;
+  url: '/api/nutrition/me/meal-plans/{listingId}';
+};
+
+export type GetOwnHouseMealPlanErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetOwnHouseMealPlanResponses = {
+  /**
+   * OK
+   */
+  200: HouseMealPlanPageView;
+};
+
+export type GetOwnHouseMealPlanResponse =
+  GetOwnHouseMealPlanResponses[keyof GetOwnHouseMealPlanResponses];
 
 export type GetOwnTargetData = {
   body?: never;

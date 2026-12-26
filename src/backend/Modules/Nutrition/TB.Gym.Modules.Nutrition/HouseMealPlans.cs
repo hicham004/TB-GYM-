@@ -102,6 +102,34 @@ public static class HouseMealPlanRules
     public static bool HasEveryTarget(decimal calories, decimal protein, decimal carbohydrate, decimal fat) =>
         calories > 0m && protein > 0m && carbohydrate > 0m && fat > 0m;
 
+    /// <summary>
+    /// How far each plan on the shelf is from a trainee's target as shown (NUT-021): each plan's daily calories minus the
+    /// target, and the place of the closest plan, the smallest difference either way; of two equally far the lower, and of
+    /// two the same the first. None without a target or a plan.
+    /// </summary>
+    public static (decimal[] Differences, int Closest)? Fit(IReadOnlyList<decimal> planCalories, decimal? targetCalories)
+    {
+        ArgumentNullException.ThrowIfNull(planCalories);
+        if (targetCalories is not { } target || planCalories.Count == 0)
+        {
+            return null;
+        }
+
+        var differences = planCalories.Select(calories => calories - target).ToArray();
+        var closest = 0;
+        for (var index = 1; index < differences.Length; index++)
+        {
+            var distance = Math.Abs(differences[index]);
+            var best = Math.Abs(differences[closest]);
+            if (distance < best || (distance == best && differences[index] < differences[closest]))
+            {
+                closest = index;
+            }
+        }
+
+        return (differences, closest);
+    }
+
     private static bool IsLineBreakOrControl(char character) =>
         char.IsControl(character) ||
         CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;

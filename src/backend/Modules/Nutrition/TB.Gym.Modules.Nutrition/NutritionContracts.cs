@@ -91,6 +91,15 @@ public interface INutritionApplicationService
         WithdrawHouseMealPlanRequest request,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The house's shelf of meal plans as its trainee reads it (NUT-021, MP4b), behind the calorie log's door: the offered
+    /// plans in the staff's order, each with how far it is from the reader's target on Pro and Max.
+    /// </summary>
+    Task<HouseMealPlanShelfResult> GetOwnHouseMealPlansAsync(CancellationToken cancellationToken);
+
+    /// <summary>One plan of the shelf as the list reads it, with its notes, allergens and first week (NUT-021); 404 off the shelf.</summary>
+    Task<HouseMealPlanShelfResult> GetOwnHouseMealPlanAsync(Guid listingId, CancellationToken cancellationToken);
+
     /// <summary>The caller's own meal-plan drafts in this workspace (NUT-013), newest change first.</summary>
     Task<IReadOnlyList<MealPlanDraftSummary>> ListMealPlanDraftsAsync(CancellationToken cancellationToken);
 

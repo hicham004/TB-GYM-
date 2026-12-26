@@ -345,6 +345,15 @@ public static class NutritionEndpoints
             return ToFoodLogResult(await service.ListOwnFoodLogFoodsAsync(query, page.Skip, page.Take, token));
         }).WithName("ListOwnFoodLogFoods").Produces<FoodLogFoodPage>().Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
 
+        // The house's shelf of meal plans (NUT-021, MP4b): behind the calorie log's door, read on every tier; a listing off
+        // the shelf answers 404.
+        client.MapGet("/meal-plans", async (INutritionApplicationService service, CancellationToken token) =>
+            ToShelfResult(await service.GetOwnHouseMealPlansAsync(token)))
+            .WithName("ListOwnHouseMealPlans").Produces<HouseMealPlanShelfView>().Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+        client.MapGet("/meal-plans/{listingId:guid}", async (Guid listingId, INutritionApplicationService service, CancellationToken token) =>
+            ToShelfResult(await service.GetOwnHouseMealPlanAsync(listingId, token)))
+            .WithName("GetOwnHouseMealPlan").Produces<HouseMealPlanPageView>().Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+
         // A trainee's own numbers (NUT-017): behind the calorie log's door, then Pro and Max alone (403 to read on Free, 409
         // to write); numbers off on every tier. Each target write answers with the numbers as the read does.
         client.MapGet("/target", async (INutritionApplicationService service, CancellationToken token) =>
@@ -402,6 +411,13 @@ public static class NutritionEndpoints
         NutritionCommandStatus.Forbidden => Results.Forbid(),
         NutritionCommandStatus.Invalid => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),
         _ => Results.Conflict(new { code = result.Code ?? "food_log_conflict", message = result.Message ?? "Your day changed. Reload it and try again." }),
+    };
+
+    private static IResult ToShelfResult(HouseMealPlanShelfResult result) => result.Status switch
+    {
+        NutritionCommandStatus.Success => Results.Ok((object?)result.Shelf ?? result.Page),
+        NutritionCommandStatus.NotFound => Results.NotFound(),
+        _ => Results.Forbid(),
     };
 
     private static IResult ToOwnTargetResult(OwnTargetResult result) => result.Status switch

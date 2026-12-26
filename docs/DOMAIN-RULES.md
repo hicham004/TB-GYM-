@@ -1011,7 +1011,8 @@ the row says so, `isHouseFree`, and names no end, trainee plan T15), and never c
 workouts of one's own (TRN-038, the trainee fix plan's CX11a1), followed free on every tier, and a follow outlives
 Free's yearly renewal. Free also holds the calorie log (NUT-016), a feature of the house's tiers, not a commercial
 feature; Pro and Max add protein, carbs and fat to it, and Max keeps the coach's meal plan (decision 26 and C20 as the
-owner's food ladder changed them, 3 Dec 2026, ADR 0045). Pro and Max also hold the app's own maths, a daily target and a
+owner's food ladder changed them, 3 Dec 2026, ADR 0045); since 26 Dec 2026 a trainee on Pro or Max also picks a meal
+plan from the house's shelf, the house's Pro plan covering Nutrition (NUT-021). Pro and Max also hold the app's own maths, a daily target and a
 number of one's own (NUT-017; decision 32, which Q3 put inside Pro). Since notes plan N9c3 a program's
 sessions in the house open only while the plan it sits under grants (TRN-034), not whenever Training is open. Nobody books, renews, pauses, resumes, cancels, edits or
 reprices Free by hand (409 `house_free_plan`); it ends only with the relationship (ADR 0027), and someone who comes
@@ -3312,7 +3313,8 @@ self-directed trainee of the house (CLI-026) keeps a log of what they ate, a rec
 (`/api/nutrition/me/food-log`, `.../entries`, `.../entries/{entryId}/correct` and `/remove`, and `/api/nutrition/me/foods`).
 Every route answers 404 outside the house and to anyone who is not its self-directed trainee (a client the house invited
 and every coach's client keep NUT-012's meal plan), and 403 while no tier grants (SUB-019: a block, an inactive
-membership, no plan of a tier today). The tier, read on the server, decides what it holds: Free keeps a name and
+membership, no plan of a tier today); since MP4b the same door opens the house's shelf of meal plans (NUT-021). The
+tier, read on the server, decides what it holds: Free keeps a name and
 calories; Pro and Max also protein, carbs and fat, all three or none, and a Free trainee who sends them is refused
 409 `food_log_macros_need_pro` with nothing kept. An item is typed (a name of 1 to 200 characters, calories 0 to 20,000,
 an amount above 0 and up to 100,000 with its unit or neither, macros 0 to 10,000 g each), or picked from the house's
@@ -3454,6 +3456,25 @@ changes nothing a trainee started. The routes (`GET /api/nutrition/house-meal-pl
 `PUT /api/nutrition/meal-plans/{mealPlanTemplateId}/house-listing`, `.../withdraw`) are the staff's and the house's
 alone: 404 elsewhere, 403 to a client, and a trigger keeps the rows in the house. Whom a plan suits is the staff's text
 and stays out of logs.
+
+**NUT-021** A trainee picks a meal plan (MP4b, 2026-12-26, on the owner's word of that day: on Pro and on Max; ADR
+0045). A self-directed trainee of the house (CLI-026) reads the meal plans its staff offer (NUT-020) behind NUT-016's
+door: 404 outside the house and to anyone who is not its self-directed trainee (a client the house invited and every
+coach's client keep the coach's assign), 403 while no tier grants. Every tier reads the shelf, Free too, and the read
+says whether meal plans are covered for the reader today (`mealPlansCovered`, the Nutrition feature allowed): the gate
+for a plan of one's own is the Nutrition feature, which the house's Pro plan covers once its owner ticks Nutrition on
+it, as the demo's does; no price changes, and the Nutrition module names no tier. `GET /api/nutrition/me/meal-plans`
+lists the offered plans whose newest published version has all four daily targets, in the staff's order (none last),
+then by name: the listing's id, the plan's name, whom it suits, the version's days, its first day's meals and its daily
+calories, protein, carbs and fat. With a target in force on Pro or Max and numbers on (NUT-017), the read carries that
+target's calories as shown today (its weekly moves counted, NUT-018), each plan its calories minus them
+(`caloriesFromTarget`) and one plan `closest` (the smallest difference either way; of two equally far, the lower);
+with none, neither. While numbers are off the read says so (`numbersOff`) and lists no plan.
+`GET /api/nutrition/me/meal-plans/{listingId}` reads one plan as the list does and adds the version's notes (NUT-019),
+the allergens its recipes declare, and its first seven days at most, each meal in order with every option's recipe
+name, servings and calories; never a recipe's method or ingredients, which are read from a trainee's own copy
+(NUT-006). A listing withdrawn, off the shelf or another space's answers 404; while numbers are off the page says so
+and holds no plan. Which plans a trainee reads, and their target beside them, stay out of logs.
 
 ## 7. Bodyweight and progress
 

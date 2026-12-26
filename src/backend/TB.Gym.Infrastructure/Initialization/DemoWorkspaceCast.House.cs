@@ -152,6 +152,19 @@ internal static partial class DemoWorkspaceCast
             new("Dinner", ["fassoulia", "bamia"]),
         ]);
 
+    /// <summary>
+    /// The meal plans the house's coach offers its trainees (MP4b, NUT-021): its meal plan, and the same week of plates at
+    /// other servings, each option's servings and the day's targets multiplied as Duplicate multiplies them (MP1), so the
+    /// shelf holds about 1,650, 2,000 and 2,400 kcal and a trainee's target has a closest plan. A line on whom each suits
+    /// and the shelf's order; samples, none the owner's.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoHouseShelfMealPlan> HouseShelfMealPlans =
+    [
+        new(HouseMealPlan.Name, 1m, "Smaller appetites, or a lighter week of food.", 1),
+        new("TB Gym bigger plates", 1.2m, "Most people who train two or three times a week.", 2),
+        new("TB Gym biggest plates", 1.45m, "Taller frames, or long days on your feet.", 3),
+    ];
+
     /// <summary>What the house's coach types to work out the Max trainee's target: below their burn, protein and fat.</summary>
     public static readonly DemoHouseTargets HouseMaxTargets = new(Adjustment: -300m, ProteinGrams: 115m, FatPercentage: 30m);
 
@@ -297,13 +310,14 @@ internal static partial class DemoWorkspaceCast
 
     /// <summary>
     /// Pro and Max, made by the house's owner and named as every screen names them (<see cref="HouseTierNames"/>):
-    /// five weeks each, a week longer than the programs (D2), at the coachless plan's sample prices (its 3.7).
+    /// five weeks each, a week longer than the programs (D2), at the coachless plan's sample prices (its 3.7). Since MP4b
+    /// Pro covers Nutrition too, so its trainees pick a meal plan from the house's shelf (NUT-021).
     /// </summary>
     public static readonly IReadOnlyList<DemoHousePlan> HousePlans =
     [
         new(HouseTier.ProPlus, HouseTierNames.Pro,
-            "TB Gym’s programs, one block at a time, and your numbers on Food.",
-            "5 weeks", 5, 10m, [CoachingFeature.Training]),
+            "TB Gym’s programs, one block at a time, meal plans you pick yourself, and your numbers on Food.",
+            "5 weeks", 5, 10m, [CoachingFeature.Training, CoachingFeature.Nutrition]),
         new(HouseTier.Max, HouseTierNames.Max,
             "TB Gym coaches you: a program and a meal plan picked for you, check-ins and messages.",
             "5 weeks", 5, 60m,
@@ -556,6 +570,9 @@ internal sealed record DemoHouseMealPlan(
     IReadOnlyList<DemoHouseMealSlot> Slots);
 
 internal sealed record DemoHouseMealSlot(string Name, IReadOnlyList<string> PlateKeys);
+
+/// <summary>A meal plan on the house's shelf: its name, the house's plan multiplied by this, whom it suits and its order.</summary>
+internal sealed record DemoHouseShelfMealPlan(string Name, decimal Multiplier, string Suits, int ShelfOrder);
 
 internal sealed record DemoHouseTargets(decimal Adjustment, decimal ProteinGrams, decimal FatPercentage);
 

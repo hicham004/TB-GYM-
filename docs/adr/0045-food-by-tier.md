@@ -35,6 +35,11 @@ as today. The lawyer's note of 2 December: Food opens once it is built, with the
 - Ramadan (CX38b, 2026-12-10; Q14 (a)): while "I'm fasting" is on, on the phone alone, the plate guide's iftar and
   suhoor part is Pro's and Max's with the guide; the target keeps its number and guards, split between iftar and
   suhoor in words only (L140); no line words losing fat; Free's log does not change. Nothing reaches the server.
+- A meal plan of one's own (MP4b, 2026-12-26): on 26 December 2026 the owner let a trainee on Pro or Max pick a meal
+  plan from the house's shelf (NUT-020, NUT-021), which changes the ladder's "Max keeps the coach's meal plan" alone.
+  The gate for it is the Nutrition feature, as for every meal-plan route, and the house's Pro plan covers it once its
+  owner ticks Nutrition on it (the demo's does); no price changes and Free gets no Nutrition. Every tier reads the
+  shelf, so Food can show Free what Pro adds. Max keeps the coach, whose plan wins over a trainee's pick.
 
 ## Other ways
 

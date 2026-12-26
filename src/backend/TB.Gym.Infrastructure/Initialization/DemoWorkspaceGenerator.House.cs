@@ -29,6 +29,7 @@ internal sealed partial class DemoWorkspaceGenerator
     private readonly Dictionary<string, Guid> houseFoodVersionIds = [];
     private readonly Dictionary<string, DemoHouseProgramState> housePrograms = [];
     private readonly Dictionary<HouseTier, (Guid OfferId, DemoHousePlan Plan)> houseOffers = [];
+    private readonly Dictionary<string, Guid> houseShelfMealPlanIds = [];
     private Guid houseTenantId;
     private Guid houseOwnerId;
     private Guid houseCoachId;
@@ -52,6 +53,7 @@ internal sealed partial class DemoWorkspaceGenerator
         timeline.At(calendar.At(day + 2, 10, 0), "the house's foods", TypeHouseFoodsAsync);
         timeline.At(calendar.At(day + 2, 11, 0), "the house's plans", MakeHousePlansAsync);
         timeline.At(calendar.At(day + 2, 12, 0), "the house's meal plan", BuildHouseMealPlanAsync);
+        timeline.At(calendar.At(day + 2, 12, 30), "the house's meal plans for its trainees", OfferHouseMealPlansAsync);
         timeline.At(calendar.At(day + 2, 14, 0), "the house's settings", FillHouseSettingsAsync);
         PlanHouseTrainees();
     }
@@ -352,7 +354,10 @@ internal sealed partial class DemoWorkspaceGenerator
         }
     }
 
-    /// <summary>The meal plan the house's coach gives a trainee on Max: the paper's dishes as plates, a week that repeats.</summary>
+    /// <summary>
+    /// The meal plan the house's coach gives a trainee on Max: the paper's dishes as plates, a week that repeats; and since
+    /// MP4b two more of the same plates at other servings for the trainees' shelf (<see cref="HouseShelfMealPlans"/>).
+    /// </summary>
     private async Task BuildHouseMealPlanAsync()
     {
         async Task<Guid> PlateAsync(string name, string foodKey, decimal grams)
@@ -376,31 +381,63 @@ internal sealed partial class DemoWorkspaceGenerator
             plates[plate.Key] = await PlateAsync(plate.Name, plate.FoodKey, plate.Grams);
         }
 
+        // The house's meal plan, then the same week at other servings for the trainees' shelf (MP4b): every option's
+        // servings and the day's targets multiplied, the targets to whole numbers, as Duplicate multiplies them (MP1).
         var meals = HouseMealPlan;
-        var slots = Enumerable.Range(0, meals.DayCount).SelectMany(day => meals.Slots.Select((slot, order) =>
-            new MealPlanSlotRequest(day, order, slot.Name, [.. slot.PlateKeys.Select(key => new MealPlanChoiceRequest(plates[key], 1m))])))
-            .ToArray();
-        var created = await As<INutritionApplicationService, NutritionCommandResult>(
-            HouseCoachActor,
-            (service, token) => service.CreateMealPlanAsync(
-                new CreateMealPlanRequest(
-                    meals.Name,
-                    meals.DayCount,
-                    meals.Calories,
-                    meals.Protein,
-                    meals.Carbohydrate,
-                    meals.Fat,
-                    slots),
-                token));
-        var draft = Require(created.MealPlan, created.Status == NutritionCommandStatus.Success, "the house's meal plan", created);
-        var published = await As<INutritionApplicationService, NutritionCommandResult>(
-            HouseCoachActor,
-            (service, token) => service.PublishMealPlanVersionAsync(draft.VersionId, token));
-        houseMealPlanVersionId = Require(
-            published.MealPlan,
-            published.Status == NutritionCommandStatus.Success,
-            "publish the house's meal plan",
-            published).VersionId;
+        static decimal Times(decimal value, decimal multiplier, int decimals) =>
+            Math.Round(value * multiplier, decimals, MidpointRounding.AwayFromZero);
+        foreach (var shelfPlan in HouseShelfMealPlans)
+        {
+            var multiplier = shelfPlan.Multiplier;
+            var slots = Enumerable.Range(0, meals.DayCount).SelectMany(day => meals.Slots.Select((slot, order) =>
+                new MealPlanSlotRequest(
+                    day,
+                    order,
+                    slot.Name,
+                    [.. slot.PlateKeys.Select(key => new MealPlanChoiceRequest(plates[key], Times(1m, multiplier, 2)))])))
+                .ToArray();
+            var created = await As<INutritionApplicationService, NutritionCommandResult>(
+                HouseCoachActor,
+                (service, token) => service.CreateMealPlanAsync(
+                    new CreateMealPlanRequest(
+                        shelfPlan.Name,
+                        meals.DayCount,
+                        Times(meals.Calories, multiplier, 0),
+                        Times(meals.Protein, multiplier, 0),
+                        Times(meals.Carbohydrate, multiplier, 0),
+                        Times(meals.Fat, multiplier, 0),
+                        slots),
+                    token));
+            var draft = Require(created.MealPlan, created.Status == NutritionCommandStatus.Success, $"the house's {shelfPlan.Name}", created);
+            var published = await As<INutritionApplicationService, NutritionCommandResult>(
+                HouseCoachActor,
+                (service, token) => service.PublishMealPlanVersionAsync(draft.VersionId, token));
+            var plan = Require(
+                published.MealPlan,
+                published.Status == NutritionCommandStatus.Success,
+                $"publish the house's {shelfPlan.Name}",
+                published);
+            houseShelfMealPlanIds[shelfPlan.Name] = plan.Id;
+            if (shelfPlan.Name == meals.Name)
+            {
+                houseMealPlanVersionId = plan.VersionId;
+            }
+        }
+    }
+
+    /// <summary>The house's coach offers the three meal plans to its trainees, each with whom it suits and its order (MP4b).</summary>
+    private async Task OfferHouseMealPlansAsync()
+    {
+        foreach (var shelfPlan in HouseShelfMealPlans)
+        {
+            var offered = await As<INutritionApplicationService, NutritionCommandResult>(
+                HouseCoachActor,
+                (service, token) => service.OfferHouseMealPlanAsync(
+                    houseShelfMealPlanIds[shelfPlan.Name],
+                    new OfferHouseMealPlanRequest(shelfPlan.Suits, shelfPlan.ShelfOrder),
+                    token));
+            Require(offered.HouseMealPlan, offered.Status == NutritionCommandStatus.Success, $"offer the house's {shelfPlan.Name}", offered);
+        }
     }
 
     private async Task FillHouseSettingsAsync()
