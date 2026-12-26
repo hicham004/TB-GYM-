@@ -35,11 +35,16 @@ internal sealed partial class NutritionApplicationService(
         aiAllowance.Value.MaximumMonthlyRequests > 0 &&
         aiAllowance.Value.MaximumMonthlyCostUsd > 0m);
 
+    // A day's log started by another request, or on a day a stop freed meanwhile (NUT-021, MP4d): the day is read again.
     private static bool IsDailyLogStartRace(DbUpdateException exception) =>
         exception.InnerException is PostgresException
         {
             SqlState: PostgresErrorCodes.UniqueViolation,
             ConstraintName: "IX_DailyNutritionLogs_TenantId_ClientProfileId_Date",
+        } or PostgresException
+        {
+            SqlState: PostgresErrorCodes.CheckViolation,
+            ConstraintName: DatabaseConstraintNames.DailyNutritionLogInsidePlan,
         };
 
     public async Task<NutritionWorkspaceSettingsView> GetSettingsAsync(CancellationToken cancellationToken)
@@ -916,15 +921,17 @@ internal sealed partial class NutritionApplicationService(
                                plan.Notes,
                                plan.NutritionCalculationSnapshotId == null))
             .ToArrayAsync(cancellationToken);
-        var stoppedIds = plans.Where(item => item.Status == ClientNutritionPlanStatus.Cancelled).Select(item => item.Id).ToArray();
+        // A pick a stop ended stays active with its logged days (NUT-021, MP4d), so a pick is looked up whatever its status.
+        var stoppedIds = plans.Where(item => item.Status == ClientNutritionPlanStatus.Cancelled || item.PickedByClient).Select(item => item.Id).ToArray();
         if (stoppedIds.Length == 0)
         {
             return plans;
         }
 
-        // Stopping is one way (NUT-011), so a stopped plan has one such event; the newest is taken.
+        // Stopping is one way (NUT-011), so a stopped plan has one such event, a pick's an Ended one; the newest is taken.
         var stops = (await dbContext.NutritionPlanLifecycleEvents.AsNoTracking()
-                .Where(item => stoppedIds.Contains(item.ClientNutritionPlanId) && item.EventType == NutritionPlanLifecycleEventType.Cancelled)
+                .Where(item => stoppedIds.Contains(item.ClientNutritionPlanId) &&
+                               (item.EventType == NutritionPlanLifecycleEventType.Cancelled || item.EventType == NutritionPlanLifecycleEventType.Ended))
                 .ToListAsync(cancellationToken))
             .GroupBy(item => item.ClientNutritionPlanId)
             .ToDictionary(group => group.Key, group => group.MaxBy(item => item.OccurredAtUtc)!);
@@ -1076,6 +1083,12 @@ internal sealed partial class NutritionApplicationService(
             return NotFound();
         }
 
+        // A plan the client picked ends as their own Stop ends it, keeping the days they logged (NUT-021, MP4d).
+        if (plan.IsPickedByClient)
+        {
+            return await CancelPickAsync(clientProfileId, planId, request, cancellationToken);
+        }
+
         var previousStatus = plan.Status;
         dbContext.Entry(plan).Property(item => item.Version).OriginalValue = request.Version;
         try
@@ -1119,14 +1132,16 @@ internal sealed partial class NutritionApplicationService(
         }
 
         var targetDate = localDate ?? await GetTenantTodayAsync(cancellationToken);
-        // A picked plan's day reads its own targets (NUT-021), a coach's its calculation's.
+        // A picked plan's day reads its own targets (NUT-021), a coach's its calculation's. A day a stop freed stays written but is
+        // no longer the plan's (MP4d): only a day before the plan's end is read.
         var row = await (from day in dbContext.ClientNutritionPlanDays.AsNoTracking()
                          join plan in dbContext.ClientNutritionPlans.AsNoTracking()
                              on new { day.TenantId, Id = day.ClientNutritionPlanId } equals new { plan.TenantId, plan.Id }
                          join calculation in dbContext.NutritionCalculationSnapshots.AsNoTracking()
                              on new { plan.TenantId, Id = plan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, Id = (Guid?)calculation.Id } into calculations
                          from calculation in calculations.DefaultIfEmpty()
-                         where plan.ClientProfileId == client.Id && plan.Status == ClientNutritionPlanStatus.Active && day.Date == targetDate
+                         where plan.ClientProfileId == client.Id && plan.Status == ClientNutritionPlanStatus.Active && day.Date == targetDate &&
+                               day.Date < plan.EndDateExclusive
                          select new DayQueryRow(
                              plan.Id,
                              day.Id,
@@ -1190,7 +1205,8 @@ internal sealed partial class NutritionApplicationService(
             return NotFound();
         }
 
-        var ownsDay = await dbContext.ClientNutritionPlans.AsNoTracking().AnyAsync(item => item.Id == day.ClientNutritionPlanId && item.ClientProfileId == client.Id && item.Status == ClientNutritionPlanStatus.Active, cancellationToken);
+        // A day a stop freed is no longer the plan's (NUT-021, MP4d), so nothing is logged on it.
+        var ownsDay = await dbContext.ClientNutritionPlans.AsNoTracking().AnyAsync(item => item.Id == day.ClientNutritionPlanId && item.ClientProfileId == client.Id && item.Status == ClientNutritionPlanStatus.Active && day.Date < item.EndDateExclusive, cancellationToken);
         // The slot must belong to this day, not merely to the same tenant: without this a client
         // could log against another client's slot/choice ids and read back their contents.
         var ownsSlot = await dbContext.ClientNutritionPlanSlots.AsNoTracking().AnyAsync(item => item.Id == request.PlanSlotId && item.ClientNutritionPlanDayId == day.Id, cancellationToken);
@@ -1264,7 +1280,8 @@ internal sealed partial class NutritionApplicationService(
         var day = await (from item in dbContext.ClientNutritionPlanDays.AsNoTracking()
                          join plan in dbContext.ClientNutritionPlans.AsNoTracking()
                              on new { item.TenantId, Id = item.ClientNutritionPlanId } equals new { plan.TenantId, plan.Id }
-                         where item.Id == request.PlanDayId && plan.ClientProfileId == client.Id && plan.Status == ClientNutritionPlanStatus.Active
+                         where item.Id == request.PlanDayId && plan.ClientProfileId == client.Id && plan.Status == ClientNutritionPlanStatus.Active &&
+                               item.Date < plan.EndDateExclusive
                          select new { item.Id, item.ClientNutritionPlanId, item.Date }).SingleOrDefaultAsync(cancellationToken);
         if (day is null) return NotFound();
 

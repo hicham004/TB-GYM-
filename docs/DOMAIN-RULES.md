@@ -3120,7 +3120,9 @@ label's 374 kcal. A request that says nothing is total, as every food saved befo
 An assigned nutrition plan may be cancelled once, by an audited coach operation that keeps the
 snapshot and its logs as history and releases the date range for a corrected plan. The coach does it
 from the client's Nutrition tab ("Stop this meal plan", NCM-1) with a reason, on a plan running or coming;
-the client stops seeing it at once, and the plan list carries when it was stopped and why.
+the client stops seeing it at once, and the plan list carries when it was stopped and why. Since MP4d a plan the
+client picked (NUT-021) is not cancelled but ended as their own Stop ends it, keeping the days they logged; a pick
+already stopped answers 409 `nutrition_plan_already_cancelled` and one run out 409 `nutrition_plan_ended`.
 
 **NUT-006** Assigning a diet from a library creates a client-specific versioned snapshot
 linked to the subscription, following the same template rule as training. Client logs and
@@ -3497,6 +3499,20 @@ the recipes and notes copied, the version's four daily targets kept on the plan 
 `NutritionCoveragePolicy` holds the whole plan, and a `Started` lifecycle event says the trainee started it. The
 database holds that a client's plan has a calculation or its own four targets above 0, never both and never neither,
 and its immutability trigger covers the four. Nothing of the start is logged.
+Since MP4d a trainee stops a plan they picked: `POST /api/nutrition/me/meal-plans/running/stop` `{ version }`
+(antiforgery) answers the door as the shelf does, then, under Start's lock, 404 with no plan of theirs running, 409
+`meal_plan_from_coach` ("Your coach gave you this plan. Ask them to change it.") for their coach's, 409
+`concurrency_conflict` for an old version, and 200 with the day it ended from; asked again it answers that once more.
+The plan ends from the first of its days with nothing logged, today or tomorrow: its end moves to the day after its last
+daily log, today at the earliest, and a pick that keeps no day is withdrawn whole. Every day stays written, and the days
+kept read with what was logged, count in the week (NUT-016) and feed the weekly move (NUT-018); no read shows a freed
+day as the plan's, and the exclusion constraint frees it for the calorie log, a coach's assign or the next Start, which
+begins on the first free day (today, or tomorrow while today stays with a stopped plan). An `Ended` lifecycle event says
+who ended it, when and why. The database lets only a pick's end move, only earlier and never before a day a daily log
+names, and a daily log only falls on a day its plan holds (it waits on the profile row a stop holds). The shelf's read
+names the plan that runs (name, days, whether they picked it, its listing while still offered, its version), the one
+that ended last and `startsOn`. A coach's Stop of a pick (NUT-011) ends it the same way with the coach's reason, and
+their list marks it `pickedByClient`. Nothing of a stop is logged.
 
 ## 7. Bodyweight and progress
 
@@ -4973,6 +4989,7 @@ At minimum, later migrations should enforce:
 | A trainee's targets are append-only, numbered and keyed once, their kind's columns only, over their own (NUT-017)    | Append-only and self-directed triggers; unique sequence and key; checks; FK to the profile's target   |
 | One numbers-off row a trainee, a self-directed trainee's alone (NUT-017)                                             | Unique `(TenantId, ClientProfileId)`; the targets' self-directed trigger                              |
 | One check per worked-out target and week, append-only, from its third week, its outcome's columns only (NUT-018)     | Unique per target and week; append-only and guard triggers; checks; FK to the profile's target        |
+| Only a stopped pick's end moves, earlier, never past a logged day; a daily log falls inside its plan (NUT-021)       | Plan trigger raising `CK_ClientNutritionPlans_KeepsLoggedDays`; log insert trigger `..._InsidePlan`   |
 | Tenant-safe child relationship                                                                                       | Composite FK including `TenantId` where practical                                                     |
 | One active owner per workspace                                                                                       | Partial unique `(TenantId)` where `Role = 'Owner' AND Status = 'Active'`                              |
 | A client's coach is active staff or nobody, and every coach change, a wait included, is recorded in the history     | Composite FK to memberships plus deferred constraint triggers on the client and the membership       |

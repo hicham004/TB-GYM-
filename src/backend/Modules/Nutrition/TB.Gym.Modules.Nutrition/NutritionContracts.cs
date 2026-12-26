@@ -101,11 +101,17 @@ public interface INutritionApplicationService
     Task<HouseMealPlanShelfResult> GetOwnHouseMealPlanAsync(Guid listingId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Starts a plan of the shelf as the trainee's own copy (NUT-021, MP4c): from the house's today until their access to
-    /// Nutrition ends, 84 days at most, the version's days repeating and its own daily target the day's; a retry of the plan
-    /// that runs answers it again.
+    /// Starts a plan of the shelf as the trainee's own copy (NUT-021, MP4c): from the first free day (today, or the day after
+    /// a stopped plan that still holds today, MP4d) until their access to Nutrition ends, 84 days at most, the version's days
+    /// repeating and its own daily target the day's; a retry of the plan that runs answers it again.
     /// </summary>
     Task<NutritionCommandResult> StartOwnHouseMealPlanAsync(Guid listingId, StartHouseMealPlanRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stops the plan the trainee picked that runs (NUT-021, MP4d): it keeps the days logged and frees the rest; a coach's
+    /// plan is refused, and a pick a stop already ended answers again with the day it ended from.
+    /// </summary>
+    Task<NutritionCommandResult> StopOwnHouseMealPlanAsync(StopHouseMealPlanRequest request, CancellationToken cancellationToken);
 
     /// <summary>The caller's own meal-plan drafts in this workspace (NUT-013), newest change first.</summary>
     Task<IReadOnlyList<MealPlanDraftSummary>> ListMealPlanDraftsAsync(CancellationToken cancellationToken);
@@ -976,7 +982,8 @@ public sealed record NutritionCommandResult(
     RecipeDraftSaveView? RecipeDraft = null,
     EnergyPreviewView? EnergyPreview = null,
     HouseMealPlanListingView? HouseMealPlan = null,
-    HouseMealPlanStartedView? HouseMealPlanStarted = null);
+    HouseMealPlanStartedView? HouseMealPlanStarted = null,
+    HouseMealPlanStoppedView? HouseMealPlanStopped = null);
 
 public enum NutritionCommandStatus
 {

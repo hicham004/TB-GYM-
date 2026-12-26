@@ -5,12 +5,33 @@ namespace TB.Gym.Modules.Nutrition;
 /// Nutrition feature is allowed for the reader today, which a plan of their own needs; every tier reads the shelf.
 /// <c>TargetCalories</c> is the reader's target as shown today (NUT-017, NUT-018), on Pro and Max with numbers on, that each
 /// plan's <c>CaloriesFromTarget</c> is measured from; null without one. While <c>NumbersOff</c> no plan is listed.
+/// Since MP4d it names the reader's own plans too: the one that runs (today's, or the one that follows a plan a stop
+/// already ended), the one that ended last, and <c>StartsOn</c>, the day a Start would begin (today, or the day after a
+/// stopped plan that still holds today), null while a plan runs.
 /// </summary>
 public sealed record HouseMealPlanShelfView(
     bool MealPlansCovered,
     bool NumbersOff,
     decimal? TargetCalories,
-    IReadOnlyList<HouseMealPlanShelfItemView> Plans);
+    IReadOnlyList<HouseMealPlanShelfItemView> Plans,
+    HouseMealPlanOwnPlanView? Running = null,
+    HouseMealPlanOwnPlanView? EndedLast = null,
+    DateOnly? StartsOn = null);
+
+/// <summary>
+/// A plan of the reader's own as the shelf names it (NUT-021, MP4d): its name, its days as the half-open
+/// <c>[StartDate, EndDateExclusive)</c> (empty for a pick stopped before it kept a day), whether they picked it, its listing
+/// while the house still offers the plan on the shelf, whether a stop ended it, and its row version, which Stop sends.
+/// </summary>
+public sealed record HouseMealPlanOwnPlanView(
+    Guid PlanId,
+    string PlanName,
+    DateOnly StartDate,
+    DateOnly EndDateExclusive,
+    bool PickedByClient,
+    Guid? ListingId,
+    bool Stopped,
+    uint Version);
 
 /// <summary>
 /// A meal plan on the house's shelf at its newest published version (NUT-021): whom it suits as the staff typed it, its
@@ -77,6 +98,15 @@ public sealed record HouseMealPlanStartedView(
     decimal CarbohydrateGrams,
     decimal FatGrams,
     uint Version);
+
+/// <summary>Stop the plan that runs (NUT-021, MP4d), at the row version the reader last read of it.</summary>
+public sealed record StopHouseMealPlanRequest(uint Version);
+
+/// <summary>
+/// The plan a trainee stopped, or the one a stop already ended when Stop is asked again (NUT-021, MP4d): its first day and
+/// <c>EndedFrom</c>, the first day it no longer holds, from which a Start may begin (its first day when it kept none).
+/// </summary>
+public sealed record HouseMealPlanStoppedView(Guid PlanId, string PlanName, DateOnly StartDate, DateOnly EndedFrom);
 
 /// <summary>A route of the house's shelf: the shelf, one plan's page, or why not.</summary>
 public sealed record HouseMealPlanShelfResult(

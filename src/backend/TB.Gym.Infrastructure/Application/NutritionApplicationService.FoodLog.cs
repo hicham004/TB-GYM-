@@ -327,7 +327,7 @@ internal sealed partial class NutritionApplicationService
                           join plan in dbContext.ClientNutritionPlans.AsNoTracking()
                               on new { planDay.TenantId, Id = planDay.ClientNutritionPlanId } equals new { plan.TenantId, plan.Id }
                           where plan.ClientProfileId == clientProfileId && plan.Status == ClientNutritionPlanStatus.Active &&
-                                planDay.Date >= firstDay && planDay.Date < toExclusive
+                                planDay.Date >= firstDay && planDay.Date < toExclusive && planDay.Date < plan.EndDateExclusive
                           select new { planDay.Id, planDay.Date })
             .ToListAsync(cancellationToken);
         if (days.Count == 0)
@@ -466,7 +466,8 @@ internal sealed partial class NutritionApplicationService
         if (caller.NutritionAllowed && await (from planDay in dbContext.ClientNutritionPlanDays.AsNoTracking()
                                               join plan in dbContext.ClientNutritionPlans.AsNoTracking()
                                                   on new { planDay.TenantId, Id = planDay.ClientNutritionPlanId } equals new { plan.TenantId, plan.Id }
-                                              where plan.ClientProfileId == caller.ProfileId && plan.Status == ClientNutritionPlanStatus.Active && planDay.Date == day
+                                              where plan.ClientProfileId == caller.ProfileId && plan.Status == ClientNutritionPlanStatus.Active && planDay.Date == day &&
+                                                    planDay.Date < plan.EndDateExclusive
                                               select planDay.Id).AnyAsync(cancellationToken))
         {
             return FoodLogConflict("food_log_meal_plan_day", "Your meal plan covers this day. Log it there.");

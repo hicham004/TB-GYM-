@@ -143,6 +143,15 @@
                     {{ plan.row.carbohydrate | number: '1.0-0' }} g carbs ·
                     {{ plan.row.fat | number: '1.0-0' }} g fat
                   </p>
+                  <!-- A plan the client picked from the house's shelf carries its own targets (NUT-021). -->
+                  @if (plan.row.pickedByClient) {
+                    <p class="meta" data-picked i18n>
+                      {{ name() }} picked this plan. Its daily target is the plan’s own.
+                    </p>
+                  }
+                  @if (plan.stopped; as words) {
+                    <p class="meta stop-reason" dir="auto" data-stop-reason>{{ words }}</p>
+                  }
                   <!-- What the client reads above their meals: the plan's copy, read only (NUT-019). -->
                   @if (plan.row.notes; as notes) {
                     <div class="notes" data-plan-notes>
@@ -150,7 +159,7 @@
                       <app-plan-notes [text]="notes" />
                     </div>
                   }
-                  @if (!readOnly()) {
+                  @if (plan.stoppable && !readOnly()) {
                     <div class="plan-actions">
                       <button
                         appButton
@@ -187,6 +196,9 @@
                           <span class="what">
                             <strong dir="auto">{{ plan.row.name }}</strong
                             >&ngsp;<span class="meta">{{ plan.dates }}</span>
+                            @if (plan.row.pickedByClient) {
+                              <span class="meta" data-picked i18n>Picked by {{ name() }}</span>
+                            }
                             @if (plan.stopped; as words) {
                               <span class="meta stop-reason" dir="auto" data-stop-reason>{{
                                 words

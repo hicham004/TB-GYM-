@@ -251,7 +251,9 @@ export class ClientNutritionSheets extends GuardedSheets {
       sheet,
       outcome.already
         ? $localize`${outcome.row.name}:plan: was already stopped.`
-        : $localize`${outcome.row.name}:plan: stopped. Its days are free for another meal plan.`,
+        : outcome.row.pickedByClient
+          ? $localize`${outcome.row.name}:plan: stopped. The days ${this.firstName()}:name: logged stay; the rest are free for another meal plan.`
+          : $localize`${outcome.row.name}:plan: stopped. Its days are free for another meal plan.`,
     );
     this.changed.emit('plans');
   }

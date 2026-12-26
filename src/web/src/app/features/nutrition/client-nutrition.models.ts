@@ -851,7 +851,12 @@ export interface PlanRow {
   readonly fat: number;
   /** The coach's calculation behind its targets; null for a plan the client picked from the house's shelf (NUT-021). */
   readonly calculationId: string | null;
-  /** When a coach stopped it, and why (NCM-1); null for a plan never stopped. */
+  /**
+   * The client picked it from the house's shelf (NUT-021): its targets are the plan's own, and a stop ends it from the
+   * first day with nothing logged, so it may still hold today once stopped.
+   */
+  readonly pickedByClient: boolean;
+  /** When it was stopped, by a coach or by the client who picked it, and why (NCM-1); null for a plan never stopped. */
   readonly stoppedAtUtc: string | null;
   readonly stopReason: string | null;
   /** The notes the client reads, as the plan copied them when it was assigned (NUT-019); null for none. */
@@ -873,11 +878,15 @@ export function daysBetween(from: string, to: string): number {
 export function mapPlan(plan: ClientNutritionPlanSummary, today: string): PlanRow {
   const start = plan.startDate;
   const endExclusive = plan.endDateExclusive;
+  const stoppedAtUtc = plan.stoppedAtUtc ?? null;
+  // A stopped pick stays active with the days logged on it (NUT-021): running while it holds today, stopped after.
   const state: PlanState =
     plan.status === 'Cancelled'
       ? 'stopped'
       : endExclusive <= today
-        ? 'ended'
+        ? stoppedAtUtc
+          ? 'stopped'
+          : 'ended'
         : start > today
           ? 'coming'
           : 'running';
@@ -895,15 +904,19 @@ export function mapPlan(plan: ClientNutritionPlanSummary, today: string): PlanRo
     carbohydrate: toNumber(plan.carbohydrateGrams),
     fat: toNumber(plan.fatGrams),
     calculationId: plan.calculationSnapshotId ?? null,
-    stoppedAtUtc: plan.stoppedAtUtc ?? null,
+    pickedByClient: plan.pickedByClient ?? false,
+    stoppedAtUtc,
     stopReason: plan.stopReason ?? null,
     notes: plan.notes ?? null,
   };
 }
 
-/** A plan the coach may still stop: one running or coming (NUT-011 cancels only an active plan). */
+/**
+ * A plan the coach may still stop: one running or coming (NUT-011 cancels only an active plan) that no one stopped yet,
+ * since a stopped pick keeps the day logged today (NUT-021).
+ */
 export function canStop(plan: PlanRow): boolean {
-  return plan.state === 'running' || plan.state === 'coming';
+  return (plan.state === 'running' || plan.state === 'coming') && plan.stoppedAtUtc === null;
 }
 
 export const STOP_REASON_LIMIT = 500;
@@ -917,14 +930,17 @@ export function stopReasonErrors(reason: string): string[] {
   return [];
 }
 
-/** "Stopped Tue 20 Oct: Assigned the wrong dates." in the workspace's days. */
+/**
+ * "Stopped Tue 20 Oct: Assigned the wrong dates." in the workspace's days, for a stopped plan and for a stopped pick that
+ * still holds today.
+ */
 export function stoppedWords(
   plan: PlanRow,
   timeZone: string,
   today: string,
   locale: string,
 ): string | null {
-  if (plan.state !== 'stopped') return null;
+  if (plan.state !== 'stopped' && plan.stoppedAtUtc === null) return null;
   const when = plan.stoppedAtUtc ? workedOutOn(plan.stoppedAtUtc, timeZone, today, locale) : null;
   const reason = plan.stopReason?.trim() ?? '';
   if (when && reason) return $localize`Stopped ${when}:day:: ${reason}:reason:`;

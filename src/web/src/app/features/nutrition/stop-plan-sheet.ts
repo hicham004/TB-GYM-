@@ -37,7 +37,8 @@ export interface StopOutcome {
  * dates no longer stays on the client's phone until it ends. The coach says why; the plan stops at once,
  * stays in the list as stopped with the reason, and its days come free for a corrected plan. Stopping
  * is one way, so the sheet says so before it is pressed. A plan stopped elsewhere meanwhile counts as
- * stopped; one that changed meanwhile is read again and the coach decides once more.
+ * stopped; one that changed meanwhile is read again and the coach decides once more. A plan the client
+ * picked ends as their own Stop ends it, keeping the days they logged (NUT-021).
  */
 @Component({
   selector: 'app-stop-meal-plan',
@@ -112,8 +113,12 @@ export class StopMealPlan extends SheetForm {
   protected readonly dates = computed(() => planDates(this.plan(), this.today(), this.locale()));
   protected readonly effectWords = computed(() => {
     const plan = this.plan();
-    return plan.state === 'coming'
-      ? $localize`It won’t start on ${dayWords(plan.start, this.today(), this.locale())}:day:, and its days come free for another meal plan.`
+    if (plan.state === 'coming') {
+      return $localize`It won’t start on ${dayWords(plan.start, this.today(), this.locale())}:day:, and its days come free for another meal plan.`;
+    }
+    // A plan the client picked keeps every day they logged (NUT-021), today too once they logged it.
+    return plan.pickedByClient
+      ? $localize`It ends from the first day ${this.firstName()}:name: hasn’t logged, today or tomorrow. The days they logged stay with what they logged, and the rest come free for another meal plan.`
       : $localize`${this.firstName()}:name: stops seeing it at once, today included. What they logged is kept, and its days come free for another meal plan.`;
   });
 

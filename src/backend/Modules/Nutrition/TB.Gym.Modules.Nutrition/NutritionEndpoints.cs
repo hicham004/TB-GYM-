@@ -360,6 +360,14 @@ public static class NutritionEndpoints
             return ToResult(await service.StartOwnHouseMealPlanAsync(listingId, request, token));
         }).WithName("StartOwnHouseMealPlan").Produces<HouseMealPlanStartedView>().ProducesProblem(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
+        // A trainee stops the plan they picked that runs (NUT-021, MP4d), at the version they read; a stop already made answers
+        // again, so no key.
+        client.MapPost("/meal-plans/running/stop", async (StopHouseMealPlanRequest request, HttpContext context, IAntiforgery antiforgery, INutritionApplicationService service, CancellationToken token) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.StopOwnHouseMealPlanAsync(request, token));
+        }).WithName("StopOwnHouseMealPlan").Produces<HouseMealPlanStoppedView>().ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status404NotFound);
 
         // A trainee's own numbers (NUT-017): behind the calorie log's door, then Pro and Max alone (403 to read on Free, 409
         // to write); numbers off on every tier. Each target write answers with the numbers as the read does.
@@ -399,7 +407,7 @@ public static class NutritionEndpoints
 
     private static IResult ToResult(NutritionCommandResult result) => result.Status switch
     {
-        NutritionCommandStatus.Success => Results.Ok((object?)result.Settings ?? result.Food ?? (object?)result.Recipe ?? result.MealPlan ?? (object?)result.Calculation ?? result.CookingConversion ?? (object?)result.CalculationRecord ?? result.ClientPlan ?? (object?)result.Day ?? (object?)result.AiDraft ?? (object?)result.MealPlanDraft ?? (object?)result.MacroSplit ?? result.RecipeDraft ?? (object?)result.EnergyPreview ?? result.HouseMealPlan ?? (object?)result.HouseMealPlanStarted),
+        NutritionCommandStatus.Success => Results.Ok((object?)result.Settings ?? result.Food ?? (object?)result.Recipe ?? result.MealPlan ?? (object?)result.Calculation ?? result.CookingConversion ?? (object?)result.CalculationRecord ?? result.ClientPlan ?? (object?)result.Day ?? (object?)result.AiDraft ?? (object?)result.MealPlanDraft ?? (object?)result.MacroSplit ?? result.RecipeDraft ?? (object?)result.EnergyPreview ?? result.HouseMealPlan ?? (object?)result.HouseMealPlanStarted ?? result.HouseMealPlanStopped),
         NutritionCommandStatus.NotFound => Results.NotFound(),
         NutritionCommandStatus.Forbidden => Results.Forbid(),
         NutritionCommandStatus.Invalid => Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>()),

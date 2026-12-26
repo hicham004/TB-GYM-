@@ -1242,6 +1242,39 @@ public sealed class ClientNutritionPlan : TenantEntity
     }
 
     /// <summary>
+    /// Ends a plan the client picked (NUT-021) from <paramref name="firstFreeDay"/>: the days before stay the plan's with what
+    /// was logged on them, and its end moves to that day, which frees the rest for the next plan. Every day stays written as
+    /// history. A plan already ending by then keeps its days; one ended from its first day keeps none and is withdrawn whole,
+    /// as a cancel withdraws it, since a plan holds a day at least.
+    /// </summary>
+    public void EndPickFrom(DateOnly firstFreeDay)
+    {
+        if (!IsPickedByClient)
+        {
+            throw new InvalidOperationException("A coach's meal plan is cancelled, not ended from a day.");
+        }
+
+        if (Status == ClientNutritionPlanStatus.Cancelled)
+        {
+            throw new InvalidOperationException("The nutrition plan is already cancelled.");
+        }
+
+        if (firstFreeDay >= EndDateExclusive)
+        {
+            return;
+        }
+
+        if (firstFreeDay <= StartDate)
+        {
+            Status = ClientNutritionPlanStatus.Cancelled;
+            BlocksOverlap = false;
+            return;
+        }
+
+        EndDateExclusive = firstFreeDay;
+    }
+
+    /// <summary>
     /// Cancels a misassigned plan. Days, slots, choices, and any completed daily logs are retained
     /// as history; only future visibility and the overlap reservation are withdrawn.
     /// </summary>
@@ -1270,6 +1303,9 @@ public enum NutritionPlanLifecycleEventType
 
     /// <summary>The client started it from the house's shelf (NUT-021).</summary>
     Started = 3,
+
+    /// <summary>A plan the client picked ended early, by their Stop or their coach's (NUT-021): the days logged stay its own.</summary>
+    Ended = 4,
 }
 
 /// <summary>

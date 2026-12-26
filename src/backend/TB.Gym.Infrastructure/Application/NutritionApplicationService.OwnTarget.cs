@@ -417,7 +417,8 @@ internal sealed partial class NutritionApplicationService
                               join calculation in dbContext.NutritionCalculationSnapshots.AsNoTracking()
                                   on new { mealPlan.TenantId, Id = mealPlan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, Id = (Guid?)calculation.Id } into calculations
                               from calculation in calculations.DefaultIfEmpty()
-                              where mealPlan.ClientProfileId == clientProfileId && mealPlan.Status == ClientNutritionPlanStatus.Active && planDay.Date == day
+                              where mealPlan.ClientProfileId == clientProfileId && mealPlan.Status == ClientNutritionPlanStatus.Active && planDay.Date == day &&
+                                    planDay.Date < mealPlan.EndDateExclusive
                               orderby mealPlan.StartDate descending
                               select new
                               {

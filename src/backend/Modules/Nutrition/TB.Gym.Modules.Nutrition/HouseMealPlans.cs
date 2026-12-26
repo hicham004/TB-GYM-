@@ -82,6 +82,16 @@ public static class HouseMealPlanRules
     /// <summary>Start's refusal while a plan of the trainee's, their pick or their coach's, covers its first day.</summary>
     public const string RunningCode = "meal_plan_running";
 
+    /// <summary>Stop's refusal of a plan the trainee's coach gave them (NUT-021, MP4d): only the coach ends it.</summary>
+    public const string FromCoachCode = "meal_plan_from_coach";
+
+    /// <summary>
+    /// The first day a stopped pick frees (NUT-021, MP4d): today, or the day after the last day a daily log of the plan names
+    /// when that is later, so no day with a log leaves the plan; a log on today keeps today, and the plan frees from tomorrow.
+    /// </summary>
+    public static DateOnly FirstFreeDay(DateOnly today, DateOnly? lastLoggedDay) =>
+        lastLoggedDay is { } last && last >= today ? last.AddDays(1) : today;
+
     /// <summary>
     /// The day after a picked plan's last (MP4, decisions 4 and 6): the day the trainee's access to Nutrition ends, 84 days
     /// from the first at most, and never past the first day of a later plan of theirs, which keeps its days.

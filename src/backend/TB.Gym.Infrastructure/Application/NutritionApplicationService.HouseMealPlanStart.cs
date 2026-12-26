@@ -10,8 +10,9 @@ namespace TB.Gym.Infrastructure.Application;
 /// <summary>
 /// A trainee starts a meal plan of the house's shelf as their own copy (NUT-021, MP4c), as a coach's assign makes one
 /// (NUT-006) with MP4's decisions 3 to 6: the version's own daily target is the day's, no calculation is made up for it,
-/// it runs from the house's today until their access to Nutrition ends, 84 days at most, the version's days repeating, and
-/// the guards of their own numbers hold (NUT-017). Composed here because the house's mark, the tier read, the trainee's own
+/// it runs from the first free day (the house's today, or the day after a stopped plan that still holds today, MP4d) until
+/// their access to Nutrition ends, 84 days at most, the version's days repeating, and the guards of their own numbers hold
+/// (NUT-017). Composed here because the house's mark, the tier read, the trainee's own
 /// numbers, the staff's listings and the client's plans meet nowhere else. Nothing here is logged: which plan a trainee
 /// started, and their target beside it, are about their health.
 /// </summary>
@@ -101,18 +102,14 @@ internal sealed partial class NutritionApplicationService
         }
 
         var (listing, version) = shown;
-        var running = await (from plan in dbContext.ClientNutritionPlans.AsNoTracking()
-                             join planVersion in dbContext.MealPlanTemplateVersions.AsNoTracking()
-                                 on new { plan.TenantId, Id = plan.SourceMealPlanTemplateVersionId } equals new { planVersion.TenantId, planVersion.Id }
-                             where plan.ClientProfileId == trainee.ProfileId && plan.Status == ClientNutritionPlanStatus.Active &&
-                                   plan.StartDate <= today && today < plan.EndDateExclusive
-                             select new { Plan = plan, planVersion.MealPlanTemplateId })
-            .FirstOrDefaultAsync(cancellationToken);
+        // The plan that runs, or the first free day (MP4d): today, or the day after a stopped plan that still holds today.
+        var own = await OwnMealPlansTodayAsync(trainee.ProfileId, today, cancellationToken);
 
         // A retry: the plan this listing started still runs, and is the answer again.
-        if (running is not null && running.Plan.IsPickedByClient && running.MealPlanTemplateId == listing.MealPlanTemplateId)
+        if (own.Running is { Picked: true } retried && retried.MealPlanTemplateId == listing.MealPlanTemplateId)
         {
-            return (StartedResult(running.Plan, listing.Id, await MealPlanNameAsync(running.Plan.SourceMealPlanTemplateVersionId, cancellationToken)), false);
+            var plan = await dbContext.ClientNutritionPlans.AsNoTracking().SingleAsync(item => item.Id == retried.Id, cancellationToken);
+            return (StartedResult(plan, listing.Id, await MealPlanNameAsync(plan.SourceMealPlanTemplateVersionId, cancellationToken)), false);
         }
 
         // Nutrition read again under the lock, with the enrollment that grants it today and the day that access ends.
@@ -142,22 +139,29 @@ internal sealed partial class NutritionApplicationService
             return (Conflict(HouseMealPlanRules.UnderFloorCode, SelfServeTarget.AsLowAsItGoes), false);
         }
 
-        if (running is not null)
+        if (own.Running is { } running)
         {
-            var lastDay = HouseMealPlanRules.Day(running.Plan.EndDateExclusive.AddDays(-1));
+            var lastDay = HouseMealPlanRules.Day(running.EndDateExclusive.AddDays(-1));
             return (Conflict(
                 HouseMealPlanRules.RunningCode,
-                running.Plan.IsPickedByClient
-                    ? $"\"{await MealPlanNameAsync(running.Plan.SourceMealPlanTemplateVersionId, cancellationToken)}\" runs until {lastDay}. Stop it first."
+                running.Picked
+                    ? $"\"{await MealPlanNameAsync(running.SourceVersionId, cancellationToken)}\" runs until {lastDay}. Stop it first."
                     : $"Your coach's meal plan runs until {lastDay}."), false);
         }
 
-        // A later plan of theirs keeps its days (MP4, decision 6): the pick ends the day before it.
+        // A later plan of theirs keeps its days (MP4, decision 6): the pick ends the day before it. The paid plan has to
+        // reach the first free day, which a stopped plan may have put after today.
+        var firstDay = own.StartsOn!.Value;
         var nextPlanStarts = await dbContext.ClientNutritionPlans.AsNoTracking()
-            .Where(plan => plan.ClientProfileId == trainee.ProfileId && plan.Status == ClientNutritionPlanStatus.Active && plan.StartDate > today)
+            .Where(plan => plan.ClientProfileId == trainee.ProfileId && plan.Status == ClientNutritionPlanStatus.Active && plan.StartDate > firstDay)
             .MinAsync(plan => (DateOnly?)plan.StartDate, cancellationToken);
-        var endExclusive = HouseMealPlanRules.PickEndExclusive(today, accessEnds, nextPlanStarts);
-        var coverage = await EvaluateCoverageAsync(trainee.ProfileId, enrollmentId, today, endExclusive, cancellationToken);
+        var endExclusive = HouseMealPlanRules.PickEndExclusive(firstDay, accessEnds, nextPlanStarts);
+        if (endExclusive <= firstDay)
+        {
+            return (MealPlansNeedPro(), false);
+        }
+
+        var coverage = await EvaluateCoverageAsync(trainee.ProfileId, enrollmentId, firstDay, endExclusive, cancellationToken);
         if (!coverage.Found || !coverage.Decision.IsAuthorized)
         {
             return (MealPlansNeedPro(), false);
@@ -181,7 +185,7 @@ internal sealed partial class NutritionApplicationService
             template.Id,
             new MealPlanDailyTarget(template.TargetCalories, template.TargetProteinGrams, template.TargetCarbohydrateGrams, template.TargetFatGrams),
             template.DayCount,
-            today,
+            firstDay,
             endExclusive,
             copy.Slots,
             copy.Recipes,

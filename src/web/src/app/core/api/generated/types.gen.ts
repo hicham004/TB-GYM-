@@ -3127,6 +3127,17 @@ export type HouseMealPlanOptionView = {
   calories: number | string;
 };
 
+export type HouseMealPlanOwnPlanView = {
+  planId: string;
+  planName: string;
+  startDate: string;
+  endDateExclusive: string;
+  pickedByClient: boolean;
+  listingId: null | string;
+  stopped: boolean;
+  version: number | string;
+};
+
 export type HouseMealPlanPageView = {
   mealPlansCovered: boolean;
   numbersOff: boolean;
@@ -3153,6 +3164,9 @@ export type HouseMealPlanShelfView = {
   numbersOff: boolean;
   targetCalories: null | number | string;
   plans: Array<HouseMealPlanShelfItemView>;
+  running?: null | HouseMealPlanOwnPlanView;
+  endedLast?: null | HouseMealPlanOwnPlanView;
+  startsOn?: null | string;
 };
 
 export type HouseMealPlanStartedView = {
@@ -3166,6 +3180,13 @@ export type HouseMealPlanStartedView = {
   carbohydrateGrams: number | string;
   fatGrams: number | string;
   version: number | string;
+};
+
+export type HouseMealPlanStoppedView = {
+  planId: string;
+  planName: string;
+  startDate: string;
+  endedFrom: string;
 };
 
 export type HousePlanAskOutcomeKind = 'Booked' | 'Closed';
@@ -5897,6 +5918,10 @@ export type StartOwnWorkoutRequest = {
 };
 
 export type StepsBand = 'Sedentary' | 'LowActive' | 'SomewhatActive' | 'Active' | 'HighlyActive';
+
+export type StopHouseMealPlanRequest = {
+  version: number | string;
+};
 
 export type StopHouseProgramRequest = {
   version: number | string;
@@ -15085,6 +15110,41 @@ export type StartOwnHouseMealPlanResponses = {
 
 export type StartOwnHouseMealPlanResponse =
   StartOwnHouseMealPlanResponses[keyof StartOwnHouseMealPlanResponses];
+
+export type StopOwnHouseMealPlanData = {
+  body: StopHouseMealPlanRequest;
+  path?: never;
+  query?: never;
+  url: '/api/nutrition/me/meal-plans/running/stop';
+};
+
+export type StopOwnHouseMealPlanErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type StopOwnHouseMealPlanError =
+  StopOwnHouseMealPlanErrors[keyof StopOwnHouseMealPlanErrors];
+
+export type StopOwnHouseMealPlanResponses = {
+  /**
+   * OK
+   */
+  200: HouseMealPlanStoppedView;
+};
+
+export type StopOwnHouseMealPlanResponse =
+  StopOwnHouseMealPlanResponses[keyof StopOwnHouseMealPlanResponses];
 
 export type GetOwnTargetData = {
   body?: never;

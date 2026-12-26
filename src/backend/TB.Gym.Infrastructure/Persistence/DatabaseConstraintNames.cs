@@ -213,6 +213,17 @@ internal static class DatabaseConstraintNames
         "EX_ClientNutritionPlans_Client_Period";
 
     /// <summary>
+    /// A pick ended early keeps every day its daily logs name (NUT-021, MP4d): the plan trigger's refusal of an end before one,
+    /// raised under this name.
+    /// </summary>
+    public const string ClientNutritionPlanKeepsLoggedDays =
+        "CK_ClientNutritionPlans_KeepsLoggedDays";
+
+    /// <summary>A daily log falls on a day its plan holds (NUT-021, MP4d): the log trigger's refusal, raised under this name.</summary>
+    public const string DailyNutritionLogInsidePlan =
+        "CK_DailyNutritionLogs_InsidePlan";
+
+    /// <summary>
     /// One working copy per person and recipe (NUT-014, critique B5d), as for meal plans: a second tab that
     /// starts one loses the race and is told to reload.
     /// </summary>
