@@ -956,10 +956,11 @@ export type ClientNutritionPlanSummary = {
   proteinGrams: number | string;
   carbohydrateGrams: number | string;
   fatGrams: number | string;
-  calculationSnapshotId: string;
+  calculationSnapshotId: null | string;
   stoppedAtUtc?: null | string;
   stopReason?: null | string;
   notes?: null | string;
+  pickedByClient?: boolean;
 };
 
 export type ClientOnboardingStatus = 'NotStarted' | 'InProgress' | 'Completed';
@@ -3152,6 +3153,19 @@ export type HouseMealPlanShelfView = {
   numbersOff: boolean;
   targetCalories: null | number | string;
   plans: Array<HouseMealPlanShelfItemView>;
+};
+
+export type HouseMealPlanStartedView = {
+  planId: string;
+  listingId: string;
+  planName: string;
+  startDate: string;
+  endDateExclusive: string;
+  calories: number | string;
+  proteinGrams: number | string;
+  carbohydrateGrams: number | string;
+  fatGrams: number | string;
+  version: number | string;
 };
 
 export type HousePlanAskOutcomeKind = 'Booked' | 'Closed';
@@ -5839,6 +5853,10 @@ export type StarterView = {
   isFinished: boolean;
   finishedOn: null | string;
   pausedWeeks: Array<string>;
+};
+
+export type StartHouseMealPlanRequest = {
+  acknowledgeAllergenWarnings: boolean;
 };
 
 export type StartHouseProgramRequest = {
@@ -15030,6 +15048,43 @@ export type GetOwnHouseMealPlanResponses = {
 
 export type GetOwnHouseMealPlanResponse =
   GetOwnHouseMealPlanResponses[keyof GetOwnHouseMealPlanResponses];
+
+export type StartOwnHouseMealPlanData = {
+  body: StartHouseMealPlanRequest;
+  path: {
+    listingId: string;
+  };
+  query?: never;
+  url: '/api/nutrition/me/meal-plans/{listingId}/start';
+};
+
+export type StartOwnHouseMealPlanErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type StartOwnHouseMealPlanError =
+  StartOwnHouseMealPlanErrors[keyof StartOwnHouseMealPlanErrors];
+
+export type StartOwnHouseMealPlanResponses = {
+  /**
+   * OK
+   */
+  200: HouseMealPlanStartedView;
+};
+
+export type StartOwnHouseMealPlanResponse =
+  StartOwnHouseMealPlanResponses[keyof StartOwnHouseMealPlanResponses];
 
 export type GetOwnTargetData = {
   body?: never;

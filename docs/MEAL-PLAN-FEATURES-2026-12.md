@@ -608,6 +608,9 @@ not the runner.
 17. **MP5, the trainer's plans on the shelf, and a vegetarian one.** His thirteen plans are offered in the demo
     by the owner's chat once MP4a is built, each with his line on whom it suits. No vegetarian plan is loaded;
     when he sends one it is loaded and offered with a line that says so.
+18. **MP4c, a later plan already set.** When the house's coach has set a Max trainee's next meal plan to start
+    later, a plan the trainee picks today ends the day before it, so the coach's days stay as they are. The other
+    way: refuse the start until that plan has run. Recommended: end the pick before it.
 
 ## 4. Later, not rows
 

@@ -849,7 +849,8 @@ export interface PlanRow {
   readonly protein: number;
   readonly carbohydrate: number;
   readonly fat: number;
-  readonly calculationId: string;
+  /** The coach's calculation behind its targets; null for a plan the client picked from the house's shelf (NUT-021). */
+  readonly calculationId: string | null;
   /** When a coach stopped it, and why (NCM-1); null for a plan never stopped. */
   readonly stoppedAtUtc: string | null;
   readonly stopReason: string | null;
@@ -893,7 +894,7 @@ export function mapPlan(plan: ClientNutritionPlanSummary, today: string): PlanRo
     protein: toNumber(plan.proteinGrams),
     carbohydrate: toNumber(plan.carbohydrateGrams),
     fat: toNumber(plan.fatGrams),
-    calculationId: plan.calculationSnapshotId,
+    calculationId: plan.calculationSnapshotId ?? null,
     stoppedAtUtc: plan.stoppedAtUtc ?? null,
     stopReason: plan.stopReason ?? null,
     notes: plan.notes ?? null,

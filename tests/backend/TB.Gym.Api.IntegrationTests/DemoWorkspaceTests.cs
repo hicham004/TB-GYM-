@@ -528,9 +528,10 @@ public sealed class DemoWorkspaceTests
             Assert.AreEqual(today.AddDays(-7), mira.StartDate);
             CollectionAssert.AreEqual(new[] { today.AddDays(-7), today.AddDays(-4), today }, miraSessions.ToArray());
             Assert.AreEqual(
-                DemoWorkspaceCast.HouseProWeighIns.Count + DemoWorkspaceCast.HouseMaxWeighIns.Count,
+                DemoWorkspaceCast.HouseProWeighIns.Count + DemoWorkspaceCast.HouseMaxWeighIns.Count + DemoWorkspaceCast.HousePickWeighIns.Count,
                 await db.BodyweightObservations.IgnoreQueryFilters().CountAsync(item => item.TenantId == houseId));
-            Assert.AreEqual(1, await db.ClientNutritionPlans.IgnoreQueryFilters()
+            // Mira's from Joelle, and the one Ghadi picked from the shelf yesterday (MP4c).
+            Assert.AreEqual(2, await db.ClientNutritionPlans.IgnoreQueryFilters()
                 .CountAsync(item => item.TenantId == houseId && item.Status == ClientNutritionPlanStatus.Active));
         }
 

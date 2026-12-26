@@ -655,6 +655,11 @@ public sealed partial class GymDbContext
             entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
             // The client's copy of the version's notes (NUT-019): plain text, null when there are none.
             entity.Property(item => item.Notes).HasMaxLength(MealPlanTemplateVersion.MaximumNotesLength);
+            // A picked plan's own daily target (NUT-021), as the version kept it; null on a coach's plan.
+            entity.Property(item => item.TargetCalories).HasPrecision(18, 6);
+            entity.Property(item => item.TargetProteinGrams).HasPrecision(18, 6);
+            entity.Property(item => item.TargetCarbohydrateGrams).HasPrecision(18, 6);
+            entity.Property(item => item.TargetFatGrams).HasPrecision(18, 6);
             entity.HasIndex(item => new { item.TenantId, item.ClientProfileId, item.StartDate, item.EndDateExclusive });
             entity.HasOne<ClientProfile>().WithMany().HasForeignKey(item => new { item.TenantId, item.ClientProfileId }).HasPrincipalKey(item => new { item.TenantId, item.Id }).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<ClientEnrollment>().WithMany().HasForeignKey(item => new { item.TenantId, item.EnrollmentId }).HasPrincipalKey(item => new { item.TenantId, item.Id }).OnDelete(DeleteBehavior.Restrict);
@@ -667,6 +672,14 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint("CK_ClientNutritionPlans_Period", "\"EndDateExclusive\" > \"StartDate\"");
                 // Only an active plan may reserve its date range; cancelling must release it.
                 table.HasCheckConstraint("CK_ClientNutritionPlans_BlocksOverlap", "(\"Status\" = 'Active') = \"BlocksOverlap\"");
+                // The day's targets come from a coach's calculation or the plan's own four (NUT-021): never both, never
+                // neither. Each own target is written IS NOT NULL first, since a check passes on NULL.
+                table.HasCheckConstraint(
+                    DatabaseConstraintNames.ClientNutritionPlanTargets,
+                    "(\"NutritionCalculationSnapshotId\" IS NOT NULL AND \"TargetCalories\" IS NULL AND \"TargetProteinGrams\" IS NULL " +
+                    "AND \"TargetCarbohydrateGrams\" IS NULL AND \"TargetFatGrams\" IS NULL) OR (\"NutritionCalculationSnapshotId\" IS NULL " +
+                    "AND \"TargetCalories\" IS NOT NULL AND \"TargetCalories\" > 0 AND \"TargetProteinGrams\" IS NOT NULL AND \"TargetProteinGrams\" > 0 " +
+                    "AND \"TargetCarbohydrateGrams\" IS NOT NULL AND \"TargetCarbohydrateGrams\" > 0 AND \"TargetFatGrams\" IS NOT NULL AND \"TargetFatGrams\" > 0)");
             });
             ConfigureTenantEntity(entity);
         });

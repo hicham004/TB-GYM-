@@ -404,8 +404,8 @@ internal sealed partial class NutritionApplicationService
 
     /// <summary>
     /// The day's target on the calorie log's read (Pro and Max, numbers on): a meal plan's own on a day it covers while
-    /// Nutrition is allowed, since the coach's numbers win there; otherwise the target in force that day, at its latest week
-    /// weighed on or before that day (NUT-018), or none.
+    /// Nutrition is allowed, since the coach's numbers win there and a picked plan's own are the day's (NUT-021); otherwise
+    /// the target in force that day, at its latest week weighed on or before that day (NUT-018), or none.
     /// </summary>
     private async Task<FoodLogDayTargetView?> FoodLogDayTargetAsync(Guid clientProfileId, DateOnly day, bool mealPlanDay, CancellationToken cancellationToken)
     {
@@ -415,10 +415,15 @@ internal sealed partial class NutritionApplicationService
                               join mealPlan in dbContext.ClientNutritionPlans.AsNoTracking()
                                   on new { planDay.TenantId, Id = planDay.ClientNutritionPlanId } equals new { mealPlan.TenantId, mealPlan.Id }
                               join calculation in dbContext.NutritionCalculationSnapshots.AsNoTracking()
-                                  on new { mealPlan.TenantId, Id = mealPlan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, calculation.Id }
+                                  on new { mealPlan.TenantId, Id = mealPlan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, Id = (Guid?)calculation.Id } into calculations
+                              from calculation in calculations.DefaultIfEmpty()
                               where mealPlan.ClientProfileId == clientProfileId && mealPlan.Status == ClientNutritionPlanStatus.Active && planDay.Date == day
                               orderby mealPlan.StartDate descending
-                              select new { calculation.CalorieTarget, calculation.ProteinGrams })
+                              select new
+                              {
+                                  CalorieTarget = mealPlan.TargetCalories ?? calculation!.CalorieTarget,
+                                  ProteinGrams = mealPlan.TargetProteinGrams ?? calculation!.ProteinGrams,
+                              })
                 .FirstOrDefaultAsync(cancellationToken);
             if (plan is not null)
             {

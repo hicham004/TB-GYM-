@@ -58,14 +58,70 @@ public sealed class HouseMealPlanListing : TenantEntity
 /// <summary>Checked terms of a listing; build them with <see cref="HouseMealPlanRules.Terms"/>.</summary>
 public sealed record HouseMealPlanTerms(string Suits, int? ShelfOrder);
 
-/// <summary>The rules of the house's meal plans for its trainees (NUT-020).</summary>
+/// <summary>A meal plan version's daily target, as a plan a client picked keeps it (NUT-021).</summary>
+public sealed record MealPlanDailyTarget(decimal Calories, decimal ProteinGrams, decimal CarbohydrateGrams, decimal FatGrams);
+
+/// <summary>The rules of the house's meal plans for its trainees (NUT-020, NUT-021).</summary>
 public static class HouseMealPlanRules
 {
     public const int SuitsMaximumLength = 200;
     public const int MaximumShelfOrder = 99;
 
+    /// <summary>The most days a picked plan runs (MP4, decision 4): twelve weeks.</summary>
+    public const int MaximumPickDays = 84;
+
     /// <summary>Why an offered plan is not on the trainees' shelf, and why one is refused: a target is missing.</summary>
     public const string TargetsNeededCode = "meal_plan_targets_needed";
+
+    /// <summary>Start's refusal while the Nutrition feature is not allowed for the trainee (NUT-021).</summary>
+    public const string NeedsProCode = "meal_plans_need_pro";
+
+    /// <summary>Start's refusal of a plan whose daily calories are under the floor of the trainee's worked-out target.</summary>
+    public const string UnderFloorCode = "meal_plan_under_floor";
+
+    /// <summary>Start's refusal while a plan of the trainee's, their pick or their coach's, covers its first day.</summary>
+    public const string RunningCode = "meal_plan_running";
+
+    /// <summary>
+    /// The day after a picked plan's last (MP4, decisions 4 and 6): the day the trainee's access to Nutrition ends, 84 days
+    /// from the first at most, and never past the first day of a later plan of theirs, which keeps its days.
+    /// </summary>
+    public static DateOnly PickEndExclusive(DateOnly firstDay, DateOnly accessEndsExclusive, DateOnly? nextPlanStarts)
+    {
+        var end = firstDay.AddDays(MaximumPickDays);
+        if (accessEndsExclusive < end)
+        {
+            end = accessEndsExclusive;
+        }
+
+        return nextPlanStarts is { } next && next < end ? next : end;
+    }
+
+    /// <summary>
+    /// The meals of a picked plan's days (NUT-021): its day <c>d</c> holds the version's day <c>d mod dayCount</c>, so a two-day
+    /// version over five days reads days 1, 2, 1, 2, 1; every slot comes back renumbered to the plan's own day.
+    /// </summary>
+    public static MealSlotInput[] RepeatDays(IReadOnlyList<MealSlotInput> versionSlots, int dayCount, int planDays)
+    {
+        ArgumentNullException.ThrowIfNull(versionSlots);
+        if (dayCount < 1 || planDays < 1 || versionSlots.Any(slot => slot.DayOffset < 0 || slot.DayOffset >= dayCount))
+        {
+            throw new ArgumentException("A picked plan repeats whole days of its version over one day or more.", nameof(versionSlots));
+        }
+
+        var byDay = versionSlots.ToLookup(slot => slot.DayOffset);
+        return
+        [
+            .. Enumerable.Range(0, planDays).SelectMany(day =>
+                byDay[day % dayCount].OrderBy(slot => slot.Order).Select(slot => slot with { DayOffset = day })),
+        ];
+    }
+
+    /// <summary>A plan too low for the trainee (MP4, decision 5): its daily calories under their worked-out target's floor.</summary>
+    public static bool IsUnderFloor(decimal planCalories, decimal floorCalories) => planCalories < floorCalories;
+
+    /// <summary>A day as Start's refusals say it, "Mon 4 Jan 2027", as the house's programs say theirs.</summary>
+    public static string Day(DateOnly day) => day.ToString("ddd d MMM yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Checks a listing's terms. Answers the terms, or the problems by field ("suits" and "shelfOrder") in plain words.

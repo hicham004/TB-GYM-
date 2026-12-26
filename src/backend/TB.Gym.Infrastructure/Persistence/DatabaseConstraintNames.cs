@@ -204,6 +204,14 @@ internal static class DatabaseConstraintNames
     public const string OneHouseMealPlanListing =
         "UX_HouseMealPlanListings_Plan";
 
+    /// <summary>A client's plan takes its targets from a coach's calculation or carries its own four (NUT-021, MP4c).</summary>
+    public const string ClientNutritionPlanTargets =
+        "CK_ClientNutritionPlans_Targets";
+
+    /// <summary>One active meal plan a day per client (NUT-006): a second start over the same days loses the race.</summary>
+    public const string OneClientNutritionPlanPerDay =
+        "EX_ClientNutritionPlans_Client_Period";
+
     /// <summary>
     /// One working copy per person and recipe (NUT-014, critique B5d), as for meal plans: a second tab that
     /// starts one loses the race and is told to reload.

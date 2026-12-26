@@ -816,10 +816,13 @@ internal sealed partial class DemoWorkspaceGenerator
         return Require(workout, workout is not null, $"{label}: find today's session", today);
     }
 
-    /// <summary>Pro's numbers (CX39a): the target worked out from a sample height, kind of work and steps, kept as it is.</summary>
-    private async Task WorkOutTargetAsync(DemoHouseTraineeState state)
+    /// <summary>
+    /// Pro's numbers (CX39a): the target worked out from a sample height, kind of work and steps, kept as it is; Sami's
+    /// sample unless another is given.
+    /// </summary>
+    private async Task WorkOutTargetAsync(DemoHouseTraineeState state, DemoHouseBody? sample = null)
     {
-        var body = HouseProBody;
+        var body = sample ?? HouseProBody;
         var result = await As<INutritionApplicationService, OwnTargetResult>(
             TraineeActor(state),
             (service, token) => service.WorkOutOwnTargetAsync(
@@ -833,6 +836,28 @@ internal sealed partial class DemoWorkspaceGenerator
                     OwnTargetGoal.Maintain),
                 token));
         Require(result.Status == NutritionCommandStatus.Success, $"{state.Name}: work the target out", result);
+    }
+
+    /// <summary>
+    /// A Pro trainee starts the meal plan the house's shelf marks closest to their target (MP4c, NUT-021), through the same
+    /// read and Start Food will call; no allergen is declared for them, so nothing asks for a yes.
+    /// </summary>
+    private async Task StartClosestMealPlanAsync(DemoHouseTraineeState state)
+    {
+        var actor = TraineeActor(state);
+        var read = await As<INutritionApplicationService, HouseMealPlanShelfResult>(
+            actor,
+            (service, token) => service.GetOwnHouseMealPlansAsync(token));
+        var shelf = Require(read.Shelf, read.Status == NutritionCommandStatus.Success, $"{state.Name}: the house's meal plans", read);
+        var closest = Require(
+            shelf.Plans.SingleOrDefault(plan => plan.Closest),
+            shelf.TargetCalories is not null,
+            $"{state.Name}: the meal plan closest to the target",
+            shelf);
+        var started = await As<INutritionApplicationService, NutritionCommandResult>(
+            actor,
+            (service, token) => service.StartOwnHouseMealPlanAsync(closest.ListingId, new StartHouseMealPlanRequest(false), token));
+        Require(started.HouseMealPlanStarted, started.Status == NutritionCommandStatus.Success, $"{state.Name}: start {closest.PlanName}", started);
     }
 
     /// <summary>The house's coach works the Max trainee's target out and gives the house's meal plan from that day.</summary>

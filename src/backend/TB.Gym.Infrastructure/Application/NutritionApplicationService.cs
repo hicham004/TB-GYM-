@@ -881,19 +881,40 @@ internal sealed partial class NutritionApplicationService(
             : new(reach, await PlanSummariesAsync(clientProfileId, null, cancellationToken));
     }
 
-    /// <summary>The client's plans, newest start first, each with the targets it carries and, once stopped, why.</summary>
+    /// <summary>
+    /// The client's plans, newest start first, each with the targets it carries (its calculation's, or a picked plan's own,
+    /// NUT-021) and, once stopped, why.
+    /// </summary>
     private async Task<ClientNutritionPlanSummary[]> PlanSummariesAsync(Guid clientProfileId, Guid? planId, CancellationToken cancellationToken)
     {
         var plans = await (from plan in dbContext.ClientNutritionPlans.AsNoTracking()
                            join calculation in dbContext.NutritionCalculationSnapshots.AsNoTracking()
-                               on new { plan.TenantId, Id = plan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, calculation.Id }
+                               on new { plan.TenantId, Id = plan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, Id = (Guid?)calculation.Id } into calculations
+                           from calculation in calculations.DefaultIfEmpty()
                            join version in dbContext.MealPlanTemplateVersions.AsNoTracking()
                                on new { plan.TenantId, Id = plan.SourceMealPlanTemplateVersionId } equals new { version.TenantId, version.Id }
                            join template in dbContext.MealPlanTemplates.AsNoTracking()
                                on new { version.TenantId, Id = version.MealPlanTemplateId } equals new { template.TenantId, template.Id }
                            where plan.ClientProfileId == clientProfileId && (planId == null || plan.Id == planId)
                            orderby plan.StartDate descending
-                           select new ClientNutritionPlanSummary(plan.Id, plan.SourceMealPlanTemplateVersionId, plan.EnrollmentId, plan.StartDate, plan.EndDateExclusive, calculation.CalorieTarget, plan.Status, plan.Version, template.Name, calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, calculation.Id, null, null, plan.Notes))
+                           select new ClientNutritionPlanSummary(
+                               plan.Id,
+                               plan.SourceMealPlanTemplateVersionId,
+                               plan.EnrollmentId,
+                               plan.StartDate,
+                               plan.EndDateExclusive,
+                               plan.TargetCalories ?? calculation!.CalorieTarget,
+                               plan.Status,
+                               plan.Version,
+                               template.Name,
+                               plan.TargetProteinGrams ?? calculation!.ProteinGrams,
+                               plan.TargetCarbohydrateGrams ?? calculation!.CarbohydrateGrams,
+                               plan.TargetFatGrams ?? calculation!.FatGrams,
+                               plan.NutritionCalculationSnapshotId,
+                               null,
+                               null,
+                               plan.Notes,
+                               plan.NutritionCalculationSnapshotId == null))
             .ToArrayAsync(cancellationToken);
         var stoppedIds = plans.Where(item => item.Status == ClientNutritionPlanStatus.Cancelled).Select(item => item.Id).ToArray();
         if (stoppedIds.Length == 0)
@@ -947,14 +968,51 @@ internal sealed partial class NutritionApplicationService(
             return Invalid("enrollmentId", coverage.Decision.Reason ?? "The nutrition entitlement does not cover this plan.");
         }
 
+        var copy = await ClientPlanCopyAsync(template, clientProfileId, cancellationToken);
+        if (copy.Conflicts.Length > 0 && !request.AcknowledgeAllergenWarnings)
+        {
+            return AllergenReviewRequired();
+        }
+
+        try
+        {
+            // The notes are copied too (NUT-019): the client reads this copy, never the library's.
+            var plan = ClientNutritionPlan.Assign(tenantContext.TenantId, clientProfileId, request.EnrollmentId, template.Id, calculation.Id, request.StartDate, endDate, copy.Slots, copy.Recipes, coverage.Authorization!, template.Notes);
+            dbContext.ClientNutritionPlans.Add(plan);
+            dbContext.NutritionPlanLifecycleEvents.Add(NutritionPlanLifecycleEvent.Record(
+                tenantContext.TenantId,
+                plan.Id,
+                NutritionPlanLifecycleEventType.Assigned,
+                null,
+                plan.Status,
+                "Nutrition plan assigned.",
+                RequireUserId(),
+                clock.UtcNow));
+            RecordAllergenConflicts(clientProfileId, plan.Id, copy);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return new NutritionCommandResult(NutritionCommandStatus.Success, ClientPlan: new ClientNutritionPlanSummary(plan.Id, plan.SourceMealPlanTemplateVersionId, plan.EnrollmentId, plan.StartDate, plan.EndDateExclusive, calculation.CalorieTarget, plan.Status, plan.Version, await MealPlanNameAsync(template.Id, cancellationToken), calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, calculation.Id, Notes: plan.Notes));
+        }
+        catch (ArgumentException exception)
+        {
+            return Invalid("plan", exception.PersonMessage());
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict("nutrition_plan_conflict", "The plan conflicts with current nutrition state.");
+        }
+    }
+
+    /// <summary>
+    /// What a client's copy of a version takes, for a coach's assign and a trainee's start alike (NUT-006, NUT-021): its
+    /// meals with their options in the coach's order (NUT-005), a copy of each recipe named as the plan names it, and the
+    /// recipes whose declared allergens meet the client's active declarations.
+    /// </summary>
+    private async Task<ClientPlanCopy> ClientPlanCopyAsync(MealPlanTemplateVersion template, Guid clientProfileId, CancellationToken cancellationToken)
+    {
         var recipeVersionIds = template.Slots.SelectMany(item => item.Choices).Select(item => item.RecipeVersionId).Distinct().ToArray();
         var recipeAllergens = await dbContext.RecipeVersionAllergens.AsNoTracking().Where(item => recipeVersionIds.Contains(item.RecipeVersionId)).ToListAsync(cancellationToken);
         var clientAllergens = await dbContext.ClientDeclaredAllergens.AsNoTracking().Where(item => item.ClientProfileId == clientProfileId && item.IsActive).Select(item => item.Code).ToArrayAsync(cancellationToken);
         var conflicts = recipeAllergens.Where(item => clientAllergens.Contains(item.Code)).GroupBy(item => item.RecipeVersionId).ToArray();
-        if (conflicts.Length > 0 && !request.AcknowledgeAllergenWarnings)
-        {
-            return Conflict("allergen_review_required", "One or more declared recipe allergens conflict with the client's structured declarations. Review and explicitly acknowledge the warning. TB Gym does not assert any recipe is safe.");
-        }
 
         // The client's options come in the coach's order (NUT-005), so their option 1 is the coach's.
         var slotInputs = template.Slots.Select(slot => new MealSlotInput(
@@ -977,38 +1035,21 @@ internal sealed partial class NutritionApplicationService(
             version.CookMinutes,
             version.PhotoMediaAssetId,
             version.Ingredients.OrderBy(line => line.Order).Select(line => new PlanRecipeIngredientInput(line.FoodName, line.Quantity, line.Unit, line.Basis)).ToArray())).ToArray();
-        try
-        {
-            // The notes are copied too (NUT-019): the client reads this copy, never the library's.
-            var plan = ClientNutritionPlan.Assign(tenantContext.TenantId, clientProfileId, request.EnrollmentId, template.Id, calculation.Id, request.StartDate, endDate, slotInputs, recipeInputs, coverage.Authorization!, template.Notes);
-            dbContext.ClientNutritionPlans.Add(plan);
-            dbContext.NutritionPlanLifecycleEvents.Add(NutritionPlanLifecycleEvent.Record(
-                tenantContext.TenantId,
-                plan.Id,
-                NutritionPlanLifecycleEventType.Assigned,
-                null,
-                plan.Status,
-                "Nutrition plan assigned.",
-                RequireUserId(),
-                clock.UtcNow));
-            foreach (var conflict in conflicts)
-            {
-                var warning = AllergenRegimes.EvaluateConflict(clientAllergens, conflict.Select(item => item.Code));
-                dbContext.AllergenConflictRecords.Add(AllergenConflictRecord.Create(tenantContext.TenantId, clientProfileId, conflict.Key, plan.Id, warning.ConflictingCodes, warning.Message, RequireUserId()));
-            }
+        return new ClientPlanCopy(slotInputs, recipeInputs, clientAllergens, conflicts);
+    }
 
-            await dbContext.SaveChangesAsync(cancellationToken);
-            return new NutritionCommandResult(NutritionCommandStatus.Success, ClientPlan: new ClientNutritionPlanSummary(plan.Id, plan.SourceMealPlanTemplateVersionId, plan.EnrollmentId, plan.StartDate, plan.EndDateExclusive, calculation.CalorieTarget, plan.Status, plan.Version, await MealPlanNameAsync(template.Id, cancellationToken), calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, calculation.Id, Notes: plan.Notes));
-        }
-        catch (ArgumentException exception)
+    /// <summary>Keeps the acknowledged warning of each recipe whose declared allergens met the client's (NUT-006).</summary>
+    private void RecordAllergenConflicts(Guid clientProfileId, Guid planId, ClientPlanCopy copy)
+    {
+        foreach (var conflict in copy.Conflicts)
         {
-            return Invalid("plan", exception.PersonMessage());
-        }
-        catch (DbUpdateException)
-        {
-            return Conflict("nutrition_plan_conflict", "The plan conflicts with current nutrition state.");
+            var warning = AllergenRegimes.EvaluateConflict(copy.ClientAllergens, conflict.Select(item => item.Code));
+            dbContext.AllergenConflictRecords.Add(AllergenConflictRecord.Create(tenantContext.TenantId, clientProfileId, conflict.Key, planId, warning.ConflictingCodes, warning.Message, RequireUserId()));
         }
     }
+
+    private static NutritionCommandResult AllergenReviewRequired() =>
+        Conflict("allergen_review_required", "One or more declared recipe allergens conflict with the client's structured declarations. Review and explicitly acknowledge the warning. TB Gym does not assert any recipe is safe.");
 
     public async Task<NutritionCommandResult> CancelPlanAsync(
         Guid clientProfileId,
@@ -1078,13 +1119,23 @@ internal sealed partial class NutritionApplicationService(
         }
 
         var targetDate = localDate ?? await GetTenantTodayAsync(cancellationToken);
+        // A picked plan's day reads its own targets (NUT-021), a coach's its calculation's.
         var row = await (from day in dbContext.ClientNutritionPlanDays.AsNoTracking()
                          join plan in dbContext.ClientNutritionPlans.AsNoTracking()
                              on new { day.TenantId, Id = day.ClientNutritionPlanId } equals new { plan.TenantId, plan.Id }
                          join calculation in dbContext.NutritionCalculationSnapshots.AsNoTracking()
-                             on new { plan.TenantId, Id = plan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, calculation.Id }
+                             on new { plan.TenantId, Id = plan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, Id = (Guid?)calculation.Id } into calculations
+                         from calculation in calculations.DefaultIfEmpty()
                          where plan.ClientProfileId == client.Id && plan.Status == ClientNutritionPlanStatus.Active && day.Date == targetDate
-                         select new DayQueryRow(plan.Id, day.Id, day.Date, calculation.CalorieTarget, calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, plan.Notes))
+                         select new DayQueryRow(
+                             plan.Id,
+                             day.Id,
+                             day.Date,
+                             plan.TargetCalories ?? calculation!.CalorieTarget,
+                             plan.TargetProteinGrams ?? calculation!.ProteinGrams,
+                             plan.TargetCarbohydrateGrams ?? calculation!.CarbohydrateGrams,
+                             plan.TargetFatGrams ?? calculation!.FatGrams,
+                             plan.Notes))
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
         {
@@ -1714,12 +1765,23 @@ internal sealed partial class NutritionApplicationService(
         return (rows.Length, rows.Sum());
     }
 
+    /// <summary>The day behind a choice, with the targets its plan carries: its calculation's, or a picked plan's own (NUT-021).</summary>
     private async Task<DayQueryRow?> LoadDayRowAsync(Guid dayId, CancellationToken cancellationToken) =>
         await (from day in dbContext.ClientNutritionPlanDays.AsNoTracking()
                join plan in dbContext.ClientNutritionPlans.AsNoTracking() on new { day.TenantId, Id = day.ClientNutritionPlanId } equals new { plan.TenantId, plan.Id }
-               join calculation in dbContext.NutritionCalculationSnapshots.AsNoTracking() on new { plan.TenantId, Id = plan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, calculation.Id }
+               join calculation in dbContext.NutritionCalculationSnapshots.AsNoTracking()
+                   on new { plan.TenantId, Id = plan.NutritionCalculationSnapshotId } equals new { calculation.TenantId, Id = (Guid?)calculation.Id } into calculations
+               from calculation in calculations.DefaultIfEmpty()
                where day.Id == dayId
-               select new DayQueryRow(plan.Id, day.Id, day.Date, calculation.CalorieTarget, calculation.ProteinGrams, calculation.CarbohydrateGrams, calculation.FatGrams, plan.Notes)).SingleOrDefaultAsync(cancellationToken);
+               select new DayQueryRow(
+                   plan.Id,
+                   day.Id,
+                   day.Date,
+                   plan.TargetCalories ?? calculation!.CalorieTarget,
+                   plan.TargetProteinGrams ?? calculation!.ProteinGrams,
+                   plan.TargetCarbohydrateGrams ?? calculation!.CarbohydrateGrams,
+                   plan.TargetFatGrams ?? calculation!.FatGrams,
+                   plan.Notes)).SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>The plan's recipe copies and their photos, by the recipe version each was copied from (R4.4d).</summary>
     private async Task<Dictionary<Guid, PlanRecipeRow>> LoadPlanRecipesAsync(Guid planId, CancellationToken cancellationToken) =>
@@ -1941,6 +2003,9 @@ internal sealed partial class NutritionApplicationService(
 
     private sealed record CoverageLookup(bool Found, NutritionCoverageDecision Decision, NutritionCoverageAuthorization? Authorization);
     private sealed record DayQueryRow(Guid PlanId, Guid DayId, DateOnly Date, decimal TargetCalories, decimal TargetProtein, decimal TargetCarbohydrate, decimal TargetFat, string? PlanNotes);
+
+    /// <param name="Conflicts">The recipes whose declared allergens meet the client's, by recipe version.</param>
+    private sealed record ClientPlanCopy(MealSlotInput[] Slots, PlanRecipeInput[] Recipes, AllergenCode[] ClientAllergens, IGrouping<Guid, RecipeVersionAllergen>[] Conflicts);
     private sealed record ValidatedAiDraft(string Name, IReadOnlyList<ValidatedAiIngredient> Ingredients);
     private sealed record ValidatedAiIngredient(string Name, decimal Quantity, string Unit, bool Uncertain);
 

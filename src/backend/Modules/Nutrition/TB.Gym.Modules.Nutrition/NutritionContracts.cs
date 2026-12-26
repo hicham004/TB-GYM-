@@ -100,6 +100,13 @@ public interface INutritionApplicationService
     /// <summary>One plan of the shelf as the list reads it, with its notes, allergens and first week (NUT-021); 404 off the shelf.</summary>
     Task<HouseMealPlanShelfResult> GetOwnHouseMealPlanAsync(Guid listingId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Starts a plan of the shelf as the trainee's own copy (NUT-021, MP4c): from the house's today until their access to
+    /// Nutrition ends, 84 days at most, the version's days repeating and its own daily target the day's; a retry of the plan
+    /// that runs answers it again.
+    /// </summary>
+    Task<NutritionCommandResult> StartOwnHouseMealPlanAsync(Guid listingId, StartHouseMealPlanRequest request, CancellationToken cancellationToken);
+
     /// <summary>The caller's own meal-plan drafts in this workspace (NUT-013), newest change first.</summary>
     Task<IReadOnlyList<MealPlanDraftSummary>> ListMealPlanDraftsAsync(CancellationToken cancellationToken);
 
@@ -852,13 +859,15 @@ public sealed record CancelNutritionPlanRequest(string Reason, uint Version);
 
 /// <param name="MealPlanName">The meal plan it was assigned from, named as it is now (R5.3d).</param>
 /// <param name="ProteinGrams">With the carbohydrate and fat grams and the calorie target: the targets the client
-/// sees, from the calculation the plan was assigned with.</param>
-/// <param name="CalculationSnapshotId">That calculation (R5.3d).</param>
+/// sees, from the calculation the plan was assigned with, or those a plan the client picked carries (NUT-021).</param>
+/// <param name="CalculationSnapshotId">That calculation (R5.3d); null on a plan the client picked.</param>
 /// <param name="StoppedAtUtc">When a coach stopped the plan (NUT-011); null while it was never stopped.</param>
 /// <param name="StopReason">Why, as the coach wrote it (NCM-1).</param>
 /// <param name="Notes">The notes for the client the plan copied when it was assigned (NUT-019), as the client reads
 /// them; null for none.</param>
-public sealed record ClientNutritionPlanSummary(Guid Id, Guid SourceMealPlanTemplateVersionId, Guid EnrollmentId, DateOnly StartDate, DateOnly EndDateExclusive, decimal CalorieTarget, ClientNutritionPlanStatus Status, uint Version, string MealPlanName, decimal ProteinGrams, decimal CarbohydrateGrams, decimal FatGrams, Guid CalculationSnapshotId, DateTimeOffset? StoppedAtUtc = null, string? StopReason = null, string? Notes = null);
+/// <param name="PickedByClient">Whether the client started it from the house's shelf (NUT-021) rather than a coach
+/// assigning it.</param>
+public sealed record ClientNutritionPlanSummary(Guid Id, Guid SourceMealPlanTemplateVersionId, Guid EnrollmentId, DateOnly StartDate, DateOnly EndDateExclusive, decimal CalorieTarget, ClientNutritionPlanStatus Status, uint Version, string MealPlanName, decimal ProteinGrams, decimal CarbohydrateGrams, decimal FatGrams, Guid? CalculationSnapshotId, DateTimeOffset? StoppedAtUtc = null, string? StopReason = null, string? Notes = null, bool PickedByClient = false);
 
 /// <param name="RecipeId">The client's copy of the recipe (R4.4d), which the client opens; null for none.</param>
 /// <param name="RecipePhotoMediaAssetId">
@@ -966,7 +975,8 @@ public sealed record NutritionCommandResult(
     MacroSplitView? MacroSplit = null,
     RecipeDraftSaveView? RecipeDraft = null,
     EnergyPreviewView? EnergyPreview = null,
-    HouseMealPlanListingView? HouseMealPlan = null);
+    HouseMealPlanListingView? HouseMealPlan = null,
+    HouseMealPlanStartedView? HouseMealPlanStarted = null);
 
 public enum NutritionCommandStatus
 {

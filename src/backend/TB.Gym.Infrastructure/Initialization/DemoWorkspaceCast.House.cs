@@ -207,6 +207,15 @@ internal static partial class DemoWorkspaceCast
     ];
 
     /// <summary>
+    /// The weigh-ins of the Pro trainee on a rest day, who works a target out and starts a meal plan from the shelf (MP4c):
+    /// the day back and kilograms.
+    /// </summary>
+    public static readonly IReadOnlyList<(int Day, decimal Kilograms)> HousePickWeighIns =
+    [
+        (-5, 76.4m), (-2, 76.1m),
+    ];
+
+    /// <summary>
     /// The working maxes the house's coach types when giving the Max trainee Strength Base 1 (the trainee fix plan's
     /// CX46a), in kilograms: a coach's numbers for a client, as Atlas's coaches type theirs.
     /// </summary>
@@ -333,6 +342,9 @@ internal static partial class DemoWorkspaceCast
     /// <summary>What the Pro trainee types to work their target out (CX39a): a sample height, kind of work and steps.</summary>
     public static readonly DemoHouseBody HouseProBody = new(178m, 82m, FormulaSex: FormulaSex.Male, Steps: 7000);
 
+    /// <summary>What the Pro trainee on a rest day types to work their target out before picking a meal plan (MP4c).</summary>
+    public static readonly DemoHouseBody HousePickBody = new(175m, 76m, FormulaSex: FormulaSex.Male, Steps: 9000);
+
     /// <summary>The Max trainee's numbers, as the house's coach types them to work out the meal plan's target.</summary>
     public static readonly DemoHouseBody HouseMaxBody = new(165m, 66m, FormulaSex: FormulaSex.Female, Steps: 6000);
 
@@ -362,7 +374,7 @@ internal static partial class DemoWorkspaceCast
         new("marwan", "Marwan", "Harb", 35, DemoHouseStory.ProgramDone, "Pro: Strength Base 1 finished two weeks ago, a second Pro booked and nothing started", 6, 0),
         new("roula", "Roula", "Khoury", 32, DemoHouseStory.ProgramLastDay, "Pro: Strength Base 1's last session today", 4, 1),
         new("carla", "Carla", "Tohme", 29, DemoHouseStory.ProgramStopped, "Pro: stopped Strength Base 1 yesterday, can start it again", 3, 2),
-        new("ghadi", "Ghadi", "Nassar", 37, DemoHouseStory.ProRestDay, "Pro: Strength Base 1's week 2, a rest day today", 1, 0),
+        new("ghadi", "Ghadi", "Nassar", 37, DemoHouseStory.ProRestDay, "Pro: Strength Base 1's week 2, a rest day today, a target and the meal plan closest to it, started yesterday", 1, 0),
         new("tony", "Tony", "Frem", 40, DemoHouseStory.LeftOpen, "Free: Pro cancelled yesterday, a Strength Base 1 workout left open", 2, 0),
         new("jana", "Jana", "Saliba", 27, DemoHouseStory.Stalled, "Free: workouts of their own, the bench press stuck for three workouts", 4, 2),
         new("zeina", "Zeina", "Eid", 31, DemoHouseStory.TriedDayA, "Free: tried Strength Base 1's Day A yesterday", 2, 4),

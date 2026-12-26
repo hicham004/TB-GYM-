@@ -3128,6 +3128,10 @@ notes refer to the snapshot/choice that existed on that date. Since R4.4d the sn
 client's own copy of each recipe the plan names, once per recipe version: its name as the plan gives
 it, the method, servings, prep and cook time, cover photo and ingredient lines (food name, amount in
 the food's own unit, raw or cooked); since MP2b it holds the plan's notes for the client too (NUT-019).
+Since MP4c a trainee's own pick from the house's shelf (NUT-021) is the same snapshot with no calculation: the
+version's four daily targets are kept on the plan, and every read of a plan's targets takes them from there (the
+client's day, the day row behind a choice, the food log's target, and the coach's list of the client's plans, which
+says `pickedByClient` and carries no calculation id).
 The client reads only that copy, while the plan is active and
 their nutrition access lasts; a library edit, rename or new version never reaches it. Plans assigned
 before R4.4d were given the same copy by the migration, since recipe versions never change. The client's
@@ -3330,12 +3334,13 @@ commands that wrote them are append-only (UPDATE and DELETE refused in the datab
 (`Corrected`) and a new one names it on the same day in one transaction, a removal ends it (`Removed`); an item ends
 once (409 `food_log_entry_changed` after that), and a wrong day is a removal and a new item. A day holds 50 items,
 ended ones included (409 `food_log_day_full`). While Nutrition is allowed, a day an active meal plan of theirs covers
-takes no new item and no correction (409 `food_log_meal_plan_day`); the read marks it `mealPlanDay` and adds that day's
-daily log (its `Selected*`) to its totals; a removal stays open. Each write carries a non-empty key bound to its
-normalized command: the same command answers its first result, any other (another kind, another trainee) 409
-`idempotency_key_reused`, showing nothing; one trainee's writes run one at a time under an advisory lock. Nobody else
-reads the log: no staff route, notice or log line (ids and codes only). CX17c's plate guide follows `CaloriesAndMacros`:
-it shows where the read says `macrosShown` (Pro and Max), never on Free: Food's guide (after the day; first while
+(a pick of their own from the house's shelf too, NUT-021) takes no new item and no correction (409
+`food_log_meal_plan_day`); the read marks it `mealPlanDay` and adds that day's daily log (its `Selected*`) to its totals;
+a removal stays open. Each write carries a non-empty key bound to its normalized command: the same command answers
+its first result, any other (another kind, another trainee) 409 `idempotency_key_reused`, showing nothing; one
+trainee's writes run one at a time under an advisory lock. Nobody else reads the log: no staff route, notice or log
+line (ids and codes only). CX17c's plate guide follows `CaloriesAndMacros`: it shows where
+the read says `macrosShown` (Pro and Max), never on Free: Food's guide (after the day; first while
 numbers are off; under the check while it asks) and Today's plate line, which reads the own profile's `houseTier` (`ProPlus` or `Max`) the read's
 `macrosShown` follows, so Today asks nothing more. Its words quote public sources (ADR 0008); it sends nothing. While
 "I'm fasting" is on (CX38a; kept on the phone, never sent) CX38b gives Pro and Max the same plate at iftar and suhoor:
@@ -3345,8 +3350,8 @@ target keeps its number and guards with a line splitting it between the two meal
 the switch; Free's log does not change. Since CX39a the read also carries `numbersOff`
 and its row version `numbersOffVersion` on every tier (null while no row is kept), and on Pro and Max, while numbers
 are on, the day's `target` (NUT-017): the calories shown and the protein of the target in force that day (its weekly moves counted, NUT-018), or on a day a
-meal plan covers while Nutrition is allowed that plan's calculation's calories and protein (`fromMealPlan`), since the
-coach's numbers win there; none before any target takes effect.
+meal plan covers while Nutrition is allowed that plan's calculation's calories and protein, or a pick's own (NUT-021)
+(`fromMealPlan`), since the coach's numbers win there; none before any target takes effect.
 On screen (CX17b1), Food shows no number before its check is answered on this phone (CLI-019's phone rule), nor
 while numbers are off (NUT-017): no item, total, week or a food's kcal in the add sheet; the items stay kept. The
 browser works out no number of its own: every figure Food shows is the server's.
@@ -3381,7 +3386,10 @@ read returns a target and both writes answer 409 `numbers_off`. Routes in `/api/
 403 while no tier grants); on Free the read answers 403 and the writes 409 `house_numbers_need_pro`. Both writes ask
 the body-data yes (PRG-017) after their own checks and before anything is kept. Keys bound to the normalized request,
 the profile and the weigh-in read replay their first target and refuse anything else 409 `idempotency_key_reused`; one
-trainee's writes run under NUT-016's lock. No staff route, coach sheet, notice or log line reads it.
+trainee's writes run under NUT-016's lock. No staff route, coach sheet, notice or log line reads it. Since MP4c the
+same numbers guard a meal plan a trainee starts (NUT-021): with numbers off 409 `numbers_off`, with no target in force
+409 `target_needed`, and a plan whose daily calories are under the floor of the worked-out target in force 409
+`meal_plan_under_floor`, in `own_target_under_floor`'s words.
 On screen (CX17b2), Food on Pro and Max, while its numbers show (NUT-016's check answered, numbers on), draws "Your
 numbers." above the day: protein first ("Protein · {eaten} g of {target} g", or the eaten grams and the dietitian's
 line with `AdjustedWeightNeeded`), then the calories as the one number the day's read shows, never a percent, an
@@ -3475,6 +3483,20 @@ the allergens its recipes declare, and its first seven days at most, each meal i
 name, servings and calories; never a recipe's method or ingredients, which are read from a trainee's own copy
 (NUT-006). A listing withdrawn, off the shelf or another space's answers 404; while numbers are off the page says so
 and holds no plan. Which plans a trainee reads, and their target beside them, stay out of logs.
+Since MP4c a trainee starts one: `POST /api/nutrition/me/meal-plans/{listingId}/start` `{ acknowledgeAllergenWarnings }`
+(antiforgery, no key) answers the door and the listing as the page does, then 409 `meal_plans_need_pro` ("Meal plans
+come with Pro.") while Nutrition is not allowed; then, under a lock on the trainee's profile row, a retry of the
+listing whose pick still runs answers 200 with that plan, and otherwise 409 `numbers_off`, `target_needed`,
+`meal_plan_under_floor` (NUT-017), `meal_plan_running` (a plan of theirs covers today: their pick "… runs until {day}.
+Stop it first.", their coach's "Your coach's meal plan runs until {day}.") and `allergen_review_required` as the
+coach's assign answers it, the acknowledgement kept as an `AllergenConflictRecord`. In one transaction it makes their
+own `ClientNutritionPlan` from the newest published version as an assign does (NUT-006): under the enrollment that
+grants Nutrition today, from the house's today until that access ends, 84 days at most and ending the day before a
+later plan of theirs starts, the version's days repeating in order (plan day n is the version's day n mod its days),
+the recipes and notes copied, the version's four daily targets kept on the plan and no calculation made up;
+`NutritionCoveragePolicy` holds the whole plan, and a `Started` lifecycle event says the trainee started it. The
+database holds that a client's plan has a calculation or its own four targets above 0, never both and never neither,
+and its immutability trigger covers the four. Nothing of the start is logged.
 
 ## 7. Bodyweight and progress
 

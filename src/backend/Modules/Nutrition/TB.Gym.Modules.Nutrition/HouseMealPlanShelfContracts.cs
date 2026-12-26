@@ -56,6 +56,28 @@ public sealed record HouseMealPlanMealView(string Name, IReadOnlyList<HouseMealP
 /// <summary>An option of a meal: its recipe's name, the servings and their calories.</summary>
 public sealed record HouseMealPlanOptionView(string RecipeName, decimal Servings, decimal Calories);
 
+/// <summary>
+/// Start a plan of the house's shelf (NUT-021, MP4c). No key: the plan that runs answers a retry. <c>AcknowledgeAllergenWarnings</c>
+/// is the trainee's yes to a declared allergen the plan's recipes name, asked exactly as a coach's assign asks it.
+/// </summary>
+public sealed record StartHouseMealPlanRequest(bool AcknowledgeAllergenWarnings);
+
+/// <summary>
+/// The plan a trainee started from the shelf, or the one that runs when Start is asked again (NUT-021): their own copy, its
+/// first day and the day after its last (half-open), the version's daily target it carries, and its row version.
+/// </summary>
+public sealed record HouseMealPlanStartedView(
+    Guid PlanId,
+    Guid ListingId,
+    string PlanName,
+    DateOnly StartDate,
+    DateOnly EndDateExclusive,
+    decimal Calories,
+    decimal ProteinGrams,
+    decimal CarbohydrateGrams,
+    decimal FatGrams,
+    uint Version);
+
 /// <summary>A route of the house's shelf: the shelf, one plan's page, or why not.</summary>
 public sealed record HouseMealPlanShelfResult(
     NutritionCommandStatus Status,

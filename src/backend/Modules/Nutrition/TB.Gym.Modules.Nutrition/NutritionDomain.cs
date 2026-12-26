@@ -1118,9 +1118,23 @@ public sealed class ClientNutritionPlan : TenantEntity
     {
     }
 
-    private ClientNutritionPlan(Guid tenantId, Guid clientProfileId, Guid enrollmentId, Guid sourceVersionId, Guid calculationSnapshotId, DateOnly startDate, DateOnly endDateExclusive, IReadOnlyList<MealSlotInput> slots, IReadOnlyList<PlanRecipeInput> recipeInputs, string? notes)
+    private ClientNutritionPlan(Guid tenantId, Guid clientProfileId, Guid enrollmentId, Guid sourceVersionId, Guid? calculationSnapshotId, MealPlanDailyTarget? ownTarget, DateOnly startDate, DateOnly endDateExclusive, IReadOnlyList<MealSlotInput> slots, IReadOnlyList<PlanRecipeInput> recipeInputs, string? notes)
         : base(tenantId)
     {
+        // A coach's plan carries its calculation's numbers, a picked one its own (NUT-021): one or the other, never both.
+        if ((calculationSnapshotId is null) == (ownTarget is null) || calculationSnapshotId == Guid.Empty)
+        {
+            throw new ArgumentException("A plan takes its daily target from a calculation or carries its own, never both.", nameof(ownTarget));
+        }
+
+        if (ownTarget is { } own)
+        {
+            TargetCalories = own.Calories;
+            TargetProteinGrams = own.ProteinGrams;
+            TargetCarbohydrateGrams = own.CarbohydrateGrams;
+            TargetFatGrams = own.FatGrams;
+        }
+
         Notes = NutritionRules.OptionalText(notes, MealPlanTemplateVersion.MaximumNotesLength, nameof(notes));
         // The client reads their copy of each recipe the plan names (NUT-006), one per recipe version.
         var named = slots.SelectMany(slot => slot.Choices).Select(choice => choice.RecipeVersionId).ToHashSet();
@@ -1158,7 +1172,20 @@ public sealed class ClientNutritionPlan : TenantEntity
     public Guid ClientProfileId { get; private set; }
     public Guid EnrollmentId { get; private set; }
     public Guid SourceMealPlanTemplateVersionId { get; private set; }
-    public Guid NutritionCalculationSnapshotId { get; private set; }
+
+    /// <summary>The coach's calculation whose numbers are the day's targets; none on a plan the client picked (NUT-021).</summary>
+    public Guid? NutritionCalculationSnapshotId { get; private set; }
+
+    /// <summary>A picked plan's own daily calories, copied from the version when it started (NUT-021); none on a coach's plan.</summary>
+    public decimal? TargetCalories { get; private set; }
+
+    public decimal? TargetProteinGrams { get; private set; }
+    public decimal? TargetCarbohydrateGrams { get; private set; }
+    public decimal? TargetFatGrams { get; private set; }
+
+    /// <summary>Whether the client started it from the house's shelf (NUT-021) rather than a coach assigning it.</summary>
+    public bool IsPickedByClient => NutritionCalculationSnapshotId is null;
+
     public DateOnly StartDate { get; private set; }
     public DateOnly EndDateExclusive { get; private set; }
     public ClientNutritionPlanStatus Status { get; private set; }
@@ -1186,7 +1213,32 @@ public sealed class ClientNutritionPlan : TenantEntity
             throw new InvalidOperationException(decision.Reason);
         }
 
-        return new ClientNutritionPlan(tenantId, clientProfileId, enrollmentId, sourceVersionId, calculationSnapshotId, startDate, endDateExclusive, slots.ToArray(), recipes.ToArray(), notes);
+        return new ClientNutritionPlan(tenantId, clientProfileId, enrollmentId, sourceVersionId, calculationSnapshotId, null, startDate, endDateExclusive, slots.ToArray(), recipes.ToArray(), notes);
+    }
+
+    /// <summary>
+    /// The plan a client starts from the house's shelf (NUT-021): their own copy, as an assign makes one, whose daily target is
+    /// the version's own four (each above 0, <see cref="HouseMealPlanRules.HasEveryTarget"/>) and whose days repeat the
+    /// version's in order, day 1 again after its last (<see cref="HouseMealPlanRules.RepeatDays"/>).
+    /// </summary>
+    /// <param name="versionDayCount">The version's days; <paramref name="versionSlots"/> name days 0 to this, less one.</param>
+    public static ClientNutritionPlan Pick(Guid tenantId, Guid clientProfileId, Guid enrollmentId, Guid sourceVersionId, MealPlanDailyTarget target, int versionDayCount, DateOnly startDate, DateOnly endDateExclusive, IEnumerable<MealSlotInput> versionSlots, IEnumerable<PlanRecipeInput> recipes, NutritionCoverageAuthorization coverage, string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (!HouseMealPlanRules.HasEveryTarget(target.Calories, target.ProteinGrams, target.CarbohydrateGrams, target.FatGrams))
+        {
+            throw new ArgumentException("A picked meal plan needs calories, protein, carbs and fat in its daily target.", nameof(target));
+        }
+
+        var decision = NutritionCoveragePolicy.Evaluate(clientProfileId, startDate, endDateExclusive, coverage);
+        if (!decision.IsAuthorized)
+        {
+            throw new InvalidOperationException(decision.Reason);
+        }
+
+        var days = endDateExclusive.DayNumber - startDate.DayNumber;
+        var slots = HouseMealPlanRules.RepeatDays(versionSlots.ToArray(), versionDayCount, days);
+        return new ClientNutritionPlan(tenantId, clientProfileId, enrollmentId, sourceVersionId, null, target, startDate, endDateExclusive, slots, recipes.ToArray(), notes);
     }
 
     /// <summary>
@@ -1215,6 +1267,9 @@ public enum NutritionPlanLifecycleEventType
 {
     Assigned = 1,
     Cancelled = 2,
+
+    /// <summary>The client started it from the house's shelf (NUT-021).</summary>
+    Started = 3,
 }
 
 /// <summary>

@@ -46,9 +46,17 @@ internal sealed partial class DemoWorkspaceGenerator
 
     /// <summary>
     /// Pro booked 6 days ago, Strength Base 1's week 1 done; its days are tomorrow's weekday and the one three days after,
-    /// so today is a rest day on every weekday and week 2's Day A is tomorrow.
+    /// so today is a rest day on every weekday and week 2's Day A is tomorrow. Since MP4c also two weigh-ins, a target
+    /// worked out two days ago and the meal plan of the house's shelf closest to it started yesterday, so a copy shows a
+    /// plan a trainee picked running (NUT-021). Not Sami's story: the live journeys read his Food's own numbers.
     /// </summary>
-    private void PlanProRestDay(DemoHouseTraineeState state) => PlanStrengthBase(state, -6, sessionsDone: 2);
+    private void PlanProRestDay(DemoHouseTraineeState state)
+    {
+        PlanStrengthBase(state, -6, sessionsDone: 2);
+        PlanWeighIns(state, HousePickWeighIns);
+        timeline.At(calendar.At(-2, 20, 0), $"{state.Name}: works the target out", () => WorkOutTargetAsync(state, HousePickBody));
+        timeline.At(calendar.At(-1, 20, 30), $"{state.Name}: starts the closest meal plan", () => StartClosestMealPlanAsync(state));
+    }
 
     /// <summary>
     /// Pro booked 12 days ago, Strength Base 1's week 1 and week 2's Day A done; week 2's Day B started on its day, two days

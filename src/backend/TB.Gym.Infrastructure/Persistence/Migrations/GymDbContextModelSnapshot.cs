@@ -5561,7 +5561,7 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
-                    b.Property<Guid>("NutritionCalculationSnapshotId")
+                    b.Property<Guid?>("NutritionCalculationSnapshotId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("SourceMealPlanTemplateVersionId")
@@ -5574,6 +5574,22 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("TargetCalories")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("TargetCarbohydrateGrams")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("TargetFatGrams")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("TargetProteinGrams")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -5607,6 +5623,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_ClientNutritionPlans_BlocksOverlap", "(\"Status\" = 'Active') = \"BlocksOverlap\"");
 
                             t.HasCheckConstraint("CK_ClientNutritionPlans_Period", "\"EndDateExclusive\" > \"StartDate\"");
+
+                            t.HasCheckConstraint("CK_ClientNutritionPlans_Targets", "(\"NutritionCalculationSnapshotId\" IS NOT NULL AND \"TargetCalories\" IS NULL AND \"TargetProteinGrams\" IS NULL AND \"TargetCarbohydrateGrams\" IS NULL AND \"TargetFatGrams\" IS NULL) OR (\"NutritionCalculationSnapshotId\" IS NULL AND \"TargetCalories\" IS NOT NULL AND \"TargetCalories\" > 0 AND \"TargetProteinGrams\" IS NOT NULL AND \"TargetProteinGrams\" > 0 AND \"TargetCarbohydrateGrams\" IS NOT NULL AND \"TargetCarbohydrateGrams\" > 0 AND \"TargetFatGrams\" IS NOT NULL AND \"TargetFatGrams\" > 0)");
                         });
                 });
 
@@ -15662,8 +15680,7 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "NutritionCalculationSnapshotId")
                         .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TB.Gym.Modules.Nutrition.MealPlanTemplateVersion", null)
                         .WithMany()
